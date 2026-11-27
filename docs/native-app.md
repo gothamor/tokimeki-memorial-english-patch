@@ -96,7 +96,7 @@ is the centered Japanese form, so English UI text uses `...`.
 ## Command line
 
 ```
-tokipatch-cli <game.cue | Track 1 .bin | folder> [-o FOLDER] [-f] [--verify] [--bundle FILE]
+tokipatch-cli <game.cue | Track 1 .bin | folder> [-o FOLDER] [-f] [--verify] [--bundle FILE] [--version]
 ```
 
 Its defaults are those of `python -m tokipatch`. `--verify` then reads the
@@ -119,6 +119,7 @@ dropped on the exe), plus developer flags:
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
 | `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `app.jai` (screens and flow) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points |
+| `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |
 | `tools/app/capture.ps1` | Launches the app, sends clicks/keys, saves a picture of its own window |
 
@@ -168,7 +169,7 @@ Everything is one instanced draw of `Instance` quads (128 bytes each,
 function per instance:
 - rounded rect (gradient, border, soft shadow);
 - ellipse, heart, petal, ▼ triangle, check, cross;
-- moving stripes (the progress bar), checker (the calendar border),
+- moving stripes (the progress bar), checker (the version tag's border),
   marching dashed border (drop zone, focus ring);
 - or samples the SDF font atlas (with outline and weight).
 
@@ -234,7 +235,7 @@ above, in our own words and font:
 | Pastel pink title/options backdrop with blue and pink lettering | Drifting rows of "ときめき" (blue) and "English Patch ♥" (pink) with white outlines, plus falling petals |
 | Wooden frames around green panels | The main card |
 | Gold pill headers ("Menu Mode") | The title tab and primary buttons |
-| The main screen's vertical calendar strip with its teal checker border | Shows today's date. While patching it flips through the three school years (95/4/7 → 98/3/1); 98/3/1 shows when done |
+| The main screen's vertical calendar strip with its teal checker border | The version tag: the launcher's version (`APP_VERSION` in `app/src/version.jai`, now 0.0.1) stacked like the date, "(Ver)" in the weekday slot. Hidden when the window is too narrow |
 | The green dialogue box with a speaker label and 「 」 text | "Patcher" talks you through each step, typing at about the game's speed, with a bobbing ▼ |
 | The white pointing-hand cursor | Points at the keyboard-focused item and the main action, bobbing |
 

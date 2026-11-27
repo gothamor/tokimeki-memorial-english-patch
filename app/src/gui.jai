@@ -19,6 +19,7 @@
 #import "d3d11"()(INCLUDE_DEBUG_BINDINGS = false);
 #import "dxgi";
 
+#load "version.jai";
 #load "platform/files_windows.jai";
 #load "platform/window_windows.jai";
 #load "patch/patch.jai";

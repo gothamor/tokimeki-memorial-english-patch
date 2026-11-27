@@ -2,7 +2,7 @@
 //
 //   SELECT  -> pick or drop the disc (or click one found on this PC)
 //   READY   -> the right disc: shows where the English copy goes
-//   PATCHING-> progress, with the calendar strip flipping through the school years
+//   PATCHING-> progress
 //   DONE / FAILED
 //
 // Layout is computed every frame (immediate mode); animation state lives in
@@ -48,8 +48,6 @@ app: struct {
     rng:           u64 = 0x9E3779B97F4A7C15;
     hand_x, hand_y: Spring;
     hand_alpha:    Spring;
-    cal_flip:      Spring;      // calendar page flip
-    cal_day:       s64 = -1;
     drop_glow:     Spring;
     error_flash:   Spring;
     done_pop:      Spring;
@@ -95,7 +93,6 @@ app_init :: (picked_on_start: string) {
     for *p: app.petals  reset_petal(p, initial = true);
     spring_snap(*app.panel_height, 300);
     spring_snap(*app.hand_alpha, 0);
-    spring_snap(*app.cal_flip, 1);
 
     if app.bundle_ok  scan_start(*app.bundle, app.last_folder);
     say("Hi! Bring your own copy of Tokimeki Memorial: forever with you, and I'll make an English copy of it. Your original stays untouched.");
@@ -211,7 +208,7 @@ app_is_calm :: () -> bool {
     if app.job_running || app.transition < 1 || app.intro_time < 1.5 || app.burst.count  return false;
     if input.mouse_down || input.drag_hover  return false;
     if !spring_settled(app.panel_height) || !spring_settled(app.hand_x) || !spring_settled(app.hand_y) ||
-       !spring_settled(app.hand_alpha) || !spring_settled(app.drop_glow) || !spring_settled(app.cal_flip) ||
+       !spring_settled(app.hand_alpha) || !spring_settled(app.drop_glow) ||
        !spring_settled(app.error_flash) || !spring_settled(app.done_pop)  return false;
     if ui.time - app.dialogue_start < 0.3 + count_codepoints(app.dialogue) / 55.0 + 0.2  return false;
     if ui.hand_target_set  return false;   // the hand bobs
@@ -248,7 +245,7 @@ app_frame :: (dt: float) {
     } else app.shown_screen = app.screen;
 
     // Intro: the lettering fades in, the card rises into place with a little
-    // overshoot, then the dialogue box, then the calendar slides in.
+    // overshoot, then the dialogue box, then the version tag slides in.
     app.intro_time += dt;
     fade :: (t: float, delay: float, duration: float) -> float { return clamp((t - delay) / duration, 0, 1); }
     it := ifx reduced_motion then 10.0 else app.intro_time;
@@ -257,8 +254,8 @@ app_frame :: (dt: float) {
     card_dy := (1 - ease_out_back(fade(it, 0.03, 0.6))) * 30 * S;
     dlg_a := ease_out_cubic(fade(it, 0.15, 0.3));
     dlg_dy := (1 - ease_out_back(fade(it, 0.15, 0.6))) * 24 * S;
-    cal_a := ease_out_cubic(fade(it, 0.25, 0.3));
-    cal_dx := (1 - ease_out_back(fade(it, 0.25, 0.65))) * 46 * S;
+    tag_a := ease_out_cubic(fade(it, 0.25, 0.3));
+    tag_dx := (1 - ease_out_back(fade(it, 0.25, 0.65))) * 46 * S;
 
     draw_backdrop(dt);
     draw_title_bar();
@@ -269,8 +266,8 @@ app_frame :: (dt: float) {
     footer_h := 30 * S;
     gap := 18 * S;
     card_w := min(window_w - 2 * 40 * S, CARD_MAX_WIDTH * S);
-    show_calendar := window_w - card_w >= 2 * 100 * S;
-    if show_calendar  card_w = min(card_w, window_w - 2 * 104 * S);
+    show_version := window_w - card_w >= 2 * 100 * S;
+    if show_version  card_w = min(card_w, window_w - 2 * 104 * S);
 
     dialogue_h = dialogue_height(card_w);
     spring_update(*app.panel_height, dt, 220, 26);
@@ -309,9 +306,9 @@ app_frame :: (dt: float) {
     app.panel_height.target = used + 2 * PANEL_PADDING * S;
 
     draw_title_tab(card);
-    if show_calendar {
-        global_alpha = cal_a;
-        draw_calendar(.{card.x + cal_dx, card.y - card_dy, card.w, card.h});
+    if show_version {
+        global_alpha = tag_a;
+        draw_version_tag(.{card.x + tag_dx, card.y - card_dy, card.w, card.h});
     }
 
     global_alpha = dlg_a;
@@ -480,35 +477,23 @@ draw_heart_small :: (cx: float, cy: float, r: float, color: Color) {
     draw_shape(.HEART, .{cx - r, cy - r, 2 * r, 2 * r * 0.92}, .{fill = color});
 }
 
-// --- The calendar strip from the main game screen: year / month / day / weekday.
-// It shows today's date; while patching it flips through the three school
-// years, from the entrance ceremony to graduation.
+// --- The version tag, in the style of the main game screen's calendar strip
+// (teal checker border, wooden frame, numbers stacked vertically): the
+// launcher's version where the game shows the date, "(Ver)" in the weekday slot.
 
-draw_calendar :: (card: Rect) {
+draw_version_tag :: (card: Rect) {
     S := ui_scale();
+    parts := split(APP_VERSION, ".",, allocator = temp);
+    big := Text_Style.{font = .HEAVY, size = 21 * S, color = Theme.cream};
+    small := Text_Style.{font = .HEAVY, size = 13 * S, color = rgb(0xFFF8E6, 0.7)};
+    label := Text_Style.{font = .HEAVY, size = 15 * S, color = rgb(0x9CCBFF)};
+    NUMBER_H :: 26.0;
+    DOT_H    :: 14.0;
+    content_h := (parts.count * NUMBER_H + (parts.count - 1) * DOT_H + NUMBER_H) * S;
+
     w := 62 * S;
-    h := 188 * S;
+    h := content_h + 2 * (5 + 5 + 8) * S - 4 * S;
     r := Rect.{card.x + card.w + 18 * S, card.y + 18 * S, w, h};
-
-    year, month, day, weekday: s64;
-    if app.screen == .PATCHING || app.screen == .DONE {
-        // 1995-04-07 to 1998-03-01, following the progress.
-        progress := ifx app.screen == .DONE then 1.0 else patch_progress(*app.job);
-        start := days_from_civil(1995, 4, 7);
-        finish := days_from_civil(1998, 3, 1);
-        d := start + cast(s64) ((finish - start) * progress);
-        year, month, day = civil_from_days(d);
-        weekday = (d + 4) % 7;   // 1970-01-01 was a Thursday
-        if d != app.cal_day { app.cal_day = d; app.cal_flip.value = 0; app.cal_flip.target = 1; }
-    } else {
-        now := to_calendar(current_time_consensus(), .LOCAL);
-        year = now.year;
-        month = now.month_starting_at_0 + 1;
-        day = now.day_of_month_starting_at_0 + 1;
-        weekday = now.day_of_week_starting_at_0;
-    }
-    spring_update(*app.cal_flip, ui.dt, 500, 30);
-
     draw_shadow(r, 10 * S, 10 * S, rgb(0x7A3B12, 0.25), 5 * S);
     draw_shape(.CHECKER, r, .{fill = Theme.teal_a, fill_bottom = Theme.teal_b, radius = 10 * S, p1 = 7 * S});
     wood := inset(r, 5 * S);
@@ -516,60 +501,16 @@ draw_calendar :: (card: Rect) {
     inner := inset(wood, 5 * S);
     draw_rect(inner, rgb(0x235F2E), 4 * S, fill_bottom = rgb(0x163F1E), border = 1 * S, border_color = rgb(0x0C2E13));
 
-    names :: string.["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-    lines: [7] string;
-    lines[0] = tprint("%", formatInt(year % 100, minimum_digits = 2));
-    lines[1] = "/";
-    lines[2] = tprint("%", month);
-    lines[3] = "/";
-    lines[4] = tprint("%", day);
-    lines[5] = "/";
-    lines[6] = tprint("(%)", names[weekday]);
-    big := Text_Style.{font = .HEAVY, size = 21 * S, color = Theme.cream};
-    small := Text_Style.{font = .HEAVY, size = 13 * S, color = rgb(0xFFF8E6, 0.7)};
-    y := inner.y + 8 * S;
-    flip := app.cal_flip.value;
-    for line, i: lines {
-        style := ifx line == "/" then small else big;
-        if i == 6 {
-            style.size = 15 * S;
-            if weekday == 0  style.color = rgb(0xFF9EC0);
-            if weekday == 6  style.color = rgb(0x9CCBFF);
-        }
-        lh := ifx line == "/" then 14 * S else 26 * S;
-        // The changing numbers drop in from above as the page flips.
-        dy := ifx i == 4 || i == 6 then (1 - flip) * -8 * S else 0.0;
-        a := ifx i == 4 || i == 6 then clamp(flip * 1.5, 0, 1) else 1.0;
-        old := global_alpha;
-        global_alpha *= a;
-        w2 := text_width(line, style);
-        draw_text(line, inner.x + (inner.w - w2) / 2, y + dy, style);
-        global_alpha = old;
-        y += lh;
+    centered :: (text: string, y: float, style: Text_Style) #expand {
+        draw_text(text, inner.x + (inner.w - text_width(text, style)) / 2, y, style);
     }
-}
-
-days_from_civil :: (y: s64, m: s64, d: s64) -> s64 {
-    yy := ifx m <= 2 then y - 1 else y;
-    era := (ifx yy >= 0 then yy else yy - 399) / 400;
-    yoe := yy - era * 400;
-    mp := (m + 9) % 12;
-    doy := (153 * mp + 2) / 5 + d - 1;
-    doe := yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return era * 146097 + doe - 719468;
-}
-
-civil_from_days :: (z_in: s64) -> s64, s64, s64 {
-    z := z_in + 719468;
-    era := (ifx z >= 0 then z else z - 146096) / 146097;
-    doe := z - era * 146097;
-    yoe := (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    y := yoe + era * 400;
-    doy := doe - (365 * yoe + yoe / 4 - yoe / 100);
-    mp := (5 * doy + 2) / 153;
-    d := doy - (153 * mp + 2) / 5 + 1;
-    m := ifx mp < 10 then mp + 3 else mp - 9;
-    return ifx m <= 2 then y + 1 else y, m, d;
+    y := inner.y + 8 * S;
+    for part, i: parts {
+        if i > 0 { centered(".", y - 3 * S, small); y += DOT_H * S; }
+        centered(part, y, big);
+        y += NUMBER_H * S;
+    }
+    centered("(Ver)", y + 2 * S, label);
 }
 
 // --- The dialogue box at the bottom, like the game's: a speaker label and

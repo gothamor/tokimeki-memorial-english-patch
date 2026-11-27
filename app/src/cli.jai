@@ -14,6 +14,7 @@
 #import "Windows";
 #import "Windows_Utf8";
 
+#load "version.jai";
 #load "platform/files_windows.jai";
 #load "patch/patch.jai";
 
@@ -29,6 +30,7 @@ Usage: tokipatch-cli <game.cue | Track 1 .bin | folder> [options]
   --verify        afterwards, hash the whole output data track and compare it
                   with the expected English image
   --bundle FILE   use this .tkp patch bundle instead of the built-in one
+  --version       print the version
 END
 
 #scope_export
@@ -53,6 +55,7 @@ run :: (args: [] string) -> int {
         } else if a == "-f" || a == "--force"  force = true;
         else if a == "--verify"  verify = true;
         else if a == "-h" || a == "--help" { print("%", usage); return 0; }
+        else if a == "--version" { print("tokipatch-cli %\n", APP_VERSION); return 0; }
         else if a.count && a[0] == #char "-" { print("Unknown option %\n\n%", a, usage); return 2; }
         else if !input.count  input = a;
         else { print("Only one input, please.\n\n%", usage); return 2; }
@@ -63,7 +66,7 @@ run :: (args: [] string) -> int {
     started := seconds_since_init();
     bundle, ok, error, source := load_bundle(bundle_path);
     if !ok { print("error: %\n", error); return 1; }
-    print("Patch % (%): % sectors\n", translation_id_short(*bundle), source, bundle.sectors.count);
+    print("tokipatch-cli %, patch % (%): % sectors\n", APP_VERSION, translation_id_short(*bundle), source, bundle.sectors.count);
 
     check := check_disc(input, *bundle);
     title, text := describe(*check);
