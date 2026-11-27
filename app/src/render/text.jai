@@ -185,25 +185,44 @@ draw_text_centered :: (text: string, cx: float, y: float, style: Text_Style) -> 
     return w;
 }
 
-// Shortens a path in the middle with "…" to fit `max_width`.
+// Shortens a path in the middle with "..." to fit `max_width`. One pass over
+// the characters' advances, keeping about as much of the start as of the end
+// (it runs for several paths every frame, so it must stay cheap).
 ellipsize_middle :: (text: string, max_width: float, style: Text_Style) -> string {
     if text_width(text, style) <= max_width  return text;
-    // Work in characters (code points) so multi-byte names aren't cut in half.
-    cps: [..] u32;
-    cps.allocator = temp;
+    font := *fonts[style.font];
+    scale := style.size / base_size;
     starts: [..] s64;
     starts.allocator = temp;
+    advances: [..] float;
+    advances.allocator = temp;
     s := text;
-    while s.count { array_add(*starts, text.count - s.count); array_add(*cps, next_codepoint(*s)); }
-    array_add(*starts, text.count);
-    keep_end := cps.count / 2;
-    keep_start := cps.count - keep_end - 1;
-    while keep_start > 1 {
-        candidate := tprint("%...%", slice(text, 0, starts[keep_start]), slice(text, starts[cps.count - keep_end], text.count - starts[cps.count - keep_end]));
-        if text_width(candidate, style) <= max_width  return candidate;
-        if keep_start >= keep_end keep_start -= 1; else keep_end -= 1;
+    while s.count {
+        array_add(*starts, text.count - s.count);
+        g := find_glyph(font, next_codepoint(*s));
+        if !g  g = find_glyph(font, #char "?");
+        array_add(*advances, (ifx g then g.advance * scale else 0.0) + style.tracking);
     }
-    return "...";
+    array_add(*starts, text.count);
+
+    n := advances.count;
+    budget := max_width - text_width("...", style);
+    front, back := 0, 0;
+    used: float = 0;
+    while front + back < n {
+        take_front := front <= back;
+        w := ifx take_front then advances[front] else advances[n - 1 - back];
+        if used + w > budget {
+            // That side is full; the other may still have room for one more.
+            take_front = !take_front;
+            w = ifx take_front then advances[front] else advances[n - 1 - back];
+            if used + w > budget  break;
+        }
+        if take_front  front += 1; else back += 1;
+        used += w;
+    }
+    tail := starts[n - back];
+    return tprint("%...%", slice(text, 0, starts[front]), slice(text, tail, text.count - tail));
 }
 
 // Greedy word wrap into lines that fit `max_width`. Explicit "\n" breaks too.

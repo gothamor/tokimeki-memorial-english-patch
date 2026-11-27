@@ -11,9 +11,10 @@ Found_Disc :: struct {
 Scan :: struct {
     thread:  Thread;
     mutex:   Mutex;
-    found:   [..] Found_Disc;    // guarded by mutex
+    found:   [..] Found_Disc;    // guarded by mutex; reserved up front, never reallocated
     done:    bool;
-    folders: [..] string;
+    last_folder: string;
+    folders: [..] string;        // only touched by the scan thread
     bundle:  *Bundle;
     seen:    Table(string, bool);
 }
@@ -25,26 +26,43 @@ MAX_FOUND :: 4;
 scan_start :: (bundle: *Bundle, last_folder: string) {
     init(*disc_scan.mutex);
     disc_scan.bundle = bundle;
-    add :: (path: string) {
-        if !path.count  return;
-        for disc_scan.folders  if equal_nocase(it, path)  return;
-        array_add(*disc_scan.folders, copy_string(path));
-    }
-    add(last_folder);
-    add(path_parent(last_folder));
-    add(os_executable_folder());
-    add(known_folder(.DOWNLOADS));
-    add(known_folder(.DESKTOP));
-    add(known_folder(.DOCUMENTS));
+    disc_scan.last_folder = copy_string(last_folder);
+    // The UI reads entries without holding the lock (it copies the count
+    // under it): the array must never move, so it gets all its room now.
+    array_reserve(*disc_scan.found, MAX_FOUND);
     thread_init(*disc_scan.thread, scan_proc);
     thread_start(*disc_scan.thread);
 }
 
 scan_finished :: () -> bool { return disc_scan.done; }
 
+// The discs found so far (a stable view: entries are complete before they're counted).
+scan_results :: () -> [] Found_Disc {
+    lock(*disc_scan.mutex);
+    result := disc_scan.found;
+    unlock(*disc_scan.mutex);
+    return result;
+}
+
 #scope_file
 scan_proc :: (thread: *Thread) -> s64 {
-    for disc_scan.folders  scan_folder(it, 0);
+    // Even finding the known folders can be slow (redirected to a network
+    // drive), so it happens here, not on the UI thread.
+    add :: (path: string) {
+        if !path.count  return;
+        for disc_scan.folders  if equal_nocase(it, path)  return;
+        array_add(*disc_scan.folders, copy_string(path));
+    }
+    add(disc_scan.last_folder);
+    add(path_parent(disc_scan.last_folder));
+    add(os_executable_folder());
+    add(known_folder(.DOWNLOADS));
+    add(known_folder(.DESKTOP));
+    add(known_folder(.DOCUMENTS));
+    for disc_scan.folders {
+        scan_folder(it, 0);
+        reset_temporary_storage();   // nothing temporary outlives one top folder
+    }
     disc_scan.done = true;
     return 0;
 }
@@ -68,7 +86,7 @@ scan_folder :: (folder: string, depth: s64) {
         f.check = disc_check_to_heap(check);
         f.name = copy_string(name);
         lock(*disc_scan.mutex);
-        if disc_scan.found.count < MAX_FOUND  array_add(*disc_scan.found, f);
+        if disc_scan.found.count < MAX_FOUND  array_add(*disc_scan.found, f);   // within the reserved room
         unlock(*disc_scan.mutex);
     }
     if depth >= 2  return;

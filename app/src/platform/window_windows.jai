@@ -171,6 +171,8 @@ window_create :: (title: string, logical_w: s32, logical_h: s32) -> bool {
     return true;
 }
 
+window_hide :: () { ShowWindow(window_handle, SW_HIDE); }
+
 window_show :: () {
     ShowWindow(window_handle, SW_SHOW);
     // Launched from another program, Windows may not activate the window.
@@ -417,6 +419,9 @@ DROPEFFECT_NONE : u32 : 0;
 DROPEFFECT_COPY : u32 : 1;
 E_NOINTERFACE_ :: cast(HRESULT) 0x80004002;
 
+// The handlers only record state: the main loop draws (DragOver arrives at
+// mouse rate from the drag source; drawing there, waiting for vsync each
+// time, would slow down the drag itself).
 drop_target: Drop_Target;
 drop_target_vtable := Drop_Target_VTable.{
     QueryInterface = (this: *Drop_Target, iid: *GUID, out: **void) -> HRESULT #c_call {
@@ -438,7 +443,6 @@ drop_target_vtable := Drop_Target_VTable.{
             input.drag_name = copy_string(path_name(path));
             set_drag_point(point);
             effect.* = ifx path.count then DROPEFFECT_COPY else DROPEFFECT_NONE;
-            if window_frame_callback  window_frame_callback();
         }
         return 0;
     },
@@ -446,14 +450,12 @@ drop_target_vtable := Drop_Target_VTable.{
         push_context saved_context {
             set_drag_point(point);
             effect.* = ifx input.drag_hover then DROPEFFECT_COPY else DROPEFFECT_NONE;
-            if window_frame_callback  window_frame_callback();
         }
         return 0;
     },
     DragLeave = (this: *Drop_Target) -> HRESULT #c_call {
         push_context saved_context {
             input.drag_hover = false;
-            if window_frame_callback  window_frame_callback();
         }
         return 0;
     },
@@ -466,7 +468,6 @@ drop_target_vtable := Drop_Target_VTable.{
                 effect.* = DROPEFFECT_COPY;
             } else effect.* = DROPEFFECT_NONE;
             SetForegroundWindow(window_handle);
-            if window_frame_callback  window_frame_callback();
         }
         return 0;
     },
@@ -579,6 +580,10 @@ shell_requests_pending :: () -> bool {
     for shell_requests  if !it.done  return true;
     return false;
 }
+
+// A worker thread that uses COM (the file dialog) calls these around it.
+com_thread_begin :: () { CoInitializeEx(null, 0x2 /* APARTMENTTHREADED */ | 0x4 /* DISABLE_OLE1DDE */); }
+com_thread_end   :: () { CoUninitialize(); }
 
 #scope_file
 Shell_Request :: struct {

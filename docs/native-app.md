@@ -106,9 +106,11 @@ in the bundle, i.e. with what the Python patcher writes.
 The GUI accepts a path too (`TokimekiPatcher.exe game.cue`, or a file
 dropped on the exe), plus developer flags:
 - `--timing`: startup phases and frame times;
+- `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
 - `--screenshot out.png --screen select|ready|patching|done|failed|error|run [--disc cue] [--output dir] [--dpi 144] [--size 900x720] [--time 2]`:
   renders one frame offscreen with simulated time and saves it. `--screen run`
-  performs a real patch through the GUI's own code (`--disc`, `--output`).
+  performs a real patch through the GUI's own code (`--disc`, `--output`,
+  and `--cancel-at <seconds>` to cancel it).
 
 ## Source layout
 
@@ -233,6 +235,49 @@ Animations always play: the app ignores Windows' "Show animations in
 Windows" setting (the user's choice; it's off on the dev box, which had
 frozen the backdrop). The reduced-motion paths are still in the code,
 behind `reduced_motion :: false` in `anim.jai`.
+
+## Responsiveness: nothing blocks the UI thread
+
+The UI thread only draws and handles input. Anything that can wait on a
+disk, the network, Explorer or the GPU driver runs elsewhere, and the UI
+polls it each frame without waiting (`app/src/ui/tasks.jai`):
+
+| Work | Where it runs |
+|---|---|
+| Identifying a picked disc (drop, *Choose file...*, a found disc, a path given at start), its default output folder, saving the last folder | `Disc_Task`. One at a time; a newer pick queues behind it. After 0.15 s the drop zone shows "Checking your disc..." with a fast-spinning disc |
+| Re-checking the output folder (after *Change...*, after a patch) | `Output_Task`. The patch button waits for it, and only looks disabled if that takes over 0.15 s |
+| File and folder pickers | `Dialog_Task`, with its own COM apartment. Owned by the app window, so Windows keeps it on top and disables the window behind it, while the app keeps animating |
+| *Open folder*, *Project page* | Shell request threads (`explorer.exe /select`, `ShellExecuteW`) |
+| Looking for the game on the PC, including finding Downloads/Desktop/Documents | The scan thread. The found list is reserved up front, so the UI can read it without the lock |
+| Patching | The patch job and its copy threads; Cancel takes effect within one copy chunk |
+| Loading the graphics driver at start | A worker thread; the window is already up. Closing during it quits at once |
+
+On the UI thread:
+- Drag-and-drop handlers only record state; drawing there would make the
+  drag source wait for vsync on every mouse move.
+- `ellipsize_middle` is a single pass, since it runs for several paths every
+  frame.
+
+Other failure cases:
+- **Graphics device lost** (driver update or crash, `DXGI_ERROR_DEVICE_REMOVED/RESET`
+  from `Present` or `ResizeBuffers`): the main loop releases every D3D
+  object and rebuilds the device, swap chain, shaders and atlas
+  (`renderer_recover`). If that fails, it retries twice a second.
+  `--test-device-lost` forces a loss after 1.5 s.
+- **Closing during a patch:** the window hides at once, the patch is
+  cancelled and its files removed, then the process exits.
+
+Measured on 2026-11-28:
+- the file picker opened in 121 ms, and the app kept drawing behind it;
+- a forced device loss was rebuilt, and frames continued at 0.27 ms;
+- a cancel during the copy (`--screen run --cancel-at 0.05`) stopped in
+  0.08 s and left no output folder.
+
+**Still on the UI thread, by design:**
+- reading `settings.ini` from `%APPDATA%` at start. It overlaps the driver
+  load;
+- uploading the atlas;
+- the small writes of state between threads.
 
 ## Design
 

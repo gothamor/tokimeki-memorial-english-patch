@@ -31,9 +31,12 @@
 #load "ui/theme.jai";
 #load "ui/widgets.jai";
 #load "ui/scan.jai";
+#load "ui/tasks.jai";
 #load "ui/app.jai";
 
 #scope_file
+test_device_lost_at: float64;
+cancel_at: float64;   // --screen run: cancel the patch after this many seconds
 last_frame_time: float64;
 in_frame: bool;
 startup_time: float64;
@@ -74,6 +77,8 @@ main :: () {
         else if a == "--dpi"        dpi_override = cast(u32) string_to_int(next());
         else if a == "--time"       shot_time = cast(float) string_to_float(next());
         else if a == "--timing"     timing = true;
+        else if a == "--cancel-at"  cancel_at = string_to_float(next());
+        else if a == "--test-device-lost"  test_device_lost_at = seconds_since_init() + 1.5;
         else if !open_path.count    open_path = a;
         i += 1;
     }
@@ -98,6 +103,9 @@ main :: () {
             done, ok := renderer_device_ready();
             if done { if !ok { fatal("Couldn't start Direct3D 11. Please make sure your graphics drivers are installed."); return; } break; }
             window_pump(wait = false);
+            // Closing while the driver loads: quit now (the loader thread
+            // ends with the process).
+            if input.closing { DestroyWindow(window_handle); exit(0); }
             Sleep(1);
         }
         phase_mark("D3D11 device");
@@ -130,6 +138,16 @@ main :: () {
         else                       window_pump(wait = false);         // anything moving: every vblank
         if input.closing  break;
         if window_minimized  continue;
+        if test_device_lost_at > 0 && seconds_since_init() > test_device_lost_at {
+            test_device_lost_at = 0;
+            renderer_simulate_device_lost();
+        }
+        if renderer_device_lost() {
+            // Rebuild the renderer; if the GPU isn't back yet, try again shortly.
+            if !renderer_recover(window_handle) { window_pump(wait = true, 500); continue; }
+            renderer_resize(window_w, window_h);
+            if timing  print("graphics device rebuilt\n");
+        }
         if !window_resizing()  renderer_wait_for_frame();
         t0 := seconds_since_init();
         frame();
@@ -170,6 +188,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
     app_init(disc_arg);
     // Let the scan finish so the found list is deterministic.
     while !scan_finished()  Sleep(5);
+    app_wait_for_tasks();
 
     if screen_name == {
       case "ready";
@@ -195,13 +214,17 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         go(.FAILED);
       case "error";
         pick_path("C:\\Games\\game.chd");
+        app_wait_for_tasks();
       case "run";
         // A real patch through the app's own code path (--disc and --output).
         if !app.has_check { print("no usable disc\n"); return; }
         set_output(output_arg);
+        app_wait_for_tasks();
         app.replace_ok = true;
         start_patch();
+        started := seconds_since_init();
         while app.job_running {
+            if cancel_at > 0 && seconds_since_init() - started > cancel_at  app.job.cancel = 1;
             array_reset_keeping_memory(*draw_list);
             app_frame(1.0 / 60.0);
             input_end_frame();

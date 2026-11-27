@@ -53,6 +53,13 @@ app: struct {
     done_pop:      Spring;
     intro_time:    float;       // seconds since the content first appeared
     intro_backdrop: float;      // 0..1, fade of the backdrop lettering
+
+    // Background work (tasks.jai); the UI thread never waits for any of it.
+    disc_task:     *Disc_Task;
+    queued_pick:   string;      // picked while a check was running (heap)
+    output_task:   *Output_Task;
+    queued_output_check: bool;
+    dialog_task:   *Dialog_Task;
 }
 
 Petal :: struct {
@@ -99,11 +106,6 @@ app_init :: (picked_on_start: string) {
     if picked_on_start.count  pick_path(picked_on_start);
 }
 
-save_settings :: () {
-    if !app.settings_path.count  return;
-    write_entire_file(app.settings_path, tprint("last_folder=%\n", app.last_folder));
-}
-
 say :: (text: string) {
     if text == app.dialogue  return;
     free(app.dialogue);
@@ -125,30 +127,48 @@ set_error :: (title: string, text: string) {
     if title.count { app.error_flash.value = 1; app.error_flash.target = 0; }
 }
 
+// Identifying the picked disc happens on a worker thread (it reads the disc
+// image, which can be slow on a USB or network drive); see poll_tasks.
 pick_path :: (path: string) {
     if !app.bundle_ok  return;
-    check := check_disc(path, *app.bundle);
-    title, text := describe(*check);
+    if app.disc_task {
+        // One check at a time: the newest pick runs next.
+        free(app.queued_pick);
+        app.queued_pick = copy_string(path);
+        return;
+    }
+    app.disc_task = start_disc_task(path, *app.bundle, app.settings_path);
+}
+
+disc_check_finished :: (t: *Disc_Task) {
+    check := *t.check;
+    title, text := describe(check);
     if check.status == .OK {
         if app.has_check  disc_check_free(*app.check);
-        app.check = disc_check_to_heap(check);
+        app.check = t.check;
         app.has_check = true;
         set_error("", "");
         free(app.last_folder);
         app.last_folder = copy_string(check.disc.folder);
-        save_settings();
-        set_output(default_output_folder(*app.check.disc));
+        free(app.output);
+        free(app.output_problem);
+        app.output = t.output;
+        app.output_problem = t.output_problem;
+        app.output_not_empty = t.output_not_empty;
+        free_disc_task(t, keep_results = true);
         app.replace_ok = false;
         go(.READY);
-        if check.bare_bin  say(text);
+        if app.check.bare_bin  say(text);
         else say("That's the one! I'll put the English copy in a new folder next to it. Your original files won't be changed.");
     } else {
         set_error(title, text);
         say(tprint("Hmm... I can't use that one. %.", title));
+        free_disc_task(t);
         go(.SELECT);
     }
 }
 
+// Changing the output folder: shown at once, checked in the background.
 set_output :: (folder: string) {
     free(app.output);
     app.output = copy_string(folder);
@@ -156,11 +176,54 @@ set_output :: (folder: string) {
 }
 
 refresh_output_check :: () {
-    problem, not_empty := check_output_folder(*app.check.disc, app.output, overwrite = true);
-    _, not_empty = check_output_folder(*app.check.disc, app.output, overwrite = false);
-    free(app.output_problem);
-    app.output_problem = copy_string(problem);
-    app.output_not_empty = not_empty;
+    if app.output_task { app.queued_output_check = true; return; }
+    app.output_task = start_output_task(*app.check.disc, app.output);
+}
+
+// Collects finished background work. Called at the start of every frame.
+poll_tasks :: () {
+    if app.disc_task && task_finished(app.disc_task) {
+        t := app.disc_task;
+        app.disc_task = null;
+        disc_check_finished(t);
+        if app.queued_pick.count {
+            next := app.queued_pick;
+            app.queued_pick = "";
+            pick_path(next);
+            free(next);
+        }
+    }
+    if app.output_task && task_finished(app.output_task) {
+        t := app.output_task;
+        app.output_task = null;
+        if t.output == app.output {   // still the folder shown
+            free(app.output_problem);
+            app.output_problem = t.problem;
+            t.problem = "";
+            app.output_not_empty = t.not_empty;
+        }
+        free_output_task(t);
+        if app.queued_output_check { app.queued_output_check = false; refresh_output_check(); }
+    }
+    if app.dialog_task && task_finished(app.dialog_task) {
+        t := app.dialog_task;
+        app.dialog_task = null;
+        if t.result.count {
+            if t.purpose == .DISC  pick_path(t.result);
+            // The copy gets its own folder inside the chosen one.
+            else if app.has_check  set_output(path_combine(t.result, path_name(default_output_folder(*app.check.disc))));
+        }
+        free_dialog_task(t);
+    }
+}
+
+// For the screenshot harness only: let background work finish.
+app_wait_for_tasks :: () {
+    while app.disc_task || app.output_task || app.queued_pick.count { poll_tasks(); Sleep(2); }
+}
+
+checking_disc_slowly :: () -> bool {
+    return app.disc_task != null && task_age(app.disc_task) > SLOW_TASK_SECONDS;
 }
 
 start_patch :: () {
@@ -191,7 +254,7 @@ poll_patch :: () {
         go(.FAILED);
         say("Oh no, something went wrong. Nothing half-finished was kept, so you can simply try again.");
     }
-    refresh_output_check();
+    if app.has_check  refresh_output_check();
 }
 
 // The backdrop always moves, so the app always draws while it can be seen
@@ -217,6 +280,9 @@ app_is_calm :: () -> bool {
 
 app_shutdown :: () {
     if app.job_running {
+        // Cancelling deletes the half-written copy, which can take a moment
+        // on a slow drive: the window is already gone by then.
+        window_hide();
         app.job.cancel = 1;
         while !patch_job_finished(*app.job)  Sleep(5);
     }
@@ -227,8 +293,9 @@ app_shutdown :: () {
 app_frame :: (dt: float) {
     S := ui_scale();
     ui_begin_frame(dt);
+    poll_tasks();
     poll_patch();
-    if input.dropped.count && (app.screen == .SELECT || app.screen == .READY || app.screen == .DONE || app.screen == .FAILED)
+    if input.dropped.count && !app.dialog_task && (app.screen == .SELECT || app.screen == .READY || app.screen == .DONE || app.screen == .FAILED)
         pick_path(input.dropped);
 
     for k: 0..input.key_count - 1 {
@@ -323,8 +390,8 @@ app_frame :: (dt: float) {
 }
 
 browse_for_disc :: () {
-    path := pick_file("Choose the game's .cue file", ifx app.last_folder.count then app.last_folder else known_folder(.DOWNLOADS));
-    if path.count  pick_path(path);
+    if app.dialog_task  return;
+    app.dialog_task = start_dialog_task(.DISC, "Choose the game's .cue file", app.last_folder);
 }
 
 // --- Backdrop: pastel pink with drifting lettering and falling petals ---
@@ -751,9 +818,7 @@ screen_select :: (c: Rect) -> float {
         y += error_banner(.{c.x, y, c.w, 0}, app.error_title, app.error_text) + 16 * S;
     }
 
-    lock(*disc_scan.mutex);
-    found := disc_scan.found;
-    unlock(*disc_scan.mutex);
+    found := scan_results();
     max_rows := ifx app.error_title.count then 2 else 3;
     compact := found.count > 0 || app.error_title.count > 0;
 
@@ -773,14 +838,22 @@ screen_select :: (c: Rect) -> float {
     sub_y   := ifx compact then 99.0 else 122.0;
     button_h := ifx compact then 34.0 else 38.0;
     zone.h = (ifx compact then 176.0 else 196.0) * S;
-    draw_disc(cx, zone.y + disc_y * S + lift, disc_r * S, spin = ui.time * (0.6 + 4 * h));
+    checking := checking_disc_slowly();
+    spin := ifx checking then ui.time * 9 else ui.time * (0.6 + 4 * h);
+    draw_disc(cx, zone.y + disc_y * S + lift, disc_r * S, spin = spin);
     title := Text_Style.{font = .HEAVY, size = 21 * S, color = Theme.cream};
     sub := Text_Style.{font = .BOLD, size = 13.5 * S, color = Theme.cream_soft};
-    draw_text_centered("Drop your game here", cx, zone.y + title_y * S, title);
-    draw_text_centered("the .cue file, its .bin, or the folder they're in", cx, zone.y + sub_y * S, sub);
+    if checking {
+        draw_text_centered("Checking your disc...", cx, zone.y + title_y * S, title);
+        draw_text_centered(ellipsize_middle(path_name(app.disc_task.path), zone.w - 40 * S, sub), cx, zone.y + sub_y * S, sub);
+    } else {
+        draw_text_centered("Drop your game here", cx, zone.y + title_y * S, title);
+        draw_text_centered("the .cue file, its .bin, or the folder they're in", cx, zone.y + sub_y * S, sub);
+    }
     bw := 190 * S;
     browse := Rect.{cx - bw / 2, zone.y + zone.h - (button_h + 14) * S, bw, button_h * S};
-    if button("Choose file...", browse, .PRIMARY) || clicked  browse_for_disc();
+    busy := app.disc_task != null || app.dialog_task != null;
+    if (button("Choose file...", browse, .PRIMARY, enabled = !checking) || clicked) && !busy  browse_for_disc();
     if !ui.focus_visible && ui.focus_id == 0  ui.focus_id = hash_id("Choose file...");
     y = zone.y + zone.h + 18 * S;
 
@@ -911,16 +984,14 @@ screen_ready :: (c: Rect) -> float {
     path_style := Text_Style.{font = .BOLD, size = 13.5 * S, color = Theme.cream};
     draw_text(ellipsize_middle(app.output, pill.w - 56 * S, path_style), pill.x + 46 * S, pill.y + 10 * S, path_style);
     out_change := Rect.{pill.x + pill.w + 12 * S, y + 4 * S, 100 * S, 32 * S};
-    if button("Change...", out_change, .SMALL, "output") {
-        chosen := pick_file("Choose where to put the English copy", path_parent(app.output), pick_folder = true);
-        if chosen.count {
-            // The copy gets its own folder inside the chosen one.
-            set_output(path_combine(chosen, path_name(default_output_folder(*app.check.disc))));
-        }
-    }
+    if button("Change...", out_change, .SMALL, "output") && !app.dialog_task
+        app.dialog_task = start_dialog_task(.OUTPUT, "Choose where to put the English copy", path_parent(app.output), pick_folder = true);
     y += 52 * S;
 
-    can_patch := app.output_problem.count == 0;
+    // While the folder is being re-checked the button waits; it only looks
+    // disabled if that takes long enough to notice.
+    checking_output := app.output_task != null;
+    can_patch := app.output_problem.count == 0 && !checking_output;
     if app.output_not_empty && can_patch {
         row := Rect.{c.x, y, c.w, 30 * S};
         clicked, a := interact(hash_id("replace-toggle"), row);
@@ -942,7 +1013,8 @@ screen_ready :: (c: Rect) -> float {
 
     bw := min(330 * S, c.w);
     go_button := Rect.{c.x + (c.w - bw) / 2, y + 6 * S, bw, 52 * S};
-    if button("Make the English copy ♥", go_button, .PRIMARY, enabled = can_patch)  start_patch();
+    looks_enabled := can_patch || (checking_output && task_age(app.output_task) < SLOW_TASK_SECONDS && app.output_problem.count == 0);
+    if button("Make the English copy ♥", go_button, .PRIMARY, enabled = looks_enabled) && can_patch  start_patch();
     if !ui.focus_visible  ui.focus_id = hash_id("Make the English copy ♥");
     if !ui.hand_target_set && can_patch { ui.hand_target = go_button; ui.hand_target_set = true; }
     y += 72 * S;

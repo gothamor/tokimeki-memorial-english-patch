@@ -45,6 +45,8 @@ atlas_view:      *ID3D11ShaderResourceView;
 back_w, back_h:  u32;
 occluded:        bool;
 frame_slot_taken: bool;
+device_lost:     bool;
+atlas_source:    struct { width, height: s64; pixels: *u8; };   // kept to rebuild after a device loss
 DXGI_STATUS_OCCLUDED_ :: cast(HRESULT) 0x087A0001;
 
 check :: (hr: HRESULT, what: string) -> bool {
@@ -174,6 +176,7 @@ renderer_init :: (hwnd: HWND) -> bool {
 }
 
 renderer_upload_atlas :: (width: s64, height: s64, pixels: *u8) -> bool {
+    atlas_source = .{width, height, pixels};   // the embedded atlas: valid for the whole run
     td: D3D11_TEXTURE2D_DESC;
     td.Width = xx width;
     td.Height = xx height;
@@ -193,13 +196,36 @@ renderer_upload_atlas :: (width: s64, height: s64, pixels: *u8) -> bool {
 }
 
 renderer_resize :: (width: s64, height: s64) {
-    if !swap_chain || width <= 0 || height <= 0  return;
+    if !swap_chain || device_lost || width <= 0 || height <= 0  return;
     if width == back_w && height == back_h  return;
     safe_release_and_reset(*rtv);
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 0, null, null);
     hr := IDXGISwapChain_ResizeBuffers(swap_chain, 0, xx width, xx height, .UNKNOWN, swap_flags);
+    if hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET { device_lost = true; return; }
     check(hr, "ResizeBuffers");
     create_target();
+}
+
+// --- Device loss (driver update, crash, GPU reset) ---
+// Present or ResizeBuffers report it; the main loop then calls
+// renderer_recover, which rebuilds everything. Without this the window
+// would keep its last frame forever.
+
+renderer_device_lost :: () -> bool { return device_lost; }
+
+// For testing the recovery path (--test-device-lost).
+renderer_simulate_device_lost :: () { device_lost = true; }
+
+renderer_recover :: (hwnd: HWND) -> bool {
+    release_everything();
+    if !renderer_create_device()  return false;
+    if !renderer_init(hwnd)  { release_everything(); return false; }
+    if atlas_source.pixels && !renderer_upload_atlas(atlas_source.width, atlas_source.height, atlas_source.pixels) {
+        release_everything();
+        return false;
+    }
+    device_lost = false;
+    return true;
 }
 
 // The last frame couldn't be seen at all (window completely covered).
@@ -228,7 +254,8 @@ renderer_frame :: (instances: [] Instance, clear: Color, time: float, vsync := t
     hr := IDXGISwapChain_Present(swap_chain, xx ifx vsync then 1 else 0, 0);
     occluded = hr == DXGI_STATUS_OCCLUDED_;
     if hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET {
-        log_error("The graphics device was lost (0x%).", formatInt(cast(u32) hr, base = 16));
+        log_error("The graphics device was lost (0x%); rebuilding.", formatInt(cast(u32) hr, base = 16));
+        device_lost = true;
     }
 }
 
@@ -267,6 +294,30 @@ renderer_capture :: (width: s64, height: s64, instances: [] Instance, clear: Col
 }
 
 #scope_file
+
+release_everything :: () {
+    if ctx { ID3D11DeviceContext_ClearState(ctx); ID3D11DeviceContext_Flush(ctx); }
+    safe_release_and_reset(*rtv);
+    safe_release_and_reset(*atlas_view);
+    safe_release_and_reset(*sampler);
+    safe_release_and_reset(*raster_state);
+    safe_release_and_reset(*blend_state);
+    safe_release_and_reset(*constants);
+    safe_release_and_reset(*instance_buffer);
+    safe_release_and_reset(*input_layout);
+    safe_release_and_reset(*pixel_shader);
+    safe_release_and_reset(*vertex_shader);
+    if frame_waitable { CloseHandle(frame_waitable); frame_waitable = null; }
+    safe_release_and_reset(*swap_chain2);
+    safe_release_and_reset(*swap_chain);
+    safe_release_and_reset(*ctx);
+    safe_release_and_reset(*device);
+    instance_capacity = 0;
+    back_w = 0;
+    back_h = 0;
+    frame_slot_taken = false;
+    occluded = false;
+}
 
 create_target :: () -> bool {
     back: *ID3D11Texture2D;
