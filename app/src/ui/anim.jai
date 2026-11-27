@@ -1,7 +1,10 @@
 // Animation helpers. Everything is driven by the frame's real dt, so motion
 // looks the same at 60, 144 or 240 Hz.
 
-reduced_motion: bool;   // Windows "Show animations" is off: no movement, quick fades
+// The app always animates, whatever Windows' "Show animations" setting says
+// (the user's choice). The reduced-motion paths stay in the code, folded
+// away at compile time; set this to true to bring them back.
+reduced_motion :: false;
 
 // A damped spring towards `target`. Feels physical: interrupting it mid-way
 // keeps the velocity instead of jumping.

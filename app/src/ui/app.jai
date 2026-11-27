@@ -72,7 +72,6 @@ random01 :: () -> float {
 }
 
 app_init :: (picked_on_start: string) {
-    reduced_motion = system_reduced_motion();
     app.bundle, app.bundle_ok, app.bundle_error, app.bundle_source = load_bundle();
     if !app.bundle_ok  app.bundle_error = copy_string(app.bundle_error);
 
@@ -346,7 +345,10 @@ draw_backdrop :: (dt: float) {
     draw_rect(.{0, 0, xx window_w, xx window_h}, Theme.backdrop_top, fill_bottom = Theme.backdrop_bottom);
 
     // Lettering pattern, like the game's title backdrop: alternating rows of
-    // "ときめき" in blue and "English Patch" in pink, all drifting slowly.
+    // "ときめき" in blue and "English Patch" in pink, scrolling diagonally from
+    // the top-right corner to the bottom-left, forever. The pattern repeats
+    // every `period` across and every two rows down, so wrapping the offsets
+    // there is seamless.
     row_h := 62 * S;
     jp := Text_Style.{font = .HEAVY, size = 44 * S, color = Theme.watermark_blue, outline = 0.10, outline_color = Theme.watermark_outline};
     en := Text_Style.{font = .HEAVY, size = 25 * S, color = Theme.watermark_pink, outline = 0.12, outline_color = Theme.watermark_outline};
@@ -354,8 +356,9 @@ draw_backdrop :: (dt: float) {
     en_word :: "English Patch ♥";
     period := max(text_width(jp_word, jp), text_width(en_word, en)) + 64 * S;
     drift := ifx reduced_motion then 0.0 else t;
-    ox := wrap_value(drift * 11 * S, period);
-    oy := wrap_value(drift * 7 * S, row_h * 2);
+    BACKDROP_SPEED :: 16.0;   // logical pixels per second, along each axis (45°)
+    ox := -wrap_value(drift * BACKDROP_SPEED * S, period);   // leftwards
+    oy :=  wrap_value(drift * BACKDROP_SPEED * S, row_h * 2); // downwards
     old_alpha := global_alpha;
     global_alpha = app.intro_backdrop;
     defer global_alpha = old_alpha;

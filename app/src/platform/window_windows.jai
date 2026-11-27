@@ -202,13 +202,6 @@ window_minimize :: () { ShowWindow(window_handle, SW_MINIMIZE); }
 window_toggle_maximize :: () { ShowWindow(window_handle, cast(s32) ifx IsZoomed(window_handle) then SW_RESTORE else SW_MAXIMIZE); }
 window_close :: () { PostMessageW(window_handle, WM_CLOSE, 0, 0); }
 
-// Whether the user turned off animations in Windows settings.
-system_reduced_motion :: () -> bool {
-    enabled: BOOL = .TRUE;
-    SystemParametersInfoW(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, *enabled, 0);
-    return enabled == .FALSE;
-}
-
 #scope_file
 
 push_key :: (k: Key) {

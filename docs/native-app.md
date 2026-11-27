@@ -221,8 +221,10 @@ refreshes for a frame of the new size on every step: measured 27 ms per step
 at 144 Hz, versus 4.8 ms. The flip-model swap chain still doesn't tear, since
 DWM composes whole frames. Measure with 200 `SetWindowPos` calls from
 another process.
-Windows' "Show animations in Windows" off (`SPI_GETCLIENTAREAANIMATION`)
-switches to reduced motion: fades only, no drift, no typing.
+Animations always play: the app ignores Windows' "Show animations in
+Windows" setting (the user's choice; it's off on the dev box, which had
+frozen the backdrop). The reduced-motion paths are still in the code,
+behind `reduced_motion :: false` in `anim.jai`.
 
 ## Design
 
@@ -232,7 +234,7 @@ above, in our own words and font:
 
 | In the game | In the app |
 |---|---|
-| Pastel pink title/options backdrop with blue and pink lettering | Drifting rows of "ときめき" (blue) and "English Patch ♥" (pink) with white outlines, plus falling petals |
+| Pastel pink title/options backdrop with blue and pink lettering, scrolling diagonally | Rows of "ときめき" (blue) and "English Patch ♥" (pink) with white outlines, scrolling from the top-right corner to the bottom-left forever at 45°, 16 px/s per axis (`BACKDROP_SPEED`). Offsets wrap at the pattern's repeat (one column across, two rows down), so the loop has no seam. Plus falling petals |
 | Wooden frames around green panels | The main card |
 | Gold pill headers ("Menu Mode") | The title tab and primary buttons |
 | The main screen's vertical calendar strip with its teal checker border | The version tag: the launcher's version (`APP_VERSION` in `app/src/version.jai`, now 0.0.1) stacked like the date, "(Ver)" in the weekday slot. Hidden when the window is too narrow |
