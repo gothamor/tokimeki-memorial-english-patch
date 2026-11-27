@@ -50,6 +50,7 @@ Shape :: enum u8 {
     STRIPES    :: 7;   // rounded rect with moving diagonal stripes
     CHECKER    :: 8;
     DASHED     :: 9;   // rounded rect with a marching dashed border
+    DISC       :: 10;  // a compact disc (p1 = spin, p2 = tilt); see shade_disc
 }
 
 draw_list: [..] Instance;

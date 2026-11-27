@@ -985,21 +985,14 @@ found_row :: (f: Found_Disc, r: Rect, index: s64) -> bool {
     return clicked;
 }
 
-// A CD drawn from circles: silver with a soft rainbow sheen and a pink label.
+// A compact disc (the shader's shade_disc): a silver mirror with pink and
+// blue diffraction fans that stay put as it spins (only the hub's marks
+// turn), shifting a little as it gently tilts.
 draw_disc :: (cx: float, cy: float, radius: float, spin: float = 0) {
     S := ui_scale();
     draw_shadow(.{cx - radius, cy - radius, 2 * radius, 2 * radius}, radius, 6 * S, rgb(0x0A2A12, 0.35), 3 * S);
-    draw_circle(cx, cy, radius, rgb(0xF4F4FA), border = 1.2 * S, border_color = rgb(0x9A9AB0));
-    // Sheen: two thin rotated ellipses.
-    for k: 0..1 {
-        angle := spin + k * PI / 2;
-        sheen := Rect.{cx - radius * 0.92, cy - radius * 0.22, radius * 1.84, radius * 0.44};
-        color := ifx k == 0 then rgb(0xFFB3D6, 0.55) else rgb(0x9FD4FF, 0.55);
-        draw_shape(.ELLIPSE, sheen, .{fill = color, rotation = angle, softness = 3 * S});
-    }
-    draw_circle(cx, cy, radius * 0.42, rgb(0xFF9EBB), border = 1 * S, border_color = rgb(0xE06A8E));
-    draw_heart_small(cx, cy - radius * 0.04, radius * 0.16, rgb(0xFFFFFF, 0.9));
-    draw_circle(cx, cy, radius * 0.13 + 0.5 * S, rgb(0xDDE0EA), border = 1 * S, border_color = rgb(0x9A9AB0));
+    tilt := 0.35 * sin(ui.time * 0.7) + 0.08 * sin(spin * 0.5);
+    draw_shape(.DISC, .{cx - radius, cy - radius, 2 * radius, 2 * radius}, .{fill = rgb(0xFFFFFF), p1 = spin, p2 = tilt});
 }
 
 error_banner :: (r: Rect, title: string, text: string) -> float {

@@ -130,6 +130,76 @@ float sd_cross(float2 p, float2 h, float width) {
     return min(sd_segment(p, -h * 0.6, h * 0.6), sd_segment(p, float2(-h.x, h.y) * 0.6, float2(h.x, -h.y) * 0.6)) - width;
 }
 
+float coverage(float d, float softness);
+float4 premultiply(float4 c);
+
+// A compact disc, seen from its shiny data side. Everything stays inside the
+// disc: the colour comes from where a pixel is on it.
+//  - a silver mirror surface, lit from the top left, with faint grooves;
+//  - two opposite rainbow fans (diffraction), fixed by the light: they
+//    don't turn with the disc, only shift a little as it tilts (`tilt`).
+//    Pink, lilac and blue bands run across the radius;
+//  - a sharp white glint;
+//  - a clear plastic hub with a stacking ring and printed marks, which do
+//    turn with the disc (`spin`), and a hole through the middle.
+float4 shade_disc(float2 p, float R, float spin, float tilt, float alpha) {
+    float rr = length(p);
+    float r = rr / R;
+    float outer = rr - R;
+    float hole = R * 0.13 - rr;                  // > 0 inside the hole
+    float d = max(outer, hole);
+    float cover = coverage(d, 0);
+    if (cover <= 0.0) discard;
+
+    float a = atan2(p.y, p.x);
+    float3 pink  = float3(1.00, 0.60, 0.82);
+    float3 lilac = float3(0.78, 0.68, 1.00);
+    float3 blue  = float3(0.52, 0.80, 1.00);
+
+    // Mirror: bright silver, a little darker towards the rim, lit from above-left.
+    float3 col = lerp(float3(0.96, 0.96, 0.99), float3(0.80, 0.82, 0.89), smoothstep(0.35, 1.0, r));
+    col *= 1.0 + 0.06 * dot(normalize(p + 1e-4), float2(-0.6, -0.8)) * r;
+
+    float data = smoothstep(R * 0.37, R * 0.37 + 1.0, rr);   // the recorded area
+
+    // Diffraction fans: the light angle, shifted by the tilt.
+    float la = a - (0.75 + tilt);
+    float fan  = pow(abs(cos(la)), 9.0);                     // the main pair
+    float fan2 = pow(abs(sin(la + 0.25)), 18.0) * 0.35;      // a weaker crossed pair
+    float band = frac(r * 1.7 + 0.12 * sin(la * 2.0) + tilt * 0.3);
+    float3 rainbow = band < 0.5 ? lerp(pink, lilac, band * 2.0) : lerp(lilac, blue, band * 2.0 - 1.0);
+    float3 rainbow2 = lerp(blue, pink, frac(band + 0.5));
+    col = lerp(col, rainbow * 0.97, fan * 0.85 * data);
+    col = lerp(col, rainbow2, fan2 * data);
+
+    // Grooves: very faint rings.
+    col *= 1.0 - 0.008 * data * (0.5 + 0.5 * sin(rr * 3.1));
+
+    // Glint: a narrow white streak along one side of the main fan.
+    float glint = pow(saturate(cos(la - 0.55)), 80.0) * data * (1.0 - smoothstep(0.75, 1.0, r));
+    col = lerp(col, float3(1, 1, 1), glint * 0.85);
+
+    // The hub: clear plastic between the hole and the recorded area.
+    if (r < 0.37) {
+        float3 hub = lerp(float3(0.86, 0.88, 0.93), float3(0.95, 0.96, 0.99), smoothstep(0.13, 0.37, r));
+        hub = lerp(hub, float3(1.0, 0.84, 0.92), 0.25);              // a hint of pink in the plastic
+        float stack = 1.0 - smoothstep(0.0, 1.1, abs(rr - R * 0.27));
+        hub *= 1.0 - 0.16 * stack;                                   // the stacking ring
+        // Printed marks on the hub turn with the disc.
+        float sa = a - spin;
+        float mark = (1.0 - smoothstep(0.0, 1.0, abs(rr - R * 0.32) - R * 0.015))
+                   * step(0.92, abs(cos(sa * 1.5)));
+        hub = lerp(hub, float3(0.62, 0.64, 0.72), mark * 0.6);
+        col = hub;
+    }
+
+    // Edges: the rim, the edge of the recorded area, the edge of the hole.
+    col = lerp(col, float3(0.58, 0.60, 0.70), smoothstep(-1.6, 0.0, outer) * 0.7);
+    col = lerp(col, float3(0.70, 0.72, 0.80), (1.0 - smoothstep(0.0, 1.2, abs(rr - R * 0.37))) * 0.5);
+    col = lerp(col, float3(0.55, 0.57, 0.66), smoothstep(-1.6, 0.0, hole) * 0.8);
+    return premultiply(float4(col, alpha * cover));
+}
+
 float coverage(float d, float softness) {
     if (softness > 0.5) return 1.0 - smoothstep(-softness, softness, d);
     return saturate(0.5 - d);
@@ -163,6 +233,8 @@ float4 ps_main(VOut i) : SV_Target {
     float radius = i.params.x;
     float border = i.params.y;
     float variant = i.extra.y;
+
+    if (variant > 9.5 && variant < 10.5) return shade_disc(p, h.x, i.extra.z, i.extra.w, i.c0.a);
 
     float d;
     if      (variant < 0.5) d = sd_round_box(p, h, radius);

@@ -3,6 +3,8 @@
 //   jai app/build.jai              debug build of both programs
 //   jai app/build.jai - release    optimized build
 //   jai app/build.jai - cli        only the command-line tool
+//   jai app/build.jai - out=DIR    write the executables to DIR instead (e.g.
+//                                  while the app in app/build is running)
 //
 // Output goes to app/build/:
 //   TokimekiPatcher.exe   the app (one self-contained file)
@@ -28,6 +30,7 @@ build :: () {
 
     root := #filepath;   // app/
     output_dir := tprint("%build", root);
+    for args  if begins_with(it, "out=")  output_dir = slice(it, 4, it.count - 4);
     gen_dir := tprint("%.build/gen", root);
     make_directory_if_it_does_not_exist(output_dir, recursive = true);
     make_directory_if_it_does_not_exist(gen_dir, recursive = true);
