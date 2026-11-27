@@ -61,6 +61,7 @@ Requirements:
 jai app/build.jai               # debug
 jai app/build.jai - release     # optimized (LLVM)
 jai app/build.jai - cli         # only the command-line tool
+jai app/build.jai - release out=DIR   # executables to DIR (app/build's copy can't be replaced while it runs)
 ```
 
 Output goes to `app/build/` (gitignored):
@@ -172,6 +173,10 @@ Everything is one instanced draw of `Instance` quads (128 bytes each,
 function per instance:
 - rounded rect (gradient, border, soft shadow);
 - ellipse, heart, petal, ▼ triangle, check, cross;
+- a compact disc (`shade_disc`): a silver mirror with faint grooves; two
+  pink/lilac/blue diffraction fans and a white glint that stay fixed by the
+  light (they only shift as the disc gently tilts); a clear plastic hub
+  whose printed marks turn as it spins; a real hole;
 - moving stripes (the progress bar), checker (the version tag's border),
   marching dashed border (drop zone, focus ring);
 - or samples the SDF font atlas (with outline and weight).
