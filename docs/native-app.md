@@ -235,7 +235,7 @@ above, in our own words and font:
 | In the game | In the app |
 |---|---|
 | Pastel pink title/options backdrop with blue and pink lettering, scrolling diagonally | Rows of "ときめき" (blue) and "English Patch ♥" (pink) with white outlines, scrolling from the top-right corner to the bottom-left forever at 45°, 16 px/s per axis (`BACKDROP_SPEED`). Offsets wrap at the pattern's repeat (one column across, two rows down), so the loop has no seam. Plus falling petals |
-| Wooden frames around green panels | The main card |
+| Wooden frames around green panels | `draw_wood_frame` (card, dialogue box, version tag): a dark outer edge, an orange band with a light outer and dark inner bevel, carved grooves with three notches down each side post and a line along the rails, and a bright inner lip around a green panel shaded at its edges (`draw_green_panel`) |
 | Gold pill headers ("Menu Mode") | The title tab and primary buttons |
 | The main screen's vertical calendar strip with its teal checker border | The version tag: the launcher's version (`APP_VERSION` in `app/src/version.jai`, now 0.0.1) stacked like the date, "(Ver)" in the weekday slot. Hidden when the window is too narrow |
 | The green dialogue box with a speaker label and 「 」 text | "Patcher" talks you through each step, typing at about the game's speed, with a bobbing ▼ |

@@ -440,20 +440,68 @@ draw_title_bar :: () {
 
 draw_card :: (card: Rect) {
     S := ui_scale();
-    draw_shadow(card, 22 * S, 26 * S, rgb(0x7A3B12, 0.28), 12 * S);
-    draw_rect(card, Theme.wood_light, 22 * S, fill_bottom = Theme.wood_dark, border = 2 * S, border_color = Theme.wood_edge);
-    draw_rect(inset(card, 4 * S), TRANSPARENT, 18 * S, border = 1.5 * S, border_color = Theme.wood_highlight);
-    // Small brass studs in the corners.
-    for i: 0..3 {
-        sx := ifx i & 1 then card.x + card.w - 7 * S else card.x + 7 * S;
-        sy := ifx i & 2 then card.y + card.h - 7 * S else card.y + 7 * S;
-        draw_circle(sx, sy, 2.6 * S, rgb(0xFFD77A), border = 0.8 * S, border_color = rgb(0x7A4A10));
+    draw_shadow(card, 12 * S, 26 * S, rgb(0x7A3B12, 0.28), 12 * S);
+    panel := draw_wood_frame(card, CARD_FRAME * S, 12 * S);
+    draw_green_panel(panel, 6 * S);
+}
+
+// The game's wooden window frame, redrawn: a dark outer edge, an orange band
+// with a light bevel along the outside and a dark one along the inside,
+// carved grooves with notches down the side posts, and a bright inner lip
+// around the opening. Returns the opening.
+draw_wood_frame :: (r: Rect, frame: float, radius: float, grooves := true) -> Rect {
+    S := ui_scale();
+    line := max(1.0, 1.1 * S);
+    draw_rect(r, rgb(0x3E1504), radius);
+    band := inset(r, line * 1.4);
+    draw_rect(band, rgb(0xDC8138), max(radius - line, 0), fill_bottom = rgb(0xA4441A));
+    // Bevel: light near the outer edge, dark near the inner edge.
+    draw_rect(inset(band, line * 1.6), TRANSPARENT, max(radius - 3 * line, 0), border = line, border_color = rgb(0xFFCB86, 0.85));
+    draw_rect(inset(r, frame - 3.2 * line), TRANSPARENT, max(radius - frame + 3 * line, 2 * S), border = line, border_color = rgb(0x5C2208, 0.85));
+
+    if grooves {
+        // A carved groove down each side post, with notches at the ends and middle.
+        gw := max(2.0, frame * 0.26);
+        top := r.y + frame + 3 * S;
+        bottom := r.y + r.h - frame - 3 * S;
+        for side: 0..1 {
+            gx := ifx side == 0 then r.x + frame * 0.5 else r.x + r.w - frame * 0.5;
+            draw_rect(.{gx - gw / 2, top, gw, bottom - top}, rgb(0x5A2008), gw * 0.3);
+            draw_rect(.{gx - gw / 2 + line * 0.6, top + line, line, bottom - top - 2 * line}, rgb(0xFFB76E, 0.45));
+            for k: 0..2 {
+                ny := ifx k == 0 then top + 3 * S else ifx k == 1 then (top + bottom) / 2 else bottom - 3 * S;
+                nw := frame * 0.66;
+                nh := max(3.0, 3.6 * S);
+                notch := Rect.{gx - nw / 2, ny - nh / 2, nw, nh};
+                draw_rect(notch, rgb(0x3E1504), line);
+                draw_rect(.{notch.x + line, notch.y + nh - line, notch.w - 2 * line, line}, rgb(0xFFCB86, 0.6));
+            }
+        }
+        // The top and bottom rails get a thin carved line too.
+        for edge: 0..1 {
+            ly := ifx edge == 0 then r.y + frame * 0.5 else r.y + r.h - frame * 0.5;
+            x0 := r.x + frame + 6 * S;
+            x1 := r.x + r.w - frame - 6 * S;
+            draw_rect(.{x0, ly - line * 0.5, x1 - x0, line}, rgb(0x5A2008, 0.75));
+            draw_rect(.{x0, ly + line * 0.5, x1 - x0, line * 0.8}, rgb(0xFFCB86, 0.35));
+        }
     }
-    panel := inset(card, CARD_FRAME * S);
-    draw_rect(panel, Theme.green_top, 14 * S, fill_bottom = Theme.green_bottom, border = 2 * S, border_color = Theme.green_edge);
-    // Soft sheen across the top.
-    sheen := Rect.{panel.x + 3 * S, panel.y + 3 * S, panel.w - 6 * S, min(70 * S, panel.h * 0.4)};
-    draw_rect(sheen, rgb(0xFFFFFF, 0.10), 12 * S, fill_bottom = rgb(0xFFFFFF, 0));
+
+    // Inner lip: a bright orange line, then the dark edge of the opening.
+    opening := inset(r, frame);
+    draw_rect(inset(opening, -1.6 * line), rgb(0xF5A456), radius * 0.5 + 1.6 * line);
+    draw_rect(opening, rgb(0x2A0E03), radius * 0.5);
+    return inset(opening, line);
+}
+
+// The green interior: bright at the top, darker towards the bottom, with a
+// soft shade along the edges like the game's message window.
+draw_green_panel :: (r: Rect, radius: float) {
+    S := ui_scale();
+    draw_rect(r, rgb(0x3FA34B), radius, fill_bottom = rgb(0x17602A));
+    draw_shape(.ROUND_RECT, r, .{fill = TRANSPARENT, border = 7 * S, border_color = rgb(0x0B3A14, 0.35), radius = radius, softness = 5 * S});
+    sheen := Rect.{r.x + 3 * S, r.y + 3 * S, r.w - 6 * S, min(60 * S, r.h * 0.35)};
+    draw_rect(sheen, rgb(0xFFFFFF, 0.09), radius, fill_bottom = rgb(0xFFFFFF, 0));
 }
 
 draw_title_tab :: (card: Rect) {
@@ -500,9 +548,8 @@ draw_version_tag :: (card: Rect) {
     draw_shadow(r, 10 * S, 10 * S, rgb(0x7A3B12, 0.25), 5 * S);
     draw_shape(.CHECKER, r, .{fill = Theme.teal_a, fill_bottom = Theme.teal_b, radius = 10 * S, p1 = 7 * S});
     wood := inset(r, 5 * S);
-    draw_rect(wood, Theme.wood_light, 7 * S, fill_bottom = Theme.wood_dark, border = 1.5 * S, border_color = Theme.wood_edge);
-    inner := inset(wood, 5 * S);
-    draw_rect(inner, rgb(0x235F2E), 4 * S, fill_bottom = rgb(0x163F1E), border = 1 * S, border_color = rgb(0x0C2E13));
+    inner := draw_wood_frame(wood, 6 * S, 5 * S, grooves = false);
+    draw_rect(inner, rgb(0x2C7A34), 3 * S, fill_bottom = rgb(0x12481C));
 
     centered :: (text: string, y: float, style: Text_Style) #expand {
         draw_text(text, inner.x + (inner.w - text_width(text, style)) / 2, y, style);
@@ -520,6 +567,7 @@ draw_version_tag :: (card: Rect) {
 // text that types itself out.
 
 DIALOGUE_SPEAKER :: "Patcher";
+DIALOGUE_FRAME   :: 13.0;
 
 dialogue_styles :: () -> speaker: Text_Style, text: Text_Style {
     S := ui_scale();
@@ -530,8 +578,8 @@ dialogue_styles :: () -> speaker: Text_Style, text: Text_Style {
 dialogue_text_area :: (box_x: float, box_w: float) -> x: float, width: float {
     S := ui_scale();
     speaker, text := dialogue_styles();
-    inner_x := box_x + 6 * S;
-    inner_w := box_w - 12 * S;
+    inner_x := box_x + DIALOGUE_FRAME * S;
+    inner_w := box_w - 2 * DIALOGUE_FRAME * S;
     tx := inner_x + 16 * S + text_width(DIALOGUE_SPEAKER, speaker) + 12 * S + text_width("「", text);
     return tx, inner_x + inner_w - 16 * S - tx;
 }
@@ -542,15 +590,14 @@ dialogue_height :: (box_w: float) -> float {
     _, width := dialogue_text_area(0, box_w);
     lines := wrap_text(tprint("%」", app.dialogue), width, text);
     n := clamp(lines.count, 2, 3);
-    return 6 * S + 12 * S + n * text_line_height(text) * 1.12 + 22 * S + 6 * S;
+    return DIALOGUE_FRAME * S + 12 * S + n * text_line_height(text) * 1.12 + 20 * S + DIALOGUE_FRAME * S;
 }
 
 draw_dialogue :: (r: Rect) {
     S := ui_scale();
-    draw_shadow(r, 16 * S, 16 * S, rgb(0x7A3B12, 0.22), 8 * S);
-    draw_rect(r, rgb(0xC8642C), 16 * S, fill_bottom = rgb(0x8E3A12), border = 2 * S, border_color = Theme.wood_edge);
-    inner := inset(r, 6 * S);
-    draw_rect(inner, rgb(0x2F8A3C), 11 * S, fill_bottom = rgb(0x1C5F29), border = 1.5 * S, border_color = rgb(0xF2B46A, 0.7));
+    draw_shadow(r, 10 * S, 16 * S, rgb(0x7A3B12, 0.22), 8 * S);
+    inner := draw_wood_frame(r, DIALOGUE_FRAME * S, 10 * S);
+    draw_green_panel(inner, 5 * S);
 
     speaker, text_style := dialogue_styles();
     x := inner.x + 16 * S;

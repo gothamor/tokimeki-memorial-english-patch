@@ -47,5 +47,5 @@ Theme :: struct {
 // Logical sizes (multiplied by the DPI scale when drawing).
 CAPTION_HEIGHT :: 46.0;
 CARD_MAX_WIDTH :: 660.0;
-CARD_FRAME     :: 12.0;
+CARD_FRAME     :: 16.0;
 PANEL_PADDING  :: 26.0;
