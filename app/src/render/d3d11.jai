@@ -1,0 +1,314 @@
+// Direct3D 11 render backend (Windows).
+//
+// The rest of the app only uses the procedures in "Backend interface" below;
+// a Vulkan (Linux) or Metal (macOS) backend implements the same ones.
+// Everything is one instanced draw of `Instance` quads with the shaders in
+// shaders.hlsl, compiled at build time.
+
+#scope_file
+kernel32r :: #library,system "kernel32";
+WaitForSingleObjectEx :: (handle: HANDLE, ms: u32, alertable: BOOL) -> u32 #foreign kernel32r;
+
+VS_BYTECODE :: #run read_build_file("ui_vs.cso");
+PS_BYTECODE :: #run read_build_file("ui_ps.cso");
+
+read_build_file :: (name: string) -> string {
+    path := tprint("%/../../.build/gen/%", #filepath, name);
+    data, ok := read_entire_file(path);
+    assert(ok, "Missing % (built by app/build.jai)", path);
+    return data;
+}
+
+Frame_Constants :: struct {
+    screen_w, screen_h: float32;
+    time: float32;
+    pad: float32;
+}
+
+device:          *ID3D11Device;
+ctx:             *ID3D11DeviceContext;
+swap_chain:      *IDXGISwapChain1;
+swap_chain2:     *IDXGISwapChain2;
+frame_waitable:  HANDLE;
+swap_flags:      u32;
+rtv:             *ID3D11RenderTargetView;
+vertex_shader:   *ID3D11VertexShader;
+pixel_shader:    *ID3D11PixelShader;
+input_layout:    *ID3D11InputLayout;
+instance_buffer: *ID3D11Buffer;
+instance_capacity: s64;
+constants:       *ID3D11Buffer;
+blend_state:     *ID3D11BlendState;
+raster_state:    *ID3D11RasterizerState;
+sampler:         *ID3D11SamplerState;
+atlas_view:      *ID3D11ShaderResourceView;
+back_w, back_h:  u32;
+
+check :: (hr: HRESULT, what: string) -> bool {
+    if SUCCEEDED(hr)  return true;
+    log_error("% failed: 0x%", what, formatInt(cast(u32) hr, base = 16));
+    return false;
+}
+
+#scope_export
+
+// --- Backend interface ---
+
+// Creating the device loads the graphics driver, which can take 100-200 ms.
+// It doesn't need the window, so the app does it on a worker thread while
+// the window is already on screen (renderer_start_device_creation).
+renderer_create_device :: () -> bool {
+    flags := D3D11_CREATE_DEVICE_FLAG.BGRA_SUPPORT;
+    levels := D3D_FEATURE_LEVEL.[._11_0, ._10_1, ._10_0];
+    hr: HRESULT;
+    for driver: D3D_DRIVER_TYPE.[.HARDWARE, .WARP] {
+        hr = D3D11CreateDevice(null, driver, null, flags, levels.data, levels.count, D3D11_SDK_VERSION, *device, null, *ctx);
+        if SUCCEEDED(hr)  break;
+    }
+    return check(hr, "D3D11CreateDevice");
+}
+
+#scope_file
+device_thread: Thread;
+device_ok: bool;
+#scope_export
+
+renderer_start_device_creation :: () {
+    proc :: (t: *Thread) -> s64 { device_ok = renderer_create_device(); return 0; }
+    thread_init(*device_thread, proc);
+    thread_start(*device_thread);
+}
+
+renderer_device_ready :: () -> done: bool, ok: bool {
+    if !thread_is_done(*device_thread, 0)  return false, false;
+    return true, device_ok;
+}
+
+renderer_init :: (hwnd: HWND) -> bool {
+    if !device && !renderer_create_device()  return false;
+    hr: HRESULT;
+
+    // The DXGI factory that made the device.
+    factory: *IDXGIFactory2;
+    {
+        dxgi_device: *IDXGIDevice;
+        adapter: *IDXGIAdapter;
+        if !check(IUnknown_QueryInterface(device, *uid(IDXGIDevice_UUID), xx *dxgi_device), "QueryInterface(IDXGIDevice)")  return false;
+        defer IUnknown_Release(dxgi_device);
+        if !check(IDXGIDevice_GetAdapter(dxgi_device, *adapter), "GetAdapter")  return false;
+        defer IUnknown_Release(adapter);
+        if !check(IDXGIObject_GetParent(adapter, *uid(IDXGIFactory2_UUID), xx *factory), "GetParent(IDXGIFactory2)")  return false;
+    }
+    defer IUnknown_Release(factory);
+
+    desc: DXGI_SWAP_CHAIN_DESC1;
+    desc.Format = .B8G8R8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.BufferUsage = .RENDER_TARGET_OUTPUT;
+    desc.BufferCount = 2;
+    desc.Scaling = .NONE;           // never stretch an old frame while resizing
+    desc.AlphaMode = .IGNORE;
+    // Flip model with a frame-latency waitable object: lowest input latency.
+    swap_flags = cast(u32) DXGI_SWAP_CHAIN_FLAG.FRAME_LATENCY_WAITABLE_OBJECT;
+    desc.Flags = swap_flags;
+    desc.SwapEffect = .FLIP_DISCARD;
+    hr = IDXGIFactory2_CreateSwapChainForHwnd(factory, device, hwnd, *desc, null, null, *swap_chain);
+    if FAILED(hr) {
+        desc.SwapEffect = .FLIP_SEQUENTIAL;   // Windows 8.1
+        hr = IDXGIFactory2_CreateSwapChainForHwnd(factory, device, hwnd, *desc, null, null, *swap_chain);
+    }
+    if !check(hr, "CreateSwapChainForHwnd")  return false;
+    IDXGIFactory_MakeWindowAssociation(factory, hwnd, cast(u32) DXGI_MWA.NO_ALT_ENTER);
+
+    if SUCCEEDED(IUnknown_QueryInterface(swap_chain, *uid(IDXGISwapChain2_UUID), xx *swap_chain2)) {
+        IDXGISwapChain2_SetMaximumFrameLatency(swap_chain2, 1);
+        frame_waitable = IDXGISwapChain2_GetFrameLatencyWaitableObject(swap_chain2);
+    }
+
+    if !create_target()  return false;
+
+    // Shaders and the instance layout.
+    if !check(ID3D11Device_CreateVertexShader(device, VS_BYTECODE.data, xx VS_BYTECODE.count, null, *vertex_shader), "CreateVertexShader")  return false;
+    if !check(ID3D11Device_CreatePixelShader(device, PS_BYTECODE.data, xx PS_BYTECODE.count, null, *pixel_shader), "CreatePixelShader")  return false;
+    semantics :: string.["QUAD", "SHAPE", "PARAMS", "COLORA", "COLORB", "COLORC", "UV", "EXTRA"];
+    layout: [semantics.count] D3D11_INPUT_ELEMENT_DESC;
+    for semantics {
+        layout[it_index] = .{
+            SemanticName = it.data, SemanticIndex = 0, Format = .R32G32B32A32_FLOAT, InputSlot = 0,
+            AlignedByteOffset = cast(u32) (it_index * 16), InputSlotClass = .INSTANCE_DATA, InstanceDataStepRate = 1,
+        };
+    }
+    if !check(ID3D11Device_CreateInputLayout(device, layout.data, layout.count, VS_BYTECODE.data, xx VS_BYTECODE.count, *input_layout), "CreateInputLayout")  return false;
+
+    cb: D3D11_BUFFER_DESC;
+    cb.ByteWidth = size_of(Frame_Constants);
+    cb.Usage = .DYNAMIC;
+    cb.BindFlags = .CONSTANT_BUFFER;
+    cb.CPUAccessFlags = .WRITE;
+    if !check(ID3D11Device_CreateBuffer(device, *cb, null, *constants), "CreateBuffer(constants)")  return false;
+
+    // Premultiplied alpha.
+    bd: D3D11_BLEND_DESC;
+    bd.RenderTarget[0] = .{
+        BlendEnable = .TRUE, SrcBlend = .ONE, DestBlend = .INV_SRC_ALPHA, BlendOp = .ADD,
+        SrcBlendAlpha = .ONE, DestBlendAlpha = .INV_SRC_ALPHA, BlendOpAlpha = .ADD,
+        RenderTargetWriteMask = cast(u8) D3D11_COLOR_WRITE_ENABLE.ALL,
+    };
+    if !check(ID3D11Device_CreateBlendState(device, *bd, *blend_state), "CreateBlendState")  return false;
+
+    rd: D3D11_RASTERIZER_DESC;
+    rd.FillMode = .SOLID;
+    rd.CullMode = .NONE;
+    rd.ScissorEnable = .TRUE;
+    if !check(ID3D11Device_CreateRasterizerState(device, *rd, *raster_state), "CreateRasterizerState")  return false;
+
+    sd: D3D11_SAMPLER_DESC;
+    sd.Filter = .MIN_MAG_MIP_LINEAR;
+    sd.AddressU = .CLAMP; sd.AddressV = .CLAMP; sd.AddressW = .CLAMP;
+    sd.MaxLOD = 1000;
+    if !check(ID3D11Device_CreateSamplerState(device, *sd, *sampler), "CreateSamplerState")  return false;
+    return true;
+}
+
+renderer_upload_atlas :: (width: s64, height: s64, pixels: *u8) -> bool {
+    td: D3D11_TEXTURE2D_DESC;
+    td.Width = xx width;
+    td.Height = xx height;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = .R8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = .IMMUTABLE;
+    td.BindFlags = .SHADER_RESOURCE;
+    init: D3D11_SUBRESOURCE_DATA;
+    init.pSysMem = pixels;
+    init.SysMemPitch = xx width;
+    texture: *ID3D11Texture2D;
+    if !check(ID3D11Device_CreateTexture2D(device, *td, *init, *texture), "CreateTexture2D(atlas)")  return false;
+    defer IUnknown_Release(texture);
+    return check(ID3D11Device_CreateShaderResourceView(device, texture, null, *atlas_view), "CreateShaderResourceView");
+}
+
+renderer_resize :: (width: s64, height: s64) {
+    if !swap_chain || width <= 0 || height <= 0  return;
+    if width == back_w && height == back_h  return;
+    safe_release_and_reset(*rtv);
+    ID3D11DeviceContext_OMSetRenderTargets(ctx, 0, null, null);
+    hr := IDXGISwapChain_ResizeBuffers(swap_chain, 0, xx width, xx height, .UNKNOWN, swap_flags);
+    check(hr, "ResizeBuffers");
+    create_target();
+}
+
+// Blocks until the swap chain can take another frame (≈ the next vblank).
+renderer_wait_for_frame :: () {
+    if frame_waitable  WaitForSingleObjectEx(frame_waitable, 100, .TRUE);
+}
+
+// `vsync` false presents at once (used while the window is being resized).
+renderer_frame :: (instances: [] Instance, clear: Color, time: float, vsync := true) {
+    if !rtv  return;
+    draw_instances(rtv, back_w, back_h, instances, clear, time);
+    hr := IDXGISwapChain_Present(swap_chain, xx ifx vsync then 1 else 0, 0);
+    if hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET {
+        log_error("The graphics device was lost (0x%).", formatInt(cast(u32) hr, base = 16));
+    }
+}
+
+// Renders the frame offscreen and returns BGRA pixels (for --screenshot).
+renderer_capture :: (width: s64, height: s64, instances: [] Instance, clear: Color, time: float) -> [] u8 {
+    td: D3D11_TEXTURE2D_DESC;
+    td.Width = xx width;
+    td.Height = xx height;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = .B8G8R8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = .DEFAULT;
+    td.BindFlags = .RENDER_TARGET;
+    target: *ID3D11Texture2D;
+    if !check(ID3D11Device_CreateTexture2D(device, *td, null, *target), "CreateTexture2D(capture)")  return .[];
+    defer IUnknown_Release(target);
+    view: *ID3D11RenderTargetView;
+    if !check(ID3D11Device_CreateRenderTargetView(device, target, null, *view), "CreateRenderTargetView(capture)")  return .[];
+    defer IUnknown_Release(view);
+    draw_instances(view, xx width, xx height, instances, clear, time);
+
+    td.Usage = .STAGING;
+    td.BindFlags = 0;
+    td.CPUAccessFlags = .READ;
+    staging: *ID3D11Texture2D;
+    if !check(ID3D11Device_CreateTexture2D(device, *td, null, *staging), "CreateTexture2D(staging)")  return .[];
+    defer IUnknown_Release(staging);
+    ID3D11DeviceContext_CopyResource(ctx, staging, target);
+    mapped: D3D11_MAPPED_SUBRESOURCE;
+    if !check(ID3D11DeviceContext_Map(ctx, staging, 0, .READ, 0, *mapped), "Map(staging)")  return .[];
+    pixels := NewArray(width * height * 4, u8);
+    for y: 0..height - 1  memcpy(pixels.data + y * width * 4, cast(*u8) mapped.pData + y * mapped.RowPitch, width * 4);
+    ID3D11DeviceContext_Unmap(ctx, staging, 0);
+    return pixels;
+}
+
+#scope_file
+
+create_target :: () -> bool {
+    back: *ID3D11Texture2D;
+    if !check(IDXGISwapChain_GetBuffer(swap_chain, 0, *uid(ID3D11Texture2D_UUID), xx *back), "GetBuffer")  return false;
+    defer IUnknown_Release(back);
+    if !check(ID3D11Device_CreateRenderTargetView(device, back, null, *rtv), "CreateRenderTargetView")  return false;
+    td: D3D11_TEXTURE2D_DESC;
+    ID3D11Texture2D_GetDesc(back, *td);
+    back_w = td.Width;
+    back_h = td.Height;
+    return true;
+}
+
+draw_instances :: (target: *ID3D11RenderTargetView, width: u32, height: u32, instances: [] Instance, clear: Color, time: float) {
+    ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, *target, null);
+    color := float.[clear.r, clear.g, clear.b, 1];
+    ID3D11DeviceContext_ClearRenderTargetView(ctx, target, *color);
+    if !instances.count  return;
+
+    if instances.count > instance_capacity {
+        safe_release_and_reset(*instance_buffer);
+        instance_capacity = max(4096, instances.count * 2);
+        bd: D3D11_BUFFER_DESC;
+        bd.ByteWidth = xx (instance_capacity * size_of(Instance));
+        bd.Usage = .DYNAMIC;
+        bd.BindFlags = .VERTEX_BUFFER;
+        bd.CPUAccessFlags = .WRITE;
+        if !check(ID3D11Device_CreateBuffer(device, *bd, null, *instance_buffer), "CreateBuffer(instances)") {
+            instance_capacity = 0;
+            return;
+        }
+    }
+    mapped: D3D11_MAPPED_SUBRESOURCE;
+    if !check(ID3D11DeviceContext_Map(ctx, instance_buffer, 0, .WRITE_DISCARD, 0, *mapped), "Map(instances)")  return;
+    memcpy(mapped.pData, instances.data, instances.count * size_of(Instance));
+    ID3D11DeviceContext_Unmap(ctx, instance_buffer, 0);
+
+    if SUCCEEDED(ID3D11DeviceContext_Map(ctx, constants, 0, .WRITE_DISCARD, 0, *mapped)) {
+        fc := cast(*Frame_Constants) mapped.pData;
+        fc.* = .{cast(float32) width, cast(float32) height, time, 0};
+        ID3D11DeviceContext_Unmap(ctx, constants, 0);
+    }
+
+    vp := D3D11_VIEWPORT.{0, 0, cast(float) width, cast(float) height, 0, 1};
+    ID3D11DeviceContext_RSSetViewports(ctx, 1, *vp);
+    scissor := RECT.{0, 0, xx width, xx height};
+    ID3D11DeviceContext_RSSetScissorRects(ctx, 1, *scissor);
+    ID3D11DeviceContext_RSSetState(ctx, raster_state);
+    blend_factor := float.[0, 0, 0, 0];
+    ID3D11DeviceContext_OMSetBlendState(ctx, blend_state, *blend_factor, 0xFFFFFFFF);
+    ID3D11DeviceContext_IASetInputLayout(ctx, input_layout);
+    ID3D11DeviceContext_IASetPrimitiveTopology(ctx, .TRIANGLESTRIP);
+    stride: u32 = size_of(Instance);
+    offset: u32 = 0;
+    ID3D11DeviceContext_IASetVertexBuffers(ctx, 0, 1, *instance_buffer, *stride, *offset);
+    ID3D11DeviceContext_VSSetShader(ctx, vertex_shader, null, 0);
+    ID3D11DeviceContext_VSSetConstantBuffers(ctx, 0, 1, *constants);
+    ID3D11DeviceContext_PSSetShader(ctx, pixel_shader, null, 0);
+    ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, *constants);
+    ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, *atlas_view);
+    ID3D11DeviceContext_PSSetSamplers(ctx, 0, 1, *sampler);
+    ID3D11DeviceContext_DrawInstanced(ctx, 4, xx instances.count, 0, 0);
+}

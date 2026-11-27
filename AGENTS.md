@@ -8,6 +8,7 @@ the patcher or the translation. The detailed knowledge lives in `docs/`:
 | [docs/game-internals.md](docs/game-internals.md) | Everything known about the disc, executable, overlays, loader, checksums, text and graphics formats, with addresses |
 | [docs/translation-guide.md](docs/translation-guide.md) | How to add text and graphics patches, and their constraints |
 | [docs/testing.md](docs/testing.md) | How to verify a patch in an emulator: isolated DuckStation, input driver, GDB tracing, VRAM dumps |
+| [docs/native-app.md](docs/native-app.md) | The native Windows app (`app/`, Jai + D3D11): the `.tkp` patch bundle, build, engine, renderer, design |
 
 **When you learn something new about the game, write it into `docs/` in the same
 change.** Record addresses, offsets, and how you found them. That's the only
@@ -21,6 +22,11 @@ way the next person doesn't have to redo the work.
 - Pure Python 3.8+ standard library, so it runs on Windows, Linux and macOS.
   Developer tools under `tools/` may use extra packages (e.g. capstone via
   `uv run --with capstone`), but `tokipatch/` must not.
+- `app/` is a native patcher app for players (Jai, Direct3D 11; Vulkan and
+  Metal later). It doesn't re-implement the patcher: it applies
+  `app/data/english.tkp`, a sector-level bundle that `python -m
+  tokipatch.bundle <cue>` computes from `patcher.plan()`, and its output is
+  byte-identical to the Python patcher's ([docs/native-app.md](docs/native-app.md)).
 
 ## Rules that keep the output bootable
 
@@ -91,6 +97,9 @@ These are hard-won. Every one of them has broken the game, or would.
       exercised too.
 - [ ] New findings written into `docs/`. New translation entries follow
       [docs/translation-guide.md](docs/translation-guide.md).
+- [ ] `app/data/english.tkp` regenerated (`python -m tokipatch.bundle <cue>`)
+      after any change to `translation/` or `tokipatch/`; `tests/test_bundle.py`
+      fails while it's stale. The bundle holds only new bytes, never game data.
 
 ## Translation promotion workflow
 
@@ -173,6 +182,8 @@ against the tested candidate when promotion should not change game bytes.
 | `translation/name_entry_labels.json` + `graphics/name_labels_00200.png` (character creation's pre-drawn words in NAME_ENT.NBN frames 1, 2, 3, 15: Name:/Nickname: captions, the birthday page, the "Is this OK?" summary with Yes/No; `tools/make_name_labels.py`) | Verified in DuckStation (2026-10-25, visible emulator, state 0x14 forced from the Sunday state) against the same screens unpatched earlier in the run: name page captions; birthday page header ("Birthday: 9 /", "/ 3", "Blood type:"), row labels, months 1–12 and A/B/AB/O without 月/型, picking a month and a day; the player's summary (Name, Nickname, Birthday "1 2 / 3", Blood type "A B") with Yes and with No highlighted; Shiori's birthday page and summary ("9 / 2 7"); Yes then leads into the prologue normally. **Not seen:** choosing No (back to name entry). The birthday page has no "Month"/"Day" labels (no free tiles; game-internals 6d). |
 
 | `translation/town_news_banners.json` + `graphics/news_*.png` (the eight Town News headline banners in MAINROM.NBN chunks 2/7, tails in chunk 11) | Builds; frames 126–133 rendered offline from the patched file show the English headlines with the tails cleared. **Not seen on screen:** the news issues come on their own dates and weren't reached (a 4-week play run showed none). The magazine masthead and issue labels (chunk 11) stay Japanese, like the title logo. |
+
+| Native app `app/` (`TokimekiPatcher.exe`, `tokipatch-cli.exe`, bundle `app/data/english.tkp`) | Output verified **byte-identical** to `python -m tokipatch` (all three files) on 2026-11-28: through the CLI, the GUI's code path (`--screenshot --screen run`), and a patch clicked through in the live window. `app/tests/engine_test.jai` passes (EDC/ECC against `cd.py` values). Every disc-check error path checked via the CLI; every screen checked in screenshots at 96/144/192 DPI; clicking a found disc, the replace toggle and Tab focus checked in the live window. **Not tested yet:** drag and drop from Explorer, the file/folder pickers, maximize, moving between monitors with different DPI, cancel during a slow copy, WARP. Not booted separately in DuckStation, because its output is byte-identical to the Python build. |
 
 Update this table when you verify something.
 

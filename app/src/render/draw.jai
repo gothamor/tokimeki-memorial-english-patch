@@ -1,0 +1,97 @@
+// Backend-independent 2D drawing: every call appends one or more
+// `Instance`s to the frame's list. Coordinates are physical pixels;
+// the UI multiplies its logical sizes by `ui_scale` before calling these.
+
+Color :: struct {
+    r, g, b, a: float32;
+}
+
+rgb :: (hex: u32, alpha := 1.0) -> Color {
+    return .{((hex >> 16) & 0xFF) / 255.0, ((hex >> 8) & 0xFF) / 255.0, (hex & 0xFF) / 255.0, alpha};
+}
+
+with_alpha :: (c: Color, a: float) -> Color { return .{c.r, c.g, c.b, c.a * a}; }
+
+mix :: (a: Color, b: Color, t: float) -> Color {
+    return .{a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t};
+}
+
+TRANSPARENT :: Color.{0, 0, 0, 0};
+
+Rect :: struct {
+    x, y, w, h: float;
+}
+
+rect_center :: (r: Rect) -> float, float { return r.x + r.w / 2, r.y + r.h / 2; }
+inset :: (r: Rect, d: float) -> Rect { return .{r.x + d, r.y + d, r.w - 2 * d, r.h - 2 * d}; }
+contains :: (r: Rect, x: float, y: float) -> bool { return x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h; }
+
+// Must match `Instance` in shaders.hlsl.
+Instance :: struct {
+    quad:   [4] float32;
+    shape:  [4] float32;
+    params: [4] float32;   // radius, border, softness, kind (0 shape, 1 glyph)
+    c0:     Color;
+    c1:     Color;
+    c2:     Color;
+    uv:     [4] float32;
+    extra:  [4] float32;   // rotation, variant, p1, p2
+}
+#assert size_of(Instance) == 128;
+
+Shape :: enum u8 {
+    ROUND_RECT :: 0;
+    ELLIPSE    :: 1;
+    HEART      :: 2;
+    PETAL      :: 3;
+    TRIANGLE   :: 4;   // pointing down
+    CHECK      :: 5;
+    CROSS      :: 6;
+    STRIPES    :: 7;   // rounded rect with moving diagonal stripes
+    CHECKER    :: 8;
+    DASHED     :: 9;   // rounded rect with a marching dashed border
+}
+
+draw_list: [..] Instance;
+global_alpha: float = 1;   // multiplies every color (screen fades)
+
+Shape_Style :: struct {
+    fill:         Color;
+    fill_bottom:  Color = .{-1, 0, 0, 0};   // r < 0: same as fill
+    border:       float;
+    border_color: Color;
+    radius:       float;
+    softness:     float;      // > 0.5: blurred edge of this many pixels (shadows, glows)
+    rotation:     float;
+    p1, p2:       float;      // shape-specific (stroke width, stripe size, speed...)
+}
+
+draw_shape :: (shape: Shape, r: Rect, style: Shape_Style) {
+    cx, cy := rect_center(r);
+    margin := style.softness + 2;
+    inst: Instance;
+    inst.quad  = .[r.x - margin, r.y - margin, r.x + r.w + margin, r.y + r.h + margin];
+    inst.shape = .[cx, cy, r.w / 2, r.h / 2];
+    inst.params = .[style.radius, style.border, style.softness, 0];
+    inst.c0 = with_alpha(style.fill, global_alpha);
+    inst.c1 = with_alpha(ifx style.fill_bottom.r < 0 then style.fill else style.fill_bottom, global_alpha);
+    inst.c2 = with_alpha(style.border_color, global_alpha);
+    inst.extra = .[style.rotation, cast(float) shape, style.p1, style.p2];
+    array_add(*draw_list, inst);
+}
+
+draw_rect :: (r: Rect, fill: Color, radius: float = 0, fill_bottom := Color.{-1, 0, 0, 0}, border: float = 0, border_color := TRANSPARENT) {
+    draw_shape(.ROUND_RECT, r, .{fill = fill, fill_bottom = fill_bottom, radius = radius, border = border, border_color = border_color});
+}
+
+// A soft drop shadow under a rounded rect.
+draw_shadow :: (r: Rect, radius: float, blur: float, color: Color, offset_y: float = 0) {
+    s := r;
+    s.y += offset_y;
+    draw_shape(.ROUND_RECT, s, .{fill = color, radius = radius, softness = blur});
+}
+
+draw_circle :: (cx: float, cy: float, radius: float, fill: Color, border: float = 0, border_color := TRANSPARENT) {
+    draw_shape(.ROUND_RECT, .{cx - radius, cy - radius, 2 * radius, 2 * radius},
+               .{fill = fill, radius = radius, border = border, border_color = border_color});
+}

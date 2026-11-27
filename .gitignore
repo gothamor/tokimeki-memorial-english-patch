@@ -15,3 +15,10 @@
 
 __pycache__/
 *.pyc
+
+# Native app build output
+/app/build/
+/app/.build/
+/app/tests/*.exe
+/app/tests/*.pdb
+/app/tests/.build/

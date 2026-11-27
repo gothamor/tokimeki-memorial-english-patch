@@ -1,0 +1,235 @@
+// TokimekiPatcher.exe: the native patcher app (Windows, Direct3D 11).
+//
+//   TokimekiPatcher.exe [game.cue | folder]
+//   TokimekiPatcher.exe --screenshot out.png [--screen select|ready|patching|done|failed]
+//                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue]
+//
+// The screenshot mode renders one frame offscreen and saves it, for checking
+// the design without clicking through the app.
+
+#import "Basic";
+#import "String";
+#import "File";
+#import "Math";
+#import "Thread";
+#import "Atomics";
+#import "Hash_Table";
+#import "Windows";
+#import "Windows_Utf8";
+#import "d3d11"()(INCLUDE_DEBUG_BINDINGS = false);
+#import "dxgi";
+
+#load "platform/files_windows.jai";
+#load "platform/window_windows.jai";
+#load "patch/patch.jai";
+#load "render/draw.jai";
+#load "render/text.jai";
+#load "render/d3d11.jai";
+#load "render/png.jai";
+#load "ui/anim.jai";
+#load "ui/theme.jai";
+#load "ui/widgets.jai";
+#load "ui/scan.jai";
+#load "ui/app.jai";
+
+#scope_file
+last_frame_time: float64;
+in_frame: bool;
+startup_time: float64;
+first_frame_ms: float64 = -1;
+
+frame :: () {
+    if in_frame || window_minimized  return;
+    in_frame = true;
+    defer in_frame = false;
+    now := seconds_since_init();
+    dt := cast(float) clamp(now - last_frame_time, 0, 1.0 / 20.0);
+    last_frame_time = now;
+    array_reset_keeping_memory(*draw_list);
+    app_frame(dt);
+    renderer_frame(draw_list, Theme.backdrop_top, ui.time, vsync = !window_resizing());
+    input_end_frame();
+    reset_temporary_storage();
+    if first_frame_ms < 0  first_frame_ms = (seconds_since_init() - startup_time) * 1000;
+}
+
+#scope_export
+main :: () {
+    startup_time = seconds_since_init();
+    args := os_command_line_arguments();
+    screenshot, screen_name, size_text, disc_arg, open_path, output_arg: string;
+    dpi_override: u32;
+    shot_time: float = 1.2;
+    timing := false;
+    i := 1;
+    while i < args.count {
+        a := args[i];
+        next :: () -> string #expand { `i += 1; return ifx `i < `args.count then `args[`i] else ""; }
+        if      a == "--screenshot" screenshot = next();
+        else if a == "--screen"     screen_name = next();
+        else if a == "--size"       size_text = next();
+        else if a == "--disc"       disc_arg = next();
+        else if a == "--output"     output_arg = next();
+        else if a == "--dpi"        dpi_override = cast(u32) string_to_int(next());
+        else if a == "--time"       shot_time = cast(float) string_to_float(next());
+        else if a == "--timing"     timing = true;
+        else if !open_path.count    open_path = a;
+        i += 1;
+    }
+
+    phase_mark :: (name: string) #expand {
+        if `timing  print("  % at % ms\n", name,formatFloat((seconds_since_init() - startup_time) * 1000, trailing_width = 1));
+    }
+    phase_mark("start");
+    if !screenshot.count  renderer_start_device_creation();   // in parallel with everything below
+    if !window_create("Tokimeki Memorial English Patcher", 900, 720) {
+        fatal("Couldn't create the window.");
+        return;
+    }
+    phase_mark("window");
+    if !screenshot.count {
+        // Show the window at once in the backdrop color; the graphics driver
+        // loads on a worker thread meanwhile, and the content fades in.
+        window_show();
+        app_init(open_path);
+        phase_mark("app init (while the driver loads)");
+        while true {
+            done, ok := renderer_device_ready();
+            if done { if !ok { fatal("Couldn't start Direct3D 11. Please make sure your graphics drivers are installed."); return; } break; }
+            window_pump(wait = false);
+            Sleep(1);
+        }
+        phase_mark("D3D11 device");
+    }
+    if !renderer_init(window_handle) {
+        fatal("Couldn't start Direct3D 11. Please make sure your graphics drivers are installed.");
+        return;
+    }
+    phase_mark("swap chain");
+    if !text_init() { fatal("The app's font data is damaged."); return; }
+    phase_mark("font atlas");
+
+    if screenshot.count {
+        take_screenshot(screenshot, screen_name, size_text, dpi_override, shot_time, disc_arg, output_arg);
+        return;
+    }
+
+    window_frame_callback = frame;
+    last_frame_time = seconds_since_init();
+    frame();
+    if timing  print("first frame after % ms\n", formatFloat(first_frame_ms, trailing_width = 1));
+
+    frames := 0;
+    build_seconds: float64 = 0;
+    wall := seconds_since_init();
+    while !input.closing {
+        if !app_wants_animation()  window_pump(wait = true);          // asleep until input: 0% CPU
+        else if app_is_calm()      window_pump(wait = true, 25);      // ambient drift: ~40 fps
+        else                       window_pump(wait = false);         // anything moving: every vblank
+        if input.closing  break;
+        if window_minimized  continue;
+        if !window_resizing()  renderer_wait_for_frame();
+        t0 := seconds_since_init();
+        frame();
+        build_seconds += seconds_since_init() - t0;
+        frames += 1;
+        if timing && frames % 120 == 0 {
+            now := seconds_since_init();
+            print("% fps, frame() takes % ms, % instances\n", formatFloat(120 / (now - wall), trailing_width = 1),
+                  formatFloat(build_seconds / 120 * 1000, trailing_width = 2), draw_list.count);
+            build_seconds = 0;
+            wall = now;
+        }
+    }
+    app_shutdown();
+    DestroyWindow(window_handle);
+}
+
+fatal :: (message: string) {
+    MessageBoxW(null, utf8_to_wide(message), utf8_to_wide("Tokimeki Memorial English Patcher"), MB_OK | MB_ICONERROR);
+}
+
+#scope_file
+take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u32, time: float, disc_arg: string, output_arg: string) {
+    w: s64 = 900;
+    h: s64 = 720;
+    if size_text.count {
+        parts := split(size_text, "x");
+        if parts.count == 2 { w = string_to_int(parts[0]); h = string_to_int(parts[1]); }
+    }
+    if dpi  window_dpi = dpi;
+    S := ui_scale();
+    window_w = cast(s64) (w * S);
+    window_h = cast(s64) (h * S);
+    input.focused = true;
+    input.mouse_x = -1000;
+    input.mouse_y = -1000;
+
+    app_init(disc_arg);
+    // Let the scan finish so the found list is deterministic.
+    while !scan_finished()  Sleep(5);
+
+    if screen_name == {
+      case "ready";
+        if !app.has_check  set_fake_disc();
+        go(.READY);
+      case "patching";
+        if !app.has_check  set_fake_disc();
+        app.job.bundle = *app.bundle;
+        app.job.stage = .COPYING;
+        app.job.copy_count = 1;
+        app.job.total_bytes = 747 * 1024 * 1024;
+        app.job.copies[0].copied = 402 * 1024 * 1024;
+        go(.PATCHING);
+        say("Hang on! I'm writing the English text into your copy: over 31,000 lines of dialogue, plus the menus and pictures.");
+      case "done";
+        if !app.has_check  set_fake_disc();
+        app.result_seconds = 0.42;
+        go(.DONE);
+        say("All done! Open the .cue file in the new folder with your emulator. Have fun at Kirameki High ♥");
+      case "failed";
+        if !app.has_check  set_fake_disc();
+        app.result_error = "Copying Tokimeki Memorial (Track 1).bin failed: There is not enough space on the disk";
+        go(.FAILED);
+      case "error";
+        pick_path("C:\\Games\\game.chd");
+      case "run";
+        // A real patch through the app's own code path (--disc and --output).
+        if !app.has_check { print("no usable disc\n"); return; }
+        set_output(output_arg);
+        app.replace_ok = true;
+        start_patch();
+        while app.job_running {
+            array_reset_keeping_memory(*draw_list);
+            app_frame(1.0 / 60.0);
+            input_end_frame();
+            reset_temporary_storage();
+            Sleep(16);
+        }
+        print("patch finished: % in % s %\n", app.job.stage, formatFloat(app.result_seconds, trailing_width = 2), app.result_error);
+    }
+
+    // Simulate frames up to `time` so springs and the typewriter settle.
+    dt := 1.0 / 60.0;
+    t: float = 0;
+    while t < time {
+        array_reset_keeping_memory(*draw_list);
+        app_frame(dt);
+        input_end_frame();
+        reset_temporary_storage();
+        t += dt;
+    }
+    array_reset_keeping_memory(*draw_list);
+    app_frame(dt);
+    pixels := renderer_capture(window_w, window_h, draw_list, Theme.backdrop_top, ui.time);
+    if !pixels.count || !write_png_bgra(path, window_w, window_h, pixels)  print("screenshot failed\n");
+    else print("wrote % (%x%)\n", path, window_w, window_h);
+}
+
+set_fake_disc :: () {
+    app.check.disc.folder = "D:\\Games\\Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)";
+    app.check.disc.cue_path = "D:\\Games\\Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)\\Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue";
+    app.check.disc.track1_path = app.check.disc.cue_path;
+    app.has_check = true;
+    app.output = "D:\\Games\\Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best) [English]";
+}

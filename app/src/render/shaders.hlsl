@@ -1,0 +1,198 @@
+// The whole UI is instanced quads drawn by this one shader pair.
+// Each instance is a shape described by a signed distance function (rounded
+// rect, circle, heart, petal, ...) or an SDF glyph from the font atlas.
+// Compiled at build time (app/build.jai) to vs_4_0 / ps_4_0 bytecode.
+
+cbuffer Frame : register(b0) {
+    float2 screen_size;   // render target size in pixels
+    float  time;          // seconds, for animated patterns
+    float  pad0;
+};
+
+Texture2D    atlas    : register(t0);
+SamplerState linear_s : register(s0);
+
+struct Instance {
+    float4 quad   : QUAD;     // x0 y0 x1 y1, pixels (area to cover, before rotation)
+    float4 shape  : SHAPE;    // center x, y, half width, half height
+    float4 params : PARAMS;   // corner radius, border width, softness, kind
+    float4 c0     : COLORA;   // fill (top) or glyph color, straight alpha
+    float4 c1     : COLORB;   // fill (bottom)
+    float4 c2     : COLORC;   // border or outline color
+    float4 uv     : UV;       // glyph atlas rect u0 v0 u1 v1
+    float4 extra  : EXTRA;    // rotation (radians), variant, p1, p2
+};
+
+struct VOut {
+    float4 pos : SV_Position;
+    float2 local : LOCAL;      // pixel position relative to the shape's center, unrotated
+    float2 uv : TEXCOORD0;
+    nointerpolation float4 shape  : SHAPE;
+    nointerpolation float4 params : PARAMS;
+    nointerpolation float4 c0 : COLORA;
+    nointerpolation float4 c1 : COLORB;
+    nointerpolation float4 c2 : COLORC;
+    nointerpolation float4 extra : EXTRA;
+};
+
+VOut vs_main(Instance inst, uint vid : SV_VertexID) {
+    float2 t = float2(vid & 1, vid >> 1);                 // triangle strip corners
+    float2 corner = lerp(inst.quad.xy, inst.quad.zw, t);
+    float2 center = inst.shape.xy;
+    float2 local = corner - center;
+    float s, c;
+    sincos(inst.extra.x, s, c);
+    float2 rotated = float2(local.x * c - local.y * s, local.x * s + local.y * c) + center;
+
+    VOut o;
+    o.pos = float4(rotated / screen_size * float2(2, -2) + float2(-1, 1), 0, 1);
+    o.local = local;
+    o.uv = lerp(inst.uv.xy, inst.uv.zw, t);
+    o.shape = inst.shape;
+    o.params = inst.params;
+    o.c0 = inst.c0;
+    o.c1 = inst.c1;
+    o.c2 = inst.c2;
+    o.extra = inst.extra;
+    return o;
+}
+
+// --- Signed distance functions (negative inside), in pixels ---
+
+float sd_round_box(float2 p, float2 half_size, float r) {
+    r = min(r, min(half_size.x, half_size.y));
+    float2 q = abs(p) - half_size + r;
+    return length(max(q, 0)) + min(max(q.x, q.y), 0) - r;
+}
+
+float dot2(float2 v) { return dot(v, v); }
+
+// Heart (after Inigo Quilez), fitted to the box: point at the bottom.
+float sd_heart(float2 p, float2 half_size) {
+    float k = half_size.y * 1.0;
+    float2 q = float2(abs(p.x), -p.y) / (k * 1.62) + float2(0, 0.6);
+    float d;
+    if (q.y + q.x > 1.0) d = sqrt(dot2(q - float2(0.25, 0.75))) - sqrt(2.0) / 4.0;
+    else d = sqrt(min(dot2(q - float2(0.0, 1.0)), dot2(q - 0.5 * max(q.x + q.y, 0.0)))) * sign(q.x - q.y);
+    return d * k * 1.62;
+}
+
+// Cherry blossom petal: an ellipse with a notch at the tip.
+float sd_petal(float2 p, float2 half_size) {
+    float2 n = p / half_size;
+    float d = (length(n) - 1.0) * min(half_size.x, half_size.y);
+    float notch = length(p - float2(0, -half_size.y * 1.05)) - half_size.x * 0.42;
+    return max(d, -notch);
+}
+
+// Triangle pointing down, filling the box.
+float sd_triangle_down(float2 p, float2 h) {
+    float2 a = float2(-h.x, -h.y), b = float2(h.x, -h.y), c = float2(0, h.y);
+    float2 e0 = b - a, e1 = c - b, e2 = a - c;
+    float2 v0 = p - a, v1 = p - b, v2 = p - c;
+    float2 pq0 = v0 - e0 * saturate(dot(v0, e0) / dot(e0, e0));
+    float2 pq1 = v1 - e1 * saturate(dot(v1, e1) / dot(e1, e1));
+    float2 pq2 = v2 - e2 * saturate(dot(v2, e2) / dot(e2, e2));
+    float s = sign(e0.x * e2.y - e0.y * e2.x);
+    float2 d = min(min(float2(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)),
+                       float2(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))),
+                       float2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));
+    return -sqrt(d.x) * sign(d.y);
+}
+
+float sd_segment(float2 p, float2 a, float2 b) {
+    float2 pa = p - a, ba = b - a;
+    float h = saturate(dot(pa, ba) / dot(ba, ba));
+    return length(pa - ba * h);
+}
+
+// A check mark stroke inside the box.
+float sd_check(float2 p, float2 h, float width) {
+    float2 a = float2(-0.62, 0.02) * h, b = float2(-0.15, 0.5) * h, c = float2(0.7, -0.5) * h;
+    return min(sd_segment(p, a, b), sd_segment(p, b, c)) - width;
+}
+
+// An x stroke.
+float sd_cross(float2 p, float2 h, float width) {
+    return min(sd_segment(p, -h * 0.6, h * 0.6), sd_segment(p, float2(-h.x, h.y) * 0.6, float2(h.x, -h.y) * 0.6)) - width;
+}
+
+float coverage(float d, float softness) {
+    if (softness > 0.5) return 1.0 - smoothstep(-softness, softness, d);
+    return saturate(0.5 - d);
+}
+
+float4 premultiply(float4 c) { return float4(c.rgb * c.a, c.a); }
+
+float4 ps_main(VOut i) : SV_Target {
+    float kind = i.params.w;
+    float softness = i.params.z;
+
+    if (kind > 0.5) {
+        // SDF glyph. 0.5 is the outline; the atlas stores 8 px of spread
+        // at its base size, so the screen-space width keeps edges crisp.
+        float sd = atlas.Sample(linear_s, i.uv).r;
+        float w = max(fwidth(sd) * 0.7, 0.002);
+        float bias = i.extra.w;                       // > 0 makes the glyph bolder
+        float alpha = smoothstep(0.5 - bias - w, 0.5 - bias + w, sd);
+        float4 color = i.c0;
+        float outline = i.extra.z;                    // outline width in SDF units
+        if (outline > 0) {
+            float o = smoothstep(0.5 - bias - outline - w, 0.5 - bias - outline + w, sd);
+            color = lerp(i.c2, i.c0, alpha);
+            alpha = o;
+        }
+        return premultiply(float4(color.rgb, color.a * alpha));
+    }
+
+    float2 p = i.local;
+    float2 h = i.shape.zw;
+    float radius = i.params.x;
+    float border = i.params.y;
+    float variant = i.extra.y;
+
+    float d;
+    if      (variant < 0.5) d = sd_round_box(p, h, radius);
+    else if (variant < 1.5) d = length(p / h) * min(h.x, h.y) - min(h.x, h.y);   // ellipse (approx.)
+    else if (variant < 2.5) d = sd_heart(p, h);
+    else if (variant < 3.5) d = sd_petal(p, h);
+    else if (variant < 4.5) d = sd_triangle_down(p, h);
+    else if (variant < 5.5) d = sd_check(p, h, i.extra.z);
+    else if (variant < 6.5) d = sd_cross(p, h, i.extra.z);
+    else                    d = sd_round_box(p, h, radius);
+
+    float shape_a = coverage(d, softness);
+    if (shape_a <= 0.0) discard;
+
+    // Vertical gradient between c0 (top) and c1 (bottom).
+    float g = saturate((p.y + h.y) / max(2.0 * h.y, 1.0));
+    float4 fill = lerp(i.c0, i.c1, g);
+
+    if (variant > 6.5 && variant < 7.5) {
+        // Moving diagonal stripes (progress bar).
+        float stripe = frac((p.x - p.y) / i.extra.z - time * i.extra.w);
+        fill.rgb = lerp(fill.rgb, i.c2.rgb, i.c2.a * smoothstep(0.45, 0.5, stripe) * (1 - smoothstep(0.95, 1.0, stripe)));
+        return premultiply(float4(fill.rgb, fill.a * shape_a));
+    }
+    if (variant > 7.5 && variant < 8.5) {
+        // Checker pattern (cell size p1).
+        float2 cell = floor((p + h) / i.extra.z);
+        float k = fmod(cell.x + cell.y, 2.0);
+        fill = lerp(i.c0, i.c1, k);
+        return premultiply(float4(fill.rgb, fill.a * shape_a));
+    }
+    if (variant > 8.5 && variant < 9.5) {
+        // Dashed border only, marching (dash length p1, speed p2).
+        float inner = coverage(d + border, softness);
+        float ring = shape_a * (1 - inner);
+        float dash = step(0.5, frac((p.x + p.y) / i.extra.z + time * i.extra.w));
+        return premultiply(float4(i.c2.rgb, i.c2.a * ring * dash) + float4(0, 0, 0, 0)) + premultiply(float4(fill.rgb, fill.a * inner));
+    }
+
+    if (border > 0) {
+        float inner = coverage(d + border, softness);
+        float4 color = lerp(i.c2, fill, inner);
+        return premultiply(float4(color.rgb, color.a * shape_a));
+    }
+    return premultiply(float4(fill.rgb, fill.a * shape_a));
+}

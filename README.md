@@ -46,6 +46,17 @@ patcher stops with an error and writes nothing.
 
 ## How to patch the game
 
+### With the Windows app (no Python needed)
+
+`TokimekiPatcher.exe` does the same thing in a window: drop your `.cue`
+(or its folder) on it, or pick a copy it found on your PC, and press
+**Make the English copy ♥**. It checks your disc first, never changes your
+original files, and writes exactly the same English copy as the steps below,
+in under a second plus the time to copy the game. Build it from source with
+`jai app/build.jai - release` (see [docs/native-app.md](docs/native-app.md)).
+
+### With Python
+
 You only need Python and this project. Nothing else gets installed.
 
 1. **Install Python 3.8 or newer.**
@@ -302,6 +313,7 @@ keep the patched game bootable are in [AGENTS.md](AGENTS.md).
 | [docs/game-internals.md](docs/game-internals.md) | Disc, executable, overlays, loader, checksums, text, font and graphics formats, with addresses |
 | [docs/translation-guide.md](docs/translation-guide.md) | Adding text and graphics patches |
 | [docs/testing.md](docs/testing.md) | Verifying in an isolated, scriptable DuckStation, with GDB tracing and VRAM dumps |
+| [docs/native-app.md](docs/native-app.md) | The native Windows app (`app/`): patch bundle, build, engine, renderer and design |
 
 | Path | Purpose |
 |---|---|
@@ -311,6 +323,7 @@ keep the patched game bootable are in [AGENTS.md](AGENTS.md).
 | `tools/` | Developer tools: disc extraction, text search, drafting and checking translations, graphics generation, translation progress (`progress.py`) |
 | `tools/emu/` | Emulator test harness: isolated DuckStation, input driver, GDB client, file-load tracer and scene forcers |
 | `tests/` | Unit tests on synthetic data (`python -m unittest discover tests`) |
+| `app/` | Native patcher app (Jai, Direct3D 11): applies `app/data/english.tkp`, the translation as a sector-level bundle made by `python -m tokipatch.bundle`; see [docs/native-app.md](docs/native-app.md) |
 
 How it works, in brief:
 

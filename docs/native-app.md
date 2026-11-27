@@ -1,0 +1,295 @@
+# The native patcher app (`app/`)
+
+`TokimekiPatcher.exe` is a double-clickable patcher for players. It is
+written in [Jai](https://jai.community/), renders with Direct3D 11, and needs
+no Python. You pick or drop your own disc image and get the same English copy
+as `python -m tokipatch` writes, byte for byte.
+
+The renderer and platform layers are split so that Vulkan (Linux) and Metal
+(macOS) backends can be added later. Only Windows/D3D11 exists today.
+
+## How it relates to the Python patcher
+
+Python stays the single source of truth. The app doesn't read
+`translation/*.json`. Instead it carries a **patch bundle**
+(`app/data/english.tkp`), computed by the Python patcher from a real disc:
+
+```
+python -m tokipatch.bundle <original game.cue>      # writes app/data/english.tkp
+```
+
+`tokipatch/bundle.py` runs the normal `patcher.plan()` (every check and the
+checksum fixes included) and records, for every Track 1 sector whose user
+data changes:
+- the CRC32 of its original 2048 user bytes;
+- the CRC32 of its patched 2048 user bytes;
+- the exact runs of bytes that differ.
+
+Runs are never merged across unchanged bytes, so the bundle holds only new
+bytes (English text, the renderer hook, redrawn pixels) and no game data.
+EDC/ECC isn't stored; the app regenerates it.
+
+**Regenerate and commit the bundle after any change to `translation/` or
+`tokipatch/`.** `tests/test_bundle.py` fails when the bundle's
+`translation_id` doesn't match the current files. The id is a SHA-256 over
+`translation/` (minus `extra/`) and `tokipatch/*.py` (minus `bundle.py` and
+`__main__.py`), with CRLF→LF, so it is the same on every OS. A newer
+`english.tkp` placed next to the exe overrides the built-in one.
+
+Current bundle: 1,380 sectors, 80,219 runs, 1,352,908 new bytes, 2.0 MB.
+
+### Bundle format v1 (little-endian)
+
+| Part | Layout |
+|---|---|
+| Header (68 bytes) | `"TKPB"`, u16 version = 1, u16 flags, u64 Track 1 size, u32 CRC32 of the original Track 1, u32 CRC32 of the patched Track 1, 32-byte translation_id, u32 sector count, u32 run count, u32 data size |
+| Sector table, sorted by LBA (20 bytes each) | u32 lba, u32 original CRC32, u32 patched CRC32, u32 first run, u16 run count, u16 reserved |
+| Run table (8 bytes each) | u16 offset in user data, u16 length, u32 offset in the data blob |
+| Data blob | The new bytes |
+| Trailer | u32 CRC32 of everything above |
+
+CRC32 is zlib's. Both readers (`tokipatch/bundle.py` `decode`,
+`app/src/patch/bundle.jai` `parse_bundle`) validate every table before use.
+
+## Building
+
+Requirements:
+- Jai beta 0.2.032 or later (`jai` on PATH; tested with `C:\bin\jai`);
+- the MSVC linker (Visual Studio Build Tools), which Jai uses on Windows.
+
+```
+jai app/build.jai               # debug
+jai app/build.jai - release     # optimized (LLVM)
+jai app/build.jai - cli         # only the command-line tool
+```
+
+Output goes to `app/build/` (gitignored):
+- `TokimekiPatcher.exe`: the app, one self-contained file of about 5 MB.
+  The bundle, font atlas and shader bytecode are embedded. Its only runtime
+  dependencies are Windows system DLLs.
+- `tokipatch-cli.exe`: the same engine without a window.
+
+`app/build.jai` first runs `app/bake.jai` (metaprogram only, never in the
+app), which writes to `app/.build/gen/`:
+- `fonts.tkfa`: an SDF glyph atlas, rasterized with FreeType's SDF renderer
+  (40 px base size, 8 px spread) from the subset fonts in `app/assets/fonts/`;
+- `ui_vs.cso` and `ui_ps.cso`: `app/src/render/shaders.hlsl` compiled with
+  d3dcompiler (vs_4_0 / ps_4_0);
+- `app.ico`: the app icon. It is drawn from SDFs at 9 sizes: a pink rounded
+  square with a cream heart and a gold sparkle.
+
+After linking it adds a per-monitor DPI manifest and the icon to the exe
+(`Windows_Resources`).
+
+**Fonts.** *M PLUS Rounded 1c* (SIL OFL 1.1, no reserved font name),
+subset with fonttools to Latin, Latin-1, kana and the punctuation the UI
+uses:
+
+```
+uv run --with fonttools pyftsubset MPLUSRounded1c-Bold.ttf --text=... --unicodes=U+00A0-00FF,U+3041-3096,U+30A1-30FA
+```
+
+The OFL text is in `app/assets/fonts/OFL.txt`. To add a character to the
+UI, add it to the subset and to the matching set in `bake.jai`. Its `…`
+is the centered Japanese form, so English UI text uses `...`.
+
+## Command line
+
+```
+tokipatch-cli <game.cue | Track 1 .bin | folder> [-o FOLDER] [-f] [--verify] [--bundle FILE]
+```
+
+Its defaults are those of `python -m tokipatch`. `--verify` then reads the
+whole output data track and compares its CRC32 with the patched-track CRC
+in the bundle, i.e. with what the Python patcher writes.
+
+The GUI accepts a path too (`TokimekiPatcher.exe game.cue`, or a file
+dropped on the exe), plus developer flags:
+- `--timing`: startup phases and frame times;
+- `--screenshot out.png --screen select|ready|patching|done|failed|error|run [--disc cue] [--output dir] [--dpi 144] [--size 900x720] [--time 2]`:
+  renders one frame offscreen with simulated time and saves it. `--screen run`
+  performs a real patch through the GUI's own code (`--disc`, `--output`).
+
+## Source layout
+
+| Path | What |
+|---|---|
+| `app/src/patch/` | The engine, portable, no UI: `crc32.jai` (slicing-by-8, `crc32_combine`), `sector.jai` (EDC/ECC, a port of `cd.py`), `bundle.jai`, `disc.jai` (cue parsing, identification, messages), `engine.jai` (copy + patch + verify), `patch.jai` (loads them and embeds the bundle) |
+| `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
+| `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
+| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `app.jai` (screens and flow) |
+| `app/src/gui.jai`, `app/src/cli.jai` | Entry points |
+| `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |
+| `tools/app/capture.ps1` | Launches the app, sends clicks/keys, saves a picture of its own window |
+
+## The engine
+
+**Identification** (`check_disc`) takes about 20 ms. It reads only the
+1,380 patched sectors, in coalesced reads. A dropped folder or a bare `.bin`
+leads to its `.cue`. The results:
+
+| Status | Meaning |
+|---|---|
+| `OK` | Every patched sector holds the original bytes |
+| `ALREADY_ENGLISH` | Every patched sector holds the English bytes |
+| `NOT_FOUND`, `NO_CUE_IN_FOLDER`, `NOT_A_CUE`, `MISSING_FILE` | The path is missing, has no game `.cue`, or the `.cue` names a missing file |
+| `UNSUPPORTED_FORMAT` | `.chd`, `.pbp`, `.iso`, `.ecm`, `.ccd`, `.mds`, archives …, with a conversion hint |
+| `WRONG_GAME` | `SYSTEM.CNF`'s BOOT line, found via the ISO 9660 root, isn't `cdrom:SLPM_86.053`. The same check as `patcher.check_disc` |
+| `DIFFERENT_DUMP` | Right game, but the track size or some patched sectors differ (another release, or a modified copy) |
+
+`describe()` turns each status into the title and text the GUI and the CLI
+show.
+
+**Patching** (`run_patch`, on a worker thread):
+1. Copy every file the `.cue` names, plus the `.cue`, in parallel with
+   `CopyFileExW` (the OS's fast path), to `<name>.part`.
+2. In the Track 1 copy, for each group of nearby patched sectors:
+   - read them;
+   - check the original CRC again (the source might have changed since the
+     check);
+   - apply the runs and regenerate EDC/ECC;
+   - write them back.
+3. Read every patched sector back and check its patched CRC.
+4. Rename the `.part` files to their final names (`MoveFileExW`, replacing).
+
+Cancel or any error deletes the `.part` files and removes the output folder
+if it is then empty. The CUE and Track 2 are copied unchanged, as Python
+does. The output-folder rules are Python's: it must differ from the input
+folder, and a non-empty folder needs consent (`-f`, or the "Replace them?"
+heart in the GUI).
+
+`hash_file` CRCs a file in 8 parallel pieces and joins them with
+`crc32_combine`. It runs at about 1.2–1.3 GB/s from the file cache.
+
+## Rendering
+
+Everything is one instanced draw of `Instance` quads (128 bytes each,
+`draw.jai` ↔ `shaders.hlsl`). The pixel shader evaluates a signed distance
+function per instance:
+- rounded rect (gradient, border, soft shadow);
+- ellipse, heart, petal, ▼ triangle, check, cross;
+- moving stripes (the progress bar), checker (the calendar border),
+  marching dashed border (drop zone, focus ring);
+- or samples the SDF font atlas (with outline and weight).
+
+Rotation is applied in the vertex shader. There are no textures besides the
+atlas, so everything is resolution-independent and crisp at any DPI.
+
+**D3D11 backend:**
+- flip-model swap chain (`FLIP_DISCARD`, `FLIP_SEQUENTIAL` fallback),
+  `DXGI_SCALING_NONE`, frame-latency waitable object with max latency 1;
+- premultiplied alpha;
+- WARP fallback when there's no GPU driver.
+
+A **Vulkan or Metal backend** implements the procedures under "Backend
+interface" in `d3d11.jai`:
+- `renderer_create_device`, `renderer_init(window)`, `renderer_resize`;
+- `renderer_upload_atlas`, `renderer_wait_for_frame`, `renderer_frame`,
+  `renderer_capture`.
+
+It also needs the same shader compiled to SPIR-V (dxc, which ships with Jai)
+or MSL. Linux and macOS also need `files_posix.jai` and a window layer with
+the same `Input` fields and procedures as `window_windows.jai`.
+
+## Startup and frame pacing
+
+Measured on the dev box (release build, 144 Hz display):
+
+| | |
+|---|---|
+| Window on screen | about 20 ms, painted in the backdrop color by the class brush |
+| D3D11 device | about 160–200 ms; this is the graphics driver loading. It runs on a worker thread started first thing, in parallel with the window and app setup |
+| First frame | about 240 ms after launch. The content then fades and springs in (intro animation), so the wait reads as motion |
+| Frame cost | 0.4–0.6 ms CPU for about 1,600 instances |
+| Patch | 0.3–0.4 s for the whole game (cached input); detection 20 ms |
+
+The loop draws only when needed:
+- **asleep** (0% CPU) while the window is unfocused and nothing runs;
+- **every vblank** while anything moves (springs, transitions, typing,
+  patching);
+- **about 40 fps** when only the slow backdrop drift is left.
+
+Input wakes it at once.
+
+**Resizing.** Every `WM_SIZE` resizes the buffers and draws a frame
+immediately. A timer keeps drawing during Windows' modal sizing loop, so the
+window never shows a stretched frame. While resizing (and for 0.25 s after
+any size change), frames are presented **without vsync**
+(`window_resizing()`). With a vsync'd present, Windows waits two or three
+refreshes for a frame of the new size on every step: measured 27 ms per step
+at 144 Hz, versus 4.8 ms. The flip-model swap chain still doesn't tear, since
+DWM composes whole frames. Measure with 200 `SetWindowPos` calls from
+another process.
+Windows' "Show animations in Windows" off (`SPI_GETCLIENTAREAANIMATION`)
+switches to reduced motion: fades only, no drift, no typing.
+
+## Design
+
+The look is taken from the game's own screens. **No game art, logo,
+character, sprite or sound is used**; everything is drawn from the shapes
+above, in our own words and font:
+
+| In the game | In the app |
+|---|---|
+| Pastel pink title/options backdrop with blue and pink lettering | Drifting rows of "ときめき" (blue) and "English Patch ♥" (pink) with white outlines, plus falling petals |
+| Wooden frames around green panels | The main card |
+| Gold pill headers ("Menu Mode") | The title tab and primary buttons |
+| The main screen's vertical calendar strip with its teal checker border | Shows today's date. While patching it flips through the three school years (95/4/7 → 98/3/1); 98/3/1 shows when done |
+| The green dialogue box with a speaker label and 「 」 text | "Patcher" talks you through each step, typing at about the game's speed, with a bobbing ▼ |
+| The white pointing-hand cursor | Points at the keyboard-focused item and the main action, bobbing |
+
+Palette: `app/src/ui/theme.jai`. Motion uses springs (`anim.jai`) for hover,
+press, focus, the card height, screen transitions (fade and slide), the
+heart toggle, the "done" heart pop and a burst of petals and hearts.
+
+The flow:
+1. **Choose your game.** Drop a `.cue`, `.bin` or folder anywhere on the
+   window, use *Choose file...*, or click a copy found on this PC. The
+   background scan looks in the last-used folder (`%APPDATA%\TokimekiPatcher\settings.ini`),
+   the exe's folder, Downloads, Desktop and Documents, two levels deep.
+2. **Ready to patch.** The disc is identified; the output defaults to
+   `<folder> [English]`, *Change...* puts it in a folder of your choice.
+3. **Patching.** Progress, stage, MB and sectors, Cancel.
+4. **All done!** *Open folder* selects the `.cue` in Explorer.
+
+Keyboard: Tab / arrows move focus, Enter or Space activates, Esc goes back,
+Ctrl+O opens the file picker.
+
+## Testing
+
+- `python -m unittest discover tests`. `test_bundle.py` covers the format,
+  staleness, and, when the disc is present, every sector's original and
+  patched CRC against the disc.
+- `jai app/tests/engine_test.jai && app/tests/engine_test.exe`.
+- **Equivalence with Python:**
+
+  ```
+  python -m tokipatch <cue> -o A -f
+  app/build/tokipatch-cli.exe <cue> -o B -f --verify
+  ```
+
+  Then compare the three files in A and B byte for byte. Verified identical
+  on 2026-11-28, also for `--screen run` (the GUI's code path) and a patch
+  clicked through in the real window.
+- **Error paths verified with the CLI:**
+  - an existing output folder without `-f`;
+  - `.chd`;
+  - a missing file;
+  - already English;
+  - a folder without a `.cue`;
+  - the same input and output folder;
+  - a `.cue` without its Track 1;
+  - a non-PlayStation track;
+  - one flipped byte in a patched sector, reported as "1 of the 1380 sectors";
+  - a Japanese output path over 260 characters.
+- **Visual:** use `--screenshot` for every screen, at 96/144/192 DPI. For
+  the live window, `tools/app/capture.ps1`; it captures only the app's own
+  window.
+
+**Not tested yet:**
+- drag and drop from Explorer (it needs a real drag);
+- the file and folder pickers, maximize, and moving between monitors with
+  different DPI;
+- Windows 11 rounded corners;
+- cancelling a slow copy (on this machine a patch finishes in 0.3 s);
+- WARP.
