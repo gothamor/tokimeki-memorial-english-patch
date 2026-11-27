@@ -204,13 +204,21 @@ Measured on the dev box (release build, 144 Hz display):
 | Frame cost | 0.4–0.6 ms CPU for about 1,600 instances |
 | Patch | 0.3–0.4 s for the whole game (cached input); detection 20 ms |
 
-The loop draws only when needed:
-- **asleep** (0% CPU) while the window is unfocused and nothing runs;
+The backdrop always moves, so the loop always draws while the window can be
+seen:
 - **every vblank** while anything moves (springs, transitions, typing,
   patching);
-- **about 40 fps** when only the slow backdrop drift is left.
+- **about 40 fps** when only the slow backdrop drift is left, or the window
+  is in the background;
+- **4 times a second** while the window is completely covered (`Present`
+  returns `DXGI_STATUS_OCCLUDED`; measured about 0% CPU);
+- **asleep** while minimized.
 
-Input wakes it at once.
+Input wakes it at once. Every presented frame takes one count from the
+swap chain's frame-latency object, including frames drawn from
+`WM_SIZE`/`WM_PAINT`. Skipping it let the counts pile up: the main loop's
+wait then returned at once and `Present` blocked instead, adding a frame of
+input lag (frames looked like 6.9 ms instead of 0.5 ms).
 
 **Resizing.** Every `WM_SIZE` resizes the buffers and draws a frame
 immediately. A timer keeps drawing during Windows' modal sizing loop, so the
@@ -254,6 +262,13 @@ The flow:
    `<folder> [English]`, *Change...* puts it in a folder of your choice.
 3. **Patching.** Progress, stage, MB and sectors, Cancel.
 4. **All done!** *Open folder* selects the `.cue` in Explorer.
+
+   It starts `explorer.exe /select,"<cue>"` on a worker thread, as the
+   *Project page* link does with `ShellExecuteW` (`start_shell_request`).
+   It used to call `SHOpenFolderAndSelectItems` on the UI thread, which on
+   the dev box never opened a window and returned only after a 20 s
+   timeout, freezing the app. The UI now returns in 0.1 ms and the window
+   appears in under a second.
 
 Keyboard: Tab / arrows move focus, Enter or Space activates, Esc goes back,
 Ctrl+O opens the file picker.

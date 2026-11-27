@@ -124,7 +124,8 @@ main :: () {
     build_seconds: float64 = 0;
     wall := seconds_since_init();
     while !input.closing {
-        if !app_wants_animation()  window_pump(wait = true);          // asleep until input: 0% CPU
+        if window_minimized || !app_wants_animation()  window_pump(wait = true);   // asleep until input: 0% CPU
+        else if renderer_occluded() window_pump(wait = true, 250);    // completely covered: check 4 times a second
         else if app_is_calm()      window_pump(wait = true, 25);      // ambient drift: ~40 fps
         else                       window_pump(wait = false);         // anything moving: every vblank
         if input.closing  break;

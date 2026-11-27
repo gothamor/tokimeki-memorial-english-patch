@@ -87,9 +87,6 @@ CoCreateInstance :: (clsid: *GUID, outer: *void, class_context: u32, iid: *GUID,
 CoTaskMemFree :: (p: *void) #foreign ole32;
 SHCreateItemFromParsingName :: (path: *u16, bc: *void, iid: *GUID, out: **void) -> HRESULT #foreign shell32x;
 SHGetKnownFolderPath :: (id: *GUID, flags: u32, token: HANDLE, path: **u16) -> HRESULT #foreign shell32x;
-ILCreateFromPathW :: (path: *u16) -> *void #foreign shell32x;
-ILFree :: (pidl: *void) #foreign shell32x;
-SHOpenFolderAndSelectItems :: (folder: *void, count: u32, items: **void, flags: u32) -> HRESULT #foreign shell32x;
 ShellExecuteW :: (hwnd: HWND, op: *u16, file: *u16, params: *u16, dir: *u16, show: s32) -> HANDLE #foreign shell32x;
 
 MARGINS :: struct { left, right, top, bottom: s32; }
@@ -176,6 +173,8 @@ window_create :: (title: string, logical_w: s32, logical_h: s32) -> bool {
 
 window_show :: () {
     ShowWindow(window_handle, SW_SHOW);
+    // Launched from another program, Windows may not activate the window.
+    input.focused = GetForegroundWindow() == window_handle;
 }
 
 // Handles pending messages. When `wait` is set and nothing is animating,
@@ -566,19 +565,75 @@ pick_file :: (title: string, start_folder: string, pick_folder := false) -> stri
 
 // --- Shell helpers ---
 
+// Shell calls run on their own thread: they can wait on Explorer (an earlier
+// version blocked for 20 s), and on the UI thread that froze the app. Each request gets a thread with its own COM apartment; finished ones
+// are cleaned up on the next request.
+
 // Opens Explorer on the folder holding `path`, with it selected.
-show_in_explorer :: (path: string) {
-    pidl := ILCreateFromPathW(wide_path_plain(path));
-    if pidl {
-        SHOpenFolderAndSelectItems(pidl, 0, null, 0);
-        ILFree(pidl);
+show_in_explorer :: (path: string) { start_shell_request(.SHOW_IN_EXPLORER, path); }
+
+open_url :: (url: string) { start_shell_request(.OPEN_URL, url); }
+
+// True while any shell request is still running (for tests).
+shell_requests_pending :: () -> bool {
+    for shell_requests  if !it.done  return true;
+    return false;
+}
+
+#scope_file
+Shell_Request :: struct {
+    kind:   enum u8 { SHOW_IN_EXPLORER; OPEN_URL; };
+    target: string;
+    thread: Thread;
+    done:   bool;
+}
+
+shell_requests: [..] *Shell_Request;
+
+CoInitializeEx :: (reserved: *void, flags: u32) -> HRESULT #foreign ole32;
+CoUninitialize :: () #foreign ole32;
+
+start_shell_request :: (kind: type_of(Shell_Request.kind), target: string) {
+    // Clean up finished requests first.
+    i := 0;
+    while i < shell_requests.count {
+        r := shell_requests[i];
+        if r.done && thread_is_done(*r.thread, 0) {
+            thread_deinit(*r.thread);
+            free(r.target);
+            free(r);
+            array_unordered_remove_by_index(*shell_requests, i);
+            continue;
+        }
+        i += 1;
     }
+    r := New(Shell_Request);
+    r.kind = kind;
+    r.target = copy_string(target);
+    array_add(*shell_requests, r);
+    proc :: (thread: *Thread) -> s64 {
+        r := cast(*Shell_Request) thread.data;
+        CoInitializeEx(null, 0x0 /* MULTITHREADED: no message pump needed */ | 0x4 /* DISABLE_OLE1DDE */);
+        if r.kind == .SHOW_IN_EXPLORER {
+            // `explorer /select,"file"` rather than SHOpenFolderAndSelectItems:
+            // on the dev box that API never opened a window and gave up after
+            // a 20 s timeout, while this opens it in under a second.
+            params := tprint("/select,\"%\"", r.target);
+            ShellExecuteW(null, utf8_to_wide("open",, allocator = temp), utf8_to_wide("explorer.exe",, allocator = temp),
+                          utf8_to_wide(params,, allocator = temp), null, SW_SHOW);
+        } else {
+            ShellExecuteW(null, utf8_to_wide("open",, allocator = temp), utf8_to_wide(r.target,, allocator = temp), null, null, SW_SHOW);
+        }
+        CoUninitialize();
+        r.done = true;
+        return 0;
+    }
+    thread_init(*r.thread, proc);
+    r.thread.data = r;
+    thread_start(*r.thread);
 }
 
-open_url :: (url: string) {
-    ShellExecuteW(window_handle, utf8_to_wide("open",, allocator = temp), utf8_to_wide(url,, allocator = temp), null, null, SW_SHOW);
-}
-
+#scope_export
 Known_Folder :: enum { DOWNLOADS; DESKTOP; DOCUMENTS; APPDATA; }
 
 known_folder :: (which: Known_Folder) -> string {
@@ -593,12 +648,4 @@ known_folder :: (which: Known_Folder) -> string {
     if SHGetKnownFolderPath(*id, 0, null, *wide) < 0  return "";
     defer CoTaskMemFree(wide);
     return wide_to_utf8(wide);
-}
-
-#scope_file
-// A normal (not \\?\) wide path, for shell APIs that don't take the long form.
-wide_path_plain :: (path: string) -> *u16 {
-    p := copy_temporary_string(path);
-    for i: 0..p.count - 1  if p[i] == #char "/"  p[i] = #char "\\";
-    return utf8_to_wide(p,, allocator = temp);
 }

@@ -43,6 +43,9 @@ raster_state:    *ID3D11RasterizerState;
 sampler:         *ID3D11SamplerState;
 atlas_view:      *ID3D11ShaderResourceView;
 back_w, back_h:  u32;
+occluded:        bool;
+frame_slot_taken: bool;
+DXGI_STATUS_OCCLUDED_ :: cast(HRESULT) 0x087A0001;
 
 check :: (hr: HRESULT, what: string) -> bool {
     if SUCCEEDED(hr)  return true;
@@ -199,16 +202,31 @@ renderer_resize :: (width: s64, height: s64) {
     create_target();
 }
 
+// The last frame couldn't be seen at all (window completely covered).
+renderer_occluded :: () -> bool { return occluded; }
+
 // Blocks until the swap chain can take another frame (≈ the next vblank).
+// Every presented frame must take one count from the frame-latency object,
+// or the counts pile up, the waits stop waiting and Present blocks instead
+// (a frame of extra input lag). renderer_frame takes it itself when this
+// wasn't called first.
 renderer_wait_for_frame :: () {
-    if frame_waitable  WaitForSingleObjectEx(frame_waitable, 100, .TRUE);
+    if frame_waitable && !frame_slot_taken {
+        WaitForSingleObjectEx(frame_waitable, 100, .TRUE);
+        frame_slot_taken = true;
+    }
 }
 
 // `vsync` false presents at once (used while the window is being resized).
 renderer_frame :: (instances: [] Instance, clear: Color, time: float, vsync := true) {
     if !rtv  return;
+    // Frames drawn from WM_SIZE/WM_PAINT come here without waiting: take the
+    // count now (without blocking while resizing).
+    if frame_waitable && !frame_slot_taken  WaitForSingleObjectEx(frame_waitable, xx ifx vsync then 100 else 0, .TRUE);
+    frame_slot_taken = false;
     draw_instances(rtv, back_w, back_h, instances, clear, time);
     hr := IDXGISwapChain_Present(swap_chain, xx ifx vsync then 1 else 0, 0);
+    occluded = hr == DXGI_STATUS_OCCLUDED_;
     if hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET {
         log_error("The graphics device was lost (0x%).", formatInt(cast(u32) hr, base = 16));
     }

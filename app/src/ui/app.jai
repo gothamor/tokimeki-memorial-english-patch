@@ -194,16 +194,17 @@ poll_patch :: () {
     refresh_output_check();
 }
 
-// The app keeps drawing frames while anything moves; otherwise it sleeps.
+// The backdrop always moves, so the app always draws while it can be seen
+// (also behind other windows: e.g. Explorer after "Open folder"). It only
+// sleeps when minimized or completely covered (see the main loop).
 app_wants_animation :: () -> bool {
-    if app.job_running  return true;
-    if !input.focused && !input.drag_hover  return false;
-    return true;   // the backdrop drifts while the window has focus
+    return true;
 }
 
 // Only the slow ambient drift is moving: the loop can run at a lower rate
 // (input still wakes it at once).
 app_is_calm :: () -> bool {
+    if !input.focused && !input.drag_hover && !app.job_running  return true;   // in the background: the calm rate is plenty
     if app.job_running || app.transition < 1 || app.intro_time < 1.5 || app.burst.count  return false;
     if input.mouse_down || input.drag_hover  return false;
     if !spring_settled(app.panel_height) || !spring_settled(app.hand_x) || !spring_settled(app.hand_y) ||
