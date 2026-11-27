@@ -173,9 +173,10 @@ Everything is one instanced draw of `Instance` quads (128 bytes each,
 function per instance:
 - rounded rect (gradient, border, soft shadow);
 - ellipse, heart, petal, ▼ triangle, check, cross;
-- a compact disc (`shade_disc`): a silver mirror with faint grooves; soft
-  vertical light streaks (pink and blue meeting in lilac) and a white glint, fixed by the
-  light (they only shift as the disc gently tilts); a clear plastic hub
+- a compact disc (`shade_disc`): a silver mirror with faint grooves; two
+  horizontal light beams widening from the hub to the edge (soft pink to
+  lilac to blue across each) with a white glint along the middle, fixed by
+  the light (they only turn a little as the disc gently tilts); a clear plastic hub
   whose printed marks turn as it spins; a real hole;
 - moving stripes (the progress bar), checker (the version tag's border),
   marching dashed border (drop zone, focus ring);

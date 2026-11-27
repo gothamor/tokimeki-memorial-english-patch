@@ -136,9 +136,10 @@ float4 premultiply(float4 c);
 // A compact disc, seen from its shiny data side. Everything stays inside the
 // disc: the colour comes from where a pixel is on it.
 //  - a silver mirror surface, lit from the top left, with faint grooves;
-//  - soft vertical light streaks, pink and blue meeting in lilac, and a thin
-//    white glint, fixed by the light: they don't turn with the disc, only
-//    drift a little as it tilts (`tilt`);
+//  - two horizontal light beams that widen from the hub to the edge, soft
+//    pink to lilac to blue across each, with a white glint along the middle,
+//    fixed by the light: they don't turn with the disc, only a little as it
+//    tilts (`tilt`);
 //  - a clear plastic hub with a stacking ring and printed marks, which do
 //    turn with the disc (`spin`), and a hole through the middle.
 float4 shade_disc(float2 p, float R, float spin, float tilt, float alpha) {
@@ -161,22 +162,26 @@ float4 shade_disc(float2 p, float R, float spin, float tilt, float alpha) {
 
     float data = smoothstep(R * 0.37, R * 0.37 + 1.0, rr);   // the recorded area
 
-    // Light streaks: soft vertical bands across the disc, pink on the left
-    // and blue on the right blending through lilac, with a thin white glint.
-    // They're fixed by the light (not the spin) and drift a little with the tilt.
-    float sx = p.x / R - tilt * 0.25;
-    float streak_pink = exp(-pow((sx + 0.20) / 0.17, 2.0));
-    float streak_blue = exp(-pow((sx - 0.20) / 0.17, 2.0));
-    float fade = 1.0 - smoothstep(0.80, 1.0, r) * 0.5;         // softer towards the rim
-    col = lerp(col, pink, streak_pink * 0.70 * data * fade);
-    col = lerp(col, blue, streak_blue * 0.70 * data * fade);
-    col = lerp(col, lilac, streak_pink * streak_blue * 1.6 * data * fade);   // where they meet
+    // Light beams: two horizontal wedges, left and right, starting narrow at
+    // the hub and widening towards the edge (their angular width is fixed,
+    // so they fan out). Across each beam the colour runs from soft pink on
+    // its upper side through lilac to blue on its lower side; a thin white
+    // glint runs along its middle. Fixed by the light, not the spin; they
+    // turn a little as the disc tilts.
+    float la = a - tilt * 0.35;
+    float across = sin(la);                                       // signed: -1 up .. 1 down
+    float beam = pow(abs(cos(la)), 7.0);                          // the wedge
+    float grow = smoothstep(0.37, 0.80, r) * (1.0 - 0.35 * smoothstep(0.85, 1.0, r));
+    float3 soft_pink = float3(1.00, 0.74, 0.87);
+    float side = smoothstep(-0.30, 0.30, across);                 // 0 upper .. 1 lower
+    float3 beam_col = side < 0.5 ? lerp(soft_pink, lilac, side * 2.0) : lerp(lilac, blue, side * 2.0 - 1.0);
+    col = lerp(col, beam_col, beam * grow * 0.78 * data);
 
     // Grooves: very faint rings.
     col *= 1.0 - 0.008 * data * (0.5 + 0.5 * sin(rr * 3.1));
 
-    float glint = exp(-pow((sx - 0.02) / 0.035, 2.0)) * data * (1.0 - smoothstep(0.6, 1.0, r));
-    col = lerp(col, float3(1, 1, 1), glint * 0.8);
+    float glint = exp(-pow(across / 0.045, 2.0)) * smoothstep(0.40, 0.85, r) * (1.0 - smoothstep(0.88, 1.0, r));
+    col = lerp(col, float3(1, 1, 1), glint * 0.75 * data);
 
     // The hub: clear plastic between the hole and the recorded area.
     if (r < 0.37) {
