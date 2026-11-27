@@ -441,23 +441,25 @@ draw_title_bar :: () {
 draw_card :: (card: Rect) {
     S := ui_scale();
     draw_shadow(card, 12 * S, 26 * S, rgb(0x7A3B12, 0.28), 12 * S);
-    panel := draw_wood_frame(card, CARD_FRAME * S, 12 * S);
-    draw_green_panel(panel, 6 * S);
+    panel, panel_radius := draw_wood_frame(card, CARD_FRAME * S, 12 * S);
+    draw_green_panel(panel, panel_radius);
 }
 
 // The game's wooden window frame, redrawn: a dark outer edge, an orange band
 // with a light bevel along the outside and a dark one along the inside,
 // carved grooves with notches down the side posts, and a bright inner lip
-// around the opening. Returns the opening.
-draw_wood_frame :: (r: Rect, frame: float, radius: float, grooves := true) -> Rect {
+// around the opening. Returns the opening and its corner radius; the rings
+// around the opening are concentric with it, so their corners match.
+draw_wood_frame :: (r: Rect, frame: float, radius: float, grooves := true) -> Rect, float {
     S := ui_scale();
     line := max(1.0, 1.1 * S);
+    opening_radius := radius * 0.5;
     draw_rect(r, rgb(0x3E1504), radius);
     band := inset(r, line * 1.4);
     draw_rect(band, rgb(0xDC8138), max(radius - line, 0), fill_bottom = rgb(0xA4441A));
     // Bevel: light near the outer edge, dark near the inner edge.
     draw_rect(inset(band, line * 1.6), TRANSPARENT, max(radius - 3 * line, 0), border = line, border_color = rgb(0xFFCB86, 0.85));
-    draw_rect(inset(r, frame - 3.2 * line), TRANSPARENT, max(radius - frame + 3 * line, 2 * S), border = line, border_color = rgb(0x5C2208, 0.85));
+    draw_rect(inset(r, frame - 3.2 * line), TRANSPARENT, opening_radius + 3.2 * line, border = line, border_color = rgb(0x5C2208, 0.85));
 
     if grooves {
         // A carved groove down each side post, with notches at the ends and middle.
@@ -489,9 +491,9 @@ draw_wood_frame :: (r: Rect, frame: float, radius: float, grooves := true) -> Re
 
     // Inner lip: a bright orange line, then the dark edge of the opening.
     opening := inset(r, frame);
-    draw_rect(inset(opening, -1.6 * line), rgb(0xF5A456), radius * 0.5 + 1.6 * line);
-    draw_rect(opening, rgb(0x2A0E03), radius * 0.5);
-    return inset(opening, line);
+    draw_rect(inset(opening, -1.6 * line), rgb(0xF5A456), opening_radius + 1.6 * line);
+    draw_rect(opening, rgb(0x2A0E03), opening_radius);
+    return inset(opening, line), max(opening_radius - line, 0);
 }
 
 // The green interior: bright at the top, darker towards the bottom, with a
@@ -501,7 +503,7 @@ draw_green_panel :: (r: Rect, radius: float) {
     draw_rect(r, rgb(0x3FA34B), radius, fill_bottom = rgb(0x17602A));
     draw_shape(.ROUND_RECT, r, .{fill = TRANSPARENT, border = 7 * S, border_color = rgb(0x0B3A14, 0.35), radius = radius, softness = 5 * S});
     sheen := Rect.{r.x + 3 * S, r.y + 3 * S, r.w - 6 * S, min(60 * S, r.h * 0.35)};
-    draw_rect(sheen, rgb(0xFFFFFF, 0.09), radius, fill_bottom = rgb(0xFFFFFF, 0));
+    draw_rect(sheen, rgb(0xFFFFFF, 0.09), max(radius - 3 * S, 0), fill_bottom = rgb(0xFFFFFF, 0));
 }
 
 draw_title_tab :: (card: Rect) {
@@ -548,8 +550,8 @@ draw_version_tag :: (card: Rect) {
     draw_shadow(r, 10 * S, 10 * S, rgb(0x7A3B12, 0.25), 5 * S);
     draw_shape(.CHECKER, r, .{fill = Theme.teal_a, fill_bottom = Theme.teal_b, radius = 10 * S, p1 = 7 * S});
     wood := inset(r, 5 * S);
-    inner := draw_wood_frame(wood, 6 * S, 5 * S, grooves = false);
-    draw_rect(inner, rgb(0x2C7A34), 3 * S, fill_bottom = rgb(0x12481C));
+    inner, inner_radius := draw_wood_frame(wood, 6 * S, 5 * S, grooves = false);
+    draw_rect(inner, rgb(0x2C7A34), inner_radius, fill_bottom = rgb(0x12481C));
 
     centered :: (text: string, y: float, style: Text_Style) #expand {
         draw_text(text, inner.x + (inner.w - text_width(text, style)) / 2, y, style);
@@ -596,8 +598,8 @@ dialogue_height :: (box_w: float) -> float {
 draw_dialogue :: (r: Rect) {
     S := ui_scale();
     draw_shadow(r, 10 * S, 16 * S, rgb(0x7A3B12, 0.22), 8 * S);
-    inner := draw_wood_frame(r, DIALOGUE_FRAME * S, 10 * S);
-    draw_green_panel(inner, 5 * S);
+    inner, inner_radius := draw_wood_frame(r, DIALOGUE_FRAME * S, 10 * S);
+    draw_green_panel(inner, inner_radius);
 
     speaker, text_style := dialogue_styles();
     x := inner.x + 16 * S;
