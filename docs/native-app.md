@@ -107,10 +107,11 @@ The GUI accepts a path too (`TokimekiPatcher.exe game.cue`, or a file
 dropped on the exe), plus developer flags:
 - `--timing`: startup phases and frame times;
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
-- `--screenshot out.png --screen select|ready|patching|done|failed|error|run [--disc cue] [--output dir] [--dpi 144] [--size 900x720] [--time 2]`:
+- `--screenshot out.png --screen select|ready|patching|done|failed|error|run|petals [--disc cue] [--output dir] [--dpi 144] [--size 900x720] [--time 2]`:
   renders one frame offscreen with simulated time and saves it. `--screen run`
   performs a real patch through the GUI's own code (`--disc`, `--output`,
-  and `--cancel-at <seconds>` to cancel it).
+  and `--cancel-at <seconds>` to cancel it). `--screen petals` draws a
+  review sheet of large petals in different tumbles.
 
 ## Source layout
 
@@ -287,7 +288,7 @@ above, in our own words and font:
 
 | In the game | In the app |
 |---|---|
-| Pastel pink title/options backdrop with blue and pink lettering, scrolling diagonally | Rows of "ときめき" (blue) and "English Patch ♥" (pink) with white outlines, scrolling from the top-right corner to the bottom-left forever at 45°, 16 px/s per axis (`BACKDROP_SPEED`). Offsets wrap at the pattern's repeat (one column across, two rows down), so the loop has no seam. Plus falling petals |
+| Pastel pink title/options backdrop with blue and pink lettering, scrolling diagonally | Rows of "ときめき" (blue) and "English Patch ♥" (pink) with white outlines, scrolling from the top-right corner to the bottom-left forever at 45°, 16 px/s per axis (`BACKDROP_SPEED`). Offsets wrap at the pattern's repeat (one column across, two rows down), so the loop has no seam. Plus 32 falling cherry blossom petals (`draw_petal`, `sd_petal` in the shader). Each is a rounded teardrop with the sakura's V cleft at the tip: pale at the tip, deeper pink at the base, with a centre vein, a light rim and a thin rose edge line. They rock like pendulums, tumble edge-on and over (showing the paler back), and drift down-left on a gusting breeze. Far ones are smaller, paler and slightly soft; they enter from the top and right edges |
 | Wooden frames around green panels | `draw_wood_frame` (card, dialogue box, version tag): a dark outer edge, an orange band with a light outer and dark inner bevel, carved grooves with three notches down each side post and a line along the rails, and a bright inner lip around a green panel shaded at its edges (`draw_green_panel`) |
 | Gold pill headers ("Menu Mode") | The title tab and primary buttons |
 | The main screen's vertical calendar strip with its teal checker border | The version tag: the launcher's version (`APP_VERSION` in `app/src/version.jai`, now 0.0.1) stacked like the date, "(Ver)" in the weekday slot. Hidden when the window is too narrow |

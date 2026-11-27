@@ -245,7 +245,8 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         t += dt;
     }
     array_reset_keeping_memory(*draw_list);
-    app_frame(dt);
+    if screen_name == "petals"  draw_petal_sheet();
+    else                        app_frame(dt);
     pixels := renderer_capture(window_w, window_h, draw_list, Theme.backdrop_top, ui.time);
     if !pixels.count || !write_png_bgra(path, window_w, window_h, pixels)  print("screenshot failed\n");
     else print("wrote % (%x%)\n", path, window_w, window_h);

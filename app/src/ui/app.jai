@@ -43,7 +43,7 @@ app: struct {
     last_folder:   string;      // heap
     settings_path: string;      // heap
 
-    petals:        [22] Petal;
+    petals:        [32] Petal;
     burst:         [..] Particle;
     rng:           u64 = 0x9E3779B97F4A7C15;
     hand_x, hand_y: Spring;
@@ -62,8 +62,17 @@ app: struct {
     dialog_task:   *Dialog_Task;
 }
 
+// A falling cherry blossom petal (drawn by the shader's sakura shape).
 Petal :: struct {
-    x, y, size, rotation, spin, sway, speed, depth: float;
+    x, y:          float;   // 0..1 of the window
+    size:          float;   // length, logical pixels
+    depth:         float;   // 0.35 far .. 1 near: size, speed, opacity, focus
+    angle, spin:   float;   // turning in the picture plane
+    rock_phase, rock_speed:     float;   // swinging like a pendulum as it falls
+    tumble_phase, tumble_speed: float;   // turning over (seen edge-on, then its back)
+    sway_phase, sway_speed:     float;   // drifting side to side
+    fall:          float;   // of the window height per second
+    tint:          float;   // 0 = pink .. 1 = nearly white
 }
 
 Particle :: struct {
@@ -397,14 +406,60 @@ browse_for_disc :: () {
 // --- Backdrop: pastel pink with drifting lettering and falling petals ---
 
 reset_petal :: (p: *Petal, initial := false) {
-    p.depth = 0.4 + random01() * 0.6;
-    p.x = random01();
-    p.y = ifx initial then random01() * 1.2 - 0.1 else -0.08 - random01() * 0.1;
-    p.size = (13 + random01() * 11) * p.depth;
-    p.rotation = random01() * TAU;
-    p.spin = (random01() - 0.5) * 2.2;
-    p.sway = random01() * TAU;
-    p.speed = (0.025 + random01() * 0.03) * p.depth;
+    p.depth = 0.35 + random01() * 0.65;
+    p.size = lerp(11, 27, p.depth) * (0.85 + random01() * 0.3);
+    if initial {
+        p.x = random01() * 1.1;
+        p.y = random01() * 1.2 - 0.1;
+    } else if random01() < 0.7 {
+        // The breeze carries them to the bottom left, so they come in from
+        // the top or the right edge.
+        p.x = random01() * 1.2;
+        p.y = -0.06;
+    } else {
+        p.x = 1.06;
+        p.y = random01() * 0.8;
+    }
+    p.angle = random01() * TAU;
+    p.spin = (random01() - 0.5) * 0.8;
+    p.rock_phase = random01() * TAU;
+    p.rock_speed = 1.2 + random01() * 1.6;
+    p.tumble_phase = random01() * TAU;
+    p.tumble_speed = (0.8 + random01() * 2.2) * (ifx random01() < 0.5 then -1.0 else 1.0);
+    p.sway_phase = random01() * TAU;
+    p.sway_speed = 0.6 + random01() * 0.9;
+    p.fall = (0.035 + random01() * 0.03) * (0.6 + 0.4 * p.depth);
+    p.tint = random01() * 0.6;
+}
+
+update_petal :: (p: *Petal, t: float, dt: float) {
+    // A gentle breeze to the left, coming in gusts.
+    wind := -(0.022 + 0.014 * sin(t * 0.21) + 0.006 * sin(t * 0.53));
+    p.y += p.fall * dt * (1 + 0.25 * sin(t * p.sway_speed * 2 + p.sway_phase));   // flutters: slows and speeds up
+    p.x += (wind * (0.5 + 0.5 * p.depth) + cos(t * p.sway_speed + p.sway_phase) * 0.018) * dt;
+    p.angle += p.spin * dt;
+    p.tumble_phase += p.tumble_speed * dt;
+    if p.y > 1.08 || p.x < -0.08  reset_petal(p);
+}
+
+draw_petal :: (p: Petal, t: float) {
+    S := ui_scale();
+    length := p.size * S;
+    width := length / 1.3;
+    cx := p.x * window_w;
+    cy := p.y * window_h;
+    rock := sin(t * p.rock_speed + p.rock_phase) * 0.55;
+    turn := cos(p.tumble_phase);
+    tip := mix(rgb(0xFFD6E3), rgb(0xFFEEF4), p.tint);
+    base := mix(rgb(0xEC6E96), rgb(0xF4A2BE), p.tint);
+    alpha := 0.72 + 0.28 * p.depth;
+    draw_shape(.PETAL, .{cx - width / 2, cy - length / 2, width, length}, .{
+        fill = with_alpha(tip, alpha), fill_bottom = with_alpha(base, alpha),
+        rotation = p.angle + rock,
+        softness = ifx p.depth < 0.6 then (0.6 - p.depth) * 4 * S + 0.6 else 0.0,   // far ones a little out of focus
+        p1 = ifx turn < 0 then 0.35 else 0.0,     // the paler back
+        p2 = max(abs(turn), 0.08),                // edge-on when turning over
+    });
 }
 
 draw_backdrop :: (dt: float) {
@@ -454,19 +509,30 @@ draw_backdrop :: (dt: float) {
     bottom_fade := Rect.{0, window_h - 54 * S, xx window_w, 54 * S};
     draw_rect(bottom_fade, rgb(0xFFDAE8, 0), fill_bottom = rgb(0xFFDAE8, 0.95));
 
-    for *p: app.petals {
-        if !reduced_motion {
-            p.y += p.speed * dt;
-            p.x += sin(t * 0.9 + p.sway) * 0.012 * dt;
-            p.rotation += p.spin * dt;
-            if p.y > 1.1  reset_petal(p);
-        }
-        px := p.x * window_w;
-        py := p.y * window_h;
-        size := p.size * S;
-        squash := 0.6 + 0.4 * abs(sin(t * 1.3 + p.sway));   // tumbling
-        draw_shape(.PETAL, .{px - size * squash / 2, py - size / 2, size * squash, size},
-                   .{fill = rgb(0xFFD3E0, 0.95), fill_bottom = rgb(0xF48DB0, 0.95), rotation = p.rotation});
+    if !reduced_motion  for *p: app.petals  update_petal(p, t, dt);
+    // Far petals first, so near ones pass in front.
+    for app.petals  if it.depth < 0.6   draw_petal(it, t);
+    for app.petals  if it.depth >= 0.6  draw_petal(it, t);
+}
+
+// For design review (--screenshot --screen petals): petals drawn large, in
+// several tumbles and turns, over the real backdrop.
+draw_petal_sheet :: () {
+    S := ui_scale();
+    draw_rect(.{0, 0, xx window_w, xx window_h}, Theme.backdrop_top, fill_bottom = Theme.backdrop_bottom);
+    cols := 6;
+    rows := 3;
+    for r: 0..rows - 1  for c: 0..cols - 1 {
+        p: Petal;
+        p.x = (c + 0.5) / cols;
+        p.y = (r + 0.5) / rows;
+        p.depth = ifx r == 2 then 0.45 else 1.0;
+        p.size = (ifx r == 2 then 40.0 else 80.0) / S * S;
+        p.tint = ifx r == 1 then 0.5 else 0.0;
+        p.angle = c * 0.5 - 1.0;
+        p.tumble_phase = c * 0.55;      // edge-on and turned over towards the right
+        p.rock_speed = 0;
+        draw_petal(p, 0);
     }
 }
 
@@ -802,7 +868,12 @@ draw_burst :: (dt: float) {
         old := global_alpha;
         global_alpha = a;
         if p.heart  draw_shape(.HEART, .{p.x - size / 2, p.y - size / 2, size, size * 0.92}, .{fill = rgb(0xFF6A8B), fill_bottom = Theme.heart_red, rotation = p.rotation * 0.2});
-        else        draw_shape(.PETAL, .{p.x - size * 0.35, p.y - size / 2, size * 0.7, size}, .{fill = Theme.petal_light, fill_bottom = Theme.petal, rotation = p.rotation});
+        else {
+            turn := cos(p.rotation * 1.7);
+            draw_shape(.PETAL, .{p.x - size * 0.385, p.y - size / 2, size * 0.77, size},
+                       .{fill = rgb(0xFFE4ED), fill_bottom = rgb(0xF2879F), rotation = p.rotation,
+                         p1 = ifx turn < 0 then 0.35 else 0.0, p2 = max(abs(turn), 0.08)});
+        }
         global_alpha = old;
         i += 1;
     }

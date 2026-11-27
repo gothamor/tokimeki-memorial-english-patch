@@ -77,12 +77,25 @@ float sd_heart(float2 p, float2 half_size) {
     return d * k * 1.62;
 }
 
-// Cherry blossom petal: an ellipse with a notch at the tip.
+float smin(float a, float b, float k) {
+    float t = saturate(0.5 + 0.5 * (b - a) / k);
+    return lerp(b, a, t) - k * t * (1.0 - t);
+}
+float smax(float a, float b, float k) { return -smin(-a, -b, k); }
+
+// A cherry blossom (sakura) petal, tip up: a rounded teardrop, wide near the
+// tip and narrowing to the base where it joined the flower, with the small
+// V-shaped cleft in the tip that sakura petals have. `half_size` is the
+// untumbled petal (about 1 : 1.3).
 float sd_petal(float2 p, float2 half_size) {
-    float2 n = p / half_size;
-    float d = (length(n) - 1.0) * min(half_size.x, half_size.y);
-    float notch = length(p - float2(0, -half_size.y * 1.05)) - half_size.x * 0.42;
-    return max(d, -notch);
+    float w = half_size.x;
+    float hy = half_size.y;
+    float body = length(p - float2(0, -hy * 0.22)) - w * 0.98;   // the wide upper part
+    float base = length(p - float2(0, hy * 0.80)) - w * 0.14;    // the narrow base
+    float d = smin(body, base, w * 0.95);
+    float top = -hy * 0.22 - w * 0.98;
+    float cleft = (p.y - (top + w * 0.34) + abs(p.x) * 1.5) * 0.5547;   // a V: 1 / sqrt(1 + 1.5^2)
+    return smax(d, -cleft, w * 0.07);
 }
 
 // Triangle pointing down, filling the box.
@@ -155,7 +168,11 @@ float4 ps_main(VOut i) : SV_Target {
     if      (variant < 0.5) d = sd_round_box(p, h, radius);
     else if (variant < 1.5) d = length(p / h) * min(h.x, h.y) - min(h.x, h.y);   // ellipse (approx.)
     else if (variant < 2.5) d = sd_heart(p, h);
-    else if (variant < 3.5) d = sd_petal(p, h);
+    else if (variant < 3.5) {
+        // Tumbling: p2 squashes the petal across its axis (|cos| of the tumble).
+        float squash = i.extra.w > 0.0 ? max(i.extra.w, 0.08) : 1.0;   // 0 = not tumbling
+        d = sd_petal(float2(p.x / squash, p.y), h) * min(1.0, squash + 0.25);
+    }
     else if (variant < 4.5) d = sd_triangle_down(p, h);
     else if (variant < 5.5) d = sd_check(p, h, i.extra.z);
     else if (variant < 6.5) d = sd_cross(p, h, i.extra.z);
@@ -163,6 +180,28 @@ float4 ps_main(VOut i) : SV_Target {
 
     float shape_a = coverage(d, softness);
     if (shape_a <= 0.0) discard;
+
+    if (variant > 2.5 && variant < 3.5) {
+        // Petal shading, along its own axis (the rotation happened in the vertex
+        // shader): pale at the tip, pinker towards the base, a faint vein down
+        // the middle, a lighter translucent rim, and the paler back side
+        // showing when it has tumbled over (p1).
+        float squash = i.extra.w > 0.0 ? max(i.extra.w, 0.08) : 1.0;   // 0 = not tumbling
+        float2 q = float2(p.x / squash, p.y);
+        float along = saturate((q.y + h.y) / (2.0 * h.y));          // 0 tip .. 1 base
+        float3 col = lerp(i.c0.rgb, i.c1.rgb, smoothstep(0.30, 1.0, along));
+        float vein = (1.0 - smoothstep(0.0, h.x * 0.08, abs(q.x))) * smoothstep(0.35, 0.95, along);
+        col = lerp(col, i.c1.rgb * 0.88, vein * 0.35);
+        float rim = smoothstep(-h.x * 0.40, 0.0, sd_petal(q, h));
+        col = lerp(col, float3(1.0, 0.98, 0.99), rim * 0.32);
+        col = lerp(col, float3(1.0, 0.96, 0.97), i.extra.z);
+        // A thin rose line just inside the outline gives it definition on
+        // the pale pink backdrop.
+        // (Faded out as it turns edge-on, where a line that thin would alias.)
+        float edge = smoothstep(-1.6, -0.2, d) * (softness > 0.5 ? 0.4 : 1.0) * smoothstep(0.12, 0.45, squash);
+        col = lerp(col, i.c1.rgb * float3(0.97, 0.80, 0.87), edge * 0.5);
+        return premultiply(float4(col, i.c0.a * shape_a));
+    }
 
     // Vertical gradient between c0 (top) and c1 (bottom).
     float g = saturate((p.y + h.y) / max(2.0 * h.y, 1.0));
