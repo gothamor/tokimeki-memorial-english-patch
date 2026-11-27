@@ -136,10 +136,9 @@ float4 premultiply(float4 c);
 // A compact disc, seen from its shiny data side. Everything stays inside the
 // disc: the colour comes from where a pixel is on it.
 //  - a silver mirror surface, lit from the top left, with faint grooves;
-//  - two opposite rainbow fans (diffraction), fixed by the light: they
-//    don't turn with the disc, only shift a little as it tilts (`tilt`).
-//    Pink, lilac and blue bands run across the radius;
-//  - a sharp white glint;
+//  - soft vertical light streaks, pink and blue meeting in lilac, and a thin
+//    white glint, fixed by the light: they don't turn with the disc, only
+//    drift a little as it tilts (`tilt`);
 //  - a clear plastic hub with a stacking ring and printed marks, which do
 //    turn with the disc (`spin`), and a hole through the middle.
 float4 shade_disc(float2 p, float R, float spin, float tilt, float alpha) {
@@ -162,22 +161,22 @@ float4 shade_disc(float2 p, float R, float spin, float tilt, float alpha) {
 
     float data = smoothstep(R * 0.37, R * 0.37 + 1.0, rr);   // the recorded area
 
-    // Diffraction fans: the light angle, shifted by the tilt.
-    float la = a - (0.75 + tilt);
-    float fan  = pow(abs(cos(la)), 9.0);                     // the main pair
-    float fan2 = pow(abs(sin(la + 0.25)), 18.0) * 0.35;      // a weaker crossed pair
-    float band = frac(r * 1.7 + 0.12 * sin(la * 2.0) + tilt * 0.3);
-    float3 rainbow = band < 0.5 ? lerp(pink, lilac, band * 2.0) : lerp(lilac, blue, band * 2.0 - 1.0);
-    float3 rainbow2 = lerp(blue, pink, frac(band + 0.5));
-    col = lerp(col, rainbow * 0.97, fan * 0.85 * data);
-    col = lerp(col, rainbow2, fan2 * data);
+    // Light streaks: soft vertical bands across the disc, pink on the left
+    // and blue on the right blending through lilac, with a thin white glint.
+    // They're fixed by the light (not the spin) and drift a little with the tilt.
+    float sx = p.x / R - tilt * 0.25;
+    float streak_pink = exp(-pow((sx + 0.20) / 0.17, 2.0));
+    float streak_blue = exp(-pow((sx - 0.20) / 0.17, 2.0));
+    float fade = 1.0 - smoothstep(0.80, 1.0, r) * 0.5;         // softer towards the rim
+    col = lerp(col, pink, streak_pink * 0.70 * data * fade);
+    col = lerp(col, blue, streak_blue * 0.70 * data * fade);
+    col = lerp(col, lilac, streak_pink * streak_blue * 1.6 * data * fade);   // where they meet
 
     // Grooves: very faint rings.
     col *= 1.0 - 0.008 * data * (0.5 + 0.5 * sin(rr * 3.1));
 
-    // Glint: a narrow white streak along one side of the main fan.
-    float glint = pow(saturate(cos(la - 0.55)), 80.0) * data * (1.0 - smoothstep(0.75, 1.0, r));
-    col = lerp(col, float3(1, 1, 1), glint * 0.85);
+    float glint = exp(-pow((sx - 0.02) / 0.035, 2.0)) * data * (1.0 - smoothstep(0.6, 1.0, r));
+    col = lerp(col, float3(1, 1, 1), glint * 0.8);
 
     // The hub: clear plastic between the hole and the recorded area.
     if (r < 0.37) {
