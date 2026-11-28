@@ -31,7 +31,10 @@ Checks (all printed with the offset and the English):
   wrapped at spaces when its lines are free; a name code counts as its
   longest name, script.TOKEN_CELLS), the ')' rule and the per-string
   ceilings (lines, glyphs, bytes);
-- lines 2-3 over 26 (they run into the page icon);
+- lines 2-3 over 26 cells, or 180 px in files drawn proportionally (they
+  run into the page icon);
+- the odd-run checks below only for files not drawn proportionally
+  (timing.proportional): in dialogue the pad takes no room;
 - odd runs: an odd number of letters right before a name code shows a
   double space;
 - odd name: with --name NAME of odd length, any text after {G} on the
@@ -60,7 +63,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
-from tokipatch import font, patcher, script  # noqa: E402
+from tokipatch import font, patcher, script, timing  # noqa: E402
 import dump_dialogue  # noqa: E402
 import script_survey  # noqa: E402
 
@@ -95,16 +98,28 @@ def check_line(jp: str, en: str, code=None, name=None, pairs=None, certain=True,
         en = patcher.prepare_dialogue(file, offset, jp, en, pairs)[2]
     except ValueError as ex:
         msg.append(str(ex))
+    proportional = timing.proportional(file)
     try:
         body = re.sub(r"^\{[><+-][^}]*\}", "", en)
         for alt in body.split("{q}"):
             for i, ln in enumerate(alt.split("\n")):
                 if i in (1, 2):
-                    _, w = script.encode_english(ln, pairs)
-                    if max(w) > 26:
-                        msg.append(f"warn: line {i + 1} width {max(w)} (may touch the page icon)")
+                    if proportional:
+                        w = max(script.pixel_widths(ln, pairs))
+                        if w > script.px_limit(26):
+                            msg.append(f"warn: line {i + 1} is {w} px (may touch the page icon)")
+                    else:
+                        _, w = script.encode_english(ln, pairs)
+                        if max(w) > 26:
+                            msg.append(f"warn: line {i + 1} width {max(w)} (may touch the page icon)")
     except Exception as ex:  # noqa: BLE001
         msg.append(str(ex))
+    if jp.rstrip("\n").endswith("）") != en.rstrip("\n ").endswith(")"):
+        msg.append("closing paren mismatch")
+    if proportional:
+        # Drawn proportionally: an odd run's pad takes no room, so the
+        # odd-run checks below (spaces before names, ')' and '』') don't apply.
+        return msg
     body = re.sub(r"^\{[><+-][^}]*\}", "", en)
     for m in re.finditer(r"([^{}\n]*)\{[GPMSOWAYFpm]\}", body):
         if len(m.group(1)) % 2:
@@ -126,8 +141,6 @@ def check_line(jp: str, en: str, code=None, name=None, pairs=None, certain=True,
         last = re.split(r"\{[A-Za-z]\}|\n", en)[-1]
         if len(last) % 2 and not jp.rstrip("\n").endswith("）"):
             msg.append(f"{soft}odd thought end {last!r}")
-    if jp.rstrip("\n").endswith("）") != en.rstrip("\n ").endswith(")"):
-        msg.append("closing paren mismatch")
     # Menu options (03 choice, 08 action; or {q} where the code is unknown).
     # 02 replies also use {q}, but those alternatives are ordinary lines.
     if code in (3, 8) or (code is None and "{q}" in en):

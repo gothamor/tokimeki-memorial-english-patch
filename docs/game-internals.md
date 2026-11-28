@@ -652,18 +652,17 @@ screen opens, not every frame.
 | Address | Role |
 |---|---|
 | `0x8004E788` | `add_text(a0 = x, a1 = y, a2 = colour/attr byte, a3 = string, [sp+0x38] = extra byte)`. Appends an 8-byte entry to the text list at `0x800B3DC0` (x s16, y s16, attr u8, glyph count u8, extra u8, 1). Entry count is at `0x800B3F60` (max 52 = 0x34). Called e.g. from `OPTION.EXN` at `0x80132CF0`. |
-| `0x8004F268` | `layout_string(string)`. Reads **2 bytes per character, always**, combining them into a 16-bit code; stops at a NUL in either byte. Codes `< 0x8140` go to an error routine (`0x800AE0B0`) and the rest of the string is dropped. Other codes go through the range table to a glyph index. Returns the number of glyphs used. **Patched:** codes ≥ 0xA000 are English letter pairs, composed by the renderer hook (§6f). |
+| `0x8004F268` | `layout_string(string)`. Reads **2 bytes per character, always**, combining them into a 16-bit code; stops at a NUL in either byte. Codes `< 0x8140` go to an error routine (`0x800AE0B0`) and the rest of the string is dropped. Other codes go through the range table to a glyph index. Returns the number of glyphs used. **Patched:** codes ≥ 0xA000 are English letter pairs, drawn by the renderer hook, proportionally in dialogue (§6f). |
 | `0x8004F364` | `render_glyph(index)`. Decodes the glyph (`0x8004F4F0`) into 16×12 4bpp and uploads it to a VRAM glyph-cache slot: x = 0x320 + (slot & 7)·4, y = 0x100 + (slot & 0x78)·2, 4×12 halfwords (`0x8004435C` = LoadImage). The slot counter is at `0x800B3F62`. **Three 128-slot columns:** slots 0x00–0x7F go to VRAM x 0x320, 0x80–0xFF to x 0x360 (`0x8004F410`–), 0x100 and up to x 0x3A0 (`0x8004F478`–), all at y = 0x100 + (slot & 0x78)·2; slots from 0x180 on reuse the third column's places. The drawer switches texture page to match (below). Whether other graphics share the second and third columns on every screen isn't known (static, 2026-11-28). |
 | `0x8004F4F0` | Expands one 18-byte 1bpp glyph into nibbles, into the upload buffer `0x801255F0` + (slot & 15)·0x60 (16×12 4bpp, 8 bytes a row). |
-| `0x8004EE10` | **The drawer**, every frame (2026-11-28, static). For each revealed glyph (index `s4` < `0x800B3F68`) it walks the entries (8 bytes: x, y, attr, glyph count, byte 6, byte 7 = visible), skipping entries whose byte 7 isn't 1. Per glyph it takes 16 bytes from the primitive allocator `0x800490F0` and builds a **`SPRT_16`** (code `0x7C`, a fixed 16×16 textured sprite): x = screen origin + entry x + `s7` × advance (`s7` = glyph index within the entry), y = origin + entry y, u = (slot & 7)·16 + 0x80, v = (slot & 0x78)·2, CLUT from attr (`GetClut(0x100 + (attr & 8)·4, 0x1F8 + (attr & 7))`), colour from `0x800E62BA`. Then a second `SPRT_16` at +1,+1 in black with CLUT x 0x110: the drop shadow. It switches the texture page at slots 0x80 and 0x100. Byte 6 (add_text's 5th argument) selects the ordering-table layer (`0x800E8CA0` + buffer·0x400 + 4·layer; 0 means 1). |
+| `0x8004EE10` | **The drawer**, every frame (2026-11-28, static). For each revealed glyph (index `s4` < `0x800B3F68`) it walks the entries (8 bytes: x, y, attr, glyph count, byte 6, byte 7 = visible), skipping entries whose byte 7 isn't 1. Per glyph it takes 16 bytes from the primitive allocator `0x800490F0` and builds a **`SPRT_16`** (code `0x7C`, a fixed 16×16 textured sprite): x = screen origin + entry x + `s7` × advance (`s7` = glyph index within the entry), y = origin + entry y, u = (slot & 7)·16 + 0x80, v = (slot & 0x78)·2, CLUT from attr (`GetClut(0x100 + (attr & 8)·4, 0x1F8 + (attr & 7))`), colour from `0x800E62BA`. Then a second `SPRT_16` at +1,+1 in black with CLUT x 0x110: the drop shadow. Both go through `AddPrim` (0x8009EED0), which prepends, so the GPU draws an entry's glyphs from last to first and each glyph's shadow lands over the *next* glyph's text (§6f, split glyphs). It switches the texture page at slots 0x80 and 0x100. Byte 6 (add_text's 5th argument) selects the ordering-table layer (`0x800E8CA0` + buffer·0x400 + 4·layer; 0 means 1). |
 | `0x8004E970` / `0x8004E93C` / `0x8004ECE0` / `0x8004ECB4` | entry pointer by index (index ≥ 0x35 → a dummy at `0x800B3F58`) / set an entry's visible byte / entry count / "all glyphs revealed". |
 
 **Room in a glyph slot.** A slot is a 16×16 sprite placed `advance` (14) px
 after the previous one, but the font only fills its left 12×12. Writing the
 4bpp upload buffer directly (instead of going through the 1bpp expander) can
-fill 14 columns per slot and leave the last 2 transparent: consecutive slots
-then join without a gap, which is what a variable-width font drawn as slices
-of a whole line would need. No change to the drawer or the advance is needed.
+fill all 16 columns; consecutive slots overlap by 2. The renderer hook uses
+this for proportional dialogue (§6f): no change to the drawer or the advance.
 
 **Glyph advance:** cached glyphs are placed `index × advance` px apart (the
 `multu` at `0x8004EF30` / `0x8004F030`). The advance is a global byte at
@@ -710,18 +709,19 @@ purpose is unknown.
   it. The list isn't used by the patcher any more. It's kept as spare font
   slots (18 bytes each, in runs of at most 11) for future renderer work.
 
-### 6f. Renderer hook: letter pairs composed on the fly (`tokipatch/renderer.py`)
+### 6f. Renderer hook: English drawn on the fly, proportionally in dialogue (`tokipatch/renderer.py`)
 
-**Why one hook is enough.** A scan of the EXE and every overlay for calls and
-address constants found exactly one path into the font: `add_text`
-(`jal` at 0x8004E82C) → `layout_string` → `render_glyph` (`jal` at
-0x8004F32C) → glyph expander (`jal` at 0x8004F390), which is the only code
-that builds the font address (0x8004F4FC) or the range table address
-(0x8004F2CC, 0x8004F304). Dialogue goes through the same path (§6e).
+**Why hooks in layout_string are enough.** A scan of the EXE and every
+overlay for calls and address constants found exactly one path into the
+font: `add_text` (`jal` at 0x8004E82C) → `layout_string` → `render_glyph`
+(`jal` at 0x8004F32C) → glyph expander (`jal` at 0x8004F390), which is the
+only code that builds the font address (0x8004F4FC) or the range table
+address (0x8004F2CC, 0x8004F304). Dialogue goes through the same path (§6e).
 
 **Encoding.** English is ASCII with the top bit set (0x20–0x7E → 0xA0–0xFE),
 1 byte per letter, read by `layout_string` two at a time as a code
-0xA0A0–0xFEFE. These codes are free:
+0xA0A0–0xFEFE. An odd run of letters ends with the pad byte `#` (0xA3),
+which is blank and takes no room in proportional text. These codes are free:
 - No game text uses a lead byte ≥ 0xA0. The font ends at 0x9872 and the
   original lookup draws nothing for higher codes (the range loop at
   0x8004F30C falls off the end of the table without calling `render_glyph`).
@@ -731,77 +731,129 @@ that builds the font address (0x8004F4FC) or the range table address
 - `"  "` (two spaces) is still written as 0x8140, the font's own blank, so the
   icon cells on Yes/No lines are unchanged (translation-guide, patterns).
 
-**The hook.** In `layout_string`, 0x8004F2CC/0x8004F2D0 (`lui t1,0x800b;
-lhu t1,0x402c(t1)`, the start of the range lookup) become
-`j 0x8004443C; andi t0,v1,0xffff` (t0 = the code, as the game computes it at
-0x8004F2D4). The hook:
-1. Code < 0xA000: runs the two replaced instructions and jumps back to
-   0x8004F2D8, so Japanese takes exactly the original path.
-2. Otherwise: builds the 18-byte glyph from two 5×12 letters (letter 1 in
-   columns 0–4, letter 2 in columns 7–11, the same layout the pre-drawn pairs
-   had, so text looks identical), stores it in a scratch glyph, calls
-   `render_glyph(index)` with an index that points at the scratch glyph, and
-   continues at the loop top 0x8004F294 with `v0 = s1`, exactly like the
-   game's own glyph path. It only uses t/a registers; s0/s1/ra are untouched.
+**What the hook draws (2026-11-28).** Every code still takes exactly one
+glyph slot and one 16×16 sprite, `advance` (14) px after the previous one,
+so glyph counts, the typewriter, scrolling and the page icon are unchanged.
+What goes into each sprite depends on who called `add_text`:
+- **Dialogue** (the caller's return address is in speak/the dialogue
+  renderer 0x8007EF48–0x80082760, or in the second renderer's per-line
+  function 0x80051010–0x8005142C): a *run* starts at a letter-pair code and
+  continues through letter pairs and Japanese codes 0x8141–0x9872; it ends at
+  the string's end, at 0x8140 (which keeps its own slot) or at anything else.
+  The run is laid out proportionally and slot k shows the k-th 14 px slice of
+  it. Glyphs are trimmed to their ink; a letter advances ink + 1 px, a
+  Japanese glyph ink + 2 px, a space 3 px, the pad 0 px. Japanese before
+  the first letter of a string, and strings with no English, take the
+  game's own path untouched.
+- **Everything else** (menus, labels, panels, the message helpers
+  0x80050D78/0x80050DFC that centre text by byte count): the monospaced
+  pairs of earlier builds, letter 1 in columns 0–4 and letter 2 in 7–11,
+  pixel for pixel.
 
-The scratch glyph lies *before* the font, so its index is negative
-(0xFFFF9A36 = −26058): the expander computes `FONT + index·18` in 32-bit
-arithmetic, which wraps to the scratch address 0x8004451C. The scratch only
-has to live until the expander has run (it copies the glyph into the 4bpp
-upload buffer at 0x801255F0 straight away), so one buffer serves every glyph.
+`tokipatch/vwf.py` is the reference layout; `tools/check_renderer.py` runs
+the patched EXE's real `layout_string`, `render_glyph` and expander in a MIPS
+interpreter and compares every sprite with it.
 
-**Where it lives.** Two functions in the EXE that nothing calls:
+**Sprites, shadows and split glyphs.** The drawer (§6a) adds each glyph's
+text sprite and then its black shadow sprite (+1,+1) with `AddPrim`
+(0x8009EED0), which prepends to the ordering-table entry, so the GPU draws a
+line's glyphs **from last to first**, each glyph's shadow under its own text
+but *over* the next glyph's text. Sprites are 16 px wide and 14 px apart, so
+a glyph may use a sprite's columns 14–15. A glyph that would cross the
+sprite's edge is split: its columns up to sprite column 13, 14 or 15 go into
+this slice and the rest into the next. The split column is chosen so that
+the previous slice's shadow can't land on the next slice's ink: no ink pixel
+at the split column may have an ink pixel diagonally down-right of it
+(`vwf.split_column`). For glyphs where no column works (the diagonal strokes
+of K N R X k x &, 14 of the 124 letter/position cases), the glyph starts at
+the next slice instead, 1–2 px late. A first build moved *every* such glyph
+to the next slice; the 2 px gaps read like spaces ("Wh at'll", "t his") and
+were replaced by the split.
+
+**The patch sites.**
+
+| Address | Original | Now |
+|---|---|---|
+| `0x8004F28C` (layout_string start) | `sw t6,0x34(sp); move v0,s1` | `j entry; sw t6,0x34(sp)`: reads add_text's return address at `sp+0x64` (add_text's frame is 0x28 with ra at +0x14, layout_string's 0x50), sets the dialogue flag, forgets the last run |
+| `0x8004F2CC` (the range lookup) | `lui t1,0x800b; lhu t1,0x402c(t1)` | `j hook; andi t0,v1,0xffff`: a letter pair, or in dialogue a Japanese code right after the run, calls `render_glyph(-1)` and goes back to the loop top 0x8004F294 with `v0 = s1`; anything else runs the two replaced instructions and returns to 0x8004F2D8 |
+| `0x8004F390` (render_glyph's expander call) | `jal 0x8004F4F0` | `jal expand`: index −1 writes the 16×12 4bpp sprite into the upload buffer itself (14+2 columns usable, nibble 1 = ink, as the expander writes); any other index branches to the game's expander with a0/a1 untouched |
+
+The sprite writer resumes each slice where the previous one stopped (code
+pointer, letter of the pair, pen slice and column), so a run costs one pass.
+
+**Where it lives.** Three functions in the EXE that nothing calls, plus
+unused entries of the hook's own font:
 
 | Address | Size | Was | Now holds |
 |---|---|---|---|
-| `0x8004443C` | 708 | a leaf-ish routine reading 0x800B3D10– (GPU state?) | hook code (216 bytes), scratch glyph at 0x8004451C |
-| `0x8004B778` | 948 | a leaf routine masking bytes at stride 0x40 | 5×12 font: 96 characters (ASCII 0x20–0x7F) × 8 bytes = 768 bytes |
+| `0x8004443C` | 708 | a leaf-ish routine reading 0x800B3D10– (GPU state?) | hooks and the sprite writer's main loop (688 bytes) |
+| `0x8004B778` | 948 | a leaf routine masking bytes at stride 0x40 | 5×12 font, entries 0x20–0x7A (728 bytes); the letter reader, the monospaced path, variables, glyph rows |
+| `0x80054C74` | 504 | a file-loading routine by name (BIOS file calls), unreferenced | ink measuring, split choice, Japanese glyph reader, drawing (504 bytes) |
+| font entries `[ \ ] ^ _ \`` | 48 | never encoded (not in `pairfont`) | the end-of-slice code (32 bytes) |
 
 Font entry format: two little-endian words, rows 0–5 then rows 6–11, row `r`
-at bits `5r…5r+4`, bit 4 = leftmost pixel (`renderer.narrow_font()`).
+at bits `5r…5r+4`, bit 4 = leftmost pixel (`renderer.narrow_font()`). The
+entries for `{ | } ~` DEL (0x7B–0x7F) aren't stored; the encoder never
+writes those bytes. `install` refuses to patch unless the three sites hold
+the original instructions and the three functions their original CRC32
+(0x95CF8D48, 0xC57F80EA, 0x14A0A54A).
 
 **How "unused" was established** (redo this before using any other region):
-- *Static:* no `jal`/`j` to either address in the EXE or any `EXEDIR/*.EXN`;
-  no 32-bit word equal to either address in **any file on the disc**; no
-  `lui`+`addiu/ori/load` pair building either address, even with the low half
-  up to 200 instructions after the `lui`.
-- *Runtime:* `tools/emu/watch_exec.py` with execution breakpoints on both
-  entry points (and 0x80044700) for 15 minutes of the **unpatched** game:
-  boot, title, Options page and sub-screens, album load, name entry, the whole
-  prologue, several weeks of the main loop, and a SERIFU dialogue event
-  (meeting 如月). 0 hits.
-- *Patched:* the patched game ran from boot to the first in-game screen.
-  A call into either region would now run hook code or font data and crash.
+- *Static:* no `jal`/`j` to any of the three addresses in the EXE or any
+  `EXEDIR/*.EXN`; no aligned 32-bit word equal to them in **any file on the
+  disc** (unaligned matches only, inside XA audio); no `lui`+`addiu/ori/load`
+  pair building them, with the low half up to 200 instructions after the
+  `lui`, in any file.
+- *Runtime, the first two:* `tools/emu/watch_exec.py` with execution
+  breakpoints on both entry points (and 0x80044700) for 15 minutes of the
+  **unpatched** game: boot, title, Options page and sub-screens, album load,
+  name entry, the whole prologue, several weeks of the main loop, and a SERIFU
+  dialogue event (meeting 如月). 0 hits.
+- *Runtime, `0x80054C74` (2026-11-28):* 0 hits through a forced Theme Park
+  date and the weeks after it, a forced festival day, school trip and
+  Christmas party, 330 s of a real boot (movie, attract loop, title, album
+  load) (Phase 0), then on the Phase 1 build: the album screen, loading an
+  album, a week of the main loop, the in-game save screen up to the file
+  list, a phone call to Yoshio through his menu and the girls' ratings
+  (TEL.EXN), name entry (state 0x14) with all fields and both summaries, the
+  whole prologue to the first in-game screen, and the title Options page with
+  every sub-screen (testing.md, "Proportional text").
+- *Patched:* the patched game boots and played three in-game weeks of
+  natural events, a forced date, the save screen and a phone call (below).
+  A call into any region would now run hook code or font data and crash.
 
 Other unreferenced functions in the game's own code (static scan): 0x80049140
-(616 bytes, non-leaf), 0x80054C74 (504), 0x8008EFE4 (368), 0x8008D8A0 (364),
-0x8005A410 (336), 0x8008F934 (280), 0x80058DA0 (272), 2,700 bytes in all.
-The scan treats each `jr ra` + delay slot as a function end and each `jal`
-target as a start; 0x8009xxxx and above looks like PsyQ library code and was
-left alone. **Runtime check (2026-11-28, unpatched game,
-`tools/emu/deadcode_run.ps1`):** execution breakpoints on all seven, 0 hits
-through a forced Theme Park date and the weeks after it (with a 如月 meeting),
-a forced festival day, a forced school trip, a forced Christmas party, and
-330 s of a real boot (opening movie, attract loop, title, album load). **Not
-covered:** the title Options page, name entry and the prologue (the earlier
-check of the two hook regions covered those), the memory-card save screen,
-the remaining overlays (ETC, OLH, MASTER, TAIIKU, RPG_BAT, EN_NICHI, TEL,
-OMIMAI, DATE2, BUNKA_SD, VALEN, KANGEI, RENSYU). Before using any of them,
-also check that no data word anywhere on the disc holds the address (as was
-done for the hook regions).
+(616 bytes, non-leaf), 0x8008EFE4 (368), 0x8008D8A0 (364), 0x8005A410 (336),
+0x8008F934 (280), 0x80058DA0 (272). The scan treats each `jr ra` + delay slot
+as a function end and each `jal` target as a start; 0x8009xxxx and above
+looks like PsyQ library code and was left alone. **Runtime check (2026-11-28,
+unpatched game, `tools/emu/deadcode_run.ps1`):** execution breakpoints on all
+seven candidates (0x80054C74 included), 0 hits through a forced Theme Park
+date and the weeks after it (with a 如月 meeting), a forced festival day, a
+forced school trip, a forced Christmas party, and 330 s of a real boot.
+**Not covered for these six:** the title Options page, name entry and the
+prologue, the memory-card save screen, the remaining overlays (ETC, OLH,
+MASTER, TAIIKU, RPG_BAT, EN_NICHI, TEL, OMIMAI, DATE2, BUNKA_SD, VALEN,
+KANGEI, RENSYU). Before using any of them, also run the disc-wide static
+scan above.
 
-**Checks.** `renderer.install` refuses to patch unless the hook site holds
-the original two instructions and both regions match their original CRC32
-(0x95CF8D48, 0xC57F80EA). `tokipatch/mips.py` is a small assembler for the
-hook source; capstone disassembles its output back to the same instructions.
-`tools/check_renderer.py` runs the hook in a minimal MIPS interpreter (load
-delay slots modelled): it produces byte-identical glyphs to
-`pairfont.render_pair` for all 6,084 supported pairs and leaves Japanese
-codes on the original path. Run it after changing the hook or the font.
+**Checks.** `tokipatch/mips.py` is a small assembler for the hook source.
+`tools/check_renderer.py` (and `tests/test_vwf.py`, which runs it when
+`extracted/` exists) runs the patched text path in a MIPS interpreter with
+load delay slots modelled, over 139 strings in both contexts, and compares
+every uploaded sprite with `vwf.py`. Run it after changing the hook or a font.
 
-**Verified on screen:** title Options page and Menu Mode descriptions, album
-prompts with the ○/× icons, all name-entry questions, the whole prologue
-(including Rei's line-timed entrance), then the first in-game screen.
+**Verified on screen** (2026-11-28, visible emulator, `.emu/vwf/`): see
+testing.md "Proportional text": monospaced screens unchanged (Options list
+and sub-screens, album panel, save screen and its overwrite prompt with the
+○/× icons, phone book, Yoshio's menus, the info card); proportional
+dialogue in the main screen's thought lines, a whole forced date (scrolling,
+choice box, `{P}` in a line, thoughts), natural events (Mio, Yuina, a walk
+home with Shiori, sports day prompt and menus), the phone's dialogue
+(the second renderer), and the whole prologue, where Rei's line-timed
+entrance still plays (glyph counts are unchanged). Not seen yet: the ending
+in proportional text, ETC.EXN's strings. Where a diagonal letter has to move
+to the next slice the 1–2 px gap is visible ("ne xt", "Fujisa ki").
 
 ### 6g. Main game loop screen (`translation/main_screen.json`)
 
@@ -2792,10 +2844,11 @@ command's month pages, which are already in English (MON TUE …).
    stale build that is never loaded (§6j).
 6. Which title-menu graphics remain: the logo (ときめきメモリアル) is Japanese art
    in the same file and hasn't been touched.
-7. **More room for code.** The renderer hook (§6f) uses two unused EXE
-   functions. Anything bigger (a variable-width font, relocation helpers)
-   needs more: the dead-code scan in §6f lists further candidates, each to be
-   checked the same way before use. **RAM below the EXE** (it loads at
+7. **More room for code.** The renderer hook (§6f) fills three unused EXE
+   functions and unused entries of its own font (20 + 12 bytes left).
+   Anything more (relocation helpers, a string bank loader) needs more: the
+   dead-code scan in §6f lists six further candidates, each to be checked
+   the same way before use. **RAM below the EXE** (it loads at
    0x80041000): `lui`/`addiu` pairs in the EXE and TT.EXN build 0x80012000,
    0x80016000, 0x8001A000, 0x8001C000 and 0x8002E800 (buffers, sizes unknown);
    none builds an address in 0x80010000–0x80011FFF (static, 2026-11-28).

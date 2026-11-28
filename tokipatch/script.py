@@ -34,7 +34,7 @@ import re
 import struct
 from typing import Dict, List, Tuple
 
-from . import pairfont
+from . import pairfont, vwf
 
 LINE_BREAK = 0x20
 CHOICE = ord("q")
@@ -203,6 +203,32 @@ def encode_english(text: str, pairs) -> Tuple[bytes, List[int]]:
     return bytes(out), widths
 
 
+def pixel_widths(text: str, pairs) -> List[int]:
+    """Width in px of each display line (and choice option) as the dialogue
+    hook draws it proportionally (tokipatch/vwf.py). A name code counts as
+    its longest name in full-width characters (TOKEN_CELLS / 2 of them),
+    and every full-width character as one filling its whole cell, so the
+    result is an upper bound. The speaker label isn't counted."""
+    _, _, body = _take_label(text)
+    out = []
+    for line in re.split(r"\n|\{q\}", body):
+        data = bytearray()
+        for piece, token in _split(line):
+            if token is not None:
+                data += "亜".encode("shift_jis") * (TOKEN_CELLS[chr(token[0])] // 2)
+                continue
+            for run in re.findall(r"[\x20-\x7e]+|[^\x20-\x7e]+", piece):
+                data += pairs.encode(run) if run[0] < "\x7f" else run.encode("shift_jis")
+        out.append(vwf.extent(bytes(data)))
+    return out
+
+
+def px_limit(cells: int) -> int:
+    """The px a line of `cells` monospaced 7 px cells reaches: the last
+    letter's ink ends 2 px before the cell row does."""
+    return cells * 7 - 2
+
+
 def structure(text: str) -> str:
     """A string's line layout and codes, for strings that must keep them.
 
@@ -247,21 +273,28 @@ def line_count(text: str) -> int:
     return len(re.split(r"\n|\{q\}", body))
 
 
-def wrap(text: str, pairs, first: int = MAX_CELLS, rest: int = MAX_CELLS - 2) -> str:
+def wrap(text: str, pairs, first: int = MAX_CELLS, rest: int = MAX_CELLS - 2,
+         proportional: bool = False) -> str:
     """Break display lines that are too wide at spaces.
 
     A line that fits `first` cells is kept as written. A wider one is
     broken greedily at spaces: the string's first display line may take
     `first` cells, later ones `rest` (the page icon sits at the right of the
     lower lines). Widths are measured as encode_english does, with each name
-    code at its longest name (TOKEN_CELLS). A word wider than the limit is
-    left whole, so the width check reports it. The text is returned
-    unchanged when nothing is too wide.
+    code at its longest name (TOKEN_CELLS); with `proportional`, in px as
+    the dialogue hook draws the line (pixel_widths) against px_limit of the
+    same cell counts. A word wider than the limit is left whole, so the
+    width check reports it. The text is returned unchanged when nothing is
+    too wide.
     """
     prefix, label, body = _take_label(text)
     head = text[:len(text) - len(body)]
+    if proportional:
+        first, rest = px_limit(first), px_limit(rest)
 
     def width(s: str) -> int:
+        if proportional:
+            return max(pixel_widths(s, pairs))
         return max(encode_english(s, pairs)[1])
 
     lines, changed = body.split("\n"), False

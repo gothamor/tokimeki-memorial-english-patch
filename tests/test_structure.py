@@ -84,7 +84,14 @@ class WrapTest(unittest.TestCase):
         self.assertLessEqual(w[0], script.MAX_CELLS)
         self.assertTrue(all(x <= script.MAX_CELLS - 2 for x in w[1:]), w)
         self.assertGreater(len(w), 2)
-        self.assertEqual(prepare(text)[2], out)
+        # Script files are drawn proportionally: wrapped by px, fewer lines.
+        prop = script.wrap(text, PAIRS, proportional=True)
+        self.assertEqual(prepare(text)[2], prop)
+        self.assertEqual(prop.replace("\n", " "), text)
+        self.assertLess(prop.count("\n"), out.count("\n"))
+        px = script.pixel_widths(prop, PAIRS)
+        self.assertLessEqual(px[0], script.px_limit(script.MAX_CELLS))
+        self.assertTrue(all(x <= script.px_limit(script.MAX_CELLS - 2) for x in px[1:]), px)
 
     def test_name_codes_count_at_their_longest(self):
         out = script.wrap("Good morning, {P}. Did you sleep well last night?", PAIRS)
@@ -102,8 +109,15 @@ class WrapTest(unittest.TestCase):
         self.assertEqual(script.loose_structure(out), "label>/")
 
     def test_unbreakable_word_is_reported(self):
+        with self.assertRaisesRegex(ValueError, "px wide"):
+            prepare("A" * 34)
+
+    def test_proportional_lines_hold_more_letters(self):
+        line = "Hey, she just looked right at you!"      # 34 letters
+        self.assertGreater(script.encode_english(line, PAIRS)[1][0], script.MAX_CELLS)
+        self.assertEqual(prepare(line)[2], line)          # fits in px, not wrapped
         with self.assertRaisesRegex(ValueError, "cells wide"):
-            prepare("Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+            prepare(line, original="あ", file="CDROM/EXEDIR/NAME_ENT.EXN")
 
 
 class CeilingTest(unittest.TestCase):

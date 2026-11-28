@@ -1,122 +1,315 @@
-"""Run the renderer hook in a tiny MIPS interpreter and check its glyphs.
+"""Run the patched text path in a MIPS interpreter and check every sprite.
 
-Usage:  python tools/check_renderer.py
+Usage:  python tools/check_renderer.py [--quick]
 
-Assembles the hook (tokipatch/renderer.py), then for every pair of supported
-characters runs it from the hook site the way layout_string would, and checks
-that it:
-  - calls render_glyph with an index whose glyph address is the scratch glyph,
-  - leaves the scratch glyph byte-identical to pairfont.render_pair(),
-  - returns to the layout loop with v0 = s1;
-and that a Japanese code goes back to the game's own lookup unchanged.
+Loads extracted/SLPM_86.053, installs the renderer hook (tokipatch/
+renderer.py) into it, then runs the game's own layout_string (0x8004F268)
+on test strings, through the real render_glyph and glyph expander. The GPU
+upload (0x8004435C) and DrawSync (0x8009C674) are stubbed: each upload's 16x12
+4bpp sprite is recorded. Every sprite must equal what tokipatch/vwf.py says
+the hook draws:
+  - outside dialogue (add_text called from anywhere else): Japanese exactly
+    as the game draws it, each letter pair as the monospaced pair;
+  - in dialogue (add_text called from the dialogue code): runs of English,
+    with Japanese inside them, laid out proportionally, one 14 px slice per
+    code; 0x8140 and Japanese outside a run as the game draws them.
+It also checks that layout_string returns one glyph per code.
 
-Run it after any change to the hook source or the narrow font. It only
-models the instructions the hook uses (and the R3000 load delay slot); it
-doesn't replace a check in the emulator.
+Run it after any change to the hook or the fonts. It models the R3000 load
+delay slot; it doesn't replace a check in the emulator.
 """
 
 from __future__ import annotations
 
-import itertools
+import random
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tokipatch import pairfont, renderer  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from tokipatch import font, pairfont, renderer, vwf  # noqa: E402
+
+EXE_BASE = 0x80040800
+LAYOUT_STRING = 0x8004F268
+LOAD_IMAGE = 0x8004435C
+DRAW_SYNC = 0x8009C674
+ERROR_ROUTINE = 0x800AE0B0
+SLOT_COUNTER = 0x800B3F62
+STRING_AT = 0x80190000
+STACK_TOP = 0x801FF000
+RETURN_STOP = 0x80000000
+DIALOGUE_CALLER = 0x80081508      # just after a jal add_text in the renderer
+MENU_CALLER = 0x80050DA8          # just after a jal add_text in a message helper
+
+
+class Memory:
+    def __init__(self, exe: bytes):
+        self.ram = bytearray(0x200000)
+        self.ram[EXE_BASE - 0x80000000:EXE_BASE - 0x80000000 + len(exe)] = exe
+
+    def _o(self, a: int) -> int:
+        o = (a & 0x1FFFFFFF)
+        if o >= len(self.ram):
+            raise IndexError(f"address {a:#010x} out of RAM")
+        return o
+
+    def read(self, a: int, n: int) -> int:
+        o = self._o(a)
+        return int.from_bytes(self.ram[o:o + n], "little")
+
+    def write(self, a: int, n: int, v: int) -> None:
+        o = self._o(a)
+        self.ram[o:o + n] = (v & ((1 << (8 * n)) - 1)).to_bytes(n, "little")
+
+
+def s32(v: int) -> int:
+    return v - (1 << 32) if v & 0x80000000 else v
 
 
 class Cpu:
-    def __init__(self, mem: dict):
+    def __init__(self, mem: Memory):
         self.mem = mem
         self.r = [0] * 32
+        self.hi = self.lo = 0
+        self.steps = 0
 
-    def read(self, addr: int, n: int) -> int:
-        return int.from_bytes(bytes(self.mem.get(addr + i, 0) for i in range(n)), "little")
-
-    def run(self, pc: int, stops, calls, limit: int = 5000) -> int:
-        """Execute from pc until it reaches an address in `stops`.
-
-        A jal to an address in `calls` (a dict addr -> list) records a0 and
-        returns immediately, as if the callee did nothing."""
-        r, npc, pending = self.r, pc + 4, None
-        for _ in range(limit):
-            w = self.read(pc, 4)
+    def run(self, pc: int, stubs: dict, stop: int, limit: int = 20_000_000) -> None:
+        r, m = self.r, self.mem
+        npc, pending = pc + 4, None
+        while True:
+            if pc == stop:
+                if pending:
+                    r[pending[0]] = pending[1]
+                return
+            if pc in stubs:                  # a stubbed function: call it, return to ra
+                stubs[pc](self)
+                pc, npc = r[31], r[31] + 4
+                continue
+            self.steps += 1
+            if self.steps > limit:
+                raise RuntimeError("too many steps")
+            w = m.read(pc, 4)
             op, rs, rt, rd = w >> 26, (w >> 21) & 31, (w >> 16) & 31, (w >> 11) & 31
             sa, fn, imm = (w >> 6) & 31, w & 63, w & 0xFFFF
             simm = imm - 0x10000 if imm & 0x8000 else imm
             target, load = None, None
-            if op == 0 and fn == 0x00:
-                r[rd] = (r[rt] << sa) & 0xFFFFFFFF
-            elif op == 0 and fn == 0x02:
-                r[rd] = r[rt] >> sa
-            elif op == 0 and fn == 0x21:
-                r[rd] = (r[rs] + r[rt]) & 0xFFFFFFFF
-            elif op == 0 and fn == 0x25:
-                r[rd] = r[rs] | r[rt]
-            elif op == 0x09:
-                r[rt] = (r[rs] + simm) & 0xFFFFFFFF
-            elif op == 0x0B:
-                r[rt] = int(r[rs] < (simm & 0xFFFFFFFF))
-            elif op == 0x0C:
-                r[rt] = r[rs] & imm
-            elif op == 0x0F:
-                r[rt] = imm << 16
-            elif op in (0x23, 0x25):
-                load = (rt, self.read((r[rs] + simm) & 0xFFFFFFFF, 4 if op == 0x23 else 2))
-            elif op == 0x28:
-                self.mem[(r[rs] + simm) & 0xFFFFFFFF] = r[rt] & 0xFF
-            elif op in (0x04, 0x05):
-                if (r[rs] == r[rt]) == (op == 0x04):
-                    target = (npc + (simm << 2)) & 0xFFFFFFFF
-            elif op in (0x02, 0x03):
-                target = (npc & 0xF0000000) | ((w & 0x3FFFFFF) << 2)
-                if op == 0x03:
+            a, b = r[rs], r[rt]
+            if op == 0:
+                if fn == 0x00: r[rd] = (b << sa) & 0xFFFFFFFF
+                elif fn == 0x02: r[rd] = b >> sa
+                elif fn == 0x03: r[rd] = (s32(b) >> sa) & 0xFFFFFFFF
+                elif fn == 0x04: r[rd] = (b << (a & 31)) & 0xFFFFFFFF
+                elif fn == 0x06: r[rd] = b >> (a & 31)
+                elif fn == 0x07: r[rd] = (s32(b) >> (a & 31)) & 0xFFFFFFFF
+                elif fn == 0x08: target = a
+                elif fn == 0x09: r[rd] = npc + 4; target = a
+                elif fn == 0x10: r[rd] = self.hi
+                elif fn == 0x12: r[rd] = self.lo
+                elif fn == 0x18:
+                    p = s32(a) * s32(b); self.lo, self.hi = p & 0xFFFFFFFF, (p >> 32) & 0xFFFFFFFF
+                elif fn == 0x19:
+                    p = a * b; self.lo, self.hi = p & 0xFFFFFFFF, p >> 32
+                elif fn == 0x1B:
+                    if b: self.lo, self.hi = a // b, a % b
+                elif fn in (0x20, 0x21): r[rd] = (a + b) & 0xFFFFFFFF
+                elif fn in (0x22, 0x23): r[rd] = (a - b) & 0xFFFFFFFF
+                elif fn == 0x24: r[rd] = a & b
+                elif fn == 0x25: r[rd] = a | b
+                elif fn == 0x26: r[rd] = a ^ b
+                elif fn == 0x27: r[rd] = ~(a | b) & 0xFFFFFFFF
+                elif fn == 0x2A: r[rd] = int(s32(a) < s32(b))
+                elif fn == 0x2B: r[rd] = int(a < b)
+                else: raise NotImplementedError(f"{pc:08x}: {w:08x}")
+            elif op == 1:
+                cond = s32(a) < 0 if rt in (0, 0x10) else s32(a) >= 0
+                if rt & 0x10:
                     r[31] = npc + 4
+                if cond:
+                    target = (npc + (simm << 2)) & 0xFFFFFFFF
+            elif op in (2, 3):
+                target = (npc & 0xF0000000) | ((w & 0x3FFFFFF) << 2)
+                if op == 3:
+                    r[31] = npc + 4
+            elif op in (4, 5, 6, 7):
+                cond = {4: a == b, 5: a != b, 6: s32(a) <= 0, 7: s32(a) > 0}[op]
+                if cond:
+                    target = (npc + (simm << 2)) & 0xFFFFFFFF
+            elif op in (8, 9): r[rt] = (a + simm) & 0xFFFFFFFF
+            elif op == 0x0A: r[rt] = int(s32(a) < simm)
+            elif op == 0x0B: r[rt] = int(a < (simm & 0xFFFFFFFF))
+            elif op == 0x0C: r[rt] = a & imm
+            elif op == 0x0D: r[rt] = a | imm
+            elif op == 0x0E: r[rt] = a ^ imm
+            elif op == 0x0F: r[rt] = imm << 16
+            elif op in (0x20, 0x21, 0x23, 0x24, 0x25):
+                addr = (a + simm) & 0xFFFFFFFF
+                n = {0x20: 1, 0x24: 1, 0x21: 2, 0x25: 2, 0x23: 4}[op]
+                v = m.read(addr, n)
+                if op == 0x20 and v & 0x80: v |= 0xFFFFFF00
+                if op == 0x21 and v & 0x8000: v |= 0xFFFF0000
+                load = (rt, v)
+            elif op in (0x28, 0x29, 0x2B):
+                m.write((a + simm) & 0xFFFFFFFF, {0x28: 1, 0x29: 2, 0x2B: 4}[op], b)
             else:
                 raise NotImplementedError(f"{pc:08x}: {w:08x}")
             r[0] = 0
-            if pending:                  # a load lands one instruction late
+            if pending:                      # a load lands one instruction late
                 r[pending[0]] = pending[1]
-            pending = load
+            pending = load if load and load[0] else None
+            r[0] = 0
             pc, npc = npc, target if target is not None else npc + 4
-            if pc in calls:
-                calls[pc].append(r[4])
-                pc, npc = r[31], r[31] + 4
-            if pc in stops:
-                if pending:
-                    r[pending[0]] = pending[1]
-                return pc
-        raise RuntimeError("hook didn't finish")
+
+
+class Machine:
+    def __init__(self):
+        exe = bytearray((ROOT / "extracted" / "SLPM_86.053").read_bytes())
+        self.original = bytes(exe)
+        renderer.install(exe)
+        self.mem = Memory(bytes(exe))
+        self.uploads = []
+
+        def load_image(cpu):
+            ptr = self.mem.read(cpu.r[29] + 0x10, 4)
+            o = self.mem._o(ptr)
+            self.uploads.append(bytes(self.mem.ram[o:o + vwf.SLICE_BYTES]))
+
+        def error(cpu):
+            raise AssertionError("layout_string reported an invalid code")
+
+        self.stubs = {LOAD_IMAGE: load_image, DRAW_SYNC: lambda cpu: None, ERROR_ROUTINE: error}
+
+    def layout(self, data: bytes, caller: int):
+        """Run layout_string(data) as if add_text was called from `caller`."""
+        self.uploads = []
+        o = self.mem._o(STRING_AT)
+        self.mem.ram[o:o + len(data) + 2] = data + b"\0\0"
+        self.mem.write(SLOT_COUNTER, 2, 0)
+        cpu = Cpu(self.mem)
+        sp = STACK_TOP
+        self.mem.write(sp + 0x14, 4, caller)     # add_text's saved ra (frame 0x28)
+        cpu.r[29] = sp
+        cpu.r[4] = STRING_AT
+        cpu.r[31] = RETURN_STOP
+        cpu.run(LAYOUT_STRING, self.stubs, RETURN_STOP)
+        return cpu.r[2], list(self.uploads), cpu.steps
+
+    def kanji_rows(self, code: int):
+        off = font.glyph_offset(self.original, code)
+        return vwf.glyph_rows_from_font(self.original[off:off + 18])
+
+    def game_sprite(self, code: int) -> bytes:
+        out = bytearray(vwf.SLICE_BYTES)
+        vwf._plot(out, 0, 0, self.kanji_rows(code))
+        return bytes(out)
+
+
+def expected(machine: Machine, data: bytes, dialogue: bool):
+    """The sprites layout_string should upload for `data` (the spec)."""
+    codes = [(data[i], data[i + 1]) for i in range(0, len(data) - 1, 2)]
+    out, i = [], 0
+    while i < len(codes):
+        hi, lo = codes[i]
+        code = hi << 8 | lo
+        if hi >= 0xA0 and dialogue:
+            j = i
+            while j < len(codes):
+                h, l = codes[j]
+                c = h << 8 | l
+                if not (h >= 0xA0 or vwf.BLANK_CODE < c < vwf.KANJI_END):
+                    break
+                j += 1
+            out += vwf.render_run(data, 2 * i, j - i, machine.kanji_rows)
+            i = j
+        elif hi >= 0xA0:
+            out.append(vwf.render_pair(hi, lo))
+            i += 1
+        elif vwf.BLANK_CODE <= code < vwf.KANJI_END:
+            out.append(machine.game_sprite(code))
+            i += 1
+        else:
+            i += 1                       # no glyph: the game draws nothing
+    return out
+
+
+def encode(text: str) -> bytes:
+    """English with Japanese mixed in, as the patcher writes it."""
+    out, run = bytearray(), []
+
+    def flush():
+        if run:
+            s = "".join(run)
+            if len(s) % 2:
+                s += vwf.PAD
+            out.extend(ord(c) | 0x80 for c in s)
+            run.clear()
+
+    for ch in text:
+        if ch < "\x7f":
+            run.append(ch)
+        else:
+            flush()
+            out.extend(ch.encode("shift_jis"))
+    flush()
+    return bytes(out)
+
+
+SAMPLES = [
+    "Hey, she just looked at you!",
+    "I'm so glad we came here today.",
+    "Mmm... What should I do this week?",
+    "Oh, まさ君! So you were invited too.",
+    "Wait‥ Really?",
+    "  Yes.....    button",
+    "Illicit lilliputian 1111 mmmm WWWW",
+    "a", "ab", "abc", "x‥y", "『Go with Yuina』",
+    "The quick brown fox jumps over the lazy dog. 0123456789",
+    "(Is it really OK to say that...?)",
+    "Kirameki High's 100th anniversary & festival!",
+    "ゆうこ",                       # Japanese only: never proportional
+    "Ok　then",                     # ideographic space ends the run
+]
 
 
 def main() -> int:
-    site, code, scratch = renderer.build()
-    mem = {}
-    for addr, data in ((renderer.HOOK_SITE, site), (renderer.CODE_ADDR, code),
-                       (renderer.NARROW_ADDR, renderer.narrow_font())):
-        mem.update((addr + i, b) for i, b in enumerate(data))
-    stops = (renderer.HOOK_RESUME, renderer.LAYOUT_LOOP)
-
-    cpu = Cpu(mem)
-    cpu.r[3] = 0x889F                       # v1 = 亜, the first kanji
-    calls = {renderer.RENDER_GLYPH: []}
-    assert cpu.run(renderer.HOOK_SITE, stops, calls) == renderer.HOOK_RESUME
-    assert cpu.r[8] == 0x889F and not calls[renderer.RENDER_GLYPH], "Japanese path changed"
-
+    quick = "--quick" in sys.argv
+    m = Machine()
     chars = [chr(c) for c in range(0x20, 0x7F) if pairfont.supported(chr(c))]
-    for a, b in itertools.product(chars, chars):
-        cpu = Cpu(mem)
-        cpu.r[3] = renderer.encode_char(a) << 8 | renderer.encode_char(b)
-        cpu.r[17] = 0x1234                  # s1, the string pointer
-        calls = {renderer.RENDER_GLYPH: []}
-        assert cpu.run(renderer.HOOK_SITE, stops, calls) == renderer.LAYOUT_LOOP
-        (index,) = calls[renderer.RENDER_GLYPH]
-        assert (renderer.FONT_ADDR + index * renderer.GLYPH_BYTES) & 0xFFFFFFFF == scratch
-        glyph = bytes(mem.get(scratch + i, 0) for i in range(renderer.GLYPH_BYTES))
-        assert glyph == pairfont.render_pair(a + b), f"pair {a + b!r}"
-        assert cpu.r[2] == 0x1234, "v0 != s1 on exit"
-    print(f"ok: {len(chars) ** 2} pairs, {len(code)} bytes of hook code, scratch glyph {scratch:#010x}")
+    rnd = random.Random(1)
+    samples = list(SAMPLES)
+    # Every letter in both halves of a pair, and every pair boundary column.
+    samples.append("".join(chars))
+    samples.append(" " + "".join(chars))
+    for _ in range(10 if quick else 120):
+        n = rnd.randint(1, 40)
+        pool = chars + [" "] * 8 + ["‥", "ま", "君", "。", "！"]
+        samples.append("".join(rnd.choice(pool) for _ in range(n)))
+    steps = 0
+    for text in samples:
+        data = encode(text)
+        for dialogue, caller in ((True, DIALOGUE_CALLER), (False, MENU_CALLER)):
+            count, uploads, n = m.layout(data, caller)
+            steps += n
+            want = expected(m, data, dialogue)
+            where = f"{'dialogue' if dialogue else 'menu'} {text!r}"
+            assert count == len(uploads), f"{where}: returned {count}, uploaded {len(uploads)}"
+            assert len(uploads) == len(want), f"{where}: {len(uploads)} sprites, expected {len(want)}"
+            for k, (got, exp) in enumerate(zip(uploads, want)):
+                assert got == exp, f"{where}: sprite {k} differs\n{show(got)}\nexpected\n{show(exp)}"
+    sites, regions, info = renderer.build()
+    print(f"ok: {len(samples)} strings x 2 contexts, {steps} instructions run; "
+          f"code {sum(info['code'])} bytes, free {list(info['free'].values())}")
     return 0
+
+
+def show(sprite: bytes) -> str:
+    rows = []
+    for y in range(12):
+        row = ""
+        for x in range(16):
+            v = sprite[y * 8 + x // 2] >> (4 * (x & 1)) & 15
+            row += "#" if v else "."
+        rows.append(row)
+    return "\n".join(rows)
 
 
 if __name__ == "__main__":

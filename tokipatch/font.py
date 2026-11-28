@@ -8,10 +8,11 @@ Facts (docs/game-internals.md, "Font"):
   - The renderer reads 2 bytes per character and draws glyphs 14 px apart.
 
 English is encoded as letter pairs, 1 byte per letter: ASCII with the top
-bit set, so each 2-byte code holds two letters (0xA0A0-0xFEFE). The renderer
-hook (tokipatch/renderer.py) composes the glyph for such a code on the fly
-from a narrow 5x12 font (tokipatch/pairfont.py). Every pair is available, so
-there's no glyph pool to run out of.
+bit set, so each 2-byte code holds two letters (0xA0A0-0xFEFE); an odd run
+ends with the zero-width pad '#'. The renderer hook (tokipatch/renderer.py)
+draws them on the fly from a narrow 5x12 font (tokipatch/pairfont.py):
+proportionally in dialogue (tokipatch/vwf.py), as monospaced pairs
+elsewhere. Every pair is available, so there's no glyph pool to run out of.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from __future__ import annotations
 import struct
 import zlib
 
-from . import pairfont, renderer
+from . import pairfont, renderer, vwf
 
 EXE = "SLPM_86.053"
 EXE_RAM_BASE = 0x80040800            # RAM address = file offset + this
@@ -67,7 +68,9 @@ class PairEncoder:
             if not pairfont.supported(ch):
                 raise ValueError(f"{text!r}: character {ch!r} isn't in the English pair font")
         if len(text) % 2:
-            text += " "
+            # The pad takes no room in proportional text (tokipatch/vwf.py)
+            # and draws blank in monospaced pairs, like the space it replaced.
+            text += vwf.PAD
         out = bytearray()
         for i in range(0, len(text), 2):
             out += self.code_for(text[i:i + 2]).to_bytes(2, "big")

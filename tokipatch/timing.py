@@ -72,6 +72,20 @@ def _short(file: str) -> str:
     return file[len("CDROM/"):] if file.startswith("CDROM/") else file
 
 
+# Script files read by the talk runner (0x80082764), which draws every string
+# through speak and the dialogue renderer, so the renderer hook lays their
+# English out proportionally (game-internals §6f): their lines are measured
+# in px. Other files (TEL, the EXE, NAME_ENT) are also drawn by helpers that
+# keep monospaced pairs, so they stay measured in 7 px cells, which is never
+# narrower than the proportional width.
+PROPORTIONAL_DIRS = ("SERIFU/", "BUNKA/", "MASTER/", "TAIIKU/", "SHIAI/")
+
+
+def proportional(file: str) -> bool:
+    """Whether a dialogue file's lines are measured in px (see PROPORTIONAL_DIRS)."""
+    return _short(file).startswith(PROPORTIONAL_DIRS)
+
+
 def fixed_lines(file: str, offset: int, original: str) -> Optional[str]:
     """Why this string must keep the original's lines, or None if it's free."""
     if "{q}" in original or "{n}" in original:

@@ -1375,6 +1375,60 @@ the same box, scrolling on from the previous one's last line, without the
 label (as the guard's and Ijuin's multi-string speeches do in the normal
 build).
 
+### Proportional text (2026-11-28)
+
+**Offline first.** `python tools/check_renderer.py` runs the patched EXE's
+own `layout_string` → `render_glyph` → expander in a MIPS interpreter over
+139 strings (fixed samples, every letter, random mixes with spaces, `‥`, a
+kana name, `。`, `！`) in both contexts (add_text called from the dialogue
+renderer and from a menu helper) and compares every uploaded sprite with
+`tokipatch/vwf.py`. `--quick` runs 29. `tests/test_vwf.py` checks the
+layout's guarantees (parts inside their sprite, splits clear of the next
+sprite's shadow, text inside its slots, never wider than pairs).
+
+**On screen.** A save state holds the EXE's code in RAM, so a hook change
+needs a **real boot**: build into its own folder (`-o .emu/vwf`), start it
+with `-fastboot`, `wait:20000,Return,until:title:60000,C` reaches the album
+screen with the test card, `C,wait:3000,C` loads album 1 (Sunday 95/4/23).
+Save a state there (`F2`) and keep a copy
+(`.emu/savestates_backup/vwf_sunday_0423.sav`): forcers and
+`date_run.ps1 -State ... -Build vwf` work from it. Seen in the first runs
+(visible emulator):
+- monospaced, unchanged: Options list and its sub-screens, the album panel,
+  the save screen's file list and "OK to overwrite?" with the ○/× icons
+  (cancelled with ×), the phone book, Yoshio's two menus and the girl list,
+  Shiori's info card;
+- proportional: "(What'll I do this week?)" / "(What should I do
+  today?)"; a forced Theme Park date (`date_run.ps1 -Place 12`) from meeting
+  to going home, with scrolling, both choice boxes (the closing 』 follows
+  each option), thoughts and "ま君?" from `{P}`; the weeks after it with
+  natural events (Mio, Yuina, a walk home with Shiori, the sports-day prompt
+  and event menus); a phone call's dialogue (the second renderer).
+- the prologue: from the state above, `force_state.py 0x14`, `C` to start
+  the week; then one kana per field (`Right:130,C`, `Down:540` lands on
+  Kanji, `Down:200` more on Done), birthdays by `C`, the summaries' Yes
+  (`Right:880` for the player's, `Left:960,C,C,C,Right:650` for Shiori's);
+  then `C,wait:4300` per box. Every box drew proportionally, Rei's entrance
+  played (the box clears for his animation, then his speech continues), and
+  the weeks after it went on. One box shows "Ａ型。": the player's answer
+  is the blood-type letter plus `NAME_ENT.EXN` 0x1A938 "型。", still
+  Japanese (not part of `prologue.json`).
+The first build moved a glyph that crossed a sprite's edge to the next
+sprite; the gaps showed ("Wh at'll"), which led to the split (game-internals
+§6f). With the split no gaps or shadow notches showed in close-ups.
+
+**Dead-code check of `0x80054C74`** before the hook used it (Phase 1 build,
+where it's still original; `watch_exec.py 1500 0x80054C74` started after
+launch, with the forcer stopped first when one is used): album screen, album
+load, the main loop and a week, the save screen up to the file list, the
+phone (Saturday: `Down` × 7 from the first icon reaches it) with Yoshio's
+ratings; name entry from the Sunday state with `force_state.py 0x14` (one
+kana per field: `Right:130,C`, then about `Down:740,Left:230` to Done under
+the breakpoint, which slows the hand), both summaries and the whole
+prologue; the title Options page and every sub-screen. 0 hits; a hit prints
+at once. Title tip: a second `Return` while the movie fades can start the
+game; one `Return` then `until:title` is enough.
+
 ## Finding graphics (VRAM dumps)
 
 1. In `.emu/duckstation/settings.ini` set `[Debug] DumpCPUToVRAMCopies = true`.

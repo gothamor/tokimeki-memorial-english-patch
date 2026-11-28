@@ -106,8 +106,8 @@ dialogue, `\n` and `{G}`/`{M}`, in both `original` (as `exn_words.py`
 prints them) and `text`; `text` may also hold full-width characters such
 as `○` or `『』`. Plain strings encode exactly as before (the normal build
 stayed byte-identical when this was added, 2026-10-10). The room is the
-encoded size: every odd run of letters is padded with a space, once per
-line, so a three-line string can need up to three bytes more than its
+encoded size: every odd run of letters is padded with the pad byte, once
+per line, so a three-line string can need up to three bytes more than its
 letter count.
 
 ### Drafting a whole file
@@ -120,9 +120,9 @@ punctuation-only pauses, and writes the rest to a todo list in
 (Japanese keys, so not committed; `"@0x1c"` keys override one offset).
 `python tools/draft.py --check translation/<file>.json` runs the same
 checks on any file: the patcher's own (structure, widths, ceilings,
-looking at the English after automatic wrapping), odd runs before names, odd
-names followed by text, thought and menu-option endings, `)` kept, and
-the patcher's packing.
+looking at the English after automatic wrapping), `)` kept, the patcher's
+packing and, for files not drawn proportionally, odd runs before names, odd
+names followed by text, thought and menu-option endings.
 
 ### Code and data patches (`bytes`)
 
@@ -254,8 +254,9 @@ every pointer to a moved string is rewritten (game-internals §6e). Example:
 - **Most strings may have any number of lines.** Write as many or as few
   lines as the English needs, or write a whole paragraph on one line: a line
   wider than the box is **wrapped at spaces** (the first line of a string up
-  to 28 cells, later lines up to 26, clear of the page icon). Lines you
-  break yourself are kept as written if they fit 28. The box scrolls one
+  to the full width, later lines 2 letters (14 px) less, clear of the page
+  icon; widths below). Lines you break yourself are kept as written if they
+  fit the full width. The box scrolls one
   line at a time, so long strings are fine (game-internals §6e, "More lines
   than the original"). Keep the same **speaker label** and the same **name
   codes** (each `{P}`, `{G}`, ... as often as in the Japanese, anywhere in
@@ -272,9 +273,18 @@ every pointer to a moved string is rewritten (game-internals §6e). Example:
     (`ENDING.BIN`, `EPILOG.BIN`), until they are tested with other line
     counts.
   The patcher's error says which rule applies.
-- **At most 28 letters per line** (`max_cells`, default 28). A name code
-  counts as its longest name (`script.TOKEN_CELLS`, e.g. `{P}` = 12). A
-  single word wider than that can't be wrapped and is an error.
+- **Line width.** Dialogue is drawn **proportionally** (game-internals
+  §6f): a letter takes its own width plus 1 px (`i` 4 px, `m` 6 px), a space
+  4 px. In the script files (`SERIFU/`, `BUNKA/`, `MASTER/`, `TAIIKU/`,
+  `SHIAI/`) a line may be up to **194 px**, where a 28-letter line of the
+  old monospaced pairs ended: typically 32–36 letters. Automatic wrapping
+  uses the same measure (first line 194 px, later lines 180). Other files
+  (`TEL.EXN`, the EXE, the prologue) are measured as before, **28 letters**
+  (`max_cells`), which is never narrower. A name code counts as its longest
+  name (`script.TOKEN_CELLS`, e.g. `{P}` = 12 cells = 6 full-width
+  characters), every full-width character as 14 px. `draft.py --check`
+  prints the px of a line that's too wide. A single word wider than the
+  line can't be wrapped and is an error.
 - **One string fits one box's ceilings:** at most 20 lines, 220 glyphs (a
   glyph is 2 letters or one full-width character) and 440 bytes; 255 bytes
   in `TEL.EXN`, `ETC.EXN` and the EXE (their renderer copies 256 bytes);
@@ -323,9 +333,8 @@ identically so they can share.
 (code `03`/`08`: the game lists them, in shuffled order, each in `『』`) or
 a reply with one option per choice (code `02`: the game shows only the one
 matching the chosen option, game-internals §6k). Keep the option count and
-order. Give every **option** an even number of letters, or the pair padding
-shows as a space before the game's `』` ("lovely? 』"). Replies don't need
-that.
+order. (Options used to need an even number of letters, or the pad showed
+as a space before `』`; in proportional dialogue the pad takes no room.)
 
 **Empty options (`{n}`).** In the `DATE_*` yukata exchange a line ends in
 `{n}{n}` and a reply's second option is just `{n}{n}`: the game skips an
@@ -341,9 +350,10 @@ of at most that many letters (`{>Capt}`, `{-???}`); the patcher pads it
 with spaces. The label isn't counted in the line width.
 
 **Lines near the page icon.** The "next" hand icon sits at the right end of
-the box's lower lines; 27–28-letter lines on lines 2–3 touch it. The
-patcher allows 28 on lines you break yourself, but keep those lines at 26
-or less where it's easy (automatic wrapping does).
+the box's lower lines; lines 2–3 reaching the full width (194 px, or 27–28
+monospaced letters) touch it. The patcher allows the full width on lines
+you break yourself, but keep those lines at 180 px (26 letters) or less
+where it's easy (automatic wrapping does; `draft.py --check` warns).
 
 **Style notes (from the prologue):**
 - The box shows 3 lines at a time; longer strings scroll, which is fine.
@@ -353,11 +363,11 @@ or less where it's easy (automatic wrapping does).
   for thoughts). Never write an opening `(`. End a line with `)` **only if
   the Japanese ends with `）`**: prologue thoughts do, but `EVENT_FU.BIN`'s
   don't, because the game draws both brackets there. The patcher enforces
-  this. Keep the run before the game's bracket an even number of letters,
-  or the pair padding shows as a space before it ("So true." not "How true.").
-- A text run with an odd number of letters before a name code wastes a cell,
-  showing as a double space (`"My name is {P}"` → "is  Name"). Prefer an even
-  run (`"My name's {P}"`).
+  this.
+- **Odd and even letter counts no longer matter in dialogue.** An odd run
+  of letters ends with the pad byte `#`, which takes no room in proportional
+  text, so nothing shows before `)`, `』` or an inserted name. (In the
+  monospaced UI strings outside dialogue the pad still fills half a cell.)
 
 `TOKEN_CELLS` must cover the widest text a control code can insert after name
 tables are translated, not merely the width of the original Japanese value.

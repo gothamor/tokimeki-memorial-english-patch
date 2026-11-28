@@ -1,7 +1,8 @@
 """A minimal MIPS I (R3000) assembler for the patcher's code hooks.
 
 Only what the hooks need: one instruction per line, labels, `%hi()`/`%lo()`
-of symbols, and no pseudo-instructions that expand to more than one word.
+of symbols, and no pseudo-instructions that expand to more than one word
+(`b` is `beq zero, zero`, `move` is `addu`, `beqz`/`bnez` compare with zero).
 The R3000 has a branch delay slot and a load delay slot; the source must
 handle both itself (the assembler doesn't reorder or insert nops).
 
@@ -26,17 +27,19 @@ REGS = {name: i for i, name in enumerate(
 # name: (kind, opcode, funct)
 OPS = {
     "sll": ("shift", 0, 0x00), "srl": ("shift", 0, 0x02), "sra": ("shift", 0, 0x03),
+    "sllv": ("shiftv", 0, 0x04), "srlv": ("shiftv", 0, 0x06),
     "addu": ("r3", 0, 0x21), "subu": ("r3", 0, 0x23), "and": ("r3", 0, 0x24),
-    "or": ("r3", 0, 0x25), "xor": ("r3", 0, 0x26), "slt": ("r3", 0, 0x2A),
+    "or": ("r3", 0, 0x25), "xor": ("r3", 0, 0x26), "nor": ("r3", 0, 0x27), "slt": ("r3", 0, 0x2A),
     "sltu": ("r3", 0, 0x2B),
     "addiu": ("imm", 0x09, 0), "slti": ("imm", 0x0A, 0), "sltiu": ("imm", 0x0B, 0),
-    "andi": ("imm", 0x0C, 0), "ori": ("imm", 0x0D, 0),
+    "andi": ("imm", 0x0C, 0), "ori": ("imm", 0x0D, 0), "xori": ("imm", 0x0E, 0),
     "lui": ("lui", 0x0F, 0),
     "lb": ("mem", 0x20, 0), "lh": ("mem", 0x21, 0), "lw": ("mem", 0x23, 0),
     "lbu": ("mem", 0x24, 0), "lhu": ("mem", 0x25, 0),
     "sb": ("mem", 0x28, 0), "sh": ("mem", 0x29, 0), "sw": ("mem", 0x2B, 0),
     "beq": ("branch2", 0x04, 0), "bne": ("branch2", 0x05, 0),
     "beqz": ("branch1", 0x04, 0), "bnez": ("branch1", 0x05, 0),
+    "b": ("branch0", 0x04, 0),
     "j": ("jump", 0x02, 0), "jal": ("jump", 0x03, 0),
     "jr": ("jr", 0, 0x08),
     "move": ("move", 0, 0x21), "nop": ("nop", 0, 0),
@@ -112,6 +115,9 @@ def assemble(source: str, origin: int, symbols: Optional[Dict[str, int]] = None)
                 if not 0 <= sa < 32:
                     raise ValueError("shift amount out of range")
                 word = (rt << 16) | (rd << 11) | (sa << 6) | funct
+            elif kind == "shiftv":           # sllv rd, rt, rs
+                rd, rt, rs = (_reg(a) for a in args)
+                word = (rs << 21) | (rt << 16) | (rd << 11) | funct
             elif kind == "r3":
                 rd, rs, rt = (_reg(a) for a in args)
                 word = (rs << 21) | (rt << 16) | (rd << 11) | funct
@@ -132,8 +138,8 @@ def assemble(source: str, origin: int, symbols: Optional[Dict[str, int]] = None)
                 if v >= 0x8000 and v <= 0xFFFF:   # %lo() of an address: a signed offset
                     v -= 0x10000
                 word = (op << 26) | (_reg(m.group(2)) << 21) | (_reg(args[0]) << 16) | _imm16(v, True)
-            elif kind in ("branch1", "branch2"):
-                rs = _reg(args[0])
+            elif kind in ("branch0", "branch1", "branch2"):
+                rs = _reg(args[0]) if kind != "branch0" else 0
                 rt = _reg(args[1]) if kind == "branch2" else 0
                 target = _value(args[-1], symbols)
                 delta = target - (pc + 4)

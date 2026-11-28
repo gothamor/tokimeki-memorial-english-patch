@@ -266,8 +266,11 @@ def prepare_dialogue(file: str, offset: int, original: str, text: str,
     the full script.structure and aren't wrapped; all others keep only the
     speaker label and name codes (script.loose_structure), may have any
     number of lines, and have lines wider than the box broken at spaces.
+    Files whose dialogue is drawn proportionally (timing.proportional) are
+    measured in px (script.pixel_widths), the others in 7 px cells.
     """
     fixed = timing.fixed_lines(file, offset, original)
+    proportional = timing.proportional(file)
     if fixed:
         final = text
         if script.structure(text) != script.structure(original):
@@ -275,7 +278,7 @@ def prepare_dialogue(file: str, offset: int, original: str, text: str,
                              f"codes as the original ({script.structure(original)}), has "
                              f"{script.structure(text)} ({fixed}): {text!r}")
     else:
-        final = script.wrap(text, pairs, max_cells, max_cells - 2)
+        final = script.wrap(text, pairs, max_cells, max_cells - 2, proportional)
         if script.loose_structure(text) != script.loose_structure(original):
             raise ValueError(f"the English must have the same speaker label and name codes as "
                              f"the original ({script.loose_structure(original) or 'none'}), has "
@@ -287,8 +290,17 @@ def prepare_dialogue(file: str, offset: int, original: str, text: str,
     if original.rstrip("\n").endswith("）") != final.rstrip("\n ").endswith(")"):
         raise ValueError(f"the English must end with ')' exactly when the original ends "
                          f"with '）' (the game draws the other brackets): {text!r}")
+    if proportional:
+        # Drawn proportionally (renderer.py, vwf.py): the limit is where a
+        # max_cells line of monospaced pairs ended.
+        limit = script.px_limit(max_cells)
+        for n, px in enumerate(script.pixel_widths(final, pairs)):
+            if px > limit:
+                raise ValueError(f"display line {n + 1} is {px} px wide (max {limit}; a name "
+                                 f"code counts as its longest name; a word can't be "
+                                 f"wrapped): {final!r}")
     for n, cells in enumerate(widths):
-        if cells > min(max_cells, timing.MAX_LINE_BYTES):
+        if cells > (timing.MAX_LINE_BYTES if proportional else min(max_cells, timing.MAX_LINE_BYTES)):
             raise ValueError(f"display line {n + 1} is {cells} cells wide (max {max_cells}; "
                              f"a letter is 1 cell, a name code counts as its longest name; "
                              f"a word can't be wrapped): {final!r}")

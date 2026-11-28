@@ -57,13 +57,17 @@ These are hard-won. Every one of them has broken the game, or would.
 7. **The renderer can't draw ASCII.** Codes below 0x8140 are dropped, and
    level-2 kanji (≥ 0x9873) aren't in the font. English goes through the
    `pairs` encoding (default; `tokipatch/font.py`): ASCII with the top bit
-   set, drawn two letters at a time by the renderer hook
-   (`tokipatch/renderer.py`, game-internals §6f), or `fullwidth` as a
-   fallback. Never write raw ASCII bytes into game text, and don't use codes
-   0xA0A0–0xFEFE for anything else.
-8. **New code goes only where nothing runs.** The renderer hook lives in two
-   EXE functions shown to be unused statically *and* with execution
-   breakpoints over a long play session (game-internals §6f). Any new code or
+   set, two letters per code, an odd run padded with the zero-width `#`,
+   drawn by the renderer hook (`tokipatch/renderer.py`, game-internals §6f):
+   proportionally in dialogue, as monospaced pairs everywhere else. Or
+   `fullwidth` as a fallback. Never write raw ASCII bytes into game text,
+   and don't use codes 0xA0A0–0xFEFE for anything else. The hook's layout
+   (`tokipatch/vwf.py`) and its MIPS must match: run
+   `tools/check_renderer.py` after changing either or a font.
+8. **New code goes only where nothing runs.** The renderer hook lives in three
+   EXE functions shown to be unused statically (disc-wide) *and* with
+   execution breakpoints over a long play session, plus font entries the
+   encoder never writes (game-internals §6f). Any new code or
    data region needs the same evidence, documented, and a CRC check of the
    original bytes before writing. Don't redraw font glyphs: Japanese text
    that isn't translated yet still uses them.
@@ -136,6 +140,7 @@ against the tested candidate when promotion should not change game bytes.
 | `translation/name_entry.json` (name/nickname/birthday questions) | All 7 verified in DuckStation: family name, "Your name?", "And your nickname?", "Birthday and blood type?", "Shiori's birthday & blood type?", and both "Is this OK?". |
 | `translation/prologue.json` (43 dialogue lines: entrance-ceremony scene after name entry) | Verified in DuckStation: real boot from title through Rei's introduction; the rest of the scene with the same bytes poked into a save state, through to the first in-game screen. Box width, scrolling of 4–5 line strings, `{P}` name insertion and thought lines all checked. Speaker labels are supplied separately by `character_names.json`. |
 | Renderer hook (`tokipatch/renderer.py`, installed whenever English `pairs` text is used) | Verified in DuckStation: Options page and Menu Mode descriptions, album prompts (○/× icons aligned), all name-entry questions, the whole prologue, then the first in-game screen, where untranslated Japanese still renders correctly. The two reused EXE functions had 0 hits from execution breakpoints over 15 min of the unpatched game (boot to in-game weeks and a SERIFU event). |
+| Proportional dialogue text (`tokipatch/vwf.py`, renderer hook rewrite, 2026-11-28) | `tools/check_renderer.py` passes (the patched EXE's own text path in a MIPS interpreter, 139 strings, both contexts, every sprite equal to `vwf.py`); `tests/test_vwf.py` passes. Verified in DuckStation on a real boot of `.emu/vwf/` (visible): monospaced screens unchanged (Options list and sub-screens, album panel, save screen with the ○/× overwrite prompt, phone book, Yoshio's menus, info card); proportional thought lines, a whole forced Theme Park date (scrolling, choice boxes, `{P}` in a line, thoughts), three weeks of natural events after it (Mio, Yuina, a walk home with Shiori, sports day prompt and menus), a phone call's dialogue; the whole prologue from name entry (state 0x14) to the first weeks, with Rei's line-timed entrance playing normally. The new code region `0x80054C74` had 0 hits in every mode checked (game-internals §6f). **Not seen yet:** the ending/epilogue and ETC.EXN's text in proportional form, other overlays' dialogue. Diagonal letters that can't be split (K N R X k x &) show a 1–2 px gap where they meet a tile edge ("ne xt", "Fujisa ki"). Some 5-px letters drawn for 7-px cells (e.g. `r`) look loose at 1 px spacing; a narrower letter set is a follow-up. |
 | `translation/code.json` (glyph advance 16 → 14 on name entry) | Verified: banner evenly spaced, typed name characters still align with their underscores, kana grid still tidy. |
 | `translation/main_screen.json` (main game loop: stat panel + calendar graphics in `MAINROM.NBN`, thought prompts, club commands, in-game Save/Load text) | Verified in DuckStation (real boot, loading a Sunday-night save): stat labels, calendar `95 / 4 / 23 (Su)`, weekdays We / Sa / Su seen (Sa in blue, Su in pink), weekday prompt "(What'll I do this week?)" and holiday prompt "(What should I do today?)". Save/Load screen checked by the user: "Save"/"Load", "Choose Save or Load.", "Choose a file to save to.", "OK to overwrite?" with the Yes/No icons aligned. **Not seen yet:** the other prompt variants (exams, camp, festival, trip, illness, date, club, meeting place, phone), club commands, the remaining memory-card messages. Weekdays Mo/Tu/Th/Fr not seen. |
 | `translation/character_names.json` (speaker labels, full/short name tables, special Shiori/Yoshio paths) | Builds successfully. Shiori's full name ("S. Fujisaki", added with the phone work) seen in the phone book after a fresh boot. The user booted and played the patched game and confirmed that character names appear translated. Individual label paths and the longest names have not all been checked at the dialogue-box edge. |
