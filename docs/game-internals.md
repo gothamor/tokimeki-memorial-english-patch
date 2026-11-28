@@ -3063,6 +3063,9 @@ in the default menu mode.
 **What isn't covered.** Nothing reloads the segment if something writes
 over it and the game then draws text before loading a different overlay;
 the only known writer would be pool A growing past 20 KB, which no mode
-seen comes near. Text drawn before the first overlay load would show
+seen comes near. The check proves the segment is whole, not that it
+matches the disc: an emulator save state of one build loaded with
+another build's disc keeps its old segment, and bank pointers in the new
+files then read the old bank (seen once, testing.md). Text drawn before the first overlay load would show
 blank letters (the font isn't there yet); none was found. Code placed in
 the segment later would have to cope with both.

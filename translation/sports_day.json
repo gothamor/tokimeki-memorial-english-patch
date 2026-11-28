@@ -9,17 +9,17 @@
         {
           "offset": "0x0",
           "original": "今日は体育祭だ。\nどの競技に参加しようかな？",
-          "text": "Today's sports day.\nWhich event to enter?"
+          "text": "Today's sports day.\nWhich event should I enter?"
         },
         {
           "offset": "0x30",
           "original": "スプーンリレー{q}借りもの競争{q}別の競技に参加する",
-          "text": "Spoon relay.{q}Borrowing race{q}Other events"
+          "text": "Spoon relay.{q}Borrowing race{q}Pick another event"
         },
         {
           "offset": "0x64",
           "original": "二人三脚{q}玉転がし{q}別の競技に参加する",
-          "text": "3-leg race{q}Ball rolling{q}Other events"
+          "text": "Three-leg race{q}Ball rolling{q}Pick another event"
         },
         {
           "offset": "0x90",
@@ -39,7 +39,7 @@
         {
           "offset": "0x128",
           "original": "今日は体育祭だ。\n病気なんかくそくらえだ。\n競技に参加するぞ。",
-          "text": "Sports day today.\nSick or not,\nI'm entering!"
+          "text": "Today's sports day.\nForget being sick.\nI'm entering an event."
         }
       ]
     }

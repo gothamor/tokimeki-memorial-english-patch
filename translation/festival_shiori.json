@@ -5543,7 +5543,7 @@
         {
           "offset": "0x380",
           "original": "一緒に、見学しないか？",
-          "text": "Look around with me?"
+          "text": "Wanna look around together?"
         },
         {
           "offset": "0x3a0",
@@ -5593,7 +5593,7 @@
         {
           "offset": "0x57c",
           "original": "一人で行くか。",
-          "text": "I'll go alone."
+          "text": "Guess I'll go alone."
         },
         {
           "offset": "0x590",
@@ -5603,7 +5603,7 @@
         {
           "offset": "0x59c",
           "original": "一緒に、見学しないか？",
-          "text": "Look around with me?"
+          "text": "Wanna look around together?"
         },
         {
           "offset": "0x5bc",
@@ -5653,7 +5653,7 @@
         {
           "offset": "0x700",
           "original": "一緒に、見学しないか？",
-          "text": "Look around with me?"
+          "text": "Wanna look around together?"
         },
         {
           "offset": "0x720",
@@ -5693,7 +5693,7 @@
         {
           "offset": "0x850",
           "original": "一人で行くか。",
-          "text": "I'll go alone."
+          "text": "Guess I'll go alone."
         },
         {
           "offset": "0x864",
@@ -5703,7 +5703,7 @@
         {
           "offset": "0x870",
           "original": "一緒に、見学しないか？",
-          "text": "Look around with me?"
+          "text": "Wanna look around together?"
         },
         {
           "offset": "0x890",
@@ -5738,7 +5738,7 @@
         {
           "offset": "0xa0c",
           "original": "一人で行くか。",
-          "text": "I'll go alone."
+          "text": "Guess I'll go alone."
         }
       ]
     },
@@ -8777,7 +8777,7 @@
         {
           "offset": "0x120",
           "original": "一緒に、見学しないか？",
-          "text": "Look around with me?"
+          "text": "Wanna look around together?"
         },
         {
           "offset": "0x138",
@@ -8797,7 +8797,7 @@
         {
           "offset": "0x18c",
           "original": "一緒に、見学しないか？",
-          "text": "Look around with me?"
+          "text": "Wanna look around together?"
         },
         {
           "offset": "0x1a4",
@@ -8812,7 +8812,7 @@
         {
           "offset": "0x1e8",
           "original": "一緒に、見学しないか？",
-          "text": "Look around with me?"
+          "text": "Wanna look around together?"
         },
         {
           "offset": "0x200",

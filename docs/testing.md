@@ -1470,6 +1470,23 @@ lengthened line of Yuko's staff-room talk that goes to the bank:
   page; the lengthened prompt is the bank string. A breakpoint on the title
   function (`gdbstub` `break_at(0x8006612C)`) showed `a0` = the bank
   address. `X`,`X` back to the week.
+- restored lines (`.emu/restore/`, real boot, state
+  `.emu/savestates_backup/restore_sunday_0423.sav`, visible): Yuko's staff
+  room (`meet_run.ps1 -Girl 8 -Scene 1 -Type 0x45`, eight restored lines,
+  `0x25C` from the bank); the sports day (`meet_run.ps1 -Girl 0 -Type 0x20`:
+  its prompt from the bank, "Pick another event" in the menu); the festival
+  tours (`xmas_run.ps1 -Tool "tools/emu/force_festival.py --only 2 --club
+  11"`, Yuina; `force_state.py 0x71` played Shiori's: "Wanna look around
+  together?", "Guess I'll go alone."); the whole prologue
+  (`force_state.py 0x15` from the Sunday state starts it directly, no name
+  entry; the main screen's icons stay drawn), with Rei's entrance and the
+  bank string "They say if a girl..."; Ijuin's epilogue (`force_ending.py
+  12`, its 33-line bank string scrolling). For a BUNKA bank string, a scratch
+  build with one HI_S6I line lengthened went into the same folder: the line
+  showed the *old* bank's text at that address, because the save state's
+  segment (from the first build) still had a good sum. **A save state and
+  the disc must come from the same build** (the hook code in RAM already
+  required that); a memory-card save is unaffected.
 The first segment had no file trailer: the read never finished (the CD task
 re-reads data that doesn't end in `12 10`, game-internals §4) and Options
 stayed white. The ring at `0x80125130` showed the read stuck at the tail.

@@ -4723,12 +4723,12 @@
         {
           "offset": "0x38",
           "original": "必ず、\n科学部に来なさい。\n命令よ。",
-          "text": "Come to\nScience.\nThat's an order."
+          "text": "Be sure to come\nto the Science Club.\nThat's an order."
         },
         {
           "offset": "0x60",
           "original": "必ず、\n電脳部に来なさい。\n命令よ。",
-          "text": "Come to\nComputers.\nAn order."
+          "text": "Be sure to come\nto the Computer Club.\nThat's an order."
         },
         {
           "offset": "0x88",
@@ -4738,7 +4738,7 @@
         {
           "offset": "0xb8",
           "original": "当然よ。\n来なかったら、\nわかってるわね。{q}どうなるか、\n覚えてなさい。",
-          "text": "Of course.\nIf you don't,\nyou'll see.{q}Just\nremember that."
+          "text": "Naturally.\nIf you don't come,\nyou know what happens.{q}Remember what\nhappens to you."
         },
         {
           "offset": "0x104",
@@ -4758,7 +4758,7 @@
         {
           "offset": "0x190",
           "original": "何か用？",
-          "text": "What now?"
+          "text": "What do you want?"
         },
         {
           "offset": "0x19c",
@@ -4768,12 +4768,12 @@
         {
           "offset": "0x1c0",
           "original": "私は、科学部よ。\n見学なんてできるとでも\n思ってるの？",
-          "text": "I'm in Science.\nYou think I can\nlook around?"
+          "text": "I'm in the Science Club.\nYou think I have time\nto look around?"
         },
         {
           "offset": "0x1fc",
           "original": "私は、電脳部よ。\n見学なんてできるとでも\n思ってるの？",
-          "text": "I'm in Computers.\nYou think I can\nlook around?"
+          "text": "I'm in Computers.\nYou think I have time\nto look around?"
         },
         {
           "offset": "0x238",
@@ -4808,7 +4808,7 @@
         {
           "offset": "0x310",
           "original": "私は、科学部なのよ。\n一緒に行けるわけ\nないじゃないの。",
-          "text": "I'm in Science.\nHow could I possibly\ngo with you?"
+          "text": "I'm in the Science Club.\nHow could I possibly\ngo with you?"
         },
         {
           "offset": "0x34c",
@@ -4848,12 +4848,12 @@
         {
           "offset": "0x458",
           "original": "私は、科学部よ。\n見学なんてできるとでも\n思ってるの？",
-          "text": "I'm in Science.\nYou think I can\nlook around?"
+          "text": "I'm in the Science Club.\nYou think I have time\nto look around?"
         },
         {
           "offset": "0x494",
           "original": "私は、電脳部よ。\n見学なんてできるとでも\n思ってるの？",
-          "text": "I'm in Computers.\nYou think I can\nlook around?"
+          "text": "I'm in Computers.\nYou think I have time\nto look around?"
         },
         {
           "offset": "0x4d0",
@@ -4863,7 +4863,7 @@
         {
           "offset": "0x500",
           "original": "ま、もともと、\n学園祭なんて\n興味無いけど。",
-          "text": "Well, I never cared\nfor festivals\nanyway."
+          "text": "Well, I never cared\nabout the festival\nanyway."
         },
         {
           "offset": "0x530",
@@ -4878,7 +4878,7 @@
         {
           "offset": "0x56c",
           "original": "うるさいわね、\n私は科学部なのよ。\n行けるわけないじゃない。",
-          "text": "Be quiet.\nI'm in Science.\nOf course I can't go."
+          "text": "Be quiet.\nI'm in the Science Club.\nOf course I can't go."
         },
         {
           "offset": "0x5ac",

@@ -459,12 +459,12 @@
         {
           "offset": "0x3224",
           "original": "一流大学に\n合格もできたし、\n何も言うことはないな。",
-          "text": "I got into\na top college, so\nI've no complaints."
+          "text": "I got into\na top college, so\nI've got no complaints."
         },
         {
           "offset": "0x3258",
           "original": "とりあえず二流大学に\n合格もできたし、\n何も言うことはないな。",
-          "text": "At least I got into\na mid college, so\nI've no complaints."
+          "text": "At least I got into\na mid college, so\nI've got no complaints."
         },
         {
           "offset": "0x3298",
@@ -474,12 +474,12 @@
         {
           "offset": "0x32bc",
           "original": "一流企業に入社\nすることも決まったし、\n何も言うことはないな。",
-          "text": "I'm joining a\ntop company, so\nI've no complaints."
+          "text": "I'm joining a\ntop company, so\nI've got no complaints."
         },
         {
           "offset": "0x32fc",
           "original": "とりあえず二流企業に\n入社も決まったし、\n何も言うことはないな。",
-          "text": "At least I'm joining\na mid company, so\nI've no complaints."
+          "text": "At least I'm joining\na mid company, so\nI've got no complaints."
         },
         {
           "offset": "0x333c",

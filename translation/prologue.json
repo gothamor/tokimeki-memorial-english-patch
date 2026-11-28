@@ -36,7 +36,7 @@
         {
           "offset": "0x1b2e4",
           "original": "俺と比べて、月とスッポン。\nだから、いまだに友達以上の\n関係には…。",
-          "text": "She's way out of my league.\nSo we're still just\nfriends..."
+          "text": "She's way out of my league.\nSo we're still nothing more\nthan friends..."
         },
         {
           "offset": "0x1b328",
@@ -71,12 +71,12 @@
         {
           "offset": "0x1b3fc",
           "original": "何だ？\n急に女子が騒ぎだしたぞ。",
-          "text": "Huh? Why are the girls\nall excited?"
+          "text": "What's this?\nThe girls are all excited."
         },
         {
           "offset": "0x1b41c",
           "original": "やあ、諸君。\n待たせたね。",
-          "text": "Greetings, all.\nSorry to keep you waiting."
+          "text": "Greetings, everyone.\nSorry to keep you waiting."
         },
         {
           "offset": "0x1b438",
@@ -101,12 +101,12 @@
         {
           "offset": "0x1b520",
           "original": "あっ、次は詩織の、\n自己紹介みたいだ。）",
-          "text": "Oh, Shiori's turn to\nintroduce herself.)"
+          "text": "Oh, looks like it's Shiori's\nturn to introduce herself.)"
         },
         {
           "offset": "0x1b548",
           "original": "みなさんはじめまして。\n名前は藤崎詩織です。",
-          "text": "Nice to meet you all.\nI'm Shiori Fujisaki."
+          "text": "Nice to meet you, everyone.\nMy name is Shiori Fujisaki."
         },
         {
           "offset": "0x1b574",
@@ -121,7 +121,7 @@
         {
           "offset": "0x1b614",
           "original": "さっきは、嫌だって\n言ってたくせに…。）",
-          "text": "You said you hated this\nclass a minute ago...)"
+          "text": "And a minute ago he said\nhe hated this class...)"
         },
         {
           "offset": "0x1b63c",
@@ -156,12 +156,12 @@
         {
           "offset": "0x1b6fc",
           "original": "あっ、そうか。\nスリーサイズは？",
-          "text": "Oh, right.\nHer measurements?"
+          "text": "Oh, right.\nWhat are her measurements?"
         },
         {
           "offset": "0x1b71c",
           "original": "そんなの知るかよ。",
-          "text": "How should I know?"
+          "text": "How would I know that?"
         },
         {
           "offset": "0x1b730",
@@ -211,7 +211,7 @@
         {
           "offset": "0x1b8b8",
           "original": "へぇ、そんな伝説が\nあるのか…。",
-          "text": "Wow, there's a legend\nlike that?"
+          "text": "Huh, so there's a legend\nlike that..."
         },
         {
           "offset": "0x1b8d8",

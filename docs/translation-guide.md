@@ -347,6 +347,18 @@ every pointer to a moved string is rewritten (game-internals §6e). Example:
   `draft.py --check` report a block that needs the bank as "packs with the
   string bank". Prefer the file's own space where it's free: the bank is
   the same for the whole game, so it's for real overflow, not padding.
+- **Lines restored from the bank (2026-11-28).** The lines once cut to fit
+  their file were found in the old session transcripts (the replacement
+  lists that shortened them) and put back where today's text still equals
+  the cut version: 16 in `yuko_events.json`, 18 in `yuina_events.json`, 9
+  in `prologue.json`, 11 in `festival_yuina.json`, 10 in
+  `festival_shiori.json`, 4 in `sports_day.json`, 4 in `epilogue.json`. Not
+  restored: lines reworded since (most of the prologue's), two prologue
+  lines whose longer form had a third line the Japanese doesn't
+  (NAME_ENT keeps its line counts), the epilogue's "Come to think of it,"
+  → "By the way," (equally faithful), and the museum pilot's two replies
+  (not found). Everything still passes the width and structure checks;
+  13 strings (11 distinct, 1,293 bytes) now come from the bank.
 - **Plan a `DATE_FU` batch with `python tools/date_sections.py`**: section
   ranges, parts, choices/replies and how to force each version (§6k of
   game-internals; testing.md "Testing date conversations").
