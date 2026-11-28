@@ -42,7 +42,7 @@ OPS = {
     "b": ("branch0", 0x04, 0),
     "bltz": ("regimm", 0x01, 0), "bgez": ("regimm", 0x01, 1),
     "j": ("jump", 0x02, 0), "jal": ("jump", 0x03, 0),
-    "jr": ("jr", 0, 0x08),
+    "jr": ("jr", 0, 0x08), "jalr": ("jalr", 0, 0x09),
     "move": ("move", 0, 0x21), "nop": ("nop", 0, 0),
 }
 
@@ -160,6 +160,8 @@ def assemble(source: str, origin: int, symbols: Optional[Dict[str, int]] = None)
                 word = (op << 26) | ((target >> 2) & 0x3FFFFFF)
             elif kind == "jr":
                 word = (_reg(args[0]) << 21) | funct
+            elif kind == "jalr":             # jalr rs (return address in ra)
+                word = (_reg(args[0]) << 21) | (31 << 11) | funct
             else:  # pragma: no cover
                 raise AssertionError(kind)
         except (ValueError, IndexError) as e:

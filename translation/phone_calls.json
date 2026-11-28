@@ -1,5 +1,16 @@
 {
   "description": "Phone calls: all of EXEDIR/TEL.EXN (game-internals 6m), 680 strings in two blocks. Data area (0xE5F0-0x14F0C, 461 lines reached through pointer lists; repacked with share_identical): girls answering, greetings by mood, yes/no to a date and the goodbyes, cold answers, Ijuin's calls, the stood-up calls, Yoshio's warnings, Miharu's wrong numbers, and the anthology thanks. Code area (0xC430-0xE4F4, 219 strings the code addresses with lui/addiu; they stay in their own slots): Yoshio's call (girl ratings, date spots, girl info card labels), Yumi answering, the invitation the code assembles from fragments (date, place, 'would ... work for you?'), the answering machine and its narration, Tome's fireworks call, the club captain, the date-spot book labels. The code-area fragments are concatenated at run time (strcpy/strcat), so their English is written as pieces: e.g. '4/30, would\nTheme Park\nwork for you?'. Two of the data-area thoughts end in ')' because the Japanese does. Verified in DuckStation from a Saturday state built on the candidate disc: calling Shiori through the date picker, place book, invitation, her yes, the confirmation and the post-call thoughts; calling Yoshio with both menu items, the girl list and Shiori's info card (labels shortened to fit: 'B W H', 'Memo'); calling Ijuin; a missed date's answering-machine message and thoughts; a fresh boot showing Shiori's full name 'S. Fujisaki' (character_names.json) in the phone book. Checked only statically: other girls' calls, a declined date, the cold and stood-up calls, Yoshio's warnings, Miharu, the anthology thanks, Tome and the club captain. The info card values (sign, blood type, notes) are in FUKUTEST/JOHO.NBN and still Japanese.",
+  "strings": [
+    {"file": "CDROM/EXEDIR/TEL.EXN", "offset": "0xce24", "original": "月", "text": "{|}"},
+    {"file": "CDROM/EXEDIR/TEL.EXN", "offset": "0xce28", "original": "日", "text": "{|}"},
+    {"file": "CDROM/EXEDIR/TEL.EXN", "offset": "0xce2c", "original": "に、\n", "text": "{|}"},
+    {"file": "CDROM/EXEDIR/TEL.EXN", "offset": "0xce34", "original": "へ\n行かない？", "text": "{|}{=}How about\n{$4}\non {$1}／{$2}?", "copy_limit": 256, "comment": "the phone invitation, assembled in TEL 0x80136724's 260-byte stack buffer (sp+0x78 to sp+0x17C) and reordered by grammar.py"},
+    {"file": "CDROM/EXEDIR/TEL.EXN", "offset": "0xce44", "original": "それじゃ、", "text": "Okay, {|}"},
+    {"file": "CDROM/EXEDIR/TEL.EXN", "offset": "0xce50", "original": "月", "text": "{|}"},
+    {"file": "CDROM/EXEDIR/TEL.EXN", "offset": "0xce54", "original": "日", "text": "{|}"},
+    {"file": "CDROM/EXEDIR/TEL.EXN", "offset": "0xce58", "original": "に、\n", "text": "{|}"},
+    {"file": "CDROM/EXEDIR/TEL.EXN", "offset": "0xce60", "original": "の前で\n待ち合わせということで。", "text": "{|}{=}{$1}meet at the\n{$5} entrance\non {$2}／{$3}. See you!", "copy_limit": 256, "comment": "the phone invitation, assembled in TEL 0x80136724's 260-byte stack buffer (sp+0x78 to sp+0x17C) and reordered by grammar.py"}
+  ],
   "dialogue": [
     {
       "comment": "Data area 0xE5F0-0x14F0C: lines reached through pointer lists, repacked.",
@@ -608,15 +619,6 @@
         {"offset": "0xcdc8", "original": "デートする日を選んで下さい", "text": "Choose a day for the date."},
         {"offset": "0xcde4", "original": "デートする場所を選んで下さい", "text": "Choose a place for the date."},
         {"offset": "0xce04", "original": "デートする場所を選んで下さい", "text": "Choose a place for the date."},
-        {"offset": "0xce24", "original": "月", "text": "／"},
-        {"offset": "0xce28", "original": "日", "text": ", "},
-        {"offset": "0xce2c", "original": "に、\n", "text": "would\n"},
-        {"offset": "0xce34", "original": "へ\n行かない？", "text": "\nwork for you?"},
-        {"offset": "0xce44", "original": "それじゃ、", "text": "Okay, "},
-        {"offset": "0xce50", "original": "月", "text": "／"},
-        {"offset": "0xce54", "original": "日", "text": ", "},
-        {"offset": "0xce58", "original": "に、\n", "text": "at\n"},
-        {"offset": "0xce60", "original": "の前で\n待ち合わせということで。", "text": "\nentrance. See you!"},
         {"offset": "0xce80", "original": "ガチャ", "text": "Click."},
         {"offset": "0xce88", "original": "やったー。\n", "text": "Awesome!\n"},
         {"offset": "0xce94", "original": "月", "text": "／"},

@@ -64,7 +64,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from . import coderefs, font, png, renderer, script, segment, text, timing
+from . import coderefs, font, grammar, png, renderer, script, segment, text, timing
 from .cd import Track
 from .iso9660 import Entry, list_files
 
@@ -337,6 +337,22 @@ class CodeBank:
         return address
 
 
+def _check_fragment(patch: StringPatch, new: bytes, bank: Optional[CodeBank], where: str) -> None:
+    """A fragment with reorder tokens (grammar.py) must be copied into the
+    buffer by the code (a template by strcat, which does the reorder);
+    drawn directly, its marker bytes would show."""
+    base = bank.base(patch.file) if bank is not None else None
+    if base is None:
+        raise ValueError(f"{where}: reorder tokens only work in code-built sentences (EXE, overlays)")
+    refs, unsafe = bank._index(patch.file)[0].references(base + patch.offset)
+    allowed = ("strcat",) if grammar.is_template(new) else ("strcat", "strcpy")
+    if not refs or unsafe or any(r.copied not in allowed for r in refs):
+        what = "appended by strcat" if grammar.is_template(new) else "copied by strcpy/strcat"
+        raise ValueError(f"{where}: a fragment with reorder tokens must be {what}; found "
+                         + (", ".join(r.copied or r.call or r.kind for r in refs) or "no lui pair")
+                         + (" and unsafe references" if unsafe else ""))
+
+
 def apply_string(patch: StringPatch, edit: FileEdit, pairs: font.PairEncoder,
                  bank: Optional[CodeBank] = None) -> None:
     where = f"{patch.source}: {patch.file} @ {patch.offset:#x}"
@@ -367,7 +383,29 @@ def apply_string(patch: StringPatch, edit: FileEdit, pairs: font.PairEncoder,
         while (patch.offset + capacity) % 4 and data[patch.offset + capacity] == 0:
             capacity += 1
 
-    if patch.encoding == "pairs":
+    conversions = grammar.FORMAT.findall(patch.original)
+    if conversions:
+        # A printf format (sprintf "%sさん", the fortunes): the conversions
+        # stay raw ASCII, in the same order; only the text around them is
+        # encoded.
+        if grammar.FORMAT.findall(patch.text) != conversions or grammar.has_tokens(patch.text):
+            raise ValueError(f"{where}: a format string must keep its conversions "
+                             f"{' '.join(conversions)} in order (found "
+                             f"{' '.join(grammar.FORMAT.findall(patch.text)) or 'none'})")
+        enc = ((lambda t: script.encode_english(t, pairs)[0]) if patch.encoding == "pairs"
+               else text.encode)
+        new = grammar.encode_format(patch.text, enc)
+        max_letters = capacity - 1
+    elif grammar.has_tokens(patch.text):
+        if patch.encoding != "pairs":
+            raise ValueError(f"{where}: reorder tokens need the pairs encoding")
+        try:
+            new = grammar.encode(patch.text, lambda t: script.encode_english(t, pairs)[0])
+        except ValueError as ex:
+            raise ValueError(f"{where}: {ex}") from None
+        _check_fragment(patch, new, bank, where)
+        max_letters = (capacity - 1) // 2 * 2
+    elif patch.encoding == "pairs":
         # Same bytes as pairs.encode for plain ASCII; also takes "\n",
         # control tokens and full-width characters, as dialogue does.
         new = script.encode_english(patch.text, pairs)[0]

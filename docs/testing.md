@@ -1487,6 +1487,14 @@ lengthened line of Yuko's staff-room talk that goes to the bank:
   segment (from the first build) still had a good sum. **A save state and
   the disc must come from the same build** (the hook code in RAM already
   required that); a memory-card save is unaffected.
+- reordered sentences (`.emu/grammar/`, real boot, states
+  `grammar_sunday_0423.sav` and `grammar_sat0429.sav`): from the Sunday
+  state one `C` runs the week and stops on the 4/29 holiday (more presses
+  run on into later weeks); there `Down:300` ×8 (waits of 900 ms) reaches
+  the phone, `C`, `Down` for Shiori, `C` through the greeting and the day
+  picker; in the place book the hand starts on "Prev. Page": `Down:300`
+  puts it on Theme Park; then `C` per box. The invitation and the
+  confirmation read in English order; the call ends normally.
 The first segment had no file trailer: the read never finished (the CD task
 re-reads data that doesn't end in `12 10`, game-internals §4) and Options
 stayed white. The ring at `0x80125130` showed the read stuck at the tail.

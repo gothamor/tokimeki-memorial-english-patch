@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from tokipatch import font, pairfont, renderer, segment, vwf  # noqa: E402
+from tokipatch import font, grammar, pairfont, renderer, segment, vwf  # noqa: E402
 
 EXE_BASE = 0x80040800
 LAYOUT_STRING = 0x8004F268
@@ -310,10 +310,56 @@ def check_loader(m: Machine) -> None:
     m.mem.ram[o:o + len(good)] = good
 
 
+def check_grammar(m: Machine, cases: int) -> int:
+    """The strcat wrapper (grammar.STRCAT_SOURCE): BIOS strcat, then the
+    reorder, compared with grammar.reorder on random assembled sentences."""
+    o = m.mem._o(grammar.STRCAT)
+    hook = int.from_bytes(m.mem.ram[o:o + 4], "little")
+    hook = 0x80000000 | ((hook & 0x3FFFFFF) << 2)
+    DEST, SRC = 0x80190000, 0x80191000
+
+    def bios(cpu):                       # A(0x15) strcat
+        assert cpu.r[9] == 0x15, "the wrapper didn't ask for strcat"
+        d, s_ = cpu.r[4], cpu.r[5]
+        do, so = m.mem._o(d), m.mem._o(s_)
+        end = m.mem.ram.index(0, do)
+        src = bytes(m.mem.ram[so:m.mem.ram.index(0, so) + 1])
+        m.mem.ram[end:end + len(src)] = src
+        cpu.r[2] = d
+
+    rnd = random.Random(5)
+    text = lambda: bytes(rnd.choice(b"ABCDEFabcdef ") | 0x80 for _ in range(rnd.randint(0, 6)))
+    for case in range(cases):
+        pieces = [text() for _ in range(rnd.randint(1, 6))]
+        head = bytes([grammar.SEPARATOR]).join(pieces)
+        order = rnd.sample(range(len(pieces) + 2), rnd.randint(0, len(pieces) + 2))
+        tmpl = b"".join(text() + bytes([grammar.PIECE + k]) for k in order) + text()
+        src = bytes([grammar.SEPARATOR, grammar.TEMPLATE]) + tmpl
+        if case % 7 == 0:
+            src = text()                # an ordinary strcat
+        if case % 11 == 0:
+            head = (head + bytes([0xC1])) * (300 // (len(head) + 1) + 1)   # over 255: left alone
+        dest = head
+        do, so = m.mem._o(DEST), m.mem._o(SRC)
+        m.mem.ram[do:do + 0x800] = bytes(0x800)
+        m.mem.ram[so:so + 0x200] = bytes(0x200)
+        m.mem.ram[do:do + len(dest)] = dest
+        m.mem.ram[so:so + len(src)] = src
+        cpu = Cpu(m.mem)
+        cpu.r[29], cpu.r[31], cpu.r[4], cpu.r[5] = STACK_TOP, RETURN_STOP, DEST, SRC
+        cpu.run(hook, {0xA0: bios}, RETURN_STOP)
+        got = bytes(m.mem.ram[do:m.mem.ram.index(0, do)])
+        want = grammar.reorder(dest + src) if grammar.is_template(src) else dest + src
+        assert got == want, f"case {case}: {got[:80]!r} != {want[:80]!r}"
+        assert cpu.r[2] == DEST and cpu.r[29] == STACK_TOP, f"case {case}: v0/sp"
+    return cases
+
+
 def main() -> int:
     quick = "--quick" in sys.argv
     m = Machine()
     check_loader(m)
+    print(f"ok: strcat reorder, {check_grammar(m, 60 if quick else 600)} cases")
     chars = [chr(c) for c in range(0x20, 0x7F) if pairfont.supported(chr(c))]
     rnd = random.Random(1)
     samples = list(SAMPLES)

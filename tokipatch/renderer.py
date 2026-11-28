@@ -47,7 +47,7 @@ import struct
 import zlib
 from typing import List
 
-from . import mips, pairfont, segment, vwf
+from . import grammar, mips, pairfont, segment, vwf
 
 EXE_RAM_BASE = 0x80040800
 FONT_ADDR = 0x800B6D50              # the game font (font.FONT_ADDR)
@@ -559,11 +559,12 @@ def build(font_addr: int, seg_sectors: int):
     """Return (sites, {region address: bytes}, summary) of everything the hook writes.
 
     Region A holds MAIN_SOURCE; region B HELPER_SOURCE, the segment loader,
+    the strcat wrapper (grammar.py),
     the variables and the glyph rows; region C EXTRA_SOURCE. `font_addr` is
     the narrow font's address in the extension segment, `seg_sectors` the
     segment's size on disc.
     """
-    region_b = HELPER_SOURCE + segment.LOADER_SOURCE
+    region_b = HELPER_SOURCE + segment.LOADER_SOURCE + grammar.STRCAT_SOURCE
     parts = [(MAIN_SOURCE, CODE_ADDR), (region_b, NARROW_ADDR), (EXTRA_SOURCE, EXTRA_ADDR)]
     vars_addr = NARROW_ADDR + _size(region_b)
     rows_addr = vars_addr + VARS_BYTES
@@ -618,6 +619,7 @@ def install(exe: bytearray, seg: "segment.Segment") -> List[str]:
     for addr, code in list(sites.items()) + list(regions.items()):
         exe[_region(exe, addr, len(code))] = code
     log = segment.patch_exe(exe, EXE_RAM_BASE, info["symbols"]["seg_check"])
+    log += grammar.patch_exe(exe, EXE_RAM_BASE, info["symbols"]["strcat_hook"])
     free = ", ".join(f"{a:#010x}: {n}" for a, n in info["free"].items())
     return log + [f"renderer hook: layout_string {ENTRY_SITE:#010x}/{HOOK_SITE:#010x} and "
             f"render_glyph {EXPAND_SITE:#010x}; code {sum(info['code'])} bytes in 3 unused "

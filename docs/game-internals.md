@@ -806,7 +806,7 @@ pointer, letter of the pair, pen slice and column), so a run costs one pass.
 | Address | Size | Was | Now holds |
 |---|---|---|---|
 | `0x8004443C` | 708 | a leaf-ish routine reading 0x800B3D10– (GPU state?) | hooks and the sprite writer's main loop (692 bytes) |
-| `0x8004B778` | 948 | a leaf routine masking bytes at stride 0x40 | the letter reader, the monospaced path, the end-of-slice code, the segment loader (§10), variables, glyph rows (564 bytes free) |
+| `0x8004B778` | 948 | a leaf routine masking bytes at stride 0x40 | the letter reader, the monospaced path, the end-of-slice code, the segment loader (§10), the strcat wrapper (§11), variables, glyph rows (268 bytes free) |
 | `0x80054C74` | 504 | a file-loading routine by name (BIOS file calls), unreferenced | ink measuring, split choice, Japanese glyph reader, drawing (504 bytes) |
 | extension segment | 768 | (§10) | the 5×12 font, all 96 entries 0x20–0x7F |
 
@@ -2869,7 +2869,8 @@ command's month pages, which are already in English (MON TUE …).
    in the same file and hasn't been touched.
 7. **More room for code.** *Resolved for data by the extension segment
    (§10, 2026-11-28): 40 KB of RAM at 0x800F34A0, loaded from disc. The
-   EXE regions have 16 + 564 bytes left after the font moved there.* Code
+   EXE regions have 16 + 268 bytes left (the font moved there; the strcat
+   wrapper of §11 took 296).* Code
    in the segment would also need an I-cache flush after loading (the
    loader's flush already follows it) and a fallback for the moments it is
    missing (before the first overlay load). The notes below are kept for
@@ -3069,3 +3070,50 @@ another build's disc keeps its old segment, and bank pointers in the new
 files then read the old bank (seen once, testing.md). Text drawn before the first overlay load would show
 blank letters (the font isn't there yet); none was found. Code placed in
 the segment later would have to cope with both.
+
+## 11. Sentences the code assembles (`tokipatch/grammar.py`, 2026-11-28)
+
+**Where they are.** `tools/string_builds.py FILE` lists every sentence a
+function builds in a stack buffer with `strcpy`/`strcat`/`strncat`/
+`strncpy` (the BIOS trampolines, §10): the buffer (`sp` offset; room up to
+the next stack slot the function uses), each piece in order (a literal in
+the file with its English, or a value: a table entry, a name buffer, the
+digits of a date) and the sentence as it reads now, values shown as «·».
+TEL.EXN has 13 (greetings, Yoshio's info, the invitation, its
+confirmation, the missed-date thoughts), the EXE 23 (album panel labels,
+the club notice, "Date with «·» today!", meeting-place lines).
+
+**Reordering.** English often needs the values in another order. The
+BIOS strcat trampoline `0x800AE100` (`addiu t2,zero,0xA0; jr t2; addiu
+t1,zero,0x15`) now jumps to `strcat_hook` (region B, §6f): it calls the
+BIOS strcat, and if the appended text starts with `1F 1E`, rewrites the
+buffer: the text before the template is cut into pieces at `1F` bytes,
+and the template (after `1E`) is copied with each byte `10`+k replaced by
+piece k+1. The result is never longer than the buffer was, so it can't
+overflow; buffers over 255 bytes are left alone. Bytes `10`–`1F` occur in
+no game text (Shift-JIS trail bytes are ≥ `0x40`, control codes are
+letters or `0x20`, pair-encoded English is ≥ `0xA0`). `grammar.reorder`
+is the Python reference; `tools/check_renderer.py` runs the wrapper in its
+MIPS interpreter against it (random pieces and templates, an ordinary
+strcat, a too-long buffer). Seen on screen (`.emu/grammar/`, real boot,
+calling Shiori from the 4/29 holiday): TEL's invitation, built month 月
+day 日 に、 place へ行かない？ (`0x80136724`, buffer `sp+0x78`, 260 bytes),
+now reads "How about / Theme Park / on 4／30?", and its confirmation
+"Okay, meet at the / Theme Park entrance / on 4／30. See you!"; the call
+then went on normally.
+
+**Name suffixes.** `{P}` (the player's name as a girl says it) is built by
+`0x80051540`–`0x80051A60`: the name, then `strcat` of 君 (`0x800B3634`,
+16 call sites) or さん (`0x800B3638`, 7), by girl. Both are in-place EXE
+strings right after the short-name table: a `strings` patch with `""`
+removes the honorific for every girl, like the `{G}` suffixes (§6e). **The
+translation keeps them: the user's decision (2026-11-29).** Don't blank
+them. SHOUGATU's `%sさん`
+(`0x11890`, its own `sprintf` at `0x8013B0C0`) is a format string: the
+patcher keeps its `%s` (below).
+
+**Format strings.** A `strings` patch whose original contains printf
+conversions (`%s`, `%d`, ...) must keep the same conversions in the same
+order; they are written as raw ASCII (pair-encoded they would no longer be
+seen by `sprintf`) and only the text around them is encoded. The New
+Year fortunes (§6w) were done the same way by hand as `bytes` patches.

@@ -373,6 +373,31 @@ so translate them as pieces of one sentence and check the joined result on
 screen. `python tools/code_strings.py FILE --range A B` (needs capstone)
 lists each such string with the call it feeds.
 
+**Sentences the code assembles: reordering (2026-11-28).** Some sentences
+are glued together by the code from fragments and values in Japanese
+order. `python tools/string_builds.py FILE` lists them with their pieces,
+the buffer's room and how they read now. To put the values in English
+order, translate the fragments with tokens (in `strings` entries, `pairs`
+encoding):
+- `{|}` ends a piece; piece 1 is everything before the first `{|}`
+  (values and text alike), piece 2 what follows, and so on;
+- the fragment the code appends **last** begins with `{|}{=}` and is the
+  template: its text with `{$n}` where piece n goes (each at most once).
+
+The phone invitation (TEL.EXN): month 月 day 日 に、 place へ行かない？
+became 月 → `{|}`, 日 → `{|}`, に、 → `{|}`, へ行かない？ →
+`{|}{=}How about\n{$4}\non {$1}／{$2}?` (pieces: month, day, the empty
+piece between 日 and に、, place). The patcher refuses tokens in a
+fragment the code doesn't copy into the buffer (a template must be
+appended by strcat). The template is usually longer than its slot, so it
+goes to the bank with `"copy_limit"` set to the buffer's room from
+`string_builds.py`. A fragment can't be both a template and a format
+string.
+
+**Format strings.** A string whose original contains `%s`/`%d` (a
+`sprintf` format, e.g. SHOUGATU's `%sさん`) must keep the same
+conversions in the same order; the patcher writes them as raw ASCII.
+
 **`"share_identical": true`** (per `dialogue` block): strings whose English
 encodes to the same bytes are stored once and all their pointers point at
 that copy. `DATE_FU.BIN` repeats "shall we go inside?" 31 times; sharing
