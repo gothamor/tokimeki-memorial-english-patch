@@ -3,7 +3,8 @@
 Usage:  python tools/check_renderer.py [--quick]
 
 Loads extracted/SLPM_86.053, installs the renderer hook (tokipatch/
-renderer.py) into it, then runs the game's own layout_string (0x8004F268)
+renderer.py) into it, puts the extension segment (its font) in RAM as the
+loader would, then runs the game's own layout_string (0x8004F268)
 on test strings, through the real render_glyph and glyph expander. The GPU
 upload (0x8004435C) and DrawSync (0x8009C674) are stubbed: each upload's 16x12
 4bpp sprite is recorded. Every sprite must equal what tokipatch/vwf.py says
@@ -27,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from tokipatch import font, pairfont, renderer, vwf  # noqa: E402
+from tokipatch import font, pairfont, renderer, segment, vwf  # noqa: E402
 
 EXE_BASE = 0x80040800
 LAYOUT_STRING = 0x8004F268
@@ -164,8 +165,13 @@ class Machine:
     def __init__(self):
         exe = bytearray((ROOT / "extracted" / "SLPM_86.053").read_bytes())
         self.original = bytes(exe)
-        renderer.install(exe)
+        seg = segment.Segment()
+        self.install_log = renderer.install(exe, seg)
+        self.exe = bytes(exe)
         self.mem = Memory(bytes(exe))
+        image = seg.image()
+        o = self.mem._o(segment.ADDR)
+        self.mem.ram[o:o + len(image)] = image
         self.uploads = []
 
         def load_image(cpu):
@@ -270,9 +276,44 @@ SAMPLES = [
 ]
 
 
+def check_loader(m: Machine) -> None:
+    """The segment loader (segment.LOADER_SOURCE): a good segment calls the
+    flush; a damaged or missing one starts its read and sets the loader
+    state back to 1."""
+    seg_check = int.from_bytes(m.exe[segment.LOADER_SITE - renderer.EXE_RAM_BASE:][:4], "little")
+    seg_check = 0x80000000 | ((seg_check & 0x3FFFFFF) << 2)
+    o = m.mem._o(segment.ADDR)
+    good = bytes(m.mem.ram[o:o + segment.END - segment.ADDR])
+
+    def run():
+        calls = []
+        stubs = {segment.READ: lambda cpu: calls.append(("read", cpu.r[4], cpu.r[5], cpu.r[6])),
+                 segment.FLUSH: lambda cpu: calls.append(("flush",))}
+        m.mem.write(segment.LOADER_STATE, 1, 3)
+        cpu = Cpu(m.mem)
+        cpu.r[29] = STACK_TOP
+        cpu.r[31] = RETURN_STOP
+        cpu.run(seg_check, stubs, RETURN_STOP)
+        assert cpu.r[29] == STACK_TOP, "the loader doesn't restore sp"
+        return calls, m.mem.read(segment.LOADER_STATE, 1)
+
+    sectors = m.mem.read(segment.ADDR + 4, 4) * 4 + segment.HEADER
+    sectors = -(-sectors // segment.SECTOR)
+    read = [("read", sectors, segment.ADDR, segment.LBA)]
+    assert run() == ([("flush",)], 3), "a good segment isn't accepted"
+    for damage in (segment.HEADER + 5, 0, 4, 8):      # payload, magic, size, sum
+        m.mem.ram[o + damage] ^= 0x40
+        assert run() == (read, 1), f"damage at +{damage} isn't noticed"
+        m.mem.ram[o:o + len(good)] = good
+    m.mem.ram[o:o + len(good)] = bytes(len(good))
+    assert run() == (read, 1), "an empty segment isn't loaded"
+    m.mem.ram[o:o + len(good)] = good
+
+
 def main() -> int:
     quick = "--quick" in sys.argv
     m = Machine()
+    check_loader(m)
     chars = [chr(c) for c in range(0x20, 0x7F) if pairfont.supported(chr(c))]
     rnd = random.Random(1)
     samples = list(SAMPLES)
@@ -295,9 +336,10 @@ def main() -> int:
             assert len(uploads) == len(want), f"{where}: {len(uploads)} sprites, expected {len(want)}"
             for k, (got, exp) in enumerate(zip(uploads, want)):
                 assert got == exp, f"{where}: sprite {k} differs\n{show(got)}\nexpected\n{show(exp)}"
-    sites, regions, info = renderer.build()
+    print("ok: segment loader (good, damaged, empty)")
+    print(m.install_log[-1])
     print(f"ok: {len(samples)} strings x 2 contexts, {steps} instructions run; "
-          f"code {sum(info['code'])} bytes, free {list(info['free'].values())}")
+          "")
     return 0
 
 

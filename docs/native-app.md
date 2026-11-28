@@ -36,7 +36,13 @@ EDC/ECC isn't stored; the app regenerates it.
 `__main__.py`), with CRLF→LF, so it is the same on every OS. A newer
 `english.tkp` placed next to the exe overrides the built-in one.
 
-Current bundle: 1,380 sectors, 80,219 runs, 1,352,908 new bytes, 2.0 MB.
+Current bundle: 1,384 sectors, 80,225 runs, 1,354,038 new bytes, 2.0 MB.
+
+The extension segment (game-internals §10) is just more sectors in the
+bundle: LBA 298350 onwards, unused Form 1 sectors at the end of track 1
+whose user data the patch fills, so the format didn't change. Checked
+2026-11-28: the CLI (rebuilt with that bundle) wrote all three files
+byte-identical to `python -m tokipatch`, segment sector included.
 
 ### Bundle format v1 (little-endian)
 

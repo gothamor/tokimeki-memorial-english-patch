@@ -83,12 +83,14 @@ class LayoutTest(unittest.TestCase):
         self.assertFalse(pairfont.supported(vwf.PAD))
         self.assertTrue(font.PairEncoder().encode("abc").endswith(bytes([ord(vwf.PAD) | 0x80])))
 
-    def test_unused_font_entries_are_unsupported(self):
-        # Their room holds code (renderer.FONT_CHARS, FONT_HOLE).
-        unused = list(range(renderer.FONT_CHARS, renderer.CHAR_COUNT)) + list(range(*renderer.FONT_HOLE))
-        for index in unused:
-            self.assertFalse(pairfont.supported(chr(0x20 + index)), chr(0x20 + index))
-        self.assertNotIn(ord(vwf.PAD) - 0x20, unused)
+    def test_font_covers_every_supported_letter(self):
+        # The whole 5x12 font goes into the extension segment.
+        table = renderer.narrow_font()
+        self.assertEqual(len(table), renderer.CHAR_COUNT * renderer.ENTRY_BYTES)
+        for code in range(0x20, 0x7F):
+            entry = table[(code - 0x20) * 8:(code - 0x19) * 8]
+            if pairfont.supported(chr(code)) and chr(code) != " ":
+                self.assertTrue(any(entry), chr(code))
 
 
 @unittest.skipUnless((ROOT / "extracted" / "SLPM_86.053").is_file(), "needs extracted/SLPM_86.053")

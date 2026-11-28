@@ -43,6 +43,8 @@ A translation file can contain:
       strings whose English encodes to the same bytes are stored once and
       all their pointers point at that copy (safe because the game copies a
       string before cutting it up; game-internals §6k).
+      Movable strings that don't fit back into the file go to the string
+      bank in the extension segment (segment.py), longest first.
 """
 
 from __future__ import annotations
@@ -53,7 +55,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from . import font, png, renderer, script, text, timing
+from . import font, png, renderer, script, segment, text, timing
 from .cd import Track
 from .iso9660 import Entry, list_files
 
@@ -313,14 +315,17 @@ def prepare_dialogue(file: str, offset: int, original: str, text: str,
     return new, widths, final
 
 
-def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder) -> None:
+def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder,
+                   bank: Optional[segment.Segment] = None) -> None:
     """Repack a block's translated strings into the space they occupied.
 
     Each string's slot is its bytes + NUL + zero padding to the next 4-byte
     boundary (as for in-place strings). All slots are pooled, the English is
     packed into the pool, and every pointer to a moved string is rewritten.
     Strings referenced from code, or by no pointer we can find, must fit in
-    their own slot.
+    their own slot. If the pool is too small and a `bank` is given, the
+    longest movable strings go to the extension segment's string bank until
+    the rest fits.
     """
     data, orig = edit.data, edit.original
     index = script.WordIndex(orig)
@@ -390,12 +395,14 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
     else:
         needed = sum(len(job[1]) + 1 for job in jobs)
 
+    banked = set()                              # English bytes that go to the bank
+
     def pack(order, best_fit: bool):
         """Place the movable strings; None if one doesn't fit anywhere."""
         free = [list(span) for span in fixed]
         placed, shared = dict(pinned), {}       # shared: English bytes -> its copy
         for line, new, pointers, movable, where in order:
-            if not movable:
+            if not movable or new in banked:
                 continue
             if block.share_identical and new in shared:
                 placed[line.offset] = shared[new]
@@ -413,23 +420,51 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
     # string; then place the longest strings first, each in the tightest gap.
     # The fallback only runs when first fit fails, so blocks that already fit
     # keep their exact layout.
+    longest = sorted(jobs, key=lambda job: (-len(job[1]), job[0].offset))
     placed = pack(jobs, best_fit=False)
     if placed is None:
-        placed = pack(sorted(jobs, key=lambda job: (-len(job[1]), job[0].offset)), best_fit=True)
+        placed = pack(longest, best_fit=True)
+    if placed is None and bank is not None:
+        # Move the longest strings to the bank, one at a time, until the
+        # rest packs; skip packing while they can't fit even in total.
+        for line, new, pointers, movable, where in longest:
+            if not movable or new in banked:
+                continue
+            banked.add(new)
+            rest = [job for job in jobs if job[1] not in banked]
+            if sum(len(job[1]) + 1 for job in rest) > total:
+                continue
+            placed = pack(rest, best_fit=False) or pack(
+                [job for job in longest if job[1] not in banked], best_fit=True)
+            if placed is not None:
+                break
     if placed is None:
         raise ValueError(f"{block.source}: {block.file}: the English doesn't fit in the "
                          f"space of the original strings ({needed} bytes needed, "
                          f"{total} available)")
 
+    in_bank = 0
     for line, new, pointers, movable, where in jobs:
+        if movable and new in banked:
+            address = bank.add_string(new)
+            for p in pointers:
+                data[p:p + 4] = address.to_bytes(4, "little")
+            edit.log.append(f"{line.offset:#07x} -> bank {address:#010x}: {line.text!r}")
+            in_bank += 1
+            continue
         at = placed[line.offset]
         data[at:at + len(new)] = new
         for p in pointers:
             data[p:p + 4] = (block.base + at).to_bytes(4, "little")
         edit.log.append(f"{line.offset:#07x} -> {at:#07x}: {line.text!r}")
-    copies = len(set(placed.values()))
+    copies = len(set(placed.values())) + len(banked)
     note = f", {len(jobs) - copies} sharing an identical copy" if copies < len(jobs) else ""
-    edit.log.append(f"dialogue: {len(jobs)} string(s){note}, {needed} of {total} bytes used")
+    if banked:
+        used = sum(len(job[1]) + 1 for job in jobs if job[1] not in banked)
+        note += f", {in_bank} in the string bank ({sum(len(t) + 1 for t in banked)} bytes)"
+        edit.log.append(f"dialogue: {len(jobs)} string(s){note}, {used} of {total} bytes used")
+    else:
+        edit.log.append(f"dialogue: {len(jobs)} string(s){note}, {needed} of {total} bytes used")
 
 
 def _rect_pixels(patch: ImagePatch, rect: List[int]):
@@ -517,6 +552,7 @@ def plan(track: Track, strings: List[StringPatch], images: List[ImagePatch],
         return edits[path]
 
     pairs = font.PairEncoder()
+    seg = segment.Segment()
     if strings:
         log(f"  Checking {len(strings)} menu and screen string(s)")
     for s in strings:
@@ -534,12 +570,23 @@ def plan(track: Track, strings: List[StringPatch], images: List[ImagePatch],
         log(f"  Repacking {lines} dialogue line(s) in {len(dialogue)} block(s)")
     for n, d in enumerate(dialogue, 1):
         progress(f"[{n}/{len(dialogue)}] {d.file} ({d.source})")
-        apply_dialogue(d, edit_for(d.file, d.source), pairs)
+        apply_dialogue(d, edit_for(d.file, d.source), pairs, bank=seg)
 
-    if pairs.used:
-        log("  Installing the English text renderer")
+    if pairs.used or seg.payload:
+        log("  Installing the English text renderer and the extension segment")
         exe = edit_for(font.EXE, "renderer")
-        exe.log.extend(renderer.install(exe.data))
+        exe.log.extend(renderer.install(exe.data, seg))
+        image = seg.image()
+        entry = segment.entry(len(image))
+        original = track.read_file(entry.lba, entry.size)
+        if any(original):
+            raise ValueError(f"{segment.PATH}: the sectors aren't empty; is this the "
+                             "PlayStation the Best (SLPM-86053) disc image?")
+        edits[segment.PATH] = FileEdit(entry, original, bytearray(image))
+        edits[segment.PATH].log.append(
+            f"extension segment: {len(seg.payload)} of {segment.CAPACITY} bytes "
+            f"({seg.bank_strings} bank string(s), {seg.bank_bytes} bytes), "
+            f"{len(image) // segment.SECTOR} sector(s)")
 
     for path, edit in edits.items():
         if has_checksum(edit.original):
@@ -569,6 +616,8 @@ def apply(track: Track, edits: List[FileEdit], log=print, verbose: bool = True) 
         details.extend(blocks[:len(blocks) == 1])
         if any(line.startswith("renderer hook") for line in edit.log):
             details.append("English text renderer installed")
+        if edit.entry.path == segment.PATH:
+            details.extend(line for line in edit.log if line.startswith("extension segment"))
         if "checksum updated" in edit.log:
             details.append("checksum updated")
         log(f"  [{n}/{len(edits)}] {edit.entry.path} ({sectors} sector(s)): " + "; ".join(details))

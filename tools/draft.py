@@ -63,7 +63,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
-from tokipatch import font, patcher, script, timing  # noqa: E402
+from tokipatch import font, patcher, script, segment, timing  # noqa: E402
 import dump_dialogue  # noqa: E402
 import script_survey  # noqa: E402
 
@@ -171,6 +171,17 @@ def budget(doc_path: Path):
                 patcher.apply_dialogue(block, edit, pairs)
             out.append((True, f"{item['file']}: " + "; ".join(edit.log[-1:]) if edit.log else "packs"))
         except Exception as ex:  # noqa: BLE001
+            # Strings that don't fit back into the file go to the extension
+            # segment's string bank (patcher.apply_dialogue); report how many.
+            try:
+                edit = patcher.FileEdit(entry=None, original=data, data=bytearray(data))
+                with redirect_stdout(io.StringIO()):
+                    patcher.apply_dialogue(block, edit, pairs, bank=segment.Segment())
+                out.append((True, f"{item['file']}: doesn't fit the file alone ({ex}); "
+                                  + "; ".join(edit.log[-1:])))
+                continue
+            except Exception:  # noqa: BLE001
+                pass
             out.append((False, f"{item['file']}: DOES NOT PACK: {ex}"))
             # The pool is often split into small gaps (pointer lists between
             # the strings, BUNKA/*.BIN): list the lines longer than their own

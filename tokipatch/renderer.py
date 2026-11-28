@@ -34,9 +34,11 @@ jal, j, pointer or lui/addiu pair for them in the EXE, any overlay, or any
 file on the disc; and execution breakpoints never fired while playing;
 game-internals §6f):
   0x8004443C (708 bytes):  hooks, the sprite writer's main loop
-  0x8004B778 (948 bytes):  the 5x12 font (91 x 8 bytes), letter reader, monospaced
-                           path, variables, glyph rows
+  0x8004B778 (948 bytes):  letter reader, monospaced path, end of a slice, the
+                           extension segment's loader (segment.py), variables,
+                           glyph rows
   0x80054C74 (504 bytes):  ink measuring, split choice, Japanese glyph reader, drawing
+The 5x12 font (96 x 8 bytes) is in the extension segment (segment.py).
 """
 
 from __future__ import annotations
@@ -45,7 +47,7 @@ import struct
 import zlib
 from typing import List
 
-from . import mips, pairfont, vwf
+from . import mips, pairfont, segment, vwf
 
 EXE_RAM_BASE = 0x80040800
 FONT_ADDR = 0x800B6D50              # the game font (font.FONT_ADDR)
@@ -80,11 +82,6 @@ UNUSED = ((CODE_ADDR, CODE_SIZE, CODE_CRC32), (NARROW_ADDR, NARROW_SIZE, NARROW_
 FIRST_CHAR = 0x20                   # narrow font covers ASCII 0x20-0x7F
 CHAR_COUNT = 96
 ENTRY_BYTES = 8                     # 12 rows x 5 bits, as two little-endian words
-# Only the first 91 entries (0x20-0x7A) are stored: '{' '|' '}' '~' DEL aren't
-# in the font and the encoder never writes them, so their room holds code;
-# so does the room of '[' '\\' ']' '^' '_' '`' (entries 59-64).
-FONT_CHARS = 91
-FONT_HOLE = (59, 65)
 SLICE_INDEX = 0xFFFFFFFF            # the render_glyph index that means "our sprite"
 
 # Variables, at VARS (word offsets).
@@ -311,8 +308,9 @@ step:
     move  v1, zero
 """
 
-# Region B, after the narrow font's 91 entries (0x7B-0x7F are never encoded):
-# the letter reader, the monospaced path, the variables and the glyph rows.
+# Region B: the letter reader (NARROW, the font, is in the extension
+# segment), the monospaced path, the end of a slice; then
+# segment.LOADER_SOURCE, the variables and the glyph rows.
 HELPER_SOURCE = """
 letter:                         ; v0 = letter index -> ROWS (bit 11 leftmost), t0 = rows ORed
     lui   t1, %hi(NARROW)
@@ -358,11 +356,7 @@ mono:                           ; outside dialogue: letters at columns 0 and 7, 
     jr    a0
     nop
 
-"""
-
-# In the narrow font's entries for '[' '\\' ']' '^' '_' '`' (never encoded, 48 bytes).
-HOLE_SOURCE = """
-finish:                         ; this slice is done: where the next one starts
+finish:                       ; this slice is done: where the next one starts
     lui   t0, %hi(VARS)
     addiu t0, t0, %lo(VARS)
     sw    a3, V_RP(t0)
@@ -531,7 +525,7 @@ plot_next:
 def _symbols(vars_addr: int, rows_addr: int) -> dict:
     return {
         "LAYOUT_LOOP": LAYOUT_LOOP, "HOOK_RESUME": HOOK_RESUME, "RENDER_GLYPH": RENDER_GLYPH,
-        "EXPANDER": EXPANDER, "NARROW": NARROW_ADDR, "FONT": FONT_ADDR,
+        "EXPANDER": EXPANDER, "FONT": FONT_ADDR,
         "RANGE_TABLE_SECOND": RANGE_TABLE_SECOND, "VARS": vars_addr, "ROWS": rows_addr,
         "ADD_TEXT_RA": ADD_TEXT_RA,
         "DIALOGUE1": DIALOGUE[0][0], "DIALOGUE1_SIZE": DIALOGUE[0][1] - DIALOGUE[0][0],
@@ -561,34 +555,29 @@ def _size(source: str) -> int:
     return 4 * sum(1 for x in mips._lines(source) if not x.endswith(":"))
 
 
-def build():
+def build(font_addr: int, seg_sectors: int):
     """Return (sites, {region address: bytes}, summary) of everything the hook writes.
 
-    Region A holds MAIN_SOURCE; region B the narrow font's first FONT_CHARS
-    entries (with HOLE_SOURCE in the unused entries FONT_HOLE), HELPER_SOURCE,
-    the variables and the glyph rows; region C EXTRA_SOURCE.
+    Region A holds MAIN_SOURCE; region B HELPER_SOURCE, the segment loader,
+    the variables and the glyph rows; region C EXTRA_SOURCE. `font_addr` is
+    the narrow font's address in the extension segment, `seg_sectors` the
+    segment's size on disc.
     """
-    helpers_at = NARROW_ADDR + FONT_CHARS * ENTRY_BYTES
-    hole_at = NARROW_ADDR + FONT_HOLE[0] * ENTRY_BYTES
-    hole_size = (FONT_HOLE[1] - FONT_HOLE[0]) * ENTRY_BYTES
-    parts = [(MAIN_SOURCE, CODE_ADDR), (HELPER_SOURCE, helpers_at), (EXTRA_SOURCE, EXTRA_ADDR),
-             (HOLE_SOURCE, hole_at)]
-    vars_addr = helpers_at + _size(HELPER_SOURCE)
+    region_b = HELPER_SOURCE + segment.LOADER_SOURCE
+    parts = [(MAIN_SOURCE, CODE_ADDR), (region_b, NARROW_ADDR), (EXTRA_SOURCE, EXTRA_ADDR)]
+    vars_addr = NARROW_ADDR + _size(region_b)
     rows_addr = vars_addr + VARS_BYTES
     sym = _symbols(vars_addr, rows_addr)
+    sym["NARROW"] = font_addr
+    sym.update(segment.symbols(seg_sectors))
     labels = [_labels(src, at) for src, at in parts]
     for la in labels:
         sym.update(la)
     code = [mips.assemble(src, at, {k: v for k, v in sym.items() if k not in la})
             for (src, at), la in zip(parts, labels)]
-    font = bytearray(narrow_font()[:FONT_CHARS * ENTRY_BYTES])
-    hole = slice(FONT_HOLE[0] * ENTRY_BYTES, FONT_HOLE[1] * ENTRY_BYTES)
-    if any(font[hole]) or len(code[3]) > hole_size:
-        raise AssertionError("renderer hook: the font hole isn't free or the code doesn't fit")
-    font[hole] = code[3].ljust(hole_size, b"\0")
     regions = {
         CODE_ADDR: (code[0], CODE_SIZE),
-        NARROW_ADDR: (bytes(font) + code[1] + bytes(VARS_BYTES + ROWS_BYTES), NARROW_SIZE),
+        NARROW_ADDR: (code[1] + bytes(VARS_BYTES + ROWS_BYTES), NARROW_SIZE),
         EXTRA_ADDR: (code[2], EXTRA_SIZE),
     }
     for addr, (data, size) in regions.items():
@@ -610,8 +599,9 @@ def _region(exe: bytearray, addr: int, size: int) -> slice:
     return slice(start, start + size)
 
 
-def install(exe: bytearray) -> List[str]:
-    """Patch the hook into SLPM_86.053. Returns log lines."""
+def install(exe: bytearray, seg: "segment.Segment") -> List[str]:
+    """Patch the hook and the segment loader into SLPM_86.053, and add the
+    font to `seg` (after everything else that goes there). Returns log lines."""
     originals = {ENTRY_SITE: ENTRY_SITE_ORIGINAL, HOOK_SITE: HOOK_SITE_ORIGINAL,
                  EXPAND_SITE: EXPAND_SITE_ORIGINAL}
     checks = [(f"layout code at {a:#010x}", bytes(exe[_region(exe, a, len(o))]) == o)
@@ -623,10 +613,12 @@ def install(exe: bytearray) -> List[str]:
         if not ok:
             raise ValueError(f"SLPM_86.053: {name} doesn't hold the expected original code; "
                              "is this the PlayStation the Best (SLPM-86053) executable?")
-    sites, regions, info = build()
+    font_addr = seg.add(narrow_font())
+    sites, regions, info = build(font_addr, seg.sectors())
     for addr, code in list(sites.items()) + list(regions.items()):
         exe[_region(exe, addr, len(code))] = code
+    log = segment.patch_exe(exe, EXE_RAM_BASE, info["symbols"]["seg_check"])
     free = ", ".join(f"{a:#010x}: {n}" for a, n in info["free"].items())
-    return [f"renderer hook: layout_string {ENTRY_SITE:#010x}/{HOOK_SITE:#010x} and "
+    return log + [f"renderer hook: layout_string {ENTRY_SITE:#010x}/{HOOK_SITE:#010x} and "
             f"render_glyph {EXPAND_SITE:#010x}; code {sum(info['code'])} bytes in 3 unused "
             f"functions (bytes free: {free})"]

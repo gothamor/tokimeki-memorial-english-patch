@@ -44,8 +44,12 @@ are Mode 2 **Form 2**, all zero, subheader `00 00 20 00`. LBA
 **298350–298499** (150 sectors, after `XA_G/YUMI.XA`, the end of track 1)
 are Form 1, all zero, subheader 0. Nothing is known to read either range.
 The never-loaded `EVENT.EXN`, `GYOZI.EXN` and `O.BIN` (§3) are another 288
-sectors. Using any of these needs the file-relocation support that rule 4 of
-AGENTS.md asks for, and Form 2 sectors would have to be rewritten as Form 1.
+sectors. Moving or growing a file into any of these needs the
+file-relocation support that rule 4 of AGENTS.md asks for, and Form 2
+sectors would have to be rewritten as Form 1. **LBA 298350 onwards now holds
+the extension segment** (§10, up to 20 of the 150 sectors): not a file, so
+no directory record changes; the sectors stay Form 1 with their zero
+subheader, only the user data is written (and EDC/ECC regenerated).
 
 ## 2. Main executable `SLPM_86.053`
 
@@ -142,6 +146,20 @@ all 164 `BUSTUP`, 76/78 `EVENT`, 12/12 `SPEAKTST`, most of `TACO`, `TAIIKU`,
 Only the overlay loader's call to the check has been confirmed. Assume
 every file with a trailer is checked: the patcher fixes any trailer that
 was valid in the original (`patcher.has_checksum`).
+
+**`read` itself also checks the marker (2026-11-28).** `read` queues a
+ReadN command in the CD task's 48-entry ring (`0x80125130`, 24 bytes an
+entry; tail `0x80125128`, head `0x80125129`; the entry holds the LBA and
+`buffer | count << 24`) and sets `0x800B3D60 = 1`. When `CdReadSync`
+(`0x80087E4C`) reports the read done, the task (`0x80045D6C`-`0x80045D98`)
+reads the buffer's last word (pointer at `0x801255BC`) and accepts the read
+only if its upper half is `0x1012`, i.e. the data ends in `12 10`. Then it
+advances the ring and sets bit 0 of the status `0x8012512A`. Otherwise it
+clears the status, counts a failure (`0x800B3D64`; every fourth one also
+sends CdlInit), and reads again: **forever**, if the sectors simply don't
+end in `12 10`. Found when the first extension segment had no trailer: its
+data arrived, but the loader waited on a white screen (§10). Anything read
+with `read` must end in a trailer, checksum or not.
 
 ## 5. Boot sequence
 
@@ -782,22 +800,24 @@ cases; their 2–3 px gaps read like spaces on screen ("Wh at'll", "ne xt",
 The sprite writer resumes each slice where the previous one stopped (code
 pointer, letter of the pair, pen slice and column), so a run costs one pass.
 
-**Where it lives.** Three functions in the EXE that nothing calls, plus
-unused entries of the hook's own font:
+**Where it lives.** Three functions in the EXE that nothing calls, and
+(since 2026-11-28) the extension segment (§10) for the font:
 
 | Address | Size | Was | Now holds |
 |---|---|---|---|
-| `0x8004443C` | 708 | a leaf-ish routine reading 0x800B3D10– (GPU state?) | hooks and the sprite writer's main loop (688 bytes) |
-| `0x8004B778` | 948 | a leaf routine masking bytes at stride 0x40 | 5×12 font, entries 0x20–0x7A (728 bytes); the letter reader, the monospaced path, variables, glyph rows |
+| `0x8004443C` | 708 | a leaf-ish routine reading 0x800B3D10– (GPU state?) | hooks and the sprite writer's main loop (692 bytes) |
+| `0x8004B778` | 948 | a leaf routine masking bytes at stride 0x40 | the letter reader, the monospaced path, the end-of-slice code, the segment loader (§10), variables, glyph rows (564 bytes free) |
 | `0x80054C74` | 504 | a file-loading routine by name (BIOS file calls), unreferenced | ink measuring, split choice, Japanese glyph reader, drawing (504 bytes) |
-| font entries `[ \ ] ^ _ \`` | 48 | never encoded (not in `pairfont`) | the end-of-slice code (32 bytes) |
+| extension segment | 768 | (§10) | the 5×12 font, all 96 entries 0x20–0x7F |
 
-Font entry format: two little-endian words, rows 0–5 then rows 6–11, row `r`
-at bits `5r…5r+4`, bit 4 = leftmost pixel (`renderer.narrow_font()`). The
-entries for `{ | } ~` DEL (0x7B–0x7F) aren't stored; the encoder never
-writes those bytes. `install` refuses to patch unless the three sites hold
-the original instructions and the three functions their original CRC32
-(0x95CF8D48, 0xC57F80EA, 0x14A0A54A).
+Until 2026-11-28 the font (91 entries) sat at the start of `0x8004B778`, with
+the end-of-slice code in the entries of `[ \ ] ^ _ \``. Font entry format:
+two little-endian words, rows 0–5 then rows 6–11, row `r` at bits
+`5r…5r+4`, bit 4 = leftmost pixel (`renderer.narrow_font()`). The font is
+only read while English is drawn, which happens after the first overlay
+load has brought the segment in. `install` refuses to patch unless the
+three sites hold the original instructions and the three functions their
+original CRC32 (0x95CF8D48, 0xC57F80EA, 0x14A0A54A).
 
 **How "unused" was established** (redo this before using any other region):
 - *Static:* no `jal`/`j` to any of the three addresses in the EXE or any
@@ -2847,9 +2867,14 @@ command's month pages, which are already in English (MON TUE …).
    stale build that is never loaded (§6j).
 6. Which title-menu graphics remain: the logo (ときめきメモリアル) is Japanese art
    in the same file and hasn't been touched.
-7. **More room for code.** The renderer hook (§6f) fills three unused EXE
-   functions and unused entries of its own font (20 + 12 bytes left).
-   Anything more (relocation helpers, a string bank loader) needs more: the
+7. **More room for code.** *Resolved for data by the extension segment
+   (§10, 2026-11-28): 40 KB of RAM at 0x800F34A0, loaded from disc. The
+   EXE regions have 16 + 564 bytes left after the font moved there.* Code
+   in the segment would also need an I-cache flush after loading (the
+   loader's flush already follows it) and a fallback for the moments it is
+   missing (before the first overlay load). The notes below are kept for
+   more EXE-resident room. The renderer hook (§6f) fills three unused EXE
+   functions. Anything more needs more: the
    dead-code scan in §6f lists six further candidates, each to be checked
    the same way before use. **RAM below the EXE** (it loads at
    0x80041000): `lui`/`addiu` pairs in the EXE and TT.EXN build 0x80012000,
@@ -2897,7 +2922,7 @@ attract loop, title, Options, album screen; canary placed 20 s after power-on).
 | Range | What it is | Written up to | Never written in any run |
 |---|---|---|---|
 | `0x800E3800`–`0x800E5B00` | EXE BSS; library code at `0x80089xxx` addresses `0x800E3D10`–`0x800E451C` | nothing | 8.75 KB, but referenced by code: **not free** |
-| `0x800E94A0`–`0x800F34A0`, `0x800F34A0`–`0x800FD4A0` | **primitive pool A**, one 40 KB half per frame buffer: `0x80042320` sets the base `0x800E94A0 + buffer·0xA000` each frame (`0x800490C0`) | `+0xF70` (the memory-card save screen; every other mode less) | the top ~36 KB of each half |
+| `0x800E94A0`–`0x800F34A0`, `0x800F34A0`–`0x800FD4A0` | **primitive pool A**, one 40 KB half per frame buffer: `0x80042320`/`0x8004234C` set the base `0x800E94A0 + buffer·0xA000` each frame (in the patched game `buffer·0x5000`, §10) | `+0xF70` (the memory-card save screen; every other mode less); `+0x2B54` in the shooter (state 0x90, below) | the top ~29 KB of each half |
 | `0x800FD4A0`–`0x8010E0A0`, `0x8010E0A0`–`0x8011ECA0` | **primitive pool B** (bases in the allocator table `0x800E6280` + 12·buffer, +0x24) used by `0x800490F0`, e.g. every text glyph's two sprites | `0x8010ADAC` / `0x8011B9AC` (the battle) | ~12 KB at the top of each half |
 | `0x80126000`–`0x80128A00` | `0x80126080`–`0x80126680` written in most modes; TACO.EXN addresses `0x80127080`–`0x80128894` | 0x80126680 | not free (TACO uses it) |
 | `0x8012A000`–`0x80132000` (below the overlay) | records with function pointers from `0x8012A030`; the ending clears `0x8012A000`–`0x8012B530` | `0x8012B530` | 26 KB, but it looks like managed memory: **unknown** |
@@ -2914,9 +2939,95 @@ pool A uses, or proof that no screen draws more than the remaining size. The
 pool is rebuilt every frame and nothing else points into it (static: only
 the never-loaded `EVENT.EXN`/`GYOZI.EXN` build addresses there), but data
 placed there would be overwritten by any screen that draws more than
-expected. Not used for anything yet.
+expected. **Correction (2026-11-28):** pool A is libgs's packet area
+(`0x800985E0` is `GsSetWorkBase`), except in state 0x90 where it holds the
+game's own primitives (below). The patcher now halves its stride, which
+frees `0x800F34A0`–`0x800FD4A0` for the extension segment (§10).
+
+**The two minigames (2026-11-28).** State 0x90 is the game club's 3D
+shooter *Stardust Symphony EX* (TACO.EXN, entered from MASTER.EXN and the
+title Options' Extras). It is the one state in which the frame set-up
+`0x800422C8` swaps the pools: the game's own primitives go to pool A (via
+`0x800490C0`), libgs's packets to pool B. A census run of its title and of
+gameplay with a crowded screen (`census_run.ps1 -Name state90play -Tool
+"tools/emu/force_state.py 0x90"`): pool A written up to `+0x2B54` of a half
+(11 KB of 40), pool B (libgs) up to `+0x5479`. Sampling the allocator
+index (`0x800E6280 + 12*buffer + 0x20`, in words) during play on the
+patched build: at most `0x2B90` bytes. State 0xD0 is TwinBee (TT.EXN, from
+the festival and the Extras): it sets up its own buffers and left every
+candidate range above `+0xF60` of pool A intact.
 
 Static checks done on the same ranges: data words and `lui`+`addiu/ori/load`
-pairs in the EXE and every overlay. `$gp` isn't used: the header's gp is
+pairs in the EXE and every overlay. For pool A and the segment
+(`0x800E94A0`-`0x800FD4A0`) only the two frame set-up sites (`0x80042320`,
+`0x8004234C`) build an address there, apart from the never-loaded
+EVENT.EXN/GYOZI.EXN; one EXE data word (`0x800BA7E4` = `0x800F24BE`, odd,
+so not a pointer) falls in pool A's first half. `$gp` isn't used: the header's gp is
 `0x800EB670`, but no instruction sets `$gp`, and every apparent `$gp`-relative
 load found by the scan is Shift-JIS text or a pointer table decoded as code.
+
+## 10. The extension segment (`tokipatch/segment.py`, 2026-11-28)
+
+40 KB of RAM for new data, filled from unused sectors, so translations and
+new code no longer have to fit the game's own files.
+
+**RAM.** The frame set-up computes pool A's half for each frame buffer as
+`0x800E94A0 + buffer * 5 << 13` (stride 0xA000) at `0x8004232C` (`sll
+t9,t9,13`, state 0x90) and `0x80042354` (`sll t1,t1,13`, every other
+state). Both shifts become 12: the halves are now `0x800E94A0` and
+`0x800EE4A0`, 20 KB each, the most any mode used is 11 KB (§9), and
+`0x800F34A0`-`0x800FD4A0` (40 KB, pool B starts at its end) is written by
+nothing. Checked on screen: the census modes' screens and the shooter on
+the patched build, the allocator bases read back as `0x800E94A0` /
+`0x800EE4A0`, and the segment's sum stayed good.
+
+**Disc.** The segment is written to LBA 298350 onwards, the unused Form 1
+sectors at the end of track 1 (§1); the patcher refuses if they aren't
+zero. Layout: `TKX1`, payload size in words, the payload's 32-bit word sum,
+0; the payload (the string bank, then the renderer's 5x12 font, 768 bytes);
+zeros; and the game's own file trailer (`[sum16][12 10]`) in the last
+sector's last 4 bytes, without which `read` never finishes (§4). Up to 20
+sectors (a whole-sector read must stay below pool B), 40,940 bytes of
+payload. The normal build uses 1 sector (the font).
+
+**Loading.** The overlay loader (§3) calls the cache flush `0x80042458`
+after an overlay passes its checksum (`jal` at `0x80079044`, with the
+loader state `0x800B6D34` just set to 3). That call now goes to the
+segment loader (`seg_check`, in the EXE's region B, §6f): if the segment in
+RAM has the magic, a sane size and the right sum, it jumps to the flush;
+otherwise it calls `read(sectors, 0x800F34A0, 298350)` and sets the loader
+state back to 1. The loader polls that read like its own, verifies the
+overlay again (still good) and calls `seg_check` again, which now passes.
+Cost: one 2 ms sum per overlay load; one extra read the first time.
+`tools/check_renderer.py` runs `seg_check` in its MIPS interpreter with a
+good, a damaged (payload, magic, size, sum) and an empty segment.
+Seen on screen (`.emu/seg/`, a scratch build with one bank string):
+- at the title, before any overlay load, the segment is still zero (no
+  English is drawn there); the first overlay load (OPTION.EXN for Options,
+  NAME_ENT.EXN for GAME START's album screen) brings it in, and the
+  Options list and the album panel draw in English;
+- it survives the attract loop (title idle, the opening narration and the
+  opening movie) and the shooter;
+- `tools/emu/segment_check.py --damage` flipped a payload bit during an
+  event; the next state change back to the main loop didn't load an
+  overlay (GEKO.EXN stayed), the next one (a meeting, SHOUGATU.EXN) did,
+  and the segment was whole again. So repairs wait for the next load of a
+  *different* overlay. A request for the overlay that is already loaded
+  (`0x80078F98`) skips the loader's check and so ours.
+
+**String bank.** `patcher.apply_dialogue` moves movable strings (pointers
+in data, none from code) that don't fit back into their file into the
+segment, longest first, until the rest packs; identical strings are stored
+once. Their pointers then hold addresses from `0x800F34B0` up, below the
+file's own range: on screen, Yuko's staff-room scene (`meet_run.ps1 -Girl 8
+-Scene 1 -Type 0x45`) showed a 6-line bank string from EVENT_AS.BIN
+(scrolling, the game's closing `)`) and went on normally. Blocks that fit
+keep their exact layout: the normal build differs from the previous one
+only in the EXE (sectors 27, 31, 45, 46, 64, 137) and LBA 298350.
+
+**What isn't covered.** Nothing reloads the segment if something writes
+over it and the game then draws text before loading a different overlay;
+the only known writer would be pool A growing past 20 KB, which no mode
+seen comes near. Text drawn before the first overlay load would show
+blank letters (the font isn't there yet); none was found. Code placed in
+the segment later would have to cope with both.

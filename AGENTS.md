@@ -44,7 +44,13 @@ These are hard-won. Every one of them has broken the game, or would.
 4. **Don't change file sizes or LBAs.** The game loads files by hard-coded sector
    numbers (see game-internals), not through ISO 9660. Growing or moving a file
    needs relocation support that doesn't exist yet. Design it, document it, and
-   test it before relying on it.
+   test it before relying on it. New data that doesn't fit goes to the
+   extension segment instead (`tokipatch/segment.py`, game-internals §10):
+   40 KB of RAM freed by halving primitive pool A, loaded from the unused
+   sectors at LBA 298350 by a hook on the overlay loader. Dialogue that
+   doesn't fit its file overflows into its string bank automatically.
+   Anything the game reads with its `read` must end in the `12 10` file
+   trailer, or the read retries forever (game-internals §4).
 5. **In-place strings must fit.** A replacement may use the original's bytes,
    its NUL terminator, and NUL padding up to the next 4-byte boundary. Nothing
    more. `apply_string` enforces this. Don't loosen it. The one exception is
@@ -66,8 +72,8 @@ These are hard-won. Every one of them has broken the game, or would.
    `tools/check_renderer.py` after changing either or a font.
 8. **New code goes only where nothing runs.** The renderer hook lives in three
    EXE functions shown to be unused statically (disc-wide) *and* with
-   execution breakpoints over a long play session, plus font entries the
-   encoder never writes (game-internals §6f). Any new code or
+   execution breakpoints over a long play session (game-internals §6f);
+   its font is in the extension segment. Any new code or
    data region needs the same evidence, documented, and a CRC check of the
    original bytes before writing. Don't redraw font glyphs: Japanese text
    that isn't translated yet still uses them.
@@ -199,6 +205,7 @@ against the tested candidate when promotion should not change game bytes.
 | `translation/town_news_banners.json` + `graphics/news_*.png` (the eight Town News headline banners in MAINROM.NBN chunks 2/7, tails in chunk 11) | Builds; frames 126–133 rendered offline from the patched file show the English headlines with the tails cleared. **Not seen on screen:** the news issues come on their own dates and weren't reached (a 4-week play run showed none). The magazine masthead and issue labels (chunk 11) stay Japanese, like the title logo. |
 
 | Free line counts and automatic wrap (`tokipatch/timing.py`, `patcher.prepare_dialogue`, 2026-11-28) | The normal build is **byte-identical** to the build before the change (no committed string is wrapped). Verified in DuckStation on a forced Christmas party (visible emulator, `xmas_run.ps1 --physique 999 --intro --girls 9,10 --met 10`) with seven XMAS.BIN strings reflowed in a scratch build: Ijuin's welcome as one paragraph wrapped to 8 lines (it scrolled and the next string continued in the same box), four strings cut from 2–3 lines to 1–2, a 28-cell wrapped first line, `{P}` on a reflowed line; the scene went on to Megumi's introduction. Earlier (Phase 0) Japanese test strings of 8 and 20 lines in a date and 12 at the party. **Not tested:** fewer lines in a date's own boxes, reflowed lines in the files `timing.py` keeps fixed. |
+| Extension segment and string bank (`tokipatch/segment.py`, pool A stride halved, loader on the overlay loader, font moved there, 2026-11-28) | `tools/check_renderer.py` runs the loader in its MIPS interpreter (good, damaged, empty segment) and the text path with the font read from the segment. The normal build differs from the previous one only in EXE sectors 27, 31, 45, 46, 64, 137 and LBA 298350; the native CLI's output is byte-identical to it. Verified in DuckStation on real boots of a scratch build (`.emu/seg/`, visible): the segment loads with the first overlay (Options page, album panel in English); survives the attract loop and opening movie; a 6-line string from the bank in Yuko's staff-room scene scrolls and the scene goes on; a damaged segment is reloaded at the next load of a different overlay; the shooter (state 0x90, the one mode that fills pool A with its own primitives) plays a minute with at most 11 KB a half and leaves the segment whole (game-internals §9, §10, testing.md "Extension segment"). **Not covered:** repair before text when no other overlay loads; code in the segment (none yet). |
 | Native app `app/` (`TokimekiPatcher.exe`, `tokipatch-cli.exe`, bundle `app/data/english.tkp`) | Output verified **byte-identical** to `python -m tokipatch` (all three files) on 2026-11-28: through the CLI, the GUI's code path (`--screenshot --screen run`), and a patch clicked through in the live window. `app/tests/engine_test.jai` passes (EDC/ECC against `cd.py` values). Every disc-check error path checked via the CLI; every screen checked in screenshots at 96/144/192 DPI; clicking a found disc, the replace toggle and Tab focus checked in the live window. Responsiveness review (2026-11-28, docs/native-app.md "Responsiveness"): disc checks, output checks, file pickers and shell calls moved off the UI thread; the file picker opened on its thread with the app animating behind it; a forced graphics-device loss was rebuilt; a cancel mid-copy left no output folder. **Not tested yet:** drag and drop from Explorer, the folder picker's result, maximize, moving between monitors with different DPI, a real device loss, slow (USB/network) drives, WARP. Not booted separately in DuckStation, because its output is byte-identical to the Python build. |
 
 Update this table when you verify something.

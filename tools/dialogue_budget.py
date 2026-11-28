@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from tokipatch import font, patcher, script  # noqa: E402
+from tokipatch import font, patcher, script, segment  # noqa: E402
 
 
 class Edit:
@@ -103,7 +103,13 @@ def main() -> None:
             patcher.apply_dialogue(block, edit, pairs)
             print(f"  packs: {edit.log[-1]}")
         except ValueError as e:
-            print(f"  DOES NOT PACK: {e}")
+            print(f"  doesn't fit the file: {e}")
+            edit = Edit(data)
+            try:
+                patcher.apply_dialogue(block, edit, pairs, bank=segment.Segment())
+                print(f"  packs with the string bank: {edit.log[-1]}")
+            except ValueError as e2:
+                print(f"  DOES NOT PACK: {e2}")
 
 
 if __name__ == "__main__":

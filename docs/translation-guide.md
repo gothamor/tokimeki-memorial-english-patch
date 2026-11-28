@@ -308,6 +308,18 @@ every pointer to a moved string is rewritten (game-internals §6e). Example:
   packing. On a dump, `--all --range START END` shows a section's budgets
   before anything is written. In `DATE_FU.BIN` 57 strings over 100 bytes
   sit alone in their gap, so those replies get roughly their own size.
+- **The string bank (2026-11-28).** When a block doesn't fit, the patcher
+  no longer stops: it moves the longest movable strings, one at a time,
+  into the string bank of the extension segment (game-internals §10) until
+  the rest packs, and points their pointers there. The build log says
+  `N in the string bank (B bytes)` for the block and the segment's total
+  (40,940 bytes, shared by every file and the renderer's font). So lines
+  cut only to fit a full file (the `EVENT_*` files, the prologue) can be
+  restored. Strings the code addresses directly (below) and strings with
+  no pointer still have to fit their own slot. `dialogue_budget.py` and
+  `draft.py --check` report a block that needs the bank as "packs with the
+  string bank". Prefer the file's own space where it's free: the bank is
+  the same for the whole game, so it's for real overflow, not padding.
 - **Plan a `DATE_FU` batch with `python tools/date_sections.py`**: section
   ranges, parts, choices/replies and how to force each version (§6k of
   game-internals; testing.md "Testing date conversations").

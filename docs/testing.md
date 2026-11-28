@@ -1437,6 +1437,37 @@ prologue; the title Options page and every sub-screen. 0 hits; a hit prints
 at once. Title tip: a second `Return` while the movie fades can start the
 game; one `Return` then `until:title` is enough.
 
+### Extension segment (2026-11-28)
+
+The segment (game-internals §10) is loaded by the EXE, so like the hook it
+needs a **real boot**; a save state made on an older build has neither.
+`python tools/emu/segment_check.py` (emulator running) prints the segment's
+magic, size and whether its sum matches, plus the loader and main states;
+`--damage` flips a payload bit to test the repair. Offline,
+`tools/check_renderer.py` runs the loader routine first (good, damaged,
+empty segment).
+
+Seen on a scratch build (`.emu/seg/`, visible emulator), with one
+lengthened line of Yuko's staff-room talk that goes to the bank:
+- fresh boot: zero at the title, loaded with the first overlay (OPTION.EXN
+  via Options, or NAME_ENT.EXN via GAME START); Options list and album
+  panel in English;
+- the attract loop (narration, opening movie) and back: still whole;
+- album 1 loaded, state saved as
+  `.emu/savestates_backup/seg_sunday_0423.sav` (this build);
+- `meet_run.ps1 -Girl 8 -Scene 1 -Type 0x45 -State
+  .emu\savestates_backup\seg_sunday_0423.sav -Build seg`: the bank line
+  shows over 6 lines and scrolls, and the scene goes on;
+- `segment_check.py --damage` during that scene, then ~55 `C`: the sum
+  stays bad back in the main loop (no overlay load) and is good again once
+  a meeting loads SHOUGATU.EXN; Mio's meeting plays normally;
+- the shooter (`force_state.py 0x90` from that state, ~65 s of play): no
+  glitches, allocator bases `0x800E94A0`/`0x800EE4A0`, at most 0x2B90 bytes
+  a half, segment whole.
+The first segment had no file trailer: the read never finished (the CD task
+re-reads data that doesn't end in `12 10`, game-internals §4) and Options
+stayed white. The ring at `0x80125130` showed the read stuck at the tail.
+
 ## Finding graphics (VRAM dumps)
 
 1. In `.emu/duckstation/settings.ini` set `[Debug] DumpCPUToVRAMCopies = true`.
