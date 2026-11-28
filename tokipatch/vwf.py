@@ -23,9 +23,9 @@ Rules (this module is the reference; the MIPS in renderer.py must match it):
   last to first, each with a +1,+1 black shadow, so slice s's shadow lands
   on top of slice s+1: the split column is chosen so that no pixel next to
   it has an inked pixel down and to the right of it in slice s+1 (game-
-  internals §6f). For the few glyphs where no column works (diagonal
-  strokes: K N R X k x &), the glyph starts at the next slice instead,
-  1-2 px later.
+  internals §6f). For the diagonal strokes of K N R X k x & no column
+  works; they take a column where one pixel gets shaded, which shows far
+  less than moving the glyph 1-2 px (a gap that reads like a space).
 - Outside dialogue (menus, labels, the whole UI) the hook draws the same
   monospaced pairs as before: letter 1 at columns 0-4, letter 2 at 7-11.
 
@@ -113,14 +113,22 @@ def run_glyphs(data: bytes, start: int,
 
 def split_column(rows: Rows, left: int, width: int, col: int) -> Optional[int]:
     """Where to split a glyph at sprite column `col` that crosses the sprite's
-    edge: the last glyph column drawn in this slice, or None (move it)."""
-    diagonal = 0            # bit 11 - left - x: ink at (x, y) and (x + 1, y + 1)
+    edge: the last glyph column drawn in this slice, or None (move it).
+
+    First choice: a column where the slice's shadow shades no ink of the next
+    slice; then one where it shades a single pixel (the diagonal letters
+    K N R X k x & always have one); only then move the glyph, whose 1-2 px
+    gap reads like a space."""
+    once = twice = 0        # bit 11 - left - x: ink at (x, y) and (x + 1, y + 1)
     for y in range(11):
-        diagonal |= rows[y] & (rows[y + 1] << 1)
-    for last in (15, 14, 13):
-        gx = last - col
-        if 0 <= gx <= width - 2 and not (diagonal >> (11 - left - gx)) & 1:
-            return gx
+        d = rows[y] & (rows[y + 1] << 1)
+        twice |= once & d
+        once |= d
+    for shaded in (once, twice):
+        for last in (15, 14, 13):
+            gx = last - col
+            if 0 <= gx <= width - 2 and not (shaded >> (11 - left - gx)) & 1:
+                return gx
     return None
 
 

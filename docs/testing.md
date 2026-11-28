@@ -1410,9 +1410,17 @@ Save a state there (`F2`) and keep a copy
   (`Right:880` for the player's, `Left:960,C,C,C,Right:650` for Shiori's);
   then `C,wait:4300` per box. Every box drew proportionally, Rei's entrance
   played (the box clears for his animation, then his speech continues), and
-  the weeks after it went on. One box shows "Ａ型。": the player's answer
-  is the blood-type letter plus `NAME_ENT.EXN` 0x1A938 "型。", still
-  Japanese (not part of `prologue.json`).
+  the weeks after it went on. The player's answers about Shiori are built
+  from her values plus `NAME_ENT.EXN` 0x1A92C/0x1A930/0x1A938 (月 / 日。/
+  型。), now "/", "." and "." in `prologue.json`: "2 /11." and "B.".
+  `.emu/savestates_backup/vwf_prologue_start.sav` is at Shiori's "Is this
+  OK?" with Yes highlighted (one `C` starts the prologue). Voiced lines
+  advance by themselves, so to catch a short box press slowly and shoot
+  every 450 ms.
+- the ending: `xmas_run.ps1 -Tool "tools/emu/force_ending.py 0" -Presses 90
+  -Wait 1500 -Keys Up -KeyList "C;C;C;C;C;C"` from the vwf state; and
+  career counselling: `xmas_run.ps1 -Tool "tools/emu/force_event.py 0 0
+  --type 0x43" -Presses 30`.
 The first build moved a glyph that crossed a sprite's edge to the next
 sprite; the gaps showed ("Wh at'll"), which led to the split (game-internals
 §6f). With the split no gaps or shadow notches showed in close-ups.

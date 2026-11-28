@@ -1,5 +1,13 @@
 {
-  "description": "Prologue: the entrance-ceremony scene after name entry (NAME_ENT.EXN, pointer table at 0x1B958). Dialogue strings are repacked into the space of the originals and their pointers rewritten.",
+  "description": "Prologue: the entrance-ceremony scene after name entry (NAME_ENT.EXN, pointer table at 0x1B958). Dialogue strings are repacked into the space of the originals and their pointers rewritten. The three strings are the suffixes the code appends to the player's answers about Shiori's birthday and blood type.",
+  "strings": [
+    {"file": "CDROM/EXEDIR/NAME_ENT.EXN", "offset": "0x1a92c", "original": "月", "text": "/",
+     "comment": "after the month in the player's answer about Shiori's birthday (strncat, 2 bytes, NAME_ENT 0x8014A0B0)"},
+    {"file": "CDROM/EXEDIR/NAME_ENT.EXN", "offset": "0x1a930", "original": "日。", "text": ".",
+     "comment": "after the day (strncat, 4 bytes, 0x8014A154): 9/27."},
+    {"file": "CDROM/EXEDIR/NAME_ENT.EXN", "offset": "0x1a938", "original": "型。", "text": ".",
+     "comment": "after the blood-type letter (strncat, 4 bytes, 0x8014A258): A."}
+  ],
   "dialogue": [
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",

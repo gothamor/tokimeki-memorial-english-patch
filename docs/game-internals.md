@@ -764,11 +764,12 @@ sprite's edge is split: its columns up to sprite column 13, 14 or 15 go into
 this slice and the rest into the next. The split column is chosen so that
 the previous slice's shadow can't land on the next slice's ink: no ink pixel
 at the split column may have an ink pixel diagonally down-right of it
-(`vwf.split_column`). For glyphs where no column works (the diagonal strokes
-of K N R X k x &, 14 of the 124 letter/position cases), the glyph starts at
-the next slice instead, 1–2 px late. A first build moved *every* such glyph
-to the next slice; the 2 px gaps read like spaces ("Wh at'll", "t his") and
-were replaced by the split.
+(`vwf.split_column`). For the diagonal strokes of K N R X k x & no column
+works (14 of the 124 letter/position cases); they take a column where
+exactly one pixel gets shaded, invisible at normal size. A first build moved
+every crossing glyph to the next slice, and a second still moved these 14
+cases; their 2–3 px gaps read like spaces on screen ("Wh at'll", "ne xt",
+"Fujisa ki"), so no glyph is moved any more.
 
 **The patch sites.**
 
@@ -851,9 +852,11 @@ dialogue in the main screen's thought lines, a whole forced date (scrolling,
 choice box, `{P}` in a line, thoughts), natural events (Mio, Yuina, a walk
 home with Shiori, sports day prompt and menus), the phone's dialogue
 (the second renderer), and the whole prologue, where Rei's line-timed
-entrance still plays (glyph counts are unchanged). Not seen yet: the ending
-in proportional text, ETC.EXN's strings. Where a diagonal letter has to move
-to the next slice the 1–2 px gap is visible ("ne xt", "Fujisa ki").
+entrance still plays (glyph counts are unchanged); the ending from the
+classroom through the tree scene's captions and the 33-line epilogue to the
+credits; ETC.EXN's career counselling (dialogue proportional, its option
+menu monospaced). Diagonal letters split with one shaded pixel showed no
+visible damage, and the old gaps are gone.
 
 ### 6g. Main game loop screen (`translation/main_screen.json`)
 

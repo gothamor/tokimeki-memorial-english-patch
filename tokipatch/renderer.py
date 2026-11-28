@@ -248,6 +248,7 @@ inked:
     nop
     jal   split                 ; t4 = last glyph column in this slice, or -1
     nop
+    addiu t7, zero, -1          ; split used t7
     slt   at, t4, zero
     bnez  at, bump
     addiu t5, t4, 1             ; (delay)
@@ -376,7 +377,7 @@ finish:                         ; this slice is done: where the next one starts
 # Japanese glyph, drawing.
 EXTRA_SOURCE = """
 
-bbox:                           ; t0 = rows ORed (non-zero) -> t1 blank left columns, t2 ink width
+bbox:                           ; t0 = rows ORed (non-zero) -> t1 blank left columns, t2 ink width; t0 is lost
     addiu t1, zero, -1
     move  t3, t0
 bb_left:                        ; one pass per blank column, plus one
@@ -386,10 +387,9 @@ bb_left:                        ; one pass per blank column, plus one
     addiu t1, t1, 1
     addiu t2, zero, 13
     subu  t2, t2, t1
-    move  t3, t0
-bb_right:
-    andi  at, t3, 1
-    srl   t3, t3, 1
+bb_right:                       ; (t0 isn't needed after this)
+    andi  at, t0, 1
+    srl   t0, t0, 1
     beqz  at, bb_right
     addiu t2, t2, -1
     jr    ra
@@ -398,37 +398,42 @@ bb_right:
 split:                          ; t1 left, t2 width, t9 column -> t4 last column here, or -1
     lui   t4, %hi(ROWS)
     addiu t4, t4, %lo(ROWS)
-    move  t0, zero
+    move  t0, zero              ; bit 11-left-x: ink at (x, y) and (x+1, y+1) in some row
+    move  t7, zero              ; ... in two rows or more
+    move  t6, zero              ; pass 0: no pixel may be shaded; pass 1: one may
     addiu t5, zero, 11
-sp_rows:                        ; t0 bit 11-left-x: ink at (x, y) and (x+1, y+1)
+sp_rows:
     lhu   t3, 0(t4)
-    lhu   t6, 2(t4)
+    lhu   at, 2(t4)
     addiu t4, t4, 2
-    sll   t6, t6, 1
-    and   t3, t3, t6
+    sll   at, at, 1
+    and   t3, t3, at
+    and   at, t0, t3
+    or    t7, t7, at
     addiu t5, t5, -1
     bnez  t5, sp_rows
     or    t0, t0, t3
+sp_pass:
+    addiu t5, t1, 20            ; glyph column 0 to bit 31
+    sllv  t0, t0, t5
     addiu t3, zero, 15          ; the last sprite column drawn here: 15, 14, 13
 sp_try:
     subu  t4, t3, t9            ; the glyph column at it
-    slt   at, t4, zero
-    bnez  at, sp_next
     addiu t5, t2, -2
-    slt   at, t5, t4            ; both parts must hold a column
+    sltu  at, t5, t4            ; both parts must hold a column (negative is huge)
     bnez  at, sp_next
-    addiu t6, zero, 11
-    subu  t6, t6, t1
-    subu  t6, t6, t4
-    srlv  t5, t0, t6
-    andi  t5, t5, 1
-    beqz  t5, sp_done           ; no diagonal across it: split here
+    sllv  t5, t0, t4            ; (delay) its bit to bit 31
+    bgez  t5, sp_done           ; no shading across it: split here
     nop
 sp_next:
     addiu t3, t3, -1
     slti  at, t3, 13
     beqz  at, sp_try
     addiu t4, zero, -1          ; (delay) none found yet
+    bnez  t6, sp_done           ; both passes done: move the glyph instead
+    addiu t6, zero, 1
+    b     sp_pass
+    move  t0, t7
 sp_done:
     jr    ra
     nop
@@ -444,8 +449,7 @@ kr_find:                        ; the game's lookup: the last range starting <= 
     addiu t1, t1, 4
     lhu   t2, -8(t1)
     lhu   t3, -6(t1)
-    nop
-    subu  t2, v0, t2
+    subu  t2, v0, t2            ; (t2 was loaded two instructions ago)
     addu  t2, t2, t3            ; glyph index
     sll   t3, t2, 4
     sll   t2, t2, 1
@@ -488,12 +492,10 @@ plot:                           ; ROWS, t1 blank columns trimmed, ink's left edg
     addiu t5, zero, 12
 plot_row:
     lhu   t6, 0(t2)
-    nop
-    sllv  t6, t6, t3
-    and   t6, t6, t7
-    srlv  t6, t6, t1
-    andi  t6, t6, 0xFFFF
     move  t0, t4
+    sllv  t6, t6, t3
+    and   t6, t6, t7            ; columns left of the sprite are masked off
+    srlv  t6, t6, t1
 plot_px:
     beqz  t6, plot_next
     andi  at, t6, 0x8000

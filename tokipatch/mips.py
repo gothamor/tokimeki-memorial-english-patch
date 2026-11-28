@@ -40,6 +40,7 @@ OPS = {
     "beq": ("branch2", 0x04, 0), "bne": ("branch2", 0x05, 0),
     "beqz": ("branch1", 0x04, 0), "bnez": ("branch1", 0x05, 0),
     "b": ("branch0", 0x04, 0),
+    "bltz": ("regimm", 0x01, 0), "bgez": ("regimm", 0x01, 1),
     "j": ("jump", 0x02, 0), "jal": ("jump", 0x03, 0),
     "jr": ("jr", 0, 0x08),
     "move": ("move", 0, 0x21), "nop": ("nop", 0, 0),
@@ -138,6 +139,12 @@ def assemble(source: str, origin: int, symbols: Optional[Dict[str, int]] = None)
                 if v >= 0x8000 and v <= 0xFFFF:   # %lo() of an address: a signed offset
                     v -= 0x10000
                 word = (op << 26) | (_reg(m.group(2)) << 21) | (_reg(args[0]) << 16) | _imm16(v, True)
+            elif kind == "regimm":            # bltz/bgez rs, target
+                rs, target = _reg(args[0]), _value(args[1], symbols)
+                delta = target - (pc + 4)
+                if delta % 4:
+                    raise ValueError("misaligned branch target")
+                word = (op << 26) | (rs << 21) | (funct << 16) | _imm16(delta >> 2, True)
             elif kind in ("branch0", "branch1", "branch2"):
                 rs = _reg(args[0]) if kind != "branch0" else 0
                 rt = _reg(args[1]) if kind == "branch2" else 0
