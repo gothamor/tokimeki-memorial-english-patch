@@ -73,10 +73,20 @@ These are hard-won. Every one of them has broken the game, or would.
    `NAME_ENT.EXN`) into docs or code. Short identifiers and the strings being
    patched are fine. `tools/dump_dialogue.py` output is a copy of the script:
    keep it in `extracted/`, and commit only lines you've translated.
-10. **Dialogue keeps the original's line structure.** Same number of display
-    lines, same choices, same name codes per line. Scene code waits for
-    specific lines (game-internals §6e); with fewer lines the game hangs on that
-    line. `script.structure` enforces this. Don't loosen it.
+10. **Only proven-safe dialogue gets a free line count.** Scene code asks
+    which line is typing in two places only, and strings with more or fewer
+    lines than the Japanese played normally in tested flows (game-internals
+    §6e). So most strings may have any number of lines and are wrapped at
+    spaces; they keep the speaker label and name codes
+    (`script.loose_structure`). Strings listed by `tokipatch/timing.py`
+    keep the full `script.structure` (same lines, choices, name codes per
+    line): choices and replies (`{q}`/`{n}`, plus three line-break choices),
+    the prologue (Rei's entrance waits for his 4th line; with fewer the game
+    hangs), and the files not yet tested (TEL, the EXE, ENDING, EPILOG).
+    Move a file or string out of that list only with an on-screen test
+    written into testing.md. Every string also stays within the box
+    ceilings in `timing.py` (lines, glyphs, bytes); don't raise them
+    without the same evidence.
 
 ## Checklist for any change that affects the output
 
@@ -183,6 +193,7 @@ against the tested candidate when promotion should not change game bytes.
 
 | `translation/town_news_banners.json` + `graphics/news_*.png` (the eight Town News headline banners in MAINROM.NBN chunks 2/7, tails in chunk 11) | Builds; frames 126–133 rendered offline from the patched file show the English headlines with the tails cleared. **Not seen on screen:** the news issues come on their own dates and weren't reached (a 4-week play run showed none). The magazine masthead and issue labels (chunk 11) stay Japanese, like the title logo. |
 
+| Free line counts and automatic wrap (`tokipatch/timing.py`, `patcher.prepare_dialogue`, 2026-11-28) | The normal build is **byte-identical** to the build before the change (no committed string is wrapped). Verified in DuckStation on a forced Christmas party (visible emulator, `xmas_run.ps1 --physique 999 --intro --girls 9,10 --met 10`) with seven XMAS.BIN strings reflowed in a scratch build: Ijuin's welcome as one paragraph wrapped to 8 lines (it scrolled and the next string continued in the same box), four strings cut from 2–3 lines to 1–2, a 28-cell wrapped first line, `{P}` on a reflowed line; the scene went on to Megumi's introduction. Earlier (Phase 0) Japanese test strings of 8 and 20 lines in a date and 12 at the party. **Not tested:** fewer lines in a date's own boxes, reflowed lines in the files `timing.py` keeps fixed. |
 | Native app `app/` (`TokimekiPatcher.exe`, `tokipatch-cli.exe`, bundle `app/data/english.tkp`) | Output verified **byte-identical** to `python -m tokipatch` (all three files) on 2026-11-28: through the CLI, the GUI's code path (`--screenshot --screen run`), and a patch clicked through in the live window. `app/tests/engine_test.jai` passes (EDC/ECC against `cd.py` values). Every disc-check error path checked via the CLI; every screen checked in screenshots at 96/144/192 DPI; clicking a found disc, the replace toggle and Tab focus checked in the live window. Responsiveness review (2026-11-28, docs/native-app.md "Responsiveness"): disc checks, output checks, file pickers and shell calls moved off the UI thread; the file picker opened on its thread with the app animating behind it; a forced graphics-device loss was rebuilt; a cancel mid-copy left no output folder. **Not tested yet:** drag and drop from Explorer, the folder picker's result, maximize, moving between monitors with different DPI, a real device loss, slow (USB/network) drives, WARP. Not booted separately in DuckStation, because its output is byte-identical to the Python build. |
 
 Update this table when you verify something.

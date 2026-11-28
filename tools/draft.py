@@ -24,10 +24,14 @@ The long-running translation plan (NEXT_STEPS.md) uses it for every file:
    the checks below on it, plus the patcher's real packing.
 
 Checks (all printed with the offset and the English):
-- structure: same lines, choices and name codes as the Japanese (the
-  patcher refuses otherwise);
-- width: a line over 28 cells (a name code counts as its longest name,
-  script.TOKEN_CELLS); lines 2-3 over 26 (they run into the page icon);
+- the patcher's checks (patcher.prepare_dialogue): structure (the same
+  lines, choices and name codes for strings that must keep their lines,
+  tokipatch/timing.py; the same speaker label and name codes for the
+  others, whose line count is free), width (a line over 28 cells is
+  wrapped at spaces when its lines are free; a name code counts as its
+  longest name, script.TOKEN_CELLS), the ')' rule and the per-string
+  ceilings (lines, glyphs, bytes);
+- lines 2-3 over 26 (they run into the page icon);
 - odd runs: an odd number of letters right before a name code shows a
   double space;
 - odd name: with --name NAME of odd length, any text after {G} on the
@@ -78,15 +82,20 @@ def translation_memory(exclude: str = None):
     return {k: next(iter(v)) for k, v in seen.items() if len(v) == 1}
 
 
-def check_line(jp: str, en: str, code=None, name=None, pairs=None, certain=True):
+def check_line(jp: str, en: str, code=None, name=None, pairs=None, certain=True,
+               file: str = "", offset: int = -1):
     pairs = pairs or font.PairEncoder()
     msg = []
-    if script.structure(en) != script.structure(jp):
-        msg.append(f"structure {script.structure(jp)} vs {script.structure(en)}")
+    # The patcher's own checks: structure (all of it for strings that must
+    # keep their lines, tokipatch/timing.py; speaker label and name codes
+    # for the others), width, the ')' rule and the per-string ceilings.
+    # The checks below then look at the English as the patcher draws it,
+    # after automatic wrapping.
     try:
-        _, widths = script.encode_english(en, pairs)
-        if max(widths) > script.MAX_CELLS:
-            msg.append(f"width {max(widths)}")
+        en = patcher.prepare_dialogue(file, offset, jp, en, pairs)[2]
+    except ValueError as ex:
+        msg.append(str(ex))
+    try:
         body = re.sub(r"^\{[><+-][^}]*\}", "", en)
         for alt in body.split("{q}"):
             for i, ln in enumerate(alt.split("\n")):
@@ -161,7 +170,8 @@ def budget(doc_path: Path):
                 while (o + cap) % 4 and data[o + cap] == 0:
                     cap += 1
                 try:
-                    need = len(script.encode_english(x["text"], pairs)[0]) + 1
+                    need = len(patcher.prepare_dialogue(item["file"], o, x["original"],
+                                                        x["text"], pairs)[0]) + 1
                 except Exception:  # noqa: BLE001
                     continue
                 if need > cap:
@@ -185,7 +195,8 @@ def check_doc(path: Path, name=None, codes=None, certain=None):
                 continue
             o = int(x["offset"], 16)
             for m in check_line(x["original"], x["text"], codes.get(o), name, pairs,
-                                certain=certain is None or o in certain):
+                                certain=certain is None or o in certain,
+                                file=item["file"], offset=o):
                 problems += not m.startswith("warn:")
                 print(f"  {o:#07x} c{codes.get(o) if codes.get(o) is not None else -1:02x}: {m}  {x['text']!r}")
     for ok, m in budget(path):

@@ -77,7 +77,13 @@ def main() -> None:
         for x in sorted(lines, key=lambda x: int(x["offset"], 16)):
             off = int(x["offset"], 16)
             a, b = gaps[gap_of[off]]
-            need = len(script.encode_english(x["text"], pairs)[0]) + 1 if x["text"] else 0
+            need = 0
+            if x["text"]:
+                try:   # as the patcher encodes it (after automatic wrapping)
+                    need = len(patcher.prepare_dialogue(item["file"], off, x["original"], x["text"], pairs,
+                                                        item.get("max_cells", script.MAX_CELLS))[0]) + 1
+                except ValueError:
+                    need = len(script.encode_english(x["text"], pairs)[0]) + 1
             flag = ""
             if need > largest:
                 flag = "OVER-GAP"

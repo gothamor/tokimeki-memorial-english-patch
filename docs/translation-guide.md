@@ -119,7 +119,8 @@ punctuation-only pauses, and writes the rest to a todo list in
 `extracted/todo/`. Translations go in a table in `extracted/tables/`
 (Japanese keys, so not committed; `"@0x1c"` keys override one offset).
 `python tools/draft.py --check translation/<file>.json` runs the same
-checks on any file: structure, widths, odd runs before names, odd
+checks on any file: the patcher's own (structure, widths, ceilings,
+looking at the English after automatic wrapping), odd runs before names, odd
 names followed by text, thought and menu-option endings, `)` kept, and
 the patcher's packing.
 
@@ -249,14 +250,36 @@ every pointer to a moved string is rewritten (game-internals §6e). Example:
   2026-10-07 missed every string that follows a pointer table; regenerate them.
 - After changing the dumper or `script.py`, run `python -m unittest discover tests`.
 
-**Rules the patcher enforces:**
-- **Same number of display lines and choices as the Japanese, with the same
-  name codes on each line.** Scene code can wait for a specific line to start
-  typing (Rei's introduction plays his animation on its 4th line). With
-  fewer lines the game waits forever. Reflow the English to the original's
-  line count.
+**Rules the patcher enforces** (`patcher.prepare_dialogue`):
+- **Most strings may have any number of lines.** Write as many or as few
+  lines as the English needs, or write a whole paragraph on one line: a line
+  wider than the box is **wrapped at spaces** (the first line of a string up
+  to 28 cells, later lines up to 26, clear of the page icon). Lines you
+  break yourself are kept as written if they fit 28. The box scrolls one
+  line at a time, so long strings are fine (game-internals §6e, "More lines
+  than the original"). Keep the same **speaker label** and the same **name
+  codes** (each `{P}`, `{G}`, ... as often as in the Japanese, anywhere in
+  the string).
+- **Some strings must keep the Japanese lines exactly** (the same number of
+  lines and choices, the same name codes on each line), listed in
+  `tokipatch/timing.py` with the reason, and not wrapped:
+  - every string with `{q}` or `{n}` (choices and replies: the choice box
+    splits options on line breaks too), plus three choices that separate
+    their options with a line break only;
+  - the prologue (`NAME_ENT.EXN`: Rei's entrance waits for his 4th line;
+    with a different count the game waits forever);
+  - the phone (`TEL.EXN`), the EXE's strings, and the ending and epilogue
+    (`ENDING.BIN`, `EPILOG.BIN`), until they are tested with other line
+    counts.
+  The patcher's error says which rule applies.
 - **At most 28 letters per line** (`max_cells`, default 28). A name code
-  counts as its longest name (`script.TOKEN_CELLS`, e.g. `{P}` = 12).
+  counts as its longest name (`script.TOKEN_CELLS`, e.g. `{P}` = 12). A
+  single word wider than that can't be wrapped and is an error.
+- **One string fits one box's ceilings:** at most 20 lines, 220 glyphs (a
+  glyph is 2 letters or one full-width character) and 440 bytes; 255 bytes
+  in `TEL.EXN`, `ETC.EXN` and the EXE (their renderer copies 256 bytes);
+  the ending and epilogue 40 lines and 600 bytes (game-internals §6e,
+  "Overall ceilings"). In practice the file's string space runs out first.
 - **The English must fit in the space of the strings it replaces.** It's
   about 1 byte per letter, the same as the Japanese bytes for a typical
   translation, so write tightly. The log line `dialogue: N string(s),
@@ -319,10 +342,13 @@ with spaces. The label isn't counted in the line width.
 
 **Lines near the page icon.** The "next" hand icon sits at the right end of
 the box's lower lines; 27–28-letter lines on lines 2–3 touch it. The
-patcher allows 28, but keep those lines at 26 or less where it's easy.
+patcher allows 28 on lines you break yourself, but keep those lines at 26
+or less where it's easy (automatic wrapping does).
 
 **Style notes (from the prologue):**
-- The box shows 3 lines at a time; 4–5 line strings scroll, which is fine.
+- The box shows 3 lines at a time; longer strings scroll, which is fine.
+  Several strings by one speaker can also share a box: the next string's
+  lines continue scrolling in it (Ijuin's welcome speech).
 - The game draws the speaker label and the opening bracket (`「`, `『`, or `（`
   for thoughts). Never write an opening `(`. End a line with `)` **only if
   the Japanese ends with `）`**: prologue thoughts do, but `EVENT_FU.BIN`'s

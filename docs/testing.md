@@ -1291,6 +1291,90 @@ When scanning a whole binary with capstone, set `md.skipdata = True`.
 Otherwise it stops at the first data word and silently returns a fraction of
 the code (an early search for BIOS calls found nothing because of this).
 
+### RAM census (2026-11-28)
+
+Which RAM does the game never write? (game-internals §9)
+
+```powershell
+powershell.exe -File tools\emu\census_run.ps1 -Name date -Tool "tools/emu/force_date.py 0 12 4 30" -Seq "C,wait:12000,C,wait:12000,C,wait:7000,C,wait:3000,..."
+```
+
+It launches the unpatched Sunday state, fills the candidate ranges with an
+address-derived pattern (`ram_census.py canary`), starts the forcer, presses
+the keys, stops the forcer (it holds the GDB stub), then saves RAM to
+`.emu\census\<Name>.bin` and the check to `<Name>.txt`. `ram_census.py
+analyze` lists zero/unchanged runs over the saved dumps. For the span written
+per range, compare each dump with `ram_census.pattern()`.
+- **Put screenshots in the key sequence** (every 10 presses) and look at
+  them: the first date run ended in a meeting on 5/9 because a DuckStation
+  pop-up at start-up swallowed the first presses, so it said nothing about
+  the date. The re-run with checkpoints showed the whole date.
+- The festival and trip forcers only write their record when the week starts,
+  so they need the first `C` (`census_run.ps1` gives them `--timeout 600`).
+- A canary write of non-zero bytes into memory the game expects to be zero
+  could change its behaviour; in these runs nothing visible changed.
+- For a real boot, start the CUE without a state, wait ~20 s, run `canary`,
+  then drive. `until:title` often times out after the movie: press `Return`
+  twice, and expect the title to fall back into the attract loop after ~10 s
+  idle.
+
+### Dead-code check (2026-11-28)
+
+```powershell
+powershell.exe -File tools\emu\deadcode_run.ps1 -Name festival -Tool "tools/emu/force_festival.py --only 0 --club 0" -Presses 45 -Seconds 300
+```
+
+Runs the forcer until it detaches, then `watch_exec.py` on the candidate
+functions (default: the seven of game-internals §6f) while pressing `C`.
+"done: 0 hit(s)" in `.emu\census\dead_<Name>.txt` means none ran. Waits are
+long (4.5 s a press) because breakpoints slow the game.
+
+### Long strings (2026-11-28)
+
+```powershell
+python tools/emu/force_date.py 0 12 4 30 --timeout 60
+python tools/emu/long_line.py 8 --skip 2      # detached, then drive the date
+```
+
+`long_line.py` breaks on the speak function `0x8007EF48` and replaces the
+(K+1)-th distinct script string with an N-line test string written to
+`0x800F8000` (top of primitive pool A, unused in the census). Speak is
+called every frame while a string shows, so the tool counts distinct
+strings and swaps every call of the target one. Breaking on the renderer
+`0x80081190` instead doesn't work for script strings: speak hands it a stack
+copy. Take a screenshot every 1.5–2.5 s to see the scrolling. Results are in
+game-internals §6e.
+
+### Reflowed English strings (2026-11-28)
+
+To test strings whose line count differs from the Japanese (AGENTS.md rule
+10, `tokipatch/timing.py`) without touching `translation/`: copy the whole
+folder (the image patches need `graphics/` next to the JSON) to a scratch
+folder, edit the strings there, and build every file with `-t` into the
+save state's own build folder:
+
+```bash
+cp -r translation "$SCRATCH/trans_test"     # edit the copies
+args=(); for f in "$SCRATCH"/trans_test/*.json; do args+=(-t "$f"); done
+python -m tokipatch "<game>.cue" -o .emu/review_dates --force "${args[@]}"
+```
+
+Then run the scene and **rebuild the normal build into the same folder**
+afterwards (check it with `cmp` against a fresh normal build). `patcher.
+prepare_dialogue` prints nothing about wrapping; the `-v` log shows each
+string's final text with its `\n`s.
+
+First run: seven XMAS.BIN strings, `xmas_run.ps1 -Opts "--physique 999
+--intro --girls 9,10 --met 10" -Presses 40 -Wait 4000` (visible). Ijuin's
+4-line welcome written as one paragraph wrapped to 8 lines; the 2- and
+3-line strings at `0x5ACC`, `0x5B28`, `0x5B70`, `0x57C`, `0x654` cut to 1–2
+lines; `0x61C` wrapped to 3 with a 28-cell first line. Everything drew and
+the party went on to Megumi's introduction. Only XMAS's 14 sectors differed
+from the normal build. Seen on screen: a speaker's next string continues in
+the same box, scrolling on from the previous one's last line, without the
+label (as the guard's and Ijuin's multi-string speeches do in the normal
+build).
+
 ## Finding graphics (VRAM dumps)
 
 1. In `.emu/duckstation/settings.ini` set `[Debug] DumpCPUToVRAMCopies = true`.

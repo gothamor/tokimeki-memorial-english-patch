@@ -37,6 +37,16 @@ subdirectories (~1,370 files). `CDROM/DADIR/TR02.DA` points at LBA 298650,
 which is the audio track (track 1 length + 150-sector pregap).
 `tools/extract.py` writes a full LBA listing to `files.tsv`.
 
+**Unused sectors** (checked 2026-11-28 by sorting `files.tsv` and reading the
+original Track 1 BIN): files are packed back to back except for two gaps.
+LBA **350–399** (50 sectors, right after `SLPM_86.053`, which ends at 349)
+are Mode 2 **Form 2**, all zero, subheader `00 00 20 00`. LBA
+**298350–298499** (150 sectors, after `XA_G/YUMI.XA`, the end of track 1)
+are Form 1, all zero, subheader 0. Nothing is known to read either range.
+The never-loaded `EVENT.EXN`, `GYOZI.EXN` and `O.BIN` (§3) are another 288
+sectors. Using any of these needs the file-relocation support that rule 4 of
+AGENTS.md asks for, and Form 2 sectors would have to be rewritten as Form 1.
+
 ## 2. Main executable `SLPM_86.053`
 
 | | |
@@ -411,9 +421,94 @@ calling *start line* `0x80144B44` (line index in `*(u8*)0x8014D180`) and
 *run line* `0x80144C8C` every frame. Rei's step (0x80148380) waits until
 `0x8004ECF0() == 0x800E71E1 + 3`, i.e. until his **4th** display line starts,
 then plays his entrance. With a 3-line translation it waited forever (a clean
-hang with no error, the box just stays up). **Rule: a translation must keep
-the original's number of display lines and choices.** The patcher enforces it
-(`script.structure`).
+hang with no error, the box just stays up). So the prologue's strings keep
+the original's display lines (`tokipatch/timing.py`); the scan below shows
+this is one of only two such places, and other strings have a free line
+count (AGENTS.md rule 10).
+
+**Who asks for the typed line (static scan, 2026-11-28).** `0x8004ECF0` has
+exactly 15 `jal` call sites in the EXE and all overlays, and no data word
+holds its address. Nothing outside the EXE's own text functions reads the
+typewriter state `0x800B3F60`–`0x800B3F6A` (scan for `lui 0x800b` + a
+load/store with that offset). The call sites:
+
+| Where | Function | What it does with the line |
+|---|---|---|
+| EXE `0x80051DC4`, `0x80051E04`, `0x80051F5C` | `0x80051DBC` | the box's run-line: compares the line with `*(u8*)0x800E71E1` + 2 / + 3 and scrolls (`0x800E71E1` += 1, `0x8004E93C`) |
+| EXE `0x80052164`, `0x800521A4`, `0x8005235C` | `0x8005215C` | a second run-line of the same shape |
+| EXE `0x8007EE10` | `0x8007EDF8` | gets the line's text entry and the next one (`0x8004E970`) and reads their position: the page icon |
+| ENDING `0x80132F30`, `0x8013B53C`, `0x8013B64C` | `0x80132F18`, `0x8013B52C`–, `0x8013B640` | the same entry lookups (`0x8004E970`), ENDING's own page icon |
+| NAME_ENT `0x80144C94`, `0x80144CD4`, `0x80144E2C` | run line `0x80144C8C` | the prologue's copy of the run-line |
+| NAME_ENT `0x80148380` | Rei's step | waits for line `0x800E71E1` + 3 (above) |
+| SHOUGATU `0x80141AF4` | `0x80141AE8` | counts `0x800E7384` up only once line ≥ 2 is typing (the voice auto-advance counter, above); not traced further |
+
+So scene code times something to a line in two places (Rei, and possibly
+SHOUGATU's counter); the other sites are the text box's own scrolling and
+page icon, which work for any line count. The relaxed line rule
+(`tokipatch/timing.py`) rests on this. Line indices count **entries**, and the speaker label and
+bracket are entries of their own, so SHOUGATU's "line ≥ 2" at `0x80141AE8`
+(a step function listed at `0x80146874`) most likely means "the first text
+line has started". At the Christmas party (played by SHOUGATU.EXN) English
+strings cut to a single line played normally (testing.md, "Reflowed English
+strings"), which fits that reading.
+
+**Who else touches entries by index** (callers of `0x8004E970` / `0x8004E93C`,
+2026-11-28): the EXE's run-line and page-icon code above; NAME_ENT, OPTION
+and RPG_BAT menus (show/hide by index); TAIIKU positions entries 0 and 1 of
+its menu; ENDING loops over all entries from its own count. **ETC.EXN
+(`0x8014B41C`, `0x8014B520`, `0x8014B57C`, `0x8014B600`) and TEL.EXN
+(`0x8013B240`)** draw a string with `0x80050E8C` and then set **entry 3's
+colour byte** to 1: for those strings a different line layout would colour
+a different line (cosmetic, no hang). Strings: ETC `0x1F778`, `0x1F794`,
+`0x1F7F4`, `0x1F810` (file offsets of the addresses passed), TEL the
+`strcat` buffer built at `0x8013B218`.
+
+**The second dialogue renderer `0x80050E8C(string, line, colour)`** (ETC,
+TEL, EXE callers): `strncpy`s at most **256 bytes** to the stack, records
+line starts at each `0x20` in a stack array (room for about 28 before it
+reaches the saved arguments; no bound check), stores the entry count before
+and after in `0x800E71E1` / `0x800E71E0` and sets `0x800E71E2` = 0x80, then
+draws each line with `0x80051010` (a 64-byte `strncpy` per line). So its
+limits are 255 bytes per string and the 52 entries, not a line count.
+
+**More lines than the original, tested (2026-11-28, unpatched game).**
+`tools/emu/long_line.py` swaps one script string for a Japanese test string
+of N lines as it reaches the speak function `0x8007EF48` (testing.md, "Long
+strings"):
+- Forced Theme Park date, the player's one-line "遅れなくてよかった。" →
+  **8 lines**: typed, scrolled one line at a time to lines 6–8, page icon
+  shown, and the date went on (Shiori's reply, the ride choice).
+- Same date, a one-line string → **20 lines** (about 200 glyphs, so the
+  second 128-slot VRAM column was used): scrolled to lines 18–20, every glyph
+  drawn, the date went on.
+- Forced Christmas party (SHOUGATU), the butler's line → **12 lines**:
+  scrolled through, and the rest of the evening and the next day played.
+
+So in these flows the line count of a string is free, up to the ceilings
+below. Then with English pair text, in a patched build (testing.md,
+"Reflowed English strings"): at the Christmas party, a 4-line string as 8
+lines and 2–3-line strings as 1–2 lines all played normally. Not tested:
+fewer lines in a date's boxes, the ETC/TEL renderer `0x80050E8C`, choice
+and reply strings (kept fixed: the choice box splits options on line
+breaks too).
+
+**Consecutive strings can share a box.** When the same speaker says several
+strings in a row, the next one's lines are added below the previous one's
+and the box keeps scrolling (no new label): Ijuin's welcome speech, the
+guard's. An 8-line string followed by a 2-line one scrolled through
+normally.
+
+**Overall ceilings for one box** (static): 52 `add_text` entries on screen
+(`add_text` returns −1 when full, `0x8004E79C`), up to 384 glyph slots
+(§6a), 64 bytes per line after name expansion (`0x80051010`), and the
+string copies: speak `0x8007EF48` `strcpy`s the string to `sp+0x7C` of its
+`0x290`-byte frame (532 bytes before it overwrites the arguments it saved
+at `sp+0x294` and reads back), the renderer `0x80081190` to `sp+0x8C` of a
+`0x2F8` frame (620 bytes; ENDING.EXN calls it directly, and the epilogue's
+longest English string is 560 bytes), and `0x80050E8C` `strncpy`s 256. The
+patcher's limits (`tokipatch/timing.py`) stay at what was tested: 20 lines,
+220 glyphs and 440 bytes per string, 255 bytes for the second renderer's
+files, 40 lines and 600 bytes for ENDING/EPILOG.
 
 **Voiced lines advance by themselves** (`0x80144E34`–): once the XA clip
 reaches its end sector and the text is fully typed, a counter at
@@ -558,8 +653,17 @@ screen opens, not every frame.
 |---|---|
 | `0x8004E788` | `add_text(a0 = x, a1 = y, a2 = colour/attr byte, a3 = string, [sp+0x38] = extra byte)`. Appends an 8-byte entry to the text list at `0x800B3DC0` (x s16, y s16, attr u8, glyph count u8, extra u8, 1). Entry count is at `0x800B3F60` (max 52 = 0x34). Called e.g. from `OPTION.EXN` at `0x80132CF0`. |
 | `0x8004F268` | `layout_string(string)`. Reads **2 bytes per character, always**, combining them into a 16-bit code; stops at a NUL in either byte. Codes `< 0x8140` go to an error routine (`0x800AE0B0`) and the rest of the string is dropped. Other codes go through the range table to a glyph index. Returns the number of glyphs used. **Patched:** codes ≥ 0xA000 are English letter pairs, composed by the renderer hook (§6f). |
-| `0x8004F364` | `render_glyph(index)`. Decodes the glyph (`0x8004F4F0`) into 16×12 4bpp and uploads it to a VRAM glyph-cache slot: x = 0x320 + (slot & 7)·4, y = 0x100 + (slot & 0x78)·2, 4×12 halfwords (`0x8004435C` = LoadImage). The slot counter is at `0x800B3F62`. |
-| `0x8004F4F0` | Expands one 18-byte 1bpp glyph into nibbles. |
+| `0x8004F364` | `render_glyph(index)`. Decodes the glyph (`0x8004F4F0`) into 16×12 4bpp and uploads it to a VRAM glyph-cache slot: x = 0x320 + (slot & 7)·4, y = 0x100 + (slot & 0x78)·2, 4×12 halfwords (`0x8004435C` = LoadImage). The slot counter is at `0x800B3F62`. **Three 128-slot columns:** slots 0x00–0x7F go to VRAM x 0x320, 0x80–0xFF to x 0x360 (`0x8004F410`–), 0x100 and up to x 0x3A0 (`0x8004F478`–), all at y = 0x100 + (slot & 0x78)·2; slots from 0x180 on reuse the third column's places. The drawer switches texture page to match (below). Whether other graphics share the second and third columns on every screen isn't known (static, 2026-11-28). |
+| `0x8004F4F0` | Expands one 18-byte 1bpp glyph into nibbles, into the upload buffer `0x801255F0` + (slot & 15)·0x60 (16×12 4bpp, 8 bytes a row). |
+| `0x8004EE10` | **The drawer**, every frame (2026-11-28, static). For each revealed glyph (index `s4` < `0x800B3F68`) it walks the entries (8 bytes: x, y, attr, glyph count, byte 6, byte 7 = visible), skipping entries whose byte 7 isn't 1. Per glyph it takes 16 bytes from the primitive allocator `0x800490F0` and builds a **`SPRT_16`** (code `0x7C`, a fixed 16×16 textured sprite): x = screen origin + entry x + `s7` × advance (`s7` = glyph index within the entry), y = origin + entry y, u = (slot & 7)·16 + 0x80, v = (slot & 0x78)·2, CLUT from attr (`GetClut(0x100 + (attr & 8)·4, 0x1F8 + (attr & 7))`), colour from `0x800E62BA`. Then a second `SPRT_16` at +1,+1 in black with CLUT x 0x110: the drop shadow. It switches the texture page at slots 0x80 and 0x100. Byte 6 (add_text's 5th argument) selects the ordering-table layer (`0x800E8CA0` + buffer·0x400 + 4·layer; 0 means 1). |
+| `0x8004E970` / `0x8004E93C` / `0x8004ECE0` / `0x8004ECB4` | entry pointer by index (index ≥ 0x35 → a dummy at `0x800B3F58`) / set an entry's visible byte / entry count / "all glyphs revealed". |
+
+**Room in a glyph slot.** A slot is a 16×16 sprite placed `advance` (14) px
+after the previous one, but the font only fills its left 12×12. Writing the
+4bpp upload buffer directly (instead of going through the 1bpp expander) can
+fill 14 columns per slot and leave the last 2 transparent: consecutive slots
+then join without a gap, which is what a variable-width font drawn as slices
+of a whole line would need. No change to the drawer or the advance is needed.
 
 **Glyph advance:** cached glyphs are placed `index × advance` px apart (the
 `multu` at `0x8004EF30` / `0x8004F030`). The advance is a global byte at
@@ -669,12 +773,22 @@ at bits `5r…5r+4`, bit 4 = leftmost pixel (`renderer.narrow_font()`).
 - *Patched:* the patched game ran from boot to the first in-game screen.
   A call into either region would now run hook code or font data and crash.
 
-Other unreferenced functions in the game's own code (static scan only, not
-checked at runtime): 0x80049140 (616 bytes, non-leaf), 0x80054C74 (504),
-0x8008EFE4 (368), 0x8008D8A0 (364), 0x8005A410 (336), 0x8008F934 (280),
-0x80058DA0 (272). The scan treats each `jr ra` + delay slot as a function end
-and each `jal` target as a start; 0x8009xxxx and above looks like PsyQ
-library code and was left alone.
+Other unreferenced functions in the game's own code (static scan): 0x80049140
+(616 bytes, non-leaf), 0x80054C74 (504), 0x8008EFE4 (368), 0x8008D8A0 (364),
+0x8005A410 (336), 0x8008F934 (280), 0x80058DA0 (272), 2,700 bytes in all.
+The scan treats each `jr ra` + delay slot as a function end and each `jal`
+target as a start; 0x8009xxxx and above looks like PsyQ library code and was
+left alone. **Runtime check (2026-11-28, unpatched game,
+`tools/emu/deadcode_run.ps1`):** execution breakpoints on all seven, 0 hits
+through a forced Theme Park date and the weeks after it (with a 如月 meeting),
+a forced festival day, a forced school trip, a forced Christmas party, and
+330 s of a real boot (opening movie, attract loop, title, album load). **Not
+covered:** the title Options page, name entry and the prologue (the earlier
+check of the two hook regions covered those), the memory-card save screen,
+the remaining overlays (ETC, OLH, MASTER, TAIIKU, RPG_BAT, EN_NICHI, TEL,
+OMIMAI, DATE2, BUNKA_SD, VALEN, KANGEI, RENSYU). Before using any of them,
+also check that no data word anywhere on the disc holds the address (as was
+done for the hook regions).
 
 **Checks.** `renderer.install` refuses to patch unless the hook site holds
 the original two instructions and both regions match their original CRC32
@@ -2681,7 +2795,14 @@ command's month pages, which are already in English (MON TUE …).
 7. **More room for code.** The renderer hook (§6f) uses two unused EXE
    functions. Anything bigger (a variable-width font, relocation helpers)
    needs more: the dead-code scan in §6f lists further candidates, each to be
-   checked the same way before use.
+   checked the same way before use. **RAM below the EXE** (it loads at
+   0x80041000): `lui`/`addiu` pairs in the EXE and TT.EXN build 0x80012000,
+   0x80016000, 0x8001A000, 0x8001C000 and 0x8002E800 (buffers, sizes unknown);
+   none builds an address in 0x80010000–0x80011FFF (static, 2026-11-28).
+   The RAM census (§9) found no region that is free by design; the best
+   candidate is the unused top of primitive pool A, which would need a cap.
+   The seven dead-function candidates (§6f) had 0 hits at runtime in the
+   modes checked.
 8. **The rest of the main loop** (§6g): what each command icon opens (study
    choices, outing places at 0x72B40–, club commands, phone list, the
    stat-result messages after a week), where the stat-name strings at
@@ -2696,3 +2817,50 @@ command's month pages, which are already in English (MON TUE …).
    dates; its table at `0x8013A384` holds `GROUP_D` offsets at base
    `0x80197000`), `G_BIRTH`/`P_BIRTH`/`KARADATA.BIN` to `0x801B0000` and
    `TARA_OBJ` files, and never reads `DATE_FU.BIN`.
+
+## 9. RAM map (census, 2026-11-28)
+
+Done to find room for new code and text (open question 7). Method:
+`tools/emu/ram_census.py` dumps the 2 MB of RAM and fills candidate ranges
+with an address-derived **canary**; `tools/emu/census_run.ps1` launches the
+unpatched 95/4/23 Sunday state, places the canary, plays one forced game mode
+and reports every changed byte (testing.md, "RAM census"). A range that keeps
+its canary was not written in that mode. Candidates came from a dump of the
+Sunday state (runs of zero bytes).
+
+**Modes run** (12): 40 weeks of study in the main loop; a forced Theme Park
+date (run twice); the culture festival; the school trip; the Christmas
+party; New Year's Day; the ending; sports day up to the spoon-relay
+minigame; the shrine fair's goldfish minigame (state 0x82); a trip battle
+(state 0x81, a UFO fight, which then returned to the title and album
+screen); an in-game save to the memory card; a real boot (opening movie,
+attract loop, title, Options, album screen; canary placed 20 s after power-on).
+
+**Highest address written in each candidate, over all runs:**
+
+| Range | What it is | Written up to | Never written in any run |
+|---|---|---|---|
+| `0x800E3800`–`0x800E5B00` | EXE BSS; library code at `0x80089xxx` addresses `0x800E3D10`–`0x800E451C` | nothing | 8.75 KB, but referenced by code: **not free** |
+| `0x800E94A0`–`0x800F34A0`, `0x800F34A0`–`0x800FD4A0` | **primitive pool A**, one 40 KB half per frame buffer: `0x80042320` sets the base `0x800E94A0 + buffer·0xA000` each frame (`0x800490C0`) | `+0xF70` (the memory-card save screen; every other mode less) | the top ~36 KB of each half |
+| `0x800FD4A0`–`0x8010E0A0`, `0x8010E0A0`–`0x8011ECA0` | **primitive pool B** (bases in the allocator table `0x800E6280` + 12·buffer, +0x24) used by `0x800490F0`, e.g. every text glyph's two sprites | `0x8010ADAC` / `0x8011B9AC` (the battle) | ~12 KB at the top of each half |
+| `0x80126000`–`0x80128A00` | `0x80126080`–`0x80126680` written in most modes; TACO.EXN addresses `0x80127080`–`0x80128894` | 0x80126680 | not free (TACO uses it) |
+| `0x8012A000`–`0x80132000` (below the overlay) | records with function pointers from `0x8012A030`; the ending clears `0x8012A000`–`0x8012B530` | `0x8012B530` | 26 KB, but it looks like managed memory: **unknown** |
+| `0x80171100`–`0x80180000` | overlay BSS | `0x8017417E` (the trip) | ~48 KB, but TT.EXN addresses `0x80176000`–`0x8017E000` and DATE.EXN `0x8017DE40`: **not free** |
+| `0x801FA800`–`0x801FEA00` | stack (top `0x801FFF00`) | down to `0x801FD9A8` (the date) | deep stack: not usable |
+
+**Nothing is free by design.** The primitive allocator `0x800490F0(size,
+buffer)` is a bump allocator with **no limit check**: it adds `size` (rounded
+to 4) to the word index at `+0x20` and returns `base + old index·4`. Pool A's
+two 40 KB halves are almost empty in every mode seen (at most 3.9 KB used,
+by the save screen), so their tops are the best candidate for a persistent
+region. Using them means capping pool A: either a guard in the allocator that
+pool A uses, or proof that no screen draws more than the remaining size. The
+pool is rebuilt every frame and nothing else points into it (static: only
+the never-loaded `EVENT.EXN`/`GYOZI.EXN` build addresses there), but data
+placed there would be overwritten by any screen that draws more than
+expected. Not used for anything yet.
+
+Static checks done on the same ranges: data words and `lui`+`addiu/ori/load`
+pairs in the EXE and every overlay. `$gp` isn't used: the header's gp is
+`0x800EB670`, but no instruction sets `$gp`, and every apparent `$gp`-relative
+load found by the scan is Shift-JIS text or a pointer table decoded as code.

@@ -204,12 +204,14 @@ def encode_english(text: str, pairs) -> Tuple[bytes, List[int]]:
 
 
 def structure(text: str) -> str:
-    """A string's line layout and codes, which a translation must keep.
+    """A string's line layout and codes, for strings that must keep them.
 
-    Scene scripts time events to display lines (e.g. the prologue waits for
-    the 4th line of Rei's introduction before playing his animation), so the
-    English needs the same number of lines, the same choices, and the same
-    name codes in each line (their order within a line may change).
+    A few scene scripts time events to display lines (the prologue waits for
+    the 4th line of Rei's introduction before playing his animation), and
+    the choice box splits options on line breaks, so those strings
+    (timing.fixed_lines) need the same number of lines, the same choices,
+    and the same name codes in each line (their order within a line may
+    change). Other strings only keep loose_structure.
     """
     lines = []
     prefix, _, text = _take_label(text)
@@ -229,6 +231,62 @@ def structure(text: str) -> str:
             parts.append("".join(codes) + (f"$n{tail}" if tail else ""))
         lines.append("|".join(parts))
     return "/".join(lines)
+
+
+def loose_structure(text: str) -> str:
+    """What a string with free line count must keep: its speaker label
+    prefix (if any) and its name codes, in any order and on any line."""
+    prefix, _, body = _take_label(text)
+    codes = "".join(sorted(re.findall(r"\{[A-Za-z]\}", body)))
+    return (f"label{prefix}/" if prefix else "") + codes
+
+
+def line_count(text: str) -> int:
+    """Display lines of a string (choice options count as lines too)."""
+    _, _, body = _take_label(text)
+    return len(re.split(r"\n|\{q\}", body))
+
+
+def wrap(text: str, pairs, first: int = MAX_CELLS, rest: int = MAX_CELLS - 2) -> str:
+    """Break display lines that are too wide at spaces.
+
+    A line that fits `first` cells is kept as written. A wider one is
+    broken greedily at spaces: the string's first display line may take
+    `first` cells, later ones `rest` (the page icon sits at the right of the
+    lower lines). Widths are measured as encode_english does, with each name
+    code at its longest name (TOKEN_CELLS). A word wider than the limit is
+    left whole, so the width check reports it. The text is returned
+    unchanged when nothing is too wide.
+    """
+    prefix, label, body = _take_label(text)
+    head = text[:len(text) - len(body)]
+
+    def width(s: str) -> int:
+        return max(encode_english(s, pairs)[1])
+
+    lines, changed = body.split("\n"), False
+    out: List[str] = []
+    for line in lines:
+        if width(line) <= first:
+            out.append(line)
+            continue
+        changed = True
+        words = line.split(" ")
+        cur = words[0]
+        for w in words[1:]:
+            limit = first if not out else rest
+            if width(cur + " " + w) <= limit:
+                cur += " " + w
+            else:
+                out.append(cur)
+                cur = w
+        out.append(cur)
+    return head + "\n".join(out) if changed else text
+
+
+def glyph_count(widths: List[int]) -> int:
+    """Glyph slots a string's display lines take (2 cells per glyph)."""
+    return sum((w + 1) // 2 for w in widths)
 
 
 def find_pointers(data: bytes, base: int, offset: int) -> List[int]:

@@ -36,8 +36,9 @@ A translation file can contain:
       `base` is the RAM address the file is loaded to (its string pointers
       are absolute). The space of every translated string is pooled, the
       English is packed into it, and every pointer is updated (script.py).
-      The English must keep the original's line breaks, choices and name
-      codes (scene scripts time events to display lines). A line with an
+      Most strings may have any number of lines and are wrapped at spaces;
+      choices and the strings tokipatch/timing.py lists keep the original's
+      line breaks (prepare_dialogue). A line with an
       empty "text" is left untouched. With "share_identical": true, movable
       strings whose English encodes to the same bytes are stored once and
       all their pointers point at that copy (safe because the game copies a
@@ -52,7 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from . import font, png, renderer, script, text
+from . import font, png, renderer, script, text, timing
 from .cd import Track
 from .iso9660 import Entry, list_files
 
@@ -255,6 +256,51 @@ def apply_string(patch: StringPatch, edit: FileEdit, pairs: font.PairEncoder) ->
                         "check it fits on screen")
 
 
+def prepare_dialogue(file: str, offset: int, original: str, text: str,
+                     pairs: font.PairEncoder, max_cells: int = script.MAX_CELLS):
+    """Check one translated dialogue string and encode it.
+
+    Returns (bytes, display line widths, final text); the final text is the
+    English after automatic wrapping. Raises ValueError with the reason.
+    Strings that must keep the original's lines (timing.fixed_lines) keep
+    the full script.structure and aren't wrapped; all others keep only the
+    speaker label and name codes (script.loose_structure), may have any
+    number of lines, and have lines wider than the box broken at spaces.
+    """
+    fixed = timing.fixed_lines(file, offset, original)
+    if fixed:
+        final = text
+        if script.structure(text) != script.structure(original):
+            raise ValueError(f"the English must have the same line breaks, choices and name "
+                             f"codes as the original ({script.structure(original)}), has "
+                             f"{script.structure(text)} ({fixed}): {text!r}")
+    else:
+        final = script.wrap(text, pairs, max_cells, max_cells - 2)
+        if script.loose_structure(text) != script.loose_structure(original):
+            raise ValueError(f"the English must have the same speaker label and name codes as "
+                             f"the original ({script.loose_structure(original) or 'none'}), has "
+                             f"{script.loose_structure(text) or 'none'}: {text!r}")
+    new, widths = script.encode_english(final, pairs)
+    # Thought lines: the game draws "（" itself, and in some scripts "）" too
+    # (EVENT_FU.BIN's thoughts don't contain it). Only close with ")" where
+    # the Japanese does, or the bracket is drawn twice.
+    if original.rstrip("\n").endswith("）") != final.rstrip("\n ").endswith(")"):
+        raise ValueError(f"the English must end with ')' exactly when the original ends "
+                         f"with '）' (the game draws the other brackets): {text!r}")
+    for n, cells in enumerate(widths):
+        if cells > min(max_cells, timing.MAX_LINE_BYTES):
+            raise ValueError(f"display line {n + 1} is {cells} cells wide (max {max_cells}; "
+                             f"a letter is 1 cell, a name code counts as its longest name; "
+                             f"a word can't be wrapped): {final!r}")
+    lines, glyphs, size = len(widths), script.glyph_count(widths), len(new)
+    max_lines, max_glyphs, max_size = timing.limits(file)
+    if lines > max_lines or glyphs > max_glyphs or size > max_size:
+        raise ValueError(f"the string is too long for one box: {lines} lines (max {max_lines}), "
+                         f"{glyphs} glyphs (max {max_glyphs}), {size} bytes (max {max_size}): "
+                         f"{final!r}")
+    return new, widths, final
+
+
 def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder) -> None:
     """Repack a block's translated strings into the space they occupied.
 
@@ -277,22 +323,12 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
         capacity = len(raw) + 1
         while (line.offset + capacity) % 4 and data[line.offset + capacity] == 0:
             capacity += 1
-        new, widths = script.encode_english(line.text, pairs)
-        if script.structure(line.text) != script.structure(line.original):
-            raise ValueError(f"{where}: the English must have the same line breaks, choices "
-                             f"and name codes as the original ({script.structure(line.original)}), "
-                             f"has {script.structure(line.text)}: {line.text!r}")
-        # Thought lines: the game draws "（" itself, and in some scripts "）" too
-        # (EVENT_FU.BIN's thoughts don't contain it). Only close with ")" where
-        # the Japanese does, or the bracket is drawn twice.
-        if line.original.rstrip("\n").endswith("）") != line.text.rstrip("\n ").endswith(")"):
-            raise ValueError(f"{where}: the English must end with ')' exactly when the original "
-                             f"ends with '）' (the game draws the other brackets): {line.text!r}")
-        for n, cells in enumerate(widths):
-            if cells > block.max_cells:
-                raise ValueError(f"{where}: display line {n + 1} is {cells} cells wide "
-                                 f"(max {block.max_cells}; a letter is 1 cell, a name "
-                                 f"code counts as its longest name): {line.text!r}")
+        try:
+            new, _, final = prepare_dialogue(block.file, line.offset, line.original,
+                                             line.text, pairs, block.max_cells)
+        except ValueError as ex:
+            raise ValueError(f"{where}: {ex}") from None
+        line = DialogueLine(line.offset, line.original, final)
         pointers = script.find_pointers(orig, block.base, line.offset)
         movable = bool(pointers) and not index.code_references(block.base, line.offset)
         jobs.append((line, new, pointers, movable, where))
