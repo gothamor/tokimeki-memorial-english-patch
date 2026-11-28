@@ -1499,6 +1499,47 @@ The first segment had no file trailer: the read never finished (the CD task
 re-reads data that doesn't end in `12 10`, game-internals §4) and Options
 stayed white. The ring at `0x80125130` showed the read stuck at the tail.
 
+## Text trace: what was drawn, and coverage (2026-11-29)
+
+Screenshots miss boxes that scroll away and can't say which translated
+strings a run showed. The tracer records every string the game draws:
+
+```powershell
+powershell.exe -File tools\emu\trace_run.ps1 -Name yuina_g1 -Seconds 170 `
+    -Run "xmas_run.ps1 -Tool 'tools/emu/force_event.py 2 1' -Presses 30"
+python tools/text_coverage.py                       # every .emu/trace/*.jsonl
+python tools/text_coverage.py --unseen yuina_events.json
+```
+
+- `tools/emu/text_trace.py SECONDS` breaks on `add_text` (0x8004E788),
+  which screens call once per string or display line when it appears (9
+  calls in 25 s of a played week; a still screen calls it never), and
+  writes one JSON line per call: x, y, attribute, caller, glyph slots
+  already used (0x800B3F62) and the bytes. It only reads RAM.
+- `trace_run.ps1` starts any run script in the background and attaches
+  the tracer once no forcer is running. DuckStation's stub **accepts a
+  second client and then mixes up both conversations** (the first date run
+  got garbled replies), so the tracer must not overlap a forcer; forcers
+  detach as soon as their scene starts, so its text is still traced.
+- `tools/text_coverage.py` matches the traces against the translation as
+  the patcher encodes it (dialogue wrapped and split into display lines,
+  the game's brackets stripped, name codes matching any name). A string
+  counts when **all** its lines were drawn, and a line common to several
+  files ("Yeah.") counts only for a file that also had an unambiguous line
+  in that trace. It reports strings seen per file, Japanese text drawn that
+  matches nothing (untranslated screens; short kana-only lines are taken
+  for the player's name), text drawn off screen, and warnings: a dialogue
+  line over the box width (px), a monospaced string past the screen's
+  right edge, a screen past 128 glyph slots.
+- First runs (`.emu/grammar/` build): Yuina's walking-home scenes 1 and 7
+  (`force_event.py 2 1`/`2 7`) showed 27 of her 97 event strings, including
+  the restored `0x26C` and `0x1950`; the weekday/holiday prompts; a
+  meeting. The menu titles 平日コマンド画面/休日コマンド画面 are drawn at
+  (−206, −152), off screen, in the default menu mode (they're the
+  untranslated 0x8006612C titles). `date_run.ps1 -Extra "--event 15"`
+  from the grammar state forced the event but the run fell back into
+  ordinary weeks; not followed up.
+
 ## Finding graphics (VRAM dumps)
 
 1. In `.emu/duckstation/settings.ini` set `[Debug] DumpCPUToVRAMCopies = true`.

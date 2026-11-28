@@ -3058,8 +3058,9 @@ it, 3 are indexed). On screen (`.emu/seg2/`): the save/load prompt
 at `0x800F34C4` (bank strings start on a 4-byte boundary like the game's
 literals, although `layout_string` reads byte by byte); the
 memory-card title `0x6F7EC` (`lui a0` at `0x8005BCFC`, to `0x80066104`)
-reached `0x8006612C` with the bank address, but that title isn't drawn
-in the default menu mode.
+reached `0x8006612C` with the bank address. The text trace (testing.md)
+shows why it isn't seen: in the default menu mode these titles are drawn
+at (−206, −152), off screen.
 
 **What isn't covered.** Nothing reloads the segment if something writes
 over it and the game then draws text before loading a different overlay;
