@@ -75,7 +75,8 @@ original Latin glyphs. Space → ideographic space, `'` → `’`, `"` → `”`
 Original bytes + 1 (NUL) + NUL padding up to the next 4-byte boundary.
 With `pairs` that's `budget - 1` letters (rounded down to even); with
 `fullwidth`, `(budget - 1) // 2` letters. Too-long text is rejected with the
-limit in the error. Shorten the English; don't touch the rule.
+limit in the error. Shorten the English; don't touch the rule, or let it
+go to the string bank (below).
 
 **Fixed-size records (`slot`).** Some tables store each string in a
 fixed-size record, read with a fixed stride, e.g. the 33-byte place names in
@@ -91,6 +92,32 @@ end is NUL, and allows English up to `slot - 1` bytes. Only use it where
 the record size is proven from the code that reads the table (a copy loop,
 a stride multiply) and documented in game-internals. A wrong slot size
 usually runs into the next record and is refused.
+
+**Too long for its place: the string bank (2026-11-28).** In the EXE and
+the overlays, English that doesn't fit its place can move to the string
+bank (game-internals §10) instead of being cut. The patcher finds every
+`lui` pair that builds the string's address (`tokipatch/coderefs.py`) and
+rewrites them to the bank; the Japanese stays where it was. It does this
+**by itself** when the English is too long and every reference is
+provably the string's own (a `lui` read once, no branch into it) and only
+hands the string to code known to draw it without copying it: `add_text`,
+the message and title helpers, the dialogue renderers, `strlen`/`strcmp`.
+The log then says `-> bank 0x800F....`. Otherwise the error says why:
+- **copied** (`strcpy at 0x... copies it`): the string is copied into a
+  buffer of the caller's, often a stack buffer sized for the Japanese
+  (the album panel's labels, game-internals §6i). Prove the buffer's size
+  from the code (the frame layout, the next buffer) and give
+  `"copy_limit": N` (bytes, NUL included); the English must fit it.
+- **another function** (`reached by code that isn't known to only draw
+  it`): give `"bank": true` after checking what that function does, and
+  check the screen.
+- **shared lui, branch into it, indexed** (a table): it can't move.
+- **no code or pointer reaches it**: it's read through a table or an
+  offset the patcher can't follow; it can't move.
+`"bank": false` keeps the old in-place rule. A `dialogue` line the code
+addresses (its own slot only, until now) takes `"bank"` and `"copy_limit"`
+the same way. Bank strings are at most 255 bytes. Wider text is still
+wider on screen: the test prompt in §10 ran past its box.
 
 Screen width matters too: menus are sized for the Japanese. With `pairs`,
 English that uses **no more letters than the original had bytes** is never

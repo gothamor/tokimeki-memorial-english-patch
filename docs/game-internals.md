@@ -3025,6 +3025,41 @@ file's own range: on screen, Yuko's staff-room scene (`meet_run.ps1 -Girl 8
 keep their exact layout: the normal build differs from the previous one
 only in the EXE (sectors 27, 31, 45, 46, 64, 137) and LBA 298350.
 
+**Strings the code addresses (2026-11-28).** Most UI text in the EXE and
+the overlays is reached by `lui` + `addiu`/`ori` (or a load at the low
+half) building its address right where it is used. `tokipatch/coderefs.py`
+follows the register of every `lui` with the string's high half along all
+paths (both sides of a branch, over calls for `s` registers, from the
+branch's targets for a `lui` in a delay slot) until it is overwritten or
+dies (a call for caller-saved registers, a return for everything but
+`v0`). A reference is the string's own only if the register is read
+exactly once, by the instruction adding its low half, and nothing outside
+those paths branches into them. It then follows the built address
+(straight-line, through `move`s) to the first call: an `addu` of it with
+another register means a table base; `strcpy` `0x800AE0F0`, `strcat`
+`0x800AE100`, `strncat` `0x800AE110`, `strncpy` `0x800AE090` and
+`memcpy` `0x800AE0A0` (BIOS A-function trampolines) with it in `a1` mean a
+copy into the caller's buffer. Functions that only draw or measure:
+`add_text` `0x8004E788`; `0x80050D78` and `0x80050DFC` (two-line message
+and centred label: `strlen`, then `add_text`); `0x8006612C` (a title:
+`add_text`, then `strlen` for its frame) and its wrapper `0x80066104`;
+the second renderer `0x80050E8C`/`0x80051010` (`strncpy` 256/64);
+speak `0x8007EF48` (its 532-byte copy, §6e). `patcher.CodeBank` moves a
+string that doesn't fit to the bank when all of that holds and rewrites
+the pairs (and any pointer words, in the overlays too for an EXE string);
+the original bytes stay. Survey of the strings the translation patches:
+in the EXE 229 could move by themselves, 16 with `"bank": true`, 92 not
+(424 of all refusals are `strcpy` copies, 691 strings have no `lui` pair
+or pointer at all, i.e. tables; 23 have a shared `lui` or a branch into
+it, 3 are indexed). On screen (`.emu/seg2/`): the save/load prompt
+`0x6F80C`/`0x6F830` (both `add_text`, `lui a3` at `0x8005C034` and
+`0x8005C0AC`) lengthened to 43 letters drew from the bank, word-aligned
+at `0x800F34C4` (bank strings start on a 4-byte boundary like the game's
+literals, although `layout_string` reads byte by byte); the
+memory-card title `0x6F7EC` (`lui a0` at `0x8005BCFC`, to `0x80066104`)
+reached `0x8006612C` with the bank address, but that title isn't drawn
+in the default menu mode.
+
 **What isn't covered.** Nothing reloads the segment if something writes
 over it and the game then draws text before loading a different overlay;
 the only known writer would be pool A growing past 20 KB, which no mode

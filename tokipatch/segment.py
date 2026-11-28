@@ -141,9 +141,12 @@ class Segment:
         return at
 
     def add_string(self, raw: bytes) -> int:
-        """A NUL-terminated string in the bank (identical ones are stored once)."""
+        """A NUL-terminated string in the bank (identical ones are stored once).
+
+        Word-aligned: the game reads text byte by byte as far as seen, but
+        string literals in its own files always start on a 4-byte boundary."""
         if raw not in self.strings:
-            self.strings[raw] = self.add(raw + b"\0", align=1)
+            self.strings[raw] = self.add(raw + b"\0", align=4)
             self.bank_strings += 1
             self.bank_bytes += len(raw) + 1
         return self.strings[raw]

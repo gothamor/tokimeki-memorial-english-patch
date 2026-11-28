@@ -1464,6 +1464,12 @@ lengthened line of Yuko's staff-room talk that goes to the bank:
 - the shooter (`force_state.py 0x90` from that state, ~65 s of play): no
   glitches, allocator bases `0x800E94A0`/`0x800EE4A0`, at most 0x2B90 bytes
   a half, segment whole.
+- code-addressed strings (`.emu/seg2/`, real boot, state
+  `.emu/savestates_backup/seg2_sunday_0423.sav`): from the Sunday screen
+  `Up:300` puts the hand on the memory-card icon, `C` opens the save/load
+  page; the lengthened prompt is the bank string. A breakpoint on the title
+  function (`gdbstub` `break_at(0x8006612C)`) showed `a0` = the bank
+  address. `X`,`X` back to the week.
 The first segment had no file trailer: the read never finished (the CD task
 re-reads data that doesn't end in `12 10`, game-internals §4) and Options
 stayed white. The ring at `0x80125130` showed the read stuck at the tail.

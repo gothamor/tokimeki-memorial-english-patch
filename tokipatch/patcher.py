@@ -16,6 +16,13 @@ A translation file can contain:
       for tables whose record size is proven from the code that reads them.
       Every byte from the original's end to the slot's end must be NUL; the
       English (plus its NUL) may then use the whole slot.
+      English too long for its place goes to the string bank in the
+      extension segment when the code reaches the string only through
+      `lui` pairs that serve it alone and hand it to a function that draws
+      it without copying (CodeBank). `"bank": true` moves it in any case the
+      code allows (other callers, pointer words); `"bank": false` never
+      does. A string the code copies (strcpy, strcat, ...) moves only with
+      `"copy_limit": N`, the destination buffer's proven size in bytes.
 
   "images":  pixels copied from an 8-bit indexed PNG into a 4/8bpp bitmap
       {"file", "png", "pixels", "stride", "x", "y", "rects", "original_crc32", "bpp"?}
@@ -44,7 +51,9 @@ A translation file can contain:
       all their pointers point at that copy (safe because the game copies a
       string before cutting it up; game-internals §6k).
       Movable strings that don't fit back into the file go to the string
-      bank in the extension segment (segment.py), longest first.
+      bank in the extension segment (segment.py), longest first. A string
+      the code addresses that doesn't fit its own slot goes there by the
+      same rules as `strings` (a line may carry "bank" and "copy_limit").
 """
 
 from __future__ import annotations
@@ -55,7 +64,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from . import font, png, renderer, script, segment, text, timing
+from . import coderefs, font, png, renderer, script, segment, text, timing
 from .cd import Track
 from .iso9660 import Entry, list_files
 
@@ -73,6 +82,8 @@ class StringPatch:
     source: str  # translation file it came from, for error messages
     encoding: str = "pairs"
     slot: Optional[int] = None
+    bank: Optional[bool] = None         # None: only if it doesn't fit and it's safe
+    copy_limit: Optional[int] = None
 
 
 @dataclass
@@ -104,6 +115,8 @@ class DialogueLine:
     offset: int
     original: str
     text: str
+    bank: Optional[bool] = None
+    copy_limit: Optional[int] = None
 
 
 @dataclass
@@ -142,6 +155,8 @@ def load_translations(paths: List[Path]):
                 source=path.name,
                 encoding=encoding,
                 slot=item.get("slot"),
+                bank=item.get("bank"),
+                copy_limit=item.get("copy_limit"),
             ))
             slot = strings[-1].slot
             if slot is not None and (not isinstance(slot, int) or slot < 2):
@@ -178,7 +193,8 @@ def load_translations(paths: List[Path]):
             dialogue.append(DialogueBlock(
                 file=item["file"].upper().lstrip("/"),
                 base=int(item["base"], 0),
-                lines=[DialogueLine(int(line["offset"], 0), line["original"], line["text"])
+                lines=[DialogueLine(int(line["offset"], 0), line["original"], line["text"],
+                                    line.get("bank"), line.get("copy_limit"))
                        for line in item["lines"]],
                 source=path.name,
                 max_cells=item.get("max_cells", script.MAX_CELLS),
@@ -208,7 +224,121 @@ def fix_checksum(data: bytearray) -> None:
     data[-4:-2] = (sum(data[:-4]) & 0xFFFF).to_bytes(2, "big")
 
 
-def apply_string(patch: StringPatch, edit: FileEdit, pairs: font.PairEncoder) -> None:
+class CodeBank:
+    """Moves strings the code addresses into the extension segment's bank.
+
+    The code reaches such a string through `lui` pairs (coderefs.py); each
+    is rewritten to the bank address, and so is every aligned word that
+    points at the string (in the file, and in the overlays for a string in
+    the EXE). The original bytes stay where they were. Only the EXE and the
+    overlays hold code, so only their strings can move.
+    """
+
+    EXE_BASE = 0x80040800
+    OVERLAY_BASE = 0x80132000
+    MAX_BYTES = 255                     # the second renderer strncpy's 256
+    # Functions that draw or measure a string without copying it into a
+    # buffer of the caller's (game-internals §6a, §6e).
+    DRAWERS = {0x8004E788: "add_text", 0x80050D78: "message", 0x80050DFC: "label",
+               0x80050E8C: "box", 0x80051010: "line", 0x800AE0E0: "strlen",
+               0x800AEEB0: "strcmp", 0x800AEED0: "strncmp",
+               0x8007EF48: "speak",            # copies into 532 bytes (§6e)
+               0x8006612C: "title", 0x80066104: "title"}   # add_text + strlen
+
+    def __init__(self, seg: segment.Segment, files: Dict[str, Entry],
+                 read: Callable[[str], bytes], edit_for: Callable[[str, str], "FileEdit"]):
+        self.seg, self.files, self.read, self.edit_for = seg, files, read, edit_for
+        self._code: Dict[str, coderefs.CodeIndex] = {}
+        self._words: Dict[str, script.WordIndex] = {}
+        self.moved = 0
+
+    def base(self, path: str) -> Optional[int]:
+        if path == font.EXE:
+            return self.EXE_BASE
+        if path.startswith("CDROM/EXEDIR/") and path.endswith(".EXN"):
+            return self.OVERLAY_BASE
+        return None
+
+    def _index(self, path: str):
+        if path not in self._code:
+            data = self.read(path)
+            self._code[path] = coderefs.CodeIndex(data, self.base(path))
+            self._words[path] = script.WordIndex(data)
+        return self._code[path], self._words[path]
+
+    def overlays(self) -> List[str]:
+        # EVENT.EXN and GYOZI.EXN are never loaded (game-internals §3).
+        return sorted(p for p in self.files if self.base(p) == self.OVERLAY_BASE
+                      and p.rsplit("/", 1)[-1] not in ("EVENT.EXN", "GYOZI.EXN"))
+
+    def plan(self, path: str, offset: int, size: int, forced: Optional[bool],
+             copy_limit: Optional[int], pointers_done: bool = False):
+        """Where the string is reached from, or a ValueError saying why it
+        can't move: [(file, kind, ref or word offset)]."""
+        base = self.base(path)
+        if base is None:
+            raise ValueError("only strings in the EXE and the overlays can go to the bank")
+        if size > self.MAX_BYTES:
+            raise ValueError(f"a bank string may be {self.MAX_BYTES} bytes at most")
+        addr = base + offset
+        found, notes = [], []
+        places = [path] + (self.overlays() if path == font.EXE else [])
+        for place in places:
+            code, words = self._index(place)
+            refs, unsafe = code.references(addr)
+            pbase = self.base(place)
+            if unsafe:
+                u = unsafe[0]
+                raise ValueError(f"{place} builds its address at {pbase + 4 * u.lui:#010x}, "
+                                 f"but {u.reason}, so it can't move")
+            for r in refs:
+                at = f"{pbase + 4 * r.use:#010x}"
+                if r.indexed:
+                    raise ValueError(f"the code at {at} indexes from its address (a table?)")
+                if r.copied:
+                    if copy_limit is None:
+                        raise ValueError(f"{r.copied} at {at} copies it; give \"copy_limit\" "
+                                         "(the destination's proven size) to move it")
+                    if size + 1 > copy_limit:
+                        raise ValueError(f"{r.copied} at {at} copies it into {copy_limit} bytes; "
+                                         f"the English needs {size + 1}")
+                elif r.kind != "mem" and not any(r.call == f"{a:#010x}" or r.call == n
+                                                 for a, n in self.DRAWERS.items()):
+                    notes.append(f"{at} -> {r.call or 'no call seen'}")
+                found.append((place, "code", r))
+            if place != path or not pointers_done:
+                for word, _ in words.pointers_into(0, addr, addr + 1):
+                    found.append((place, "word", word))
+                    notes.append(f"pointer word at {place} {word:#x}")
+        if not found and not pointers_done:
+            raise ValueError("no code or pointer that reaches it was found")
+        if notes and not forced:
+            raise ValueError("it is reached by code that isn't known to only draw it ("
+                             + "; ".join(notes) + "); \"bank\": true moves it anyway")
+        return found, notes
+
+    def move(self, path: str, raw: bytes, found, data: Optional[bytearray] = None) -> int:
+        """Put `raw` in the bank and repoint everything in `found`. `data` is
+        the edit of `path` when the caller already holds it."""
+        address = self.seg.add_string(raw)
+        for place, kind, what in found:
+            target = data if place == path and data is not None else self.edit_for(place, "bank").data
+            if kind == "code":
+                code = self._index(place)[0]
+                for i in (what.lui, what.use):
+                    if target[4 * i:4 * i + 4] != code.words[i].to_bytes(4, "little"):
+                        raise ValueError(f"{place}: another patch changed the code at "
+                                         f"{self.base(place) + 4 * i:#010x} that addresses "
+                                         "a string moving to the bank")
+                coderefs.repoint(target, what, address)
+            else:
+                target[what:what + 4] = address.to_bytes(4, "little")
+        self.moved += 1
+        return address
+
+
+def apply_string(patch: StringPatch, edit: FileEdit, pairs: font.PairEncoder,
+                 bank: Optional[CodeBank] = None) -> None:
     where = f"{patch.source}: {patch.file} @ {patch.offset:#x}"
     data = edit.data
     # Written like dialogue: "\n" is the 0x20 line break and "{G}"-style
@@ -245,6 +375,22 @@ def apply_string(patch: StringPatch, edit: FileEdit, pairs: font.PairEncoder) ->
     else:
         new = text.encode(patch.text)
         max_letters = (capacity - 1) // 2
+    if bank is not None and patch.bank is not False and patch.slot is None and (
+            patch.bank or len(new) + 1 > capacity):
+        try:
+            found, notes = bank.plan(patch.file, patch.offset, len(new), patch.bank, patch.copy_limit)
+        except ValueError as ex:
+            if patch.bank:
+                raise ValueError(f"{where}: can't go to the bank: {ex}") from None
+            raise ValueError(f"{where}: {patch.text!r} needs {len(new) + 1} bytes "
+                             f"but only {capacity} are available, and it can't go to the "
+                             f"string bank: {ex}") from None
+        address = bank.move(patch.file, new, found, data)
+        edit.log.append(f"{patch.offset:#07x}: {patch.original}  ->  bank {address:#010x}: "
+                        f"{patch.text}  ({len(found)} reference(s) repointed)")
+        for note in notes:
+            edit.log.append(f"    note: {note}; check it on screen")
+        return
     if len(new) + 1 > capacity:
         raise ValueError(f"{where}: {patch.text!r} needs {len(new) + 1} bytes "
                          f"but only {capacity} are available "
@@ -316,7 +462,8 @@ def prepare_dialogue(file: str, offset: int, original: str, text: str,
 
 
 def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder,
-                   bank: Optional[segment.Segment] = None) -> None:
+                   bank: Optional[segment.Segment] = None,
+                   code_bank: Optional[CodeBank] = None) -> None:
     """Repack a block's translated strings into the space they occupied.
 
     Each string's slot is its bytes + NUL + zero padding to the next 4-byte
@@ -331,6 +478,7 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
     index = script.WordIndex(orig)
     jobs, slots = [], {}
     for line in sorted((x for x in block.lines if x.text), key=lambda x: x.offset):
+        raw_line = line
         where = f"{block.source}: {block.file} @ {line.offset:#x}"
         raw = script.encode_original(line.original)
         end = line.offset + len(raw)
@@ -348,6 +496,7 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
         line = DialogueLine(line.offset, line.original, final)
         pointers = script.find_pointers(orig, block.base, line.offset)
         movable = bool(pointers) and not index.code_references(block.base, line.offset)
+        line = DialogueLine(line.offset, line.original, final, raw_line.bank, raw_line.copy_limit)
         jobs.append((line, new, pointers, movable, where))
         slots[line.offset] = line.offset + capacity
 
@@ -374,12 +523,27 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
                 return
         raise AssertionError(f"{start:#x} isn't free")
 
-    # Strings that can't move keep their own slot.
+    # Strings that can't move keep their own slot, unless the code that
+    # addresses them can be repointed to the bank (CodeBank).
     fixed = [list(span) for span in spans]
-    pinned = {}
+    pinned, code_banked = {}, {}
     for line, new, pointers, movable, where in jobs:
         if not movable:
             capacity = slots[line.offset] - line.offset
+            wants = line.bank or (line.bank is None and len(new) + 1 > capacity)
+            if code_bank is not None and pointers and wants:
+                try:
+                    found, notes = code_bank.plan(block.file, line.offset, len(new), line.bank,
+                                                  line.copy_limit, pointers_done=True)
+                except ValueError as ex:
+                    if line.bank or len(new) + 1 > capacity:
+                        raise ValueError(f"{where}: the string is referenced from code and "
+                                         f"can't go to the string bank ({ex}); the English "
+                                         f"needs {len(new) + 1} bytes but only {capacity} "
+                                         f"are available") from None
+                else:
+                    code_banked[line.offset] = (found, notes)
+                    continue
             if len(new) + 1 > capacity:
                 reason = "is referenced from code" if pointers else "has no pointer to it"
                 raise ValueError(f"{where}: the string {reason}, so it can't move, and the "
@@ -388,12 +552,13 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
             take(fixed, line.offset, len(new) + 1)
             pinned[line.offset] = line.offset
     total = sum(stop - start for start, stop in spans)
+    packed = [job for job in jobs if job[0].offset not in code_banked]
     if block.share_identical:
-        unique = {job[1] for job in jobs if job[3]}
+        unique = {job[1] for job in packed if job[3]}
         needed = (sum(len(new) + 1 for new in unique)
-                  + sum(len(job[1]) + 1 for job in jobs if not job[3]))
+                  + sum(len(job[1]) + 1 for job in packed if not job[3]))
     else:
-        needed = sum(len(job[1]) + 1 for job in jobs)
+        needed = sum(len(job[1]) + 1 for job in packed)
 
     banked = set()                              # English bytes that go to the bank
 
@@ -445,6 +610,17 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
 
     in_bank = 0
     for line, new, pointers, movable, where in jobs:
+        if line.offset in code_banked:
+            found, notes = code_banked[line.offset]
+            address = code_bank.move(block.file, new, found, data)
+            for p in pointers:
+                data[p:p + 4] = address.to_bytes(4, "little")
+            edit.log.append(f"{line.offset:#07x} -> bank {address:#010x} ({len(found)} code "
+                            f"reference(s) repointed): {line.text!r}")
+            for note in notes:
+                edit.log.append(f"    note: {note}; check it on screen")
+            in_bank += 1
+            continue
         if movable and new in banked:
             address = bank.add_string(new)
             for p in pointers:
@@ -459,9 +635,9 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
         edit.log.append(f"{line.offset:#07x} -> {at:#07x}: {line.text!r}")
     copies = len(set(placed.values())) + len(banked)
     note = f", {len(jobs) - copies} sharing an identical copy" if copies < len(jobs) else ""
-    if banked:
-        used = sum(len(job[1]) + 1 for job in jobs if job[1] not in banked)
-        note += f", {in_bank} in the string bank ({sum(len(t) + 1 for t in banked)} bytes)"
+    if banked or code_banked:
+        used = sum(len(job[1]) + 1 for job in packed if job[1] not in banked)
+        note += f", {in_bank} in the string bank"
         edit.log.append(f"dialogue: {len(jobs)} string(s){note}, {used} of {total} bytes used")
     else:
         edit.log.append(f"dialogue: {len(jobs)} string(s){note}, {needed} of {total} bytes used")
@@ -553,10 +729,17 @@ def plan(track: Track, strings: List[StringPatch], images: List[ImagePatch],
 
     pairs = font.PairEncoder()
     seg = segment.Segment()
+
+    def original(path: str) -> bytes:
+        if path in edits:
+            return edits[path].original
+        return track.read_file(files[path].lba, files[path].size)
+
+    code_bank = CodeBank(seg, files, original, edit_for)
     if strings:
         log(f"  Checking {len(strings)} menu and screen string(s)")
     for s in strings:
-        apply_string(s, edit_for(s.file, s.source), pairs)
+        apply_string(s, edit_for(s.file, s.source), pairs, code_bank)
     if images:
         log(f"  Checking {len(images)} image(s)")
     for i in images:
@@ -570,7 +753,7 @@ def plan(track: Track, strings: List[StringPatch], images: List[ImagePatch],
         log(f"  Repacking {lines} dialogue line(s) in {len(dialogue)} block(s)")
     for n, d in enumerate(dialogue, 1):
         progress(f"[{n}/{len(dialogue)}] {d.file} ({d.source})")
-        apply_dialogue(d, edit_for(d.file, d.source), pairs, bank=seg)
+        apply_dialogue(d, edit_for(d.file, d.source), pairs, bank=seg, code_bank=code_bank)
 
     if pairs.used or seg.payload:
         log("  Installing the English text renderer and the extension segment")
