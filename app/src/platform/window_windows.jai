@@ -174,9 +174,38 @@ window_create :: (title: string, logical_w: s32, logical_h: s32) -> bool {
 window_hide :: () { ShowWindow(window_handle, SW_HIDE); }
 
 window_show :: () {
-    ShowWindow(window_handle, SW_SHOW);
-    // Launched from another program, Windows may not activate the window.
+    ShowWindow(window_handle, SW_SHOWNORMAL);
+    bring_to_front();
     input.focused = GetForegroundWindow() == window_handle;
+}
+
+// Started from a terminal, Windows often refuses to activate a new window:
+// its foreground lock lets only the process that had the user's last input
+// (the terminal window) change the foreground, and the app's parent is the
+// shell behind it, so the window opened behind everything else. Ask, and if
+// refused, share the foreground window's input queue for a moment, which
+// makes the request count as coming from it. Done once, at launch.
+bring_to_front :: () {
+    if GetForegroundWindow() == window_handle  return;
+    SetForegroundWindow(window_handle);
+    fg := GetForegroundWindow();
+    if fg == window_handle  return;
+    // Never attach to a hung window's thread: activating would wait on it.
+    if fg && !IsHungAppWindow(fg) {
+        me := GetCurrentThreadId();
+        other := GetWindowThreadProcessId(fg, null);
+        if other && other != me && AttachThreadInput(me, other, 1) {
+            BringWindowToTop(window_handle);
+            SetForegroundWindow(window_handle);
+            AttachThreadInput(me, other, 0);
+        }
+    }
+    // Still refused: at least put it above the other windows.
+    if GetForegroundWindow() != window_handle {
+        flags := cast(u32) (SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        SetWindowPos(window_handle, HWND_TOPMOST, 0, 0, 0, 0, flags);
+        SetWindowPos(window_handle, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+    }
 }
 
 // Handles pending messages. When `wait` is set and nothing is animating,
@@ -474,6 +503,10 @@ drop_target_vtable := Drop_Target_VTable.{
 };
 
 SetForegroundWindow :: (hwnd: HWND) -> BOOL #foreign user32x;
+BringWindowToTop    :: (hwnd: HWND) -> BOOL #foreign user32x;
+IsHungAppWindow     :: (hwnd: HWND) -> BOOL #foreign user32x;
+AttachThreadInput   :: (attach: u32, attach_to: u32, on: BOOL) -> BOOL #foreign user32x;
+GetWindowThreadProcessId :: (hwnd: HWND, pid: *u32) -> u32 #foreign user32x;
 
 set_drag_point :: (point: u64) {
     pt := POINT.{cast(s32) (point & 0xFFFF_FFFF), cast(s32) (point >> 32)};

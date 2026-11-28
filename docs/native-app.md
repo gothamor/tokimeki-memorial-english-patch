@@ -213,6 +213,18 @@ Measured on the dev box (release build, 144 Hz display):
 | Frame cost | 0.4–0.6 ms CPU for about 1,600 instances |
 | Patch | 0.3–0.4 s for the whole game (cached input); detection 20 ms |
 
+Started from a terminal, the window used to open behind the other windows.
+Windows' foreground lock lets only the process that had the user's last
+input change the foreground. That process is the terminal window, but the
+app's parent is the shell behind it, so `ShowWindow` didn't activate it.
+`window_show` therefore calls `bring_to_front` once at launch:
+1. `SetForegroundWindow`.
+2. If that is refused, attach to the foreground window's input queue
+   (`AttachThreadInput`, never to a hung window), then `BringWindowToTop`
+   and `SetForegroundWindow`.
+3. If it's still refused, a `HWND_TOPMOST`/`NOTOPMOST` toggle at least
+   raises it above the others.
+
 The backdrop always moves, so the loop always draws while the window can be
 seen:
 - **every vblank** while anything moves (springs, transitions, typing,
