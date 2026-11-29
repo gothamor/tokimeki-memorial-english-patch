@@ -99,9 +99,9 @@ plot :: inline (s: *Draw_State, x: s64, y: s64, r: s32, g: s32, b: s32, textured
         if raw {
             cr, cg, cb = tr << 3, tg << 3, tb << 3;
         } else {
-            cr = (tr << 3) * r >> 7;
-            cg = (tg << 3) * g >> 7;
-            cb = (tb << 3) * b >> 7;
+            cr = ((tr << 3) * r) >> 7;   // shifts bind tighter than * in Jai
+            cg = ((tg << 3) * g) >> 7;   // shifts bind tighter than * in Jai
+            cb = ((tb << 3) * b) >> 7;   // shifts bind tighter than * in Jai
         }
     } else {
         cr, cg, cb = r, g, b;

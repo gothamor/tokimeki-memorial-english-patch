@@ -97,13 +97,13 @@
 # --- The game's own movie player (P2: returns at once; P5: the native STR player)
 0x80056BA8 PlayMovie           # (movie, 0xA7, 0x190) from 0x80062C28 only: DecDCTReset, StSetRing 0x80056414, CdSearchFile, frame loop 0x8005680C, SetDispMask(1) at the end; 0 when the file isn't found
 
-# --- libpress (MDEC). P2 scaffolding: the six functions that touch the MDEC
-# and DMA0/1 do nothing; P5 replaces the decoding API with a native MDEC
-# decoder (BS stills, movies).
-0x800869EC Silent_800869EC     # "MDEC_rest:bad option(%d)": MDEC reset, DMA0/1 CHCR
-0x80086AE0 Silent_80086AE0     # MDEC_in: DMA0 to the MDEC
-0x80086B74 Silent_80086B74     # MDEC_out: DMA1 from the MDEC
-0x80086C00 Silent_80086C00     # "MDEC_in_sync"
-0x80086C94 Silent_80086C94     # "MDEC_out_sync"
+# --- libpress (MDEC): the six functions that touch the MDEC and DMA0/1.
+# DecDCTvlc stays recompiled; hle/mdec.jai decodes its run-length output
+# (BS stills; movies in P5). Read from the original MIPS (2026-11-30):
+0x800869EC MdecReset           # "MDEC_rest:bad option(%d)"; mode 0 resets and calls MDEC_in(0x800CA380, 32) (cmd 0x40000001 + both quant tables) and MDEC_in(0x800CA404, 32) (cmd 0x60000000 + IDCT table); called by DecDCTReset 0x80086810
+0x80086AE0 MdecIn              # MDEC_in(buf, words): MDEC0 = buf[0], DMA0 from buf+4, words/32 blocks of 32; called by DecDCTin 0x800868BC with words = buf[0] & 0xFFFF
+0x80086B74 MdecOut             # MDEC_out(buf, words): DMA1 into buf, words/32 blocks of 32; called by DecDCTout 0x80086944
+0x80086C00 MdecInSync          # "MDEC_in_sync": polls DMA0 CHCR bit 24, 0 when done, -1 on timeout
+0x80086C94 MdecOutSync         # "MDEC_out_sync": polls DMA1 CHCR bit 24 (0x80086C94-0x80086D24), 0 when done, -1 on timeout
 0x80086D40 Silent_80086D40     # MDEC status print ("DMA=(%d,%d), ADDR=...")
 0x80094B80 SpuIsTransferCompleted  # returns 1 in I/O mode (*0x800DCFC0) or when the done flag 0x800DCBF0 is set, else polls TestEvent(*0x800DCFFC); called by the game's sound start-up via 0x80095B70. Native transfers finish at once: 1 (P2 scaffolding with the silent sound)

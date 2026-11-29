@@ -15,7 +15,8 @@ DuckStation card imports and its save loads into the main game; a new game
 goes from album creation through name entry and the English prologue into
 the main game; an in-game save, quitting and loading it back work. Not
 done yet: checking each controller's buttons by hand, remapping, the
-mouse; MDEC stills and movies, sound (P5).
+mouse; movies and sound (P5). BS stills (the main screen's scenes, name
+entry, the prologue) are decoded natively since 2026-11-30.
 
 ## Decisions (with the user, 2026-11-29/30)
 
@@ -408,6 +409,8 @@ FormatDevice on `bu00:`/`bu10:`, and get_card_status/wait_card_status
   whole prologue in English (Yoshio, Rei Ijuin's entrance with his banner,
   Shiori; voiced lines advancing by themselves), then the main game, whose
   first weeks ran.
+- Test runs always pass `--saves` with a folder under `native/.build/`:
+  without it `tkn play` uses the player's real cards in `%APPDATA%`.
 - Loads are instant natively: one ○ loads an album, and a button still
   held when the main screen appears is taken by it (in DuckStation the
   load takes long enough that a second ○ is needed). Harmless in play,
@@ -468,6 +471,53 @@ the buttons the game gets whenever they change) and `--dump-ram
 FRAME[,...]` (development: the 2 MB of guest RAM to
 `<screenshot>_ram_FRAME.bin`; never commit it). `--press` holds take
 `*FRAMES` (e.g. `2150:left*30`).
+
+## MDEC: the pictures (2026-11-30)
+
+The game's scene pictures are BS stills (MDEC-compressed). libpress's
+DecDCTvlc (`0x80086870`) turns them into a run-length stream on the CPU
+and stays recompiled; the six functions that drove the MDEC chip are
+replaced in `hle/mdec.jai` (hooks.txt has the evidence, read from the
+original MIPS):
+- `MDEC_rest(0)` `0x800869EC` calls `MDEC_in(0x800CA380, 32)` (command
+  0x40000001, the luminance and chrominance quantization tables) and
+  `MDEC_in(0x800CA404, 32)` (command 0x60000000, the IDCT table), as the
+  original does: the tables come from the game's own data.
+- `MDEC_in(buf, words)` `0x80086AE0`: buf[0] is the command, `words` words
+  follow; a decode command is decoded at once into a native buffer.
+- `MDEC_out(buf, words)` `0x80086B74`: the next `words` (rounded down to
+  32) of pixels; the two syncs return 0.
+The game's still decoder `0x800536AC` calls DecDCTReset, DecDCTvlc,
+`DecDCTin(buf, 2)` (15-bit with bit 15 set), then per 16-pixel column
+DecDCTout, DecDCToutSync and LoadImage of a 16 x h strip. Callbacks are
+switched off; the movie player (stubbed until P5) is the other user.
+
+The decoder follows DuckStation (Mednafen's model): coefficients times 16
+with a bias of 8 toward zero, clamped to -0x4000..0x3FFF, the DC one not
+multiplied by the block's scale; the IDCT in two passes of
+`(sum + 0x4000) >> 15` with the table divided by 8, **columns first**; a
+9-bit wrap and clamp; YCbCr to RGB with `(359*Cr+0x80)>>8`,
+`(((-88*Cb)&~0x1F)+((-183*Cr)&~7)+0x80)>>8`, `(454*Cb+0x80)>>8`; 8 to 5
+bits **rounded** `(v+4)>>3`, capped at 31. Measured on the main screen's
+room picture against DuckStation: truncating to 5 bits left 14,876 of
+19,475 pixels a step darker; rows-first 903; columns-first 103 (each a
+single 5-bit step); psx-spx's float colour formulas 3,130. The last 103
+are open.
+
+**Name entry's background** (cherry blossoms behind Shiori) is decoded
+into VRAM (320,256) at its start, faded in as two 15-bit sprites
+(brightness 0x6C to 0x80) into the drawing buffer, and at frame ~2954 the
+ordering table copies the drawing buffer (0,240) back over (320,256) as
+the screen's background from then on.
+
+**A rasterizer bug it exposed:** the Authentic renderer's texture
+modulation read `cr = (tr << 3) * r >> 7`, which Jai parses as
+`(tr << 3) * (r >> 7)` (shifts bind tighter than `*` and `+`). Every
+textured primitive drawn at a brightness below 0x80 came out black, and
+above it unscaled; the screens compared in P3 were all drawn at 0x80, so
+they matched. Name entry's fade put a black frame into that copy. Fixed
+in soft.jai; the native sources have no other multiply or add mixed with
+an unparenthesized shift. The album stays pixel-exact with DuckStation.
 
 ## Testing
 

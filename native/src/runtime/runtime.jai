@@ -59,6 +59,7 @@ Runtime :: struct {
     main_ctx: #Context;          // the main (window) thread's
     game_temp: Temporary_Storage;
     bios:     Bios;
+    mdec:     Mdec;
     libetc:   Libetc;
     screen:   Screen;
     screenshot_path: string;

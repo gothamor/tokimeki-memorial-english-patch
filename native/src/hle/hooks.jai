@@ -49,6 +49,12 @@ NATIVE_HOOKS :: Native_Hook.[
     .{"PutDrawEnv",        hle_put_draw_env},
     .{"PutDispEnv",        hle_put_disp_env},
 
+    .{"MdecReset",         hle_mdec_reset},
+    .{"MdecIn",            hle_mdec_in},
+    .{"MdecOut",           hle_mdec_out},
+    .{"MdecInSync",        hle_mdec_sync},
+    .{"MdecOutSync",       hle_mdec_sync},
+
     .{"PatchGte",          hle_silent},
     .{"PlayMovie",         hle_play_movie},
     .{"SpuIsTransferCompleted", hle_true},

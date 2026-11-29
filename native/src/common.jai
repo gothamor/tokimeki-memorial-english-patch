@@ -36,6 +36,7 @@
 #load "hle/libcd.jai";
 #load "hle/memcard.jai";
 #load "hle/libgpu.jai";
+#load "hle/mdec.jai";
 #load "hle/gte.jai";
 #load "render/soft.jai";
 #load "render/display.jai";
