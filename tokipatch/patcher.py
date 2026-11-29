@@ -629,6 +629,14 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
 
     banked = set()                              # English bytes that go to the bank
 
+    def bytes_needed(rest) -> int:
+        """Bytes the movable strings of `rest` take, as pack() stores them
+        (one copy of each identical English when sharing)."""
+        if block.share_identical:
+            return (sum(len(new) + 1 for new in {job[1] for job in rest if job[3]})
+                    + sum(len(job[1]) + 1 for job in rest if not job[3]))
+        return sum(len(job[1]) + 1 for job in rest)
+
     def pack(order, best_fit: bool):
         """Place the movable strings; None if one doesn't fit anywhere."""
         free = [list(span) for span in fixed]
@@ -664,7 +672,7 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
                 continue
             banked.add(new)
             rest = [job for job in jobs if job[1] not in banked]
-            if sum(len(job[1]) + 1 for job in rest) > total:
+            if bytes_needed(rest) > total:
                 continue
             placed = pack(rest, best_fit=False) or pack(
                 [job for job in longest if job[1] not in banked], best_fit=True)
@@ -703,7 +711,7 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
     copies = len(set(placed.values())) + len(banked)
     note = f", {len(jobs) - copies} sharing an identical copy" if copies < len(jobs) else ""
     if banked or code_banked:
-        used = sum(len(job[1]) + 1 for job in packed if job[1] not in banked)
+        used = bytes_needed([job for job in packed if job[1] not in banked])
         note += f", {in_bank} in the string bank"
         edit.log.append(f"dialogue: {len(jobs)} string(s){note}, {used} of {total} bytes used")
     else:

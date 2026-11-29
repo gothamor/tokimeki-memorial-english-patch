@@ -1731,6 +1731,27 @@ boot of `.emu/b2/`, visible; Saturday = one `C` and 40 s). Seen:
 Not seen: Shiori's special events, the shared date blurbs, the rumor
 thoughts of `main_events`.
 
+**Batch 3, the other girls (2026-11-30).** Every `<girl>_dates`,
+`<girl>_events` and `festival_<girl>` of Yuko, Mio, Yuina, Ayako, Mira,
+Yukari, Nozomi, Saki, Megumi and Yumi, all of `festival_shiori` and
+`other_events` rewritten; each girl's files read against the Japanese by a
+second reader (about 50 fixes, no systematic drift); a consistency pass
+(the player's "she ran off" thought, the sketching student's line).
+`draft.py --check` 0 problems on every translation file; the string bank
+went down from 17 to 14 strings (1,208 bytes; HI_S6I now packs alone);
+against the batch-2 build only the rewritten files' sectors, DATE_FU, the
+segment and the files that point into it (NAME_ENT, TAI_TX, 2 EXE sectors:
+the segment's sector count) changed. New state `b3_sunday_0423.sav` (real
+boot of `.emu/b3/`, visible). `scene.py run ... --build b3 --shots`, every
+forcer fired: dates with Yuko (Arcade), Mira (Zoo), Ayako (Art Museum),
+Yukari (Planetarium), Megumi (Kirameki Park), each through the meeting, a
+choice, her reply, the impression, the goodbye and "let's head home";
+Yuko's staff room (the `{>Tchr}` label), Yuina's GEKO scene 1, Miharu's
+scene 1, Yuko's and Shiori's festival tours, the PC fortune. Every line
+inside its box, no Japanese drawn (the player's kana name aside). New
+catalog scenes: `date_ayako_museum`, `date_yukari_planetarium`,
+`date_megumi_park`, `festival_yuko`.
+
 ## Finding graphics (VRAM dumps)
 
 1. In `.emu/duckstation/settings.ini` set `[Debug] DumpCPUToVRAMCopies = true`.

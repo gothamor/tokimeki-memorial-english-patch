@@ -31,7 +31,7 @@ The rules are [docs/style-guide.md](docs/style-guide.md).
 | 0 Tools, style guide, names, long dash | — | Done 2026-11-29 (`a08732c`) |
 | 1 Pilot | sections of `shiori_dates`, `yuko_dates`, `mira_dates`, `festival_shiori` (FU_S6W), `christmas` (arrival), `prologue` | Done 2026-11-29 (testing.md "Pilot of the natural-English rewrite") |
 | 2 Core loop | `walk_home`, `invitations`, `club_welcome`, `meetings`, rest of `shiori_dates`, `shiori_events`, `date_shared`, `phone_calls`, `main_events`, `main_screen` (dialogue) | Done 2026-11-29 (testing.md "Batch 2") |
-| 3 Per girl | `<girl>_dates`, `<girl>_events`, `festival_<girl>` for Yuko, Mio, Yuina, Ayako, Mira, Yukari, Nozomi, Saki, Megumi, Yumi; then `other_events` | |
+| 3 Per girl | `<girl>_dates`, `<girl>_events`, `festival_<girl>` for Yuko, Mio, Yuina, Ayako, Mira, Yukari, Nozomi, Saki, Megumi, Yumi; the rest of `festival_shiori` (all blocks but the pilot's FU_S6W parts 0–28); then `other_events` | Done 2026-11-30 (testing.md "Batch 3") |
 | 4 Seasonal and shared | `birthday`, `girl_birthdays`, `christmas`, `valentine`, `white_day`, `new_year`, `training_camp`, `school_trip`, `encouragement`, `sickbed`, `group_dates` | |
 | 5 Ending and the rest | `ending`, `epilogue` (free their line counts first, with an on-screen test), `festival_player`, `stage_shows`, contests, sports day, practice matches, karaoke, thugs, folk dance, trip battles, `help_qa` | |
 | 6 UI words | in-place `strings` where stiff, within rule 5 | |

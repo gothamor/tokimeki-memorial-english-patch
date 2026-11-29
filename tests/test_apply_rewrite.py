@@ -40,6 +40,15 @@ class ApplyRewriteTest(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertEqual(json.loads(new)["dialogue"][0]["lines"][1]["text"], "Well then, let's go.")
 
+    def test_conflicting_copies_refused(self):
+        doc = DOC.replace('"offset": "0x80", "original": "J2", "text": "Old"',
+                          '"offset": "0x80", "original": "J1", "text": "Well then, let\'s go."')
+        # 0x10, 0x40, 0x80 are copies; two different English for two of them leaves 0x40 ambiguous
+        with self.assertRaises(ValueError):
+            apply_rewrite.apply(doc, {"0x10": "Go!", "0x80": "Let's go."}, "CDROM/S/A.BIN")
+        new, n = apply_rewrite.apply(doc, {"0x10": "Go!", "0x80": "Let's go."}, "CDROM/S/A.BIN", exact=True)
+        self.assertEqual(n, 2)
+
     def test_ambiguous_offset_needs_block(self):
         with self.assertRaises(ValueError):
             apply_rewrite.apply(DOC, {"0x10": "Go."})

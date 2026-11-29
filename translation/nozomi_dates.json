@@ -14,22 +14,22 @@
         {
           "offset": "0x18",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x3c",
           "original": "素敵な絵が\nたくさんあるね。",
-          "text": "There are so many\nlovely paintings."
+          "text": "There are a lot of nice paintings here."
         },
         {
           "offset": "0x58",
           "original": "この絵、素晴らしいと思わない？{q}あの人、奇麗だな…。{q}この絵、{G}に似てない？",
-          "text": "Isn't this painting great?{q}That woman's pretty...{q}Looks like you, {G}"
+          "text": "Isn't this painting amazing?{q}Wow, she's pretty...{q}It looks like you, {G}."
         },
         {
           "offset": "0xac",
           "original": "良くわかんないけど、\n良いよね。{q}何見てんだよ。{q}そう？\n似てるかなぁ。",
-          "text": "I don't really get it,\nbut it's nice.{q}What're you staring at?{q}Really?\nDoes she look like me?"
+          "text": "I don't get art,\nbut it's nice.{q}What're you staring at?{q}Yeah?\nDoes it look like me?"
         },
         {
           "offset": "0xf8",
@@ -39,22 +39,22 @@
         {
           "offset": "0x110",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x134",
           "original": "どうしたら、\nこんなに上手に\n描けるのかな？",
-          "text": "How does anyone\nget this good\nat painting?"
+          "text": "How do you even get this good at painting?"
         },
         {
           "offset": "0x160",
           "original": "練習あるのみだよ。{q}誰にでも描けるんじゃない？{q}才能が豊かな人なんだよ。",
-          "text": "Just lots of practice.{q}Anyone could paint that.{q}They're really talented."
+          "text": "It just takes practice.{q}Couldn't anybody paint that?{q}They're just really gifted."
         },
         {
           "offset": "0x1b0",
           "original": "じゃあ、\n私にも描けるかもね。{q}だったら\n私がもう描いてるよ。{q}それじゃ無理だな。",
-          "text": "Then maybe\nI could paint too.{q}If that were true,\nI'd be painting already.{q}Then it's hopeless."
+          "text": "Then maybe\nI could too.{q}If anybody could,\nI'd be doing it already.{q}Then I've got no shot."
         },
         {
           "offset": "0x204",
@@ -64,22 +64,22 @@
         {
           "offset": "0x21c",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x240",
           "original": "うわぁ、\n私こういう絵苦手だな。",
-          "text": "Ugh,\nI hate art like this."
+          "text": "Ugh, I'm no good with paintings like this."
         },
         {
           "offset": "0x260",
           "original": "そ、そうだよね。ごめんね。{q}これぞ、芸術だよ。{q}こういう絵、嫌いなんだね。",
-          "text": "R-right. Sorry about that.{q}Now this is art!{q}You hate this kind, huh?"
+          "text": "Y-yeah, I get it. Sorry.{q}Now this is art!{q}So you don't like this kind?"
         },
         {
           "offset": "0x2b4",
           "original": "別にいいよ。\n気を使ってくれなくても。{q}まあね。\nそうだとは思うよ。{q}私には、\nちょっとむかないな。",
-          "text": "It's fine.\nYou don't have to fuss.{q}Well, yeah.\nI guess it is.{q}It's just\nnot for me."
+          "text": "It's fine.\nDon't worry about me.{q}Well, yeah.\nI guess it is.{q}It's just\nnot really for me."
         },
         {
           "offset": "0x318",
@@ -89,7 +89,7 @@
         {
           "offset": "0x330",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x360",
@@ -99,22 +99,22 @@
         {
           "offset": "0x378",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x39c",
           "original": "この人の絵、\n見たことあるよ。",
-          "text": "I've seen this\nartist's work before."
+          "text": "Hey, I've seen this artist's stuff before."
         },
         {
           "offset": "0x3bc",
           "original": "よく見てるね。{q}目の錯覚じゃない？{q}有名な人だからね。",
-          "text": "You've got a good eye.{q}Your eyes fooling you?{q}They're famous, after all."
+          "text": "You've got a good eye.{q}Your eyes playing tricks on you?{q}Well, they're famous."
         },
         {
           "offset": "0x3fc",
           "original": "わりと、好きなんだ。{q}そんなことないよ。\n絶対この人の絵だね。{q}そりゃそうだ。",
-          "text": "I kinda like them.{q}No way.\nIt's definitely theirs.{q}Well, sure."
+          "text": "I kinda like their stuff.{q}No way.\nThis is theirs for sure.{q}Well, yeah."
         },
         {
           "offset": "0x44c",
@@ -124,22 +124,22 @@
         {
           "offset": "0x464",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x488",
           "original": "この前、見たでしょう。",
-          "text": "We saw this last time."
+          "text": "We saw this last time, remember?"
         },
         {
           "offset": "0x4a4",
           "original": "この前、\n見たんじゃないの？",
-          "text": "Didn't we see this\nlast time?"
+          "text": "Didn't we see this one last time?"
         },
         {
           "offset": "0x4c4",
           "original": "この前見たのと、\n同じだよ。",
-          "text": "It's the same as\nlast time."
+          "text": "It's the same stuff as last time."
         },
         {
           "offset": "0x95c",
@@ -149,22 +149,22 @@
         {
           "offset": "0x974",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x998",
           "original": "あっ、スプリットに\nなっちゃったよ。",
-          "text": "Oh no,\nI got a split."
+          "text": "Aw, man. I left a split."
         },
         {
           "offset": "0x9bc",
           "original": "{G}なら取れるって。{q}{G}には絶対取れないね。{q}何とかなるんじゃない。",
-          "text": "You can get it, {G}{q}You can't get it, {G}{q}You'll manage somehow."
+          "text": "You can get that, {G}.{q}You'll never get it, {G}.{q}You'll manage somehow."
         },
         {
           "offset": "0xa04",
           "original": "うん。\n頑張るね。{q}見てろ、\n絶対とってやるぜ。{q}そうかなぁ。\nそんな簡単じゃないぜ。",
-          "text": "Yeah.\nI'll do my best.{q}Watch me.\nI'm gonna get it!{q}You think?\nIt's not that easy."
+          "text": "Okay.\nI'll do my best.{q}Watch me.\nI'm totally getting it!{q}You think?\nIt's not that easy."
         },
         {
           "offset": "0xa5c",
@@ -174,62 +174,62 @@
         {
           "offset": "0xa74",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0xa98",
           "original": "やったーっ。\nターキーだぜ。",
-          "text": "Yes!\nA turkey!"
+          "text": "All right! A turkey!"
         },
         {
           "offset": "0xab4",
           "original": "{G}、やるね。{q}そんなの単なる運だよ。{q}くそ、俺も頑張るぞ。",
-          "text": "{G}, nice shot!{q}That was just dumb luck.{q}Darn, I'll try harder."
+          "text": "Nice one, {G}!{q}That was just dumb luck.{q}Dang, I'd better step it up."
         },
         {
           "offset": "0xaf4",
           "original": "任せてくれよ。{q}悔しいだろう。\n実力だよ、実力。{q}まず、ストライクを\n取らないとな。",
-          "text": "Leave it to me.{q}Jealous, huh?\nThat's skill, pure skill.{q}First you'll need\na strike, huh?"
+          "text": "Leave it to me.{q}Jealous?\nThat's skill, pure skill.{q}First you gotta\nbowl a strike."
         },
         {
           "offset": "0xcc4",
           "original": "もう開演時間だ。\n早く入ろうぜ。",
-          "text": "It's almost showtime.\nLet's hurry in."
+          "text": "The show's about to start. Let's hurry in."
         },
         {
           "offset": "0xce4",
           "original": "そうだな。",
-          "text": "Right."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0xcf8",
           "original": "私達の座席はどこ？",
-          "text": "Where are our seats?"
+          "text": "So where are our seats?"
         },
         {
           "offset": "0xd0c",
           "original": "ほら、{G}、\nこっちこっち。",
-          "text": "Here, {G},\nover here."
+          "text": "Over here, {G}. This way!"
         },
         {
           "offset": "0xd30",
           "original": "コンサート、良かったね？{q}コンサート、つまらなかったね？{q}コンサート、まあまあだったね？",
-          "text": "Lovely concert, wasn't it?{q}Boring concert, wasn't it?{q}Decent concert, wasn't it?"
+          "text": "That was a great concert, right?{q}That was a boring concert, right?{q}That concert was so-so, right?"
         },
         {
           "offset": "0xd8c",
           "original": "うん。\n最高っ。{q}私は、良かったけどな。{q}そう？\n私はいいと思ったけど。",
-          "text": "Yeah.\nThe best!{q}I thought it was good.{q}Really?\nI thought it was fine."
+          "text": "Yeah.\nIt was awesome!{q}Well, I liked it.{q}Really?\nI thought it was good."
         },
         {
           "offset": "0xdd8",
           "original": "私はこういうの\n駄目なんだ。\nロック関係がいいな。{q}そうだね。\nロック関係とかが、\n好きなんだよな。{q}私は駄目だな。\nロック関係が好きなんだ。",
-          "text": "This kind of thing\njust isn't for me.\nI'd rather have rock.{q}Yeah.\nI'm more into\nrock and stuff.{q}Not for me.\nI like rock music."
+          "text": "This kind of thing\njust isn't for me.\nI'd rather have rock.{q}Yeah.\nI'm more into\nrock and stuff.{q}Not my thing.\nI'm more of a rock fan."
         },
         {
           "offset": "0xe64",
           "original": "そんなに良かったか？{q}そんなに悪かったか？{q}うん。\n私もそう思うよ。",
-          "text": "Was it that good?{q}Was it that bad?{q}Yeah.\nI think so too."
+          "text": "You thought it was that good?{q}Was it really that bad?{q}Yeah.\nI think so too."
         },
         {
           "offset": "0xfec",
@@ -239,22 +239,22 @@
         {
           "offset": "0x1008",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x1028",
           "original": "何か、オリに閉じこめられて、\n可哀想だな。",
-          "text": "Locked up in cages,\nthe poor things."
+          "text": "I kinda feel sorry for them, stuck in cages like that."
         },
         {
           "offset": "0x1054",
           "original": "うん。そう思うよ。{q}捕まるほうが悪いんだよ。{q}放しておくことはできないよ。",
-          "text": "Yeah, I feel the same.{q}Their fault, getting caught.{q}They can't just run loose."
+          "text": "Yeah, I know what you mean.{q}Their fault for getting caught.{q}They can't just let them loose."
         },
         {
           "offset": "0x10a8",
           "original": "大自然の中で、\n走りまわりたいだろうね。{q}本気でそんな事\n言ってんのか？{q}それは、そうだけどさ…。",
-          "text": "I bet they'd love to\nrun around in the wild.{q}Are you saying\nthat for real?{q}I know that, but..."
+          "text": "I bet they'd love to\nrun free out in the wild.{q}Are you serious\nright now?{q}I know that, but..."
         },
         {
           "offset": "0x110c",
@@ -264,22 +264,22 @@
         {
           "offset": "0x1128",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x1148",
           "original": "ほら見て、\n変な動物がいるぜ。",
-          "text": "Hey, look,\nthere's a weird animal."
+          "text": "Hey, look! There's a weird animal over there."
         },
         {
           "offset": "0x1168",
           "original": "本当。変な動物。{q}{G}の方が変だよ。{q}えっ？よくわからないよ。",
-          "text": "Wow, a weird animal.{q}You're weirder, {G}{q}Huh? I don't see it."
+          "text": "Yeah, that's one weird animal.{q}You're weirder, {G}.{q}Huh? I can't see it."
         },
         {
           "offset": "0x11ac",
           "original": "だろ？\n変だよなぁ。{q}それって\nどういう意味だよ。{q}ほら、あそこだよ。\n見えないのか？",
-          "text": "Right?\nSo weird.{q}And what's that\nsupposed to mean?{q}Look, over there.\nCan't you see it?"
+          "text": "Right?\nSo weird.{q}Hey, what's that\nsupposed to mean?{q}Right there, look.\nCan't you see it?"
         },
         {
           "offset": "0x1204",
@@ -289,122 +289,122 @@
         {
           "offset": "0x1220",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x1240",
           "original": "コアラ可愛かったね。",
-          "text": "The koalas were cute."
+          "text": "Weren't the koalas cute?"
         },
         {
           "offset": "0x1258",
           "original": "本当、可愛いよね。{q}目が怖かったよ。{q}すげー、可愛くねぇ。",
-          "text": "They really were cute.{q}Their eyes were scary.{q}They were sooo not cute."
+          "text": "Yeah, they were really cute.{q}Their eyes were creepy.{q}Man, they were so not cute."
         },
         {
           "offset": "0x129c",
           "original": "私も、可愛く\n生まれたかったな。{q}そう？\nよく見てなかったよ。{q}もしかして、やきもち？\nな訳ないか…。",
-          "text": "I wish I'd been\nborn cute too.{q}Really?\nI didn't look that close.{q}Jealous, maybe?\nNah, couldn't be..."
+          "text": "Wish I'd been\nborn cute too.{q}Really?\nI didn't look that closely.{q}You jealous or something?\nNah, couldn't be..."
         },
         {
           "offset": "0x1538",
           "original": "今日はとっても楽しかったな。\nまた今度\n誘ってくれる？",
-          "text": "Today was really great.\nWill you ask me\nout again sometime?"
+          "text": "I had a great time today. Will you ask me out again sometime?"
         },
         {
           "offset": "0x1570",
           "original": "あぁ、いいよ。\nまた連絡するよ。",
-          "text": "Sure thing.\nI'll call you."
+          "text": "Sure thing. I'll call you."
         },
         {
           "offset": "0x1598",
           "original": "今日は楽しかったな。\nまた今度、\n誘ってくれる？",
-          "text": "Today was fun.\nWill you ask me\nout again sometime?"
+          "text": "That was fun. Will you ask me out again sometime?"
         },
         {
           "offset": "0x15c8",
           "original": "あぁ、いいよ。\nまた連絡するよ。",
-          "text": "Sure thing.\nI'll call you."
+          "text": "Sure thing. I'll call you."
         },
         {
           "offset": "0x15f0",
           "original": "今日は、疲れちゃった。\nまた今度、\n誘ってくれる？",
-          "text": "I'm worn out today.\nWill you ask me\nout again sometime?"
+          "text": "Today wore me out. Will you ask me out again sometime, though?"
         },
         {
           "offset": "0x1624",
           "original": "あぁ、いいよ。\nまた連絡するよ。",
-          "text": "Sure thing.\nI'll call you."
+          "text": "Sure thing. I'll call you."
         },
         {
           "offset": "0x164c",
           "original": "今日すっごく楽しかったよ。\nまた今度、\n誘ってくれよな。",
-          "text": "Today was a total blast.\nBe sure to ask me\nout again, okay?"
+          "text": "Today was a blast! You'd better ask me out again!"
         },
         {
           "offset": "0x1684",
           "original": "また連絡するよ。",
-          "text": "I'll call you."
+          "text": "I'll give you a call."
         },
         {
           "offset": "0x16a0",
           "original": "今日は楽しかったよ。\nまた今度、\n誘ってくれよな。",
-          "text": "Today was fun.\nBe sure to ask me\nout again, okay?"
+          "text": "That was fun today. Ask me out again, okay?"
         },
         {
           "offset": "0x16d4",
           "original": "また連絡するよ。",
-          "text": "I'll call you."
+          "text": "I'll give you a call."
         },
         {
           "offset": "0x16f0",
           "original": "今日はあんまり\n面白くなかったよ。",
-          "text": "Today wasn't\nmuch fun."
+          "text": "Today wasn't much fun."
         },
         {
           "offset": "0x1714",
           "original": "そ、そう…。",
-          "text": "Oh... I see..."
+          "text": "Oh... okay."
         },
         {
           "offset": "0x172c",
           "original": "今日はとても楽しかったよ。\nまた今度、誘ってくれよ。",
-          "text": "Today was a lot of fun.\nAsk me out again sometime."
+          "text": "I had a really good time today. Ask me out again sometime."
         },
         {
           "offset": "0x1760",
           "original": "また今度連絡するよ。",
-          "text": "I'll call you again."
+          "text": "I'll give you a call."
         },
         {
           "offset": "0x1780",
           "original": "今日は楽しかったよ。",
-          "text": "Today was fun."
+          "text": "That was fun today."
         },
         {
           "offset": "0x1798",
           "original": "そう、良かった。",
-          "text": "Good, I'm glad."
+          "text": "Good. I'm glad."
         },
         {
           "offset": "0x17b4",
           "original": "今日は、\n面白くなかったな。",
-          "text": "Today\nwasn't any fun."
+          "text": "That was boring."
         },
         {
           "offset": "0x17d0",
           "original": "そ、そう…。",
-          "text": "Oh... I see..."
+          "text": "Oh... okay."
         },
         {
           "offset": "0x17e8",
           "original": "はぁ…、\n来なきゃよかった。",
-          "text": "Sigh...\nI shouldn't have come."
+          "text": "Sigh... I shouldn't have come."
         },
         {
           "offset": "0x1804",
           "original": "‥‥‥‥。\n（怒らせちゃったかな…。）",
-          "text": "‥‥‥‥。\n(Did I make her mad...?)"
+          "text": "...\n(Did I upset her?)"
         },
         {
           "offset": "0x1834",
@@ -414,207 +414,207 @@
         {
           "offset": "0x1848",
           "original": "すっごい、楽しかったよ。",
-          "text": "It was a total blast!"
+          "text": "It was a blast!"
         },
         {
           "offset": "0x186c",
           "original": "ここ、この前も\n来たとこだよね。",
-          "text": "We came here\nlast time too, right?"
+          "text": "Didn't we come here last time, too?"
         },
         {
           "offset": "0x188c",
           "original": "そ、そうかな？\n（しまった、もうちょっと\nチェックしとくんだった。）",
-          "text": "R-really?\n(Darn, I should've\nplanned this better.)"
+          "text": "R-really?\n(Shoot. I should've planned this better.)"
         },
         {
           "offset": "0x18d8",
           "original": "そういえば、\n昨日もらった詩集、\nとっても良かったな。",
-          "text": "By the way,\nthat poetry book you gave\nme yesterday was great."
+          "text": "Oh yeah, that poetry book you gave me yesterday was really good."
         },
         {
           "offset": "0x1910",
           "original": "読んでくれたんだ。\nありがとう。",
-          "text": "You read it?\nThank you."
+          "text": "You read it? Thanks."
         },
         {
           "offset": "0x1938",
           "original": "そういえば、\n昨日もらった詩集、\nなんとなく読めたよ。",
-          "text": "By the way, I sort of\ngot through that poetry\nbook from yesterday."
+          "text": "Oh yeah, I sort of got through that poetry book you gave me yesterday."
         },
         {
           "offset": "0x1970",
           "original": "それは、良かった。\n読んでくれて、\nありがとう。",
-          "text": "That's great.\nThanks for\nreading it."
+          "text": "Good to hear. Thanks for reading it."
         },
         {
           "offset": "0x19a8",
           "original": "そういえば、\n昨日もらった詩集、\n難しいよ。",
-          "text": "By the way,\nthat poetry book from\nyesterday is hard."
+          "text": "Oh yeah, that poetry book you gave me yesterday is kinda hard."
         },
         {
           "offset": "0x19d4",
           "original": "それでも、\n読んでくれたんだ。\nありがとう。",
-          "text": "Still, you\ngave it a try.\nThanks."
+          "text": "Well, thanks for reading it anyway."
         },
         {
           "offset": "0x1a08",
           "original": "そういえば、\n昨日もらった文集、\n面白かったと思うよ。",
-          "text": "By the way,\nthat anthology from\nyesterday was fun."
+          "text": "Oh yeah, that anthology you gave me yesterday was pretty interesting, I think."
         },
         {
           "offset": "0x1a40",
           "original": "読んでくれたんだ。\nありがとう。",
-          "text": "You read it?\nThank you."
+          "text": "You read it? Thanks."
         },
         {
           "offset": "0x1a68",
           "original": "そういえば、\n昨日もらった文集、\nわりと良かったよ。",
-          "text": "By the way,\nthat anthology from\nyesterday was pretty good."
+          "text": "Oh yeah, that anthology you gave me yesterday was pretty good."
         },
         {
           "offset": "0x1a9c",
           "original": "読んでくれたんだ。\nありがとう。",
-          "text": "You read it?\nThank you."
+          "text": "You read it? Thanks."
         },
         {
           "offset": "0x1ac4",
           "original": "そういえば、\n昨日もらった文集、\n読んではみたよ。",
-          "text": "By the way, I did\ntry reading that\nanthology from yesterday."
+          "text": "Oh yeah, I did give that anthology from yesterday a read."
         },
         {
           "offset": "0x1af8",
           "original": "読んでくれたんだ。\nありがとう。",
-          "text": "You read it?\nThank you."
+          "text": "You read it? Thanks."
         },
         {
           "offset": "0x1b20",
           "original": "今日は、付き合ってくれて、\nありがとう。",
-          "text": "Thanks for coming\nout with me today."
+          "text": "Thanks for hanging out with me today."
         },
         {
           "offset": "0x1b48",
           "original": "俺でよかったら\nいつでも付き合うよ。",
-          "text": "If you don't mind me,\nI'll come along anytime."
+          "text": "Anytime. If you'll have me, that is."
         },
         {
           "offset": "0x1b74",
           "original": "この前も\n来たところだから、\nちょっと、飽きちゃったね。",
-          "text": "We were just\nhere last time, so\nit got a little boring."
+          "text": "We were just here last time, so it got kinda boring."
         },
         {
           "offset": "0x1bac",
           "original": "そ、そうかな？\n（しまった、もうちょっと\nチェックしとくんだった。）",
-          "text": "R-really?\n(Darn, I should've\nplanned this better.)"
+          "text": "R-really?\n(Shoot. I should've planned this better.)"
         },
         {
           "offset": "0x2198",
           "original": "すっごい賑やかだね。",
-          "text": "It's so lively!"
+          "text": "Wow, it's so lively here!"
         },
         {
           "offset": "0x21b0",
           "original": "浴衣を誉める。{q}浴衣を誉めない。",
-          "text": "Praise her yukata.{q}Say nothing."
+          "text": "Compliment her yukata.{q}Say nothing about it."
         },
         {
           "offset": "0x21d8",
           "original": "浴衣がすごく似合うね。\n可愛いよ。{n}{n}",
-          "text": "That yukata looks great\non you. Really cute.{n}{n}"
+          "text": "That yukata really suits you.\nYou look cute.{n}{n}"
         },
         {
           "offset": "0x2200",
           "original": "可愛い？\nありがとう。\n着てきた甲斐があったよ。{q}{n}{n}",
-          "text": "Cute?\nThanks.\nGlad I wore it, then.{q}{n}{n}"
+          "text": "Cute?\nThanks!\nGuess it was worth wearing it.{q}{n}{n}"
         },
         {
           "offset": "0x2238",
           "original": "それじゃあ、\n金魚すくいでもしようか？",
-          "text": "Well then,\nwanna scoop some goldfish?"
+          "text": "How about some goldfish scooping?"
         },
         {
           "offset": "0x2260",
           "original": "頑張れよ。",
-          "text": "Go for it!"
+          "text": "Go get 'em!"
         },
         {
           "offset": "0x2274",
           "original": "はい、{G}にあげるよ。",
-          "text": "{G}, for you."
+          "text": "Here, {G}. This is for you."
         },
         {
           "offset": "0x228c",
           "original": "えっ、\nありがとう。",
-          "text": "Oh,\nthanks."
+          "text": "Huh? Oh, thanks."
         },
         {
           "offset": "0x22a4",
           "original": "それじゃあ、\n射的でもしようか？",
-          "text": "Well then, how about\nthe shooting gallery?"
+          "text": "Want to try the shooting gallery?"
         },
         {
           "offset": "0x22c4",
           "original": "私、苦手なんだ。\nやってみせてよ。",
-          "text": "I'm no good at it.\nShow me how."
+          "text": "I'm no good at it. You show me how."
         },
         {
           "offset": "0x22e8",
           "original": "取れたら{G}にあげるね。",
-          "text": "{G}, for you!"
+          "text": "If I win something, it's yours, {G}."
         },
         {
           "offset": "0x230c",
           "original": "すごいな、信じられないよ。",
-          "text": "Wow, I can't believe it."
+          "text": "Whoa, I can't believe it!"
         },
         {
           "offset": "0x232c",
           "original": "へぇ、上手いんだね。",
-          "text": "Huh, you're good at this."
+          "text": "Hey, you're pretty good."
         },
         {
           "offset": "0x2348",
           "original": "アハハ、私と一緒だ。",
-          "text": "Ahaha, same as me."
+          "text": "Ha ha, you're no better than me."
         },
         {
           "offset": "0x2364",
           "original": "な、なんだよ。\n変な集めかたするんだな。",
-          "text": "Wh-what the...\nWeird way to scoop 'em."
+          "text": "Wh-what the? That's a weird way to scoop them."
         },
         {
           "offset": "0x2390",
           "original": "ふうん、\nやっぱり、私より上手いな。",
-          "text": "Hmm, so you're\nbetter than me after all."
+          "text": "Hmm. Guess you're better at it than me after all."
         },
         {
           "offset": "0x23b8",
           "original": "今年は、\n花火大会があるんだ。\n行ってみようよ。",
-          "text": "There's a fireworks\nshow this year.\nLet's go see it."
+          "text": "There's a fireworks show this year. Let's go see it!"
         },
         {
           "offset": "0x23e8",
           "original": "うん。\nいいね。",
-          "text": "Yeah.\nSounds good."
+          "text": "Yeah, sounds good."
         },
         {
           "offset": "0x2400",
           "original": "奇麗だね。",
-          "text": "So pretty."
+          "text": "Wow, so pretty."
         },
         {
           "offset": "0x240c",
           "original": "昇り龍乱れ七変化って奴だね。{q}線香花火の方がいいな。{q}本当、奇麗だね。",
-          "text": "That's a Rising Dragon Spin.{q}I like sparklers better.{q}Yeah, they're so pretty."
+          "text": "That's what they call a Rising Dragon.{q}I'd rather have sparklers.{q}Yeah, they're really beautiful."
         },
         {
           "offset": "0x245c",
           "original": "何それ、花火の名前なの？\n詳しいんだな。{q}それもいいけどね。\nやっぱり迫力が違うよ。{q}うん。\n奇麗だ。",
-          "text": "What, is that a name?\nYou know your fireworks.{q}Those are nice too,\nbut these have more punch.{q}Yeah.\nThey're pretty."
+          "text": "What, is that its name?\nYou know your fireworks.{q}Those are nice too,\nbut these pack more punch.{q}Yeah.\nReally pretty."
         },
         {
           "offset": "0x2800",
           "original": "それじゃあ、中に入ろうぜ。",
-          "text": "Well then, let's head in."
+          "text": "All right, let's head in."
         },
         {
           "offset": "0x281c",
@@ -629,232 +629,232 @@
         {
           "offset": "0x2878",
           "original": "あんまり\nゲームなんてしないけど、\n結構面白いな。",
-          "text": "I don't play\nvideo games much, but\nthis is pretty fun."
+          "text": "I don't really play video games, but this is pretty fun."
         },
         {
           "offset": "0x28ac",
           "original": "うまいね{G}。{q}そんなに面白い？{q}そうでしょう。",
-          "text": "You're great, {G}{q}Is it really that fun?{q}Told you so."
+          "text": "You're good at this, {G}!{q}Is it really that fun?{q}Told you."
         },
         {
           "offset": "0x28e0",
           "original": "そう？\n私って、うまいんだ。{q}あぁ、面白いよ。{q}うん。\n面白いよ。",
-          "text": "Really?\nSo I'm good at this.{q}Yeah, it's fun.{q}Yeah.\nIt's fun."
+          "text": "Yeah?\nGuess I'm a natural.{q}Yeah, it's fun.{q}Yeah.\nIt's a lot of fun."
         },
         {
           "offset": "0x2924",
           "original": "どんなゲームが、\n一番面白いんだろう？",
-          "text": "I wonder what kind\nof game is the most fun?"
+          "text": "Which kind of game is the most fun?"
         },
         {
           "offset": "0x294c",
           "original": "シューティングだよ。{q}パズル関係が面白いと思うよ。{q}クレーンゲームなんてどう？",
-          "text": "Shooting games, I'd say.{q}Puzzle games, I think.{q}How about the crane games?"
+          "text": "Shooters, for sure.{q}I think puzzle games are fun.{q}How about the crane games?"
         },
         {
           "offset": "0x29a4",
           "original": "これなら得意だぜ。\n反射神経だけで\nできそうだな。{q}これは駄目だ。\n頭痛くなってくるよ。{q}物が取れるから、\nわりと嬉しいよな。",
-          "text": "I'm good at these!\nLooks like I can do it\non reflexes alone.{q}No good.\nThis gives me a headache.{q}You get to win stuff,\nso that's kinda nice."
+          "text": "I'm good at these!\nLooks like I can do it\non reflexes alone.{q}Nope, not these.\nThey give me a headache.{q}You win stuff,\nso that's kinda nice."
         },
         {
           "offset": "0x2a24",
           "original": "勝負事は、\nすぐ熱くなっちゃうんだ。",
-          "text": "When it's a contest,\nI get fired up fast."
+          "text": "Anything competitive, and I get fired up fast."
         },
         {
           "offset": "0x2a48",
           "original": "闘争心が激しいんだね。{q}それはいけないよ。{q}負けず嫌いなのかな？",
-          "text": "You're really competitive.{q}That's not good.{q}You just hate to lose?"
+          "text": "You've got a real fighting spirit.{q}That's not good.{q}Maybe you just hate losing?"
         },
         {
           "offset": "0x2a90",
           "original": "昔から、そう言われるよ。{q}どうして？\n説明してくれよ。{q}きっと、\nそうなんだろうね。",
-          "text": "People always tell me that.{q}Why not?\nExplain it to me.{q}Yeah,\nI guess I do."
+          "text": "People have always said that.{q}Why not?\nExplain it to me.{q}Yeah,\nI guess that's it."
         },
         {
           "offset": "0x2ae8",
           "original": "わりと、女の子\n来てるんだな。",
-          "text": "There are a lot of\ngirls here, huh."
+          "text": "There are more girls here than I thought."
         },
         {
           "offset": "0x2b08",
           "original": "{G}だって、来てるじゃない。{q}知らなかったの？{q}最近は結構来てるよ。",
-          "text": "You're here, too, {G}{q}You didn't know?{q}Lots of them come now."
+          "text": "You're here too, {G}.{q}You didn't know?{q}Lots of girls come these days."
         },
         {
           "offset": "0x2b50",
           "original": "そりゃそうだ。\n私だって\n来てるんだからね。{q}知らないよ。{q}そうなんだ。\n知らなかったよ。",
-          "text": "Well, sure.\nI'm here\ntoo, after all.{q}How would I know?{q}Is that right?\nI had no idea."
+          "text": "Fair enough.\nI mean, I'm\nhere too.{q}How would I know?{q}Really?\nI had no idea."
         },
         {
           "offset": "0x2df0",
           "original": "まだ{G}は、\n来ていないようだな。",
-          "text": "{G} isn't\nhere yet, it seems."
+          "text": "No sign of {G} yet."
         },
         {
           "offset": "0x2e10",
           "original": "もう少し、\n待ってみるか。",
-          "text": "Guess I'll wait\na little longer."
+          "text": "Guess I'll wait a bit longer."
         },
         {
           "offset": "0x2e34",
           "original": "ごめんなさい。\nちょっと\n手間取っちゃって…。",
-          "text": "I'm sorry.\nI got a bit\nheld up..."
+          "text": "I'm sorry. Something held me up."
         },
         {
           "offset": "0x2e64",
           "original": "いや、\n今来たとこだから、\n気にしなくていいよ。",
-          "text": "Nah, I only\njust got here,\nso don't worry."
+          "text": "Don't worry about it. I just got here myself."
         },
         {
           "offset": "0x2e9c",
           "original": "まだ{G}は、\n来ていないようだな。",
-          "text": "{G} isn't\nhere yet, it seems."
+          "text": "No sign of {G} yet."
         },
         {
           "offset": "0x2ebc",
           "original": "もう少し、\n待ってみるか。",
-          "text": "Guess I'll wait\na little longer."
+          "text": "Guess I'll wait a bit longer."
         },
         {
           "offset": "0x2ee0",
           "original": "悪い悪い。\nちょっと\n遅れちゃったよ。",
-          "text": "Sorry, sorry.\nI'm a little\nlate."
+          "text": "Sorry, sorry! Guess I'm a little late."
         },
         {
           "offset": "0x2f08",
           "original": "いや、\n今来たとこだから、\n気にしなくていいよ。",
-          "text": "Nah, I only\njust got here,\nso don't worry."
+          "text": "Don't worry about it. I just got here myself."
         },
         {
           "offset": "0x2f40",
           "original": "まだ{G}は、\n来ていないようだな。",
-          "text": "{G} isn't\nhere yet, it seems."
+          "text": "No sign of {G} yet."
         },
         {
           "offset": "0x2f60",
           "original": "もう少し、\n待ってみるか。",
-          "text": "Guess I'll wait\na little longer."
+          "text": "Guess I'll wait a bit longer."
         },
         {
           "offset": "0x2f84",
           "original": "ごめん。\nちょっと訳ありでね。",
-          "text": "Sorry.\nSomething came up."
+          "text": "Sorry. Something came up."
         },
         {
           "offset": "0x2fa4",
           "original": "いや、\n今来たとこだから、\n気にしなくていいよ。",
-          "text": "Nah, I only\njust got here,\nso don't worry."
+          "text": "Don't worry about it. I just got here myself."
         },
         {
           "offset": "0x2fdc",
           "original": "待った？",
-          "text": "Been waiting?"
+          "text": "Have you been waiting long?"
         },
         {
           "offset": "0x2fe8",
           "original": "ううん。\n私も、\n今来たところだから…。",
-          "text": "No.\nI only just\ngot here too..."
+          "text": "Nope. I just got here myself."
         },
         {
           "offset": "0x3010",
           "original": "遅れなくてよかったよ。",
-          "text": "Glad I wasn't late."
+          "text": "Phew. Glad I made it on time."
         },
         {
           "offset": "0x3034",
           "original": "待った？",
-          "text": "Been waiting?"
+          "text": "Have you been waiting long?"
         },
         {
           "offset": "0x3040",
           "original": "全然。\n時間通りに来たからね。",
-          "text": "Not at all.\nYou came right on time."
+          "text": "Not at all. You're right on time."
         },
         {
           "offset": "0x3060",
           "original": "遅れなくてよかった。",
-          "text": "Glad I wasn't late."
+          "text": "Good, I made it on time."
         },
         {
           "offset": "0x3084",
           "original": "待った？",
-          "text": "Been waiting?"
+          "text": "Have you been waiting long?"
         },
         {
           "offset": "0x3090",
           "original": "時間通りだね。\n感心感心。",
-          "text": "Right on time.\nI'm impressed."
+          "text": "Right on time. Nice, I'm impressed."
         },
         {
           "offset": "0x30ac",
           "original": "遅れなくてよかった。",
-          "text": "Glad I wasn't late."
+          "text": "Good, I made it on time."
         },
         {
           "offset": "0x30d0",
           "original": "{G}、ごめんね。\nちょっとした手違いで、\n遅くなっちゃった。",
-          "text": "{G}, sorry.\nThere was a mix-up,\nso I'm late."
+          "text": "Sorry, {G}! There was a mix-up, and I ran late."
         },
         {
           "offset": "0x3108",
           "original": "ううん、いいの。\n私も、今来たところ\nなんだ。",
-          "text": "Nah, it's fine.\nI only just\ngot here too."
+          "text": "Nah, it's fine. I just got here too."
         },
         {
           "offset": "0x3138",
           "original": "良かった。",
-          "text": "Phew, good."
+          "text": "Oh, good."
         },
         {
           "offset": "0x3144",
           "original": "本当は、\nかなり待ってたみたいだぞ。",
-          "text": "Looks like she actually\nwaited a good while."
+          "text": "Looks like she actually waited quite a while."
         },
         {
           "offset": "0x3178",
           "original": "{G}、ごめんね。\nちょっとした手違いで、\n遅くなっちゃった。",
-          "text": "{G}, sorry.\nThere was a mix-up,\nso I'm late."
+          "text": "Sorry, {G}! There was a mix-up, and I ran late."
         },
         {
           "offset": "0x31b0",
           "original": "すっげー待ったよ。\n来ないかと思ったぜ。",
-          "text": "I waited forever!\nThought you'd bailed."
+          "text": "I waited forever! Thought you weren't gonna show."
         },
         {
           "offset": "0x31d8",
           "original": "ごめん。\n悪かった。",
-          "text": "Sorry.\nMy bad."
+          "text": "Sorry. That's on me."
         },
         {
           "offset": "0x31f8",
           "original": "{G}、ごめんね。\nちょっとした手違いで、\n遅くなっちゃった。",
-          "text": "{G}, sorry.\nThere was a mix-up,\nso I'm late."
+          "text": "Sorry, {G}! There was a mix-up, and I ran late."
         },
         {
           "offset": "0x3230",
           "original": "遅いぞ。\n待ってる身にも\nなってくれよ。",
-          "text": "You're late.\nThink about the one\nwho's waiting, huh?"
+          "text": "You're late. Think about how it feels to be the one waiting."
         },
         {
           "offset": "0x3258",
           "original": "ごめんよ。\nもう二度としないから。",
-          "text": "Sorry.\nIt won't happen again."
+          "text": "Sorry. It won't happen again, I promise."
         },
         {
           "offset": "0x32a4",
           "original": "おーい、\n{G}…。\n待ってくれー。",
-          "text": "Hey,\n{G}...\nWait up!"
+          "text": "Hey! {G}! Wait up!"
         },
         {
           "offset": "0x32c4",
           "original": "やっぱり、\nこの身なりじゃ、\n逃げられるよなぁ。",
-          "text": "Figures...\nLooking like this,\nno wonder she ran."
+          "text": "Figures. Dressed like this, no wonder she ran."
         },
         {
           "offset": "0x32f4",
           "original": "しょうがない。\n家に帰るか。",
-          "text": "Oh well.\nGuess I'll go home."
+          "text": "Oh well. Might as well go home."
         },
         {
           "offset": "0x37d4",
@@ -864,22 +864,22 @@
         {
           "offset": "0x37ec",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x3810",
           "original": "私の歌、どう？",
-          "text": "How was my singing?"
+          "text": "So? How was my singing?"
         },
         {
           "offset": "0x3820",
           "original": "上手だったよ。プロみたい。{q}全然駄目、基礎からやり直したら？{q}わりといいんじゃない。",
-          "text": "Great. Like a pro.{q}Awful. Relearn the basics.{q}Pretty good, actually."
+          "text": "You were great. Like a pro!{q}Awful. Go back to the basics.{q}Not bad, actually."
         },
         {
           "offset": "0x387c",
           "original": "そう？\nすっごく嬉しいよ。{q}むっ、そんなに\nひどかったか？{q}わりと…。はぁ、\nそんなもんか…。",
-          "text": "Really?\nThat makes me so happy!{q}Hey, was it\nreally that bad?{q}Pretty good... Sigh,\nthat's all, huh..."
+          "text": "Really?\nThat makes my day!{q}Hey, was it\nreally that bad?{q}\"Not bad\"... Sigh.\nThat's all I get?"
         },
         {
           "offset": "0x38dc",
@@ -889,182 +889,182 @@
         {
           "offset": "0x38f4",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x3918",
           "original": "次は何の曲にしようかな？",
-          "text": "What song should I do next?"
+          "text": "What should I sing next?"
         },
         {
           "offset": "0x3934",
           "original": "ロック系ならどうかな？{q}アイドル系はどう？{q}どんなのがいいかな？",
-          "text": "How about some rock?{q}What about an idol song?{q}What kind would be good?"
+          "text": "How about some rock?{q}How about an idol song?{q}Hmm, what would be good?"
         },
         {
           "offset": "0x397c",
           "original": "そうだな。\nそれなら得意かな。{q}私嫌いなんだ。{q}うーん。\nこれでいいや。",
-          "text": "Good idea.\nI'm pretty good at that.{q}I hate those.{q}Hmm.\nThis one'll do."
+          "text": "Yeah.\nI'm pretty good at those.{q}I hate that stuff.{q}Hmm.\nThis one'll do."
         },
         {
           "offset": "0x3b40",
           "original": "私、この公園、\n好きなんだ。",
-          "text": "I really like\nthis park."
+          "text": "I really like this park."
         },
         {
           "offset": "0x3b5c",
           "original": "何の話をしようかな？",
-          "text": "What should we talk about?"
+          "text": "What should I bring up?"
         },
         {
           "offset": "0x3b74",
           "original": "さりげなく趣味とかを聞き出す。{q}それとなく好きな場所を探る。",
-          "text": "Ask about her hobbies.{q}Find out places she likes."
+          "text": "Casually ask about her hobbies.{q}Subtly find out where she likes to go."
         },
         {
           "offset": "0x3bfc",
           "original": "この公園、わりと好きだよ。\nいつも走るときに、\n寄るんだけどね。",
-          "text": "I kinda like this park.\nI always stop by here\nwhen I go running."
+          "text": "I kinda like this park. I always come through here on my runs."
         },
         {
           "offset": "0x3c3c",
           "original": "何の話をしようかな？",
-          "text": "What should we talk about?"
+          "text": "What should I bring up?"
         },
         {
           "offset": "0x3c54",
           "original": "さりげなく趣味とかを聞き出す。{q}それとなく好きな場所を探る。",
-          "text": "Ask about her hobbies.{q}Find out places she likes."
+          "text": "Casually ask about her hobbies.{q}Subtly find out where she likes to go."
         },
         {
           "offset": "0x3cdc",
           "original": "こんな所で、何の用だ？",
-          "text": "What are we doing here?"
+          "text": "So what are we doing in a place like this?"
         },
         {
           "offset": "0x3cf4",
           "original": "何の話をしようかな？",
-          "text": "What should we talk about?"
+          "text": "What should I bring up?"
         },
         {
           "offset": "0x3d0c",
           "original": "さりげなく趣味とかを聞き出す。{q}それとなく好きな場所を探る。",
-          "text": "Ask about her hobbies.{q}Find out places she likes."
+          "text": "Casually ask about her hobbies.{q}Subtly find out where she likes to go."
         },
         {
           "offset": "0x3f44",
           "original": "段々、あったかく\nなってきたね。",
-          "text": "It's getting\nwarmer, huh."
+          "text": "It's getting warmer and warmer, isn't it?"
         },
         {
           "offset": "0x3f64",
           "original": "眠くなる季節の到来だね。",
-          "text": "The sleepy season's here."
+          "text": "Perfect weather for a nap."
         },
         {
           "offset": "0x3f88",
           "original": "それにしても、\n今日は暑いね。",
-          "text": "Still, it's\nhot today, isn't it?"
+          "text": "Man, it's hot today."
         },
         {
           "offset": "0x3fa8",
           "original": "そうだね。\nすごく暑いね。",
-          "text": "Yeah.\nIt's really hot."
+          "text": "Yeah, it's boiling."
         },
         {
           "offset": "0x3fcc",
           "original": "そろそろ、\n涼しくなってきたね。",
-          "text": "It's starting to\nget cooler, huh."
+          "text": "It's finally starting to cool off."
         },
         {
           "offset": "0x3fec",
           "original": "本当、\n過ごし易くなったよ。",
-          "text": "Yeah, it's getting\nreally comfortable."
+          "text": "Yeah, it's a lot more comfortable now."
         },
         {
           "offset": "0x4010",
           "original": "運動するには、\n最高の季節だね。",
-          "text": "The perfect season\nfor working out."
+          "text": "This is the best season for working out."
         },
         {
           "offset": "0x4030",
           "original": "食べ物の\nおいしい季節だぜ。",
-          "text": "It's the season\nfor good food!"
+          "text": "And the best season for food!"
         },
         {
           "offset": "0x4054",
           "original": "それにしても、\n今日は寒いね。",
-          "text": "Still, it's\ncold today, isn't it?"
+          "text": "Man, it's cold today."
         },
         {
           "offset": "0x4074",
           "original": "本当、寒いね。",
-          "text": "Yeah, it's cold."
+          "text": "Yeah, freezing."
         },
         {
           "offset": "0x41f4",
           "original": "趣味は身体を動かすこと、\nということを聞き出した。",
-          "text": "Found out her hobby\nis getting exercise."
+          "text": "Found out her hobby is exercise."
         },
         {
           "offset": "0x4228",
           "original": "アップテンポなロック系の\n音楽が好み、\nということを聞き出した。",
-          "text": "Found out she likes\nupbeat rock\nmusic."
+          "text": "Found out she likes upbeat rock music."
         },
         {
           "offset": "0x4268",
           "original": "アクションよりも、\n恋愛物の映画が好み、\nということを聞き出した。",
-          "text": "Found out she prefers\nromance movies\nto action."
+          "text": "Found out she prefers romance movies to action."
         },
         {
           "offset": "0x42b8",
           "original": "プールや海が大好き、\nということを聞き出した。",
-          "text": "Found out she loves\npools and the beach."
+          "text": "Found out she loves the pool and the beach."
         },
         {
           "offset": "0x42e8",
           "original": "スキーやスケートが大好き、\nということを聞き出した。",
-          "text": "Found out skiing and\nskating are her favorites."
+          "text": "Found out she loves skiing and skating."
         },
         {
           "offset": "0x431c",
           "original": "植物園は、わりと好きらしい、\nということを聞き出した。",
-          "text": "Found out she kind of\nlikes botanical gardens."
+          "text": "Found out she kind of likes the botanic garden."
         },
         {
           "offset": "0x4354",
           "original": "図書館は、あまり\n好きじゃないらしい、\nということを聞き出した。",
-          "text": "Found out she\ndoesn't much like\nlibraries."
+          "text": "Found out she's not big on libraries."
         },
         {
           "offset": "0x4394",
           "original": "ジャンク屋は苦手、\nということを聞き出した。",
-          "text": "Found out she's no fan\nof junk shops."
+          "text": "Found out she's not big on junk shops."
         },
         {
           "offset": "0x43d4",
           "original": "身体を鍛えるものを\n欲しがっている、\nということを聞き出した。\n本当かなぁ…？",
-          "text": "Found out she wants\nsomething to train\nher body with.\nIs that for real...?"
+          "text": "Found out she wants something to train with. Is that for real?"
         },
         {
           "offset": "0x4420",
           "original": "身体を鍛えるものより、\n女の子らしいものが好み、\nということを聞き出した。",
-          "text": "Found out she'd rather\nhave girly things than\nexercise gear."
+          "text": "Found out she'd rather have girly things than workout gear."
         },
         {
           "offset": "0x4478",
           "original": "実業団で水泳を\n続けていこうと思ってる、\nということを聞き出した。",
-          "text": "Found out she plans to\nswim for a company\nteam after school."
+          "text": "Found out she wants to keep swimming for a corporate team."
         },
         {
           "offset": "0x44c0",
           "original": "好きな男の子のためなら、\n水泳もやめる、\nということを聞き出した。",
-          "text": "Found out she'd quit\nswimming for the boy\nshe loves."
+          "text": "Found out she'd even quit swimming for the boy she likes."
         },
         {
           "offset": "0x46c8",
           "original": "もう上映時間だぜ。",
-          "text": "It's almost showtime!"
+          "text": "The movie's about to start!"
         },
         {
           "offset": "0x46dc",
@@ -1074,57 +1074,57 @@
         {
           "offset": "0x46fc",
           "original": "あそこが空いてるよ。\n座ろう。",
-          "text": "There are seats open there.\nLet's sit."
+          "text": "There are seats over there. Let's sit."
         },
         {
           "offset": "0x4720",
           "original": "「只今の上映を持ちまして、\n　本日の上映を終了いたします。",
-          "text": "「This concludes all of\n　today's screenings."
+          "text": "「This concludes all of today's screenings."
         },
         {
           "offset": "0x4760",
           "original": "今の映画、面白かったね？{q}今の映画、つまらなかったね？{q}今の映画、まあまあだったね？",
-          "text": "Good movie, wasn't it?{q}Boring movie, wasn't it?{q}Decent movie, wasn't it?"
+          "text": "That was a fun movie, right?{q}That was a boring movie, right?{q}That movie was so-so, right?"
         },
         {
           "offset": "0x47b8",
           "original": "うん。\n面白かったよ。{q}そうか？\n私は面白かったぜ。{q}私は面白いと\n思ったけどね。",
-          "text": "Yeah.\nIt was good.{q}Really?\nI thought it was good.{q}I thought it\nwas good, though."
+          "text": "Yeah.\nIt was great.{q}You think?\nI liked it.{q}I thought it\nwas pretty good, though."
         },
         {
           "offset": "0x480c",
           "original": "私は、こういうの駄目だな。\n実は、恋愛物が好きなんだ。{q}私もそう思ったよ。\n実は、恋愛物が好きなんだ。{q}あんまりね…。\n実は、恋愛物が好きなんだ。",
-          "text": "This kind's not for me.\nI actually like romances.{q}I thought so too.\nI actually like romances.{q}Not really...\nI actually like romances."
+          "text": "Not my thing.\nTruth is, I like romances.{q}I thought so too.\nTruth is, I like romances.{q}Not really...\nTruth is, I like romances."
         },
         {
           "offset": "0x48a0",
           "original": "そんなに面白かった？\nふーん。{q}そんなにつまんなかったか？\nそうは思わなかったよ。{q}うん。\nそう思うよ。",
-          "text": "Was it that good?\nHuh.{q}Was it that boring?\nI didn't think so.{q}Yeah.\nI think so too."
+          "text": "You liked it that much?\nHmm.{q}Was it really that boring?\nI didn't think so.{q}Yeah.\nI'd say so."
         },
         {
           "offset": "0x4a58",
           "original": "そう言えば、\n今日はパレードを\nやってるはずだ。",
-          "text": "Come to think of it,\nthere's supposed to be\na parade on today."
+          "text": "Oh right, there's supposed to be a parade today."
         },
         {
           "offset": "0x4a88",
           "original": "パレードを見に誘う。{q}知らない振りして帰る。",
-          "text": "Ask her to see the parade.{q}Play dumb and go home."
+          "text": "Invite her to the parade.{q}Play dumb and go home."
         },
         {
           "offset": "0x4abc",
           "original": "奇麗だなぁ。",
-          "text": "So pretty..."
+          "text": "It's so pretty."
         },
         {
           "offset": "0x4ad0",
           "original": "何度見ても、奇麗だなぁ。",
-          "text": "Pretty no matter how often."
+          "text": "Never gets old. It's so pretty."
         },
         {
           "offset": "0x4af0",
           "original": "喜んでもらえたみたいで\n良かったよ。",
-          "text": "I'm glad you\nseem to like it."
+          "text": "I'm glad you're enjoying it."
         },
         {
           "offset": "0x4be4",
@@ -1134,17 +1134,17 @@
         {
           "offset": "0x4c00",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x4c20",
           "original": "その水着可愛いね。{q}あまり似合わないね。{q}その水着セクシーだね。",
-          "text": "That swimsuit is cute.{q}Doesn't really suit you.{q}That swimsuit is sexy."
+          "text": "That swimsuit's cute.{q}It doesn't really suit you.{q}That's a sexy swimsuit."
         },
         {
           "offset": "0x4c64",
           "original": "可愛い？\nなんか、照れるなぁ。{q}そう？\nわりと自信\nあったんだけどなぁ。{q}色っぽい？\nそう、ありがとう。",
-          "text": "Cute?\nThat's kinda embarrassing.{q}No?\nI was pretty\nsure about this one.{q}Sexy?\nWell, thanks."
+          "text": "Cute?\nThat's kinda embarrassing.{q}Really?\nI thought it\nlooked pretty good.{q}Sexy?\nWell, thanks."
         },
         {
           "offset": "0x4ccc",
@@ -1154,22 +1154,22 @@
         {
           "offset": "0x4ce8",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x4d08",
           "original": "さあ、ばりばり泳ぐわよ。",
-          "text": "Okay, time to swim hard!"
+          "text": "All right, time to swim like crazy!"
         },
         {
           "offset": "0x4d24",
           "original": "一緒に泳ごうぜ。{q}俺ちょっと休んでから…。{q}泳ぎ教えてくれよ。",
-          "text": "Let's swim together!{q}I'll rest a bit first...{q}Will you teach me to swim?"
+          "text": "Let's swim together!{q}I'll just rest a bit first...{q}Teach me to swim, will you?"
         },
         {
           "offset": "0x4d6c",
           "original": "私に、ついてこれるかな。{q}だらしねぇな。\nシャキッとしろよ\nシャキッと。{q}そうだな。\nいいぜ。",
-          "text": "Think you can keep up?{q}You're such a slacker.\nShape up,\nseriously.{q}Sure.\nYou got it."
+          "text": "Think you can keep up with me?{q}You're such a slacker.\nShape up!\nCome on, shape up!{q}Sure.\nYou got it."
         },
         {
           "offset": "0x4f28",
@@ -1179,37 +1179,37 @@
         {
           "offset": "0x4f44",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x4f68",
           "original": "奇麗ねぇ…。\nあっ、早く座ろうぜ。",
-          "text": "So pretty...\nOh, let's grab seats."
+          "text": "So pretty... Oh, let's hurry and grab seats."
         },
         {
           "offset": "0x4f90",
           "original": "星って、\nロマンティックだよな。",
-          "text": "Stars are\nreally romantic, huh."
+          "text": "There's something romantic about stars."
         },
         {
           "offset": "0x4fb4",
           "original": "何億年も前の輝きなんだよね。{q}あんなのただの光だよ。{q}そうだね、奇麗だったね。",
-          "text": "That's light from eons past.{q}That's just light, really.{q}Yeah, they were beautiful."
+          "text": "That's light from eons ago.{q}That's just light, nothing more.{q}Yeah, they were beautiful."
         },
         {
           "offset": "0x5008",
           "original": "そう考えると、不思議だね。{q}ロマンが無いなぁ。{q}うん。\n私もそう思うよ。",
-          "text": "Weird, when you think of it.{q}Where's the romance?{q}Yeah.\nI think so too."
+          "text": "Weird to think about, isn't it?{q}Where's your sense of romance?{q}Yeah.\nI think so too."
         },
         {
           "offset": "0x5054",
           "original": "何億年も前の輝きなんだよね。{q}あんなのただの光だよ。{q}そうだね、奇麗だったね。",
-          "text": "That's light from eons past.{q}That's just light, really.{q}Yeah, they were beautiful."
+          "text": "That's light from eons ago.{q}That's just light, nothing more.{q}Yeah, they were beautiful."
         },
         {
           "offset": "0x50a8",
           "original": "そう考えると、不思議だね。{q}ロマンが無いなぁ。{q}うん。\n私もそう思うよ。",
-          "text": "Weird, when you think of it.{q}Where's the romance?{q}Yeah.\nI think so too."
+          "text": "Weird to think about, isn't it?{q}Where's your sense of romance?{q}Yeah.\nI think so too."
         },
         {
           "offset": "0x50f4",
@@ -1219,17 +1219,17 @@
         {
           "offset": "0x5110",
           "original": "そうだね。\n中に入ろうか。",
-          "text": "Sure.\nLet's go in."
+          "text": "Yeah, let's go."
         },
         {
           "offset": "0x5134",
           "original": "奇麗ねぇ…。\nあっ、早く座ろうぜ。",
-          "text": "So pretty...\nOh, let's grab seats."
+          "text": "So pretty... Oh, let's hurry and grab seats."
         },
         {
           "offset": "0x515c",
           "original": "あれは、何ていう星座？",
-          "text": "What's that constellation?"
+          "text": "What's that constellation called?"
         },
         {
           "offset": "0x5178",
@@ -1239,7 +1239,7 @@
         {
           "offset": "0x51c4",
           "original": "へぇ、あれが、琴座なんだ。{q}教えてくれたって\nいいだろう。{q}なんだ、知らないのか。",
-          "text": "Huh, so that's Lyra.{q}You could just\ntell me, you know.{q}What, you don't know?"
+          "text": "Oh, so that's Lyra.{q}Come on, you could\njust tell me.{q}What, you don't know?"
         },
         {
           "offset": "0x5218",
@@ -1249,22 +1249,22 @@
         {
           "offset": "0x526c",
           "original": "これは\n白鳥座じゃないだろう。{q}教えてくれたって\nいいだろう。{q}なんだ、知らないのか。",
-          "text": "That's not\nCygnus, is it?{q}You could just\ntell me, you know.{q}What, you don't know?"
+          "text": "I don't think\nthat's Cygnus.{q}Come on, you could\njust tell me.{q}What, you don't know?"
         },
         {
           "offset": "0x5564",
           "original": "{P}\n一緒に帰らない？",
-          "text": "{P}\nWanna walk home together?"
+          "text": "Hey, {P}, wanna walk home together?"
         },
         {
           "offset": "0x557c",
           "original": "それじゃ、帰ろうぜ。\n{P}。",
-          "text": "Okay, let's head home,\n{P}."
+          "text": "Okay, let's head home, {P}."
         },
         {
           "offset": "0x559c",
           "original": "それじゃ、帰ろうぜ。\n{P}。",
-          "text": "Okay, let's head home,\n{P}."
+          "text": "Okay, let's head home, {P}."
         },
         {
           "offset": "0x55bc",
@@ -1274,52 +1274,52 @@
         {
           "offset": "0x567c",
           "original": "それじゃ、\n着替えてくるぜ。",
-          "text": "Okay,\nI'm gonna go change."
+          "text": "Okay, I'm gonna go change."
         },
         {
           "offset": "0x569c",
           "original": "さぁ、あの島まで\n泳ぐわよ。",
-          "text": "Okay, let's swim\nout to that island!"
+          "text": "All right, let's swim out to that island!"
         },
         {
           "offset": "0x56bc",
           "original": "あっ、{G}待ってよ。",
-          "text": "Hey! Wait up, {G}"
+          "text": "Hey, {G}! Wait up!"
         },
         {
           "offset": "0x56d0",
           "original": "駄目だ。\nとてもあんなとこまでは\n行けない。",
-          "text": "No good.\nThere's no way I can\nmake it out there."
+          "text": "It's no use. There's no way I can make it out that far."
         },
         {
           "offset": "0x5704",
           "original": "どうして来なかったんだ？",
-          "text": "Why didn't you come?"
+          "text": "Hey, why didn't you come?"
         },
         {
           "offset": "0x5720",
           "original": "あんなとこまで\n泳げないって…。",
-          "text": "I can't swim\nall the way out there..."
+          "text": "I can't swim that far..."
         },
         {
           "offset": "0x5740",
           "original": "まったくだらしねぇなぁ。",
-          "text": "You're such a wimp."
+          "text": "Jeez, you're such a wimp."
         },
         {
           "offset": "0x5768",
           "original": "良くついてこれたね。",
-          "text": "You kept up with me!"
+          "text": "Wow, you actually kept up!"
         },
         {
           "offset": "0x5780",
           "original": "二人っきりになる為さ。{q}女に負けてたまるか。{q}頑張ったよ。",
-          "text": "Just to be alone with you.{q}No way I'd lose to a girl.{q}I tried my best."
+          "text": "Anything to be alone with you.{q}No way I'm losing to a girl.{q}I gave it my all."
         },
         {
           "offset": "0x57c4",
           "original": "な、何言ってんだよ。\n恥ずかしいじゃないか。{q}言ったな。\n帰りも競争だ。{q}うん。\n認めるよ。",
-          "text": "Wh-what are you saying?\nThat's embarrassing.{q}Big talk.\nThen let's race back.{q}Yeah.\nI'll give you that."
+          "text": "Wh-what are you saying?\nThat's embarrassing!{q}Big talk.\nThen let's race back!{q}Yeah.\nI'll give you that."
         },
         {
           "offset": "0x5998",
@@ -1329,22 +1329,22 @@
         {
           "offset": "0x59b4",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x59d4",
           "original": "私の好きな花が\nいっぱいあるな。",
-          "text": "So many of the\nflowers I like."
+          "text": "There's a ton of flowers I like here."
         },
         {
           "offset": "0x59f4",
           "original": "花好きなんだね。{q}{G}に花は似合わないよ。{q}食べれるのかな。",
-          "text": "So you like flowers.{q}Flowers? Not you, {G}{q}Can you eat these?"
+          "text": "So you like flowers.{q}Flowers? Not you, {G}.{q}Can you eat these?"
         },
         {
           "offset": "0x5a34",
           "original": "ま、まあね。\nに、似合わないかな？{q}失礼だな。\n私だって女の子だぜ。{q}確か食べられるのも\nあったよなぁ…。",
-          "text": "W-well, yeah.\nDoes it n-not suit me?{q}How rude.\nI'm a girl too, y'know.{q}I'm pretty sure some\nof them are edible..."
+          "text": "W-well, yeah.\nIs that weird?{q}How rude.\nI'm a girl too, you know.{q}I'm pretty sure some\nof them are edible..."
         },
         {
           "offset": "0x5aa0",
@@ -1354,137 +1354,137 @@
         {
           "offset": "0x5abc",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x5adc",
           "original": "この花、\n家に飾りたいなぁ…。",
-          "text": "I'd love to put these\nflowers up at home..."
+          "text": "I'd love to have these flowers at home..."
         },
         {
           "offset": "0x5afc",
           "original": "{G}て、可愛いね。{q}採って行っちゃおうぜ。{q}意外と女の子らしいね。",
-          "text": "You're so cute, {G}{q}Let's pick some, then.{q}You're surprisingly girly."
+          "text": "You're cute, {G}.{q}Let's just pick some.{q}You're girlier than I thought."
         },
         {
           "offset": "0x5b44",
           "original": "ば、馬鹿…。\n照れるじゃないか…。{q}えっ？\n欲しいけど、\nそんな事しちゃ駄目だよ。{q}意外と、っていうのが\n引っ掛かるなぁ。",
-          "text": "Y-you dummy...\nYou're embarrassing me...{q}Huh?\nI want some, but\nwe can't do that.{q}\"Surprisingly\"?\nThat bugs me a little."
+          "text": "Y-you dummy...\nYou're embarrassing me...{q}What?\nI want some, but\nwe can't do that.{q}\"Than you thought\"?\nThat bugs me."
         },
         {
           "offset": "0x5d38",
           "original": "それじゃ、\nどこに買い物に行く？",
-          "text": "So where\nshould we go shopping?"
+          "text": "So, where do you wanna shop?"
         },
         {
           "offset": "0x5d58",
           "original": "洋服でも見に行こうよ。{q}小物でも見に行こうよ。{q}ジャンク屋に行こうよ。",
-          "text": "Let's look at clothes.{q}Let's look at accessories.{q}Let's go to a junk shop."
+          "text": "Let's go look at clothes.{q}Let's go look at accessories.{q}Let's hit a junk shop."
         },
         {
           "offset": "0x5da8",
           "original": "ま、いいけど…。{q}ま、いいけど…。{q}ジャンク屋？\n付き合うだけならいいぜ。",
-          "text": "Well, okay...{q}Well, okay...{q}A junk shop?\nI'll tag along, I guess."
+          "text": "I guess that's fine...{q}I guess that's fine...{q}A junk shop?\nI'll tag along, I guess."
         },
         {
           "offset": "0x5df4",
           "original": "ジャンク屋？\nあそこはやめようぜ。",
-          "text": "A junk shop?\nLet's skip that place."
+          "text": "A junk shop? Let's skip that place."
         },
         {
           "offset": "0x5e18",
           "original": "じゃあ、やめるか。",
-          "text": "Okay, let's not."
+          "text": "Okay, never mind then."
         },
         {
           "offset": "0x5e34",
           "original": "ひゃあ、可愛いけど、\n私には似合わないな。",
-          "text": "Whoa, it's cute, but\nit wouldn't suit me."
+          "text": "Whoa, that's cute, but it's not me."
         },
         {
           "offset": "0x5e60",
           "original": "{G}、可愛いから似合うよ。{q}{G}はジャージが一番。{q}きっと、女の子っぽく見えるぜ。",
-          "text": "So cute on you, {G}{q}{G}, wear a tracksuit{q}You'd look like a real girl."
+          "text": "You'd be cute in it, {G}.{q}Stick to sweats, {G}.{q}You'd look like a real girl!"
         },
         {
           "offset": "0x5eb4",
           "original": "お世辞をありがとう。\nでも、嬉しいよ。{q}それって、悲しすぎるぜ。{q}それじゃまるで\n男みたいじゃないか。",
-          "text": "Thanks for the flattery.\nBut I'm happy.{q}That's way too sad.{q}You make me sound\nlike a guy."
+          "text": "Thanks for the flattery.\nBut it's nice to hear.{q}Man, that's just sad.{q}You make it sound\nlike I'm a guy."
         },
         {
           "offset": "0x5f1c",
           "original": "いつも部活で忙しいから、\nついたくさん\n買っちゃったぜ。",
-          "text": "I'm always busy with\nclub, so I ended up\nbuying a ton."
+          "text": "I'm always so busy with club, I went a little overboard."
         },
         {
           "offset": "0x5f54",
           "original": "持ってあげるよ。{q}やっぱり、女の子なんだよな。{q}ホント、たくさん買ったね。",
-          "text": "I'll carry them for you.{q}You're a girl after all.{q}You really bought a lot."
+          "text": "Here, I'll carry those.{q}You really are a girl after all.{q}You sure bought a lot."
         },
         {
           "offset": "0x5fa8",
           "original": "いいよ\n一人で運べるから。\nありがとう、嬉しいよ。{q}その言い方、気になるなぁ。{q}まとめ買いだからね。",
-          "text": "It's fine,\nI can carry them myself.\nThanks, though. I'm happy.{q}Not sure I like that remark.{q}I'm stocking up, see."
+          "text": "It's okay,\nI can carry them.\nThanks, though. That's sweet.{q}I don't like how you put that.{q}I'm stocking up, that's all."
         },
         {
           "offset": "0x6010",
           "original": "色んな物があるね。",
-          "text": "There's all kinds of stuff."
+          "text": "They've got all kinds of stuff."
         },
         {
           "offset": "0x6024",
           "original": "どれも、清川さんに似合うよ。{q}どれも、似合わないんじゃない？{q}清川さん、意外と可愛いね。",
-          "text": "It'd all look good on you.{q}None of it would suit you.{q}You're cuter than I thought."
+          "text": "Kiyokawa-san, it all suits you.{q}None of it really suits you.{q}Kiyokawa-san, you're cute. Who knew?"
         },
         {
           "offset": "0x6084",
           "original": "お世辞をありがとう。\nでも、嬉しいよ。{q}ちょっと、傷ついたぞ…。{q}意外と、って言うのが\n引っ掛かるなぁ。",
-          "text": "Thanks for the flattery.\nBut I'm happy.{q}Ouch, that kinda hurt...{q}\"Than you thought\"?\nThat bugs me a little."
+          "text": "Thanks for the flattery.\nBut it's nice to hear.{q}Ouch. That kinda hurt...{q}\"Who knew\"?\nI don't like the sound of that."
         },
         {
           "offset": "0x60f0",
           "original": "どんなのが似合うかな？",
-          "text": "What do you think suits me?"
+          "text": "What do you think would suit me?"
         },
         {
           "offset": "0x6108",
           "original": "銀のロザリオなんてどう？{q}ホイッスルを首にかけたら？{q}このカラフルなやつはどう？",
-          "text": "How about a silver rosary?{q}Try a whistle on a cord?{q}How about this colorful one?"
+          "text": "What about a silver rosary?{q}Wear a whistle around your neck?{q}How about this colorful one?"
         },
         {
           "offset": "0x6160",
           "original": "うん。\nこれなら似合いそうかな。{q}ちょっと、\n色気無いんじゃない。{q}えっ？\nいいけど、\nちょっと派手かなぁ。",
-          "text": "Yeah.\nThat might suit me.{q}That's not\nvery sexy, is it?{q}Huh?\nIt's nice, but\nmaybe a little loud."
+          "text": "Yeah.\nThat might actually suit me.{q}Come on,\nthat's not exactly sexy.{q}Huh?\nIt's nice, but\nmaybe a little flashy."
         },
         {
           "offset": "0x61cc",
           "original": "何だかすごいな。",
-          "text": "This place is something."
+          "text": "Wow, this place is something else."
         },
         {
           "offset": "0x61e0",
           "original": "やっぱり、帰ろうか？{q}この雰囲気がたまらないね。{q}女の子には、向かないよね。",
-          "text": "Maybe we should go back?{q}I love the vibe in here.{q}It's not for girls, huh?"
+          "text": "Wanna head back after all?{q}I just love the vibe in here.{q}This isn't really for girls, is it?"
         },
         {
           "offset": "0x6234",
           "original": "できれば、そうして\n欲しい雰囲気だね。{q}私は駄目だな。{q}うん。\n私もそう思うよ。",
-          "text": "If you don't mind,\nI'd kinda like that.{q}Not my thing.{q}Yeah.\nI think so too."
+          "text": "If you don't mind,\nI'd kinda like that.{q}I can't stand it.{q}Yeah.\nI think so too."
         },
         {
           "offset": "0x6288",
           "original": "何だかすごいな。",
-          "text": "This place is something."
+          "text": "Wow, this place is something else."
         },
         {
           "offset": "0x629c",
           "original": "やっぱり、帰ろうか？{q}この雰囲気がたまらないね。{q}女の子には、向かないよね。",
-          "text": "Maybe we should go back?{q}I love the vibe in here.{q}It's not for girls, huh?"
+          "text": "Wanna head back after all?{q}I just love the vibe in here.{q}This isn't really for girls, is it?"
         },
         {
           "offset": "0x62f0",
           "original": "できれば、そうして\n欲しい雰囲気だね。{q}私は駄目だな。{q}うん。\n私もそう思うよ。",
-          "text": "If you don't mind,\nI'd kinda like that.{q}Not my thing.{q}Yeah.\nI think so too."
+          "text": "If you don't mind,\nI'd kinda like that.{q}I can't stand it.{q}Yeah.\nI think so too."
         },
         {
           "offset": "0x66b8",
@@ -1494,22 +1494,22 @@
         {
           "offset": "0x66d4",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x66f4",
           "original": "うまく滑れる？",
-          "text": "Can you skate well?"
+          "text": "Are you any good at skating?"
         },
         {
           "offset": "0x6704",
           "original": "スケートなら俺に任せてくれ。{q}いや、あんまり…。{q}とりあえずってとこかな。",
-          "text": "Leave the skating to me.{q}Nah, not really...{q}I get by, I guess."
+          "text": "Leave the skating to me!{q}Uh, not really...{q}I can get around, I guess."
         },
         {
           "offset": "0x6758",
           "original": "それなら。\n競争しよっか？{q}だったら、練習だ。{q}じゃあ、とりあえず\n滑ろうか。",
-          "text": "In that case,\nwanna race?{q}Then it's practice time.{q}Well, let's just\nskate for now."
+          "text": "In that case,\nwanna race?{q}Then it's practice time!{q}Okay, let's just\nskate for now."
         },
         {
           "offset": "0x67a8",
@@ -1519,7 +1519,7 @@
         {
           "offset": "0x67c4",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x67e4",
@@ -1529,12 +1529,12 @@
         {
           "offset": "0x67fc",
           "original": "{G}は転ばないからな。{q}転ばしてやる。{q}転んだら、大変だ。",
-          "text": "You never fall, {G}{q}I'll knock you over.{q}Don't fall, that'd be bad."
+          "text": "You never fall, {G}.{q}I'll knock you over.{q}Falling would be bad news."
         },
         {
           "offset": "0x683c",
           "original": "当然だね。\n絶対転ばない。{q}ちょっと、暗いぜ。{q}転ばなきゃいいんだよ。",
-          "text": "Of course.\nI never fall.{q}That's kinda dark.{q}Just don't fall, then."
+          "text": "Of course.\nI never fall.{q}Wow, that's kinda dark.{q}So just don't fall."
         },
         {
           "offset": "0x69fc",
@@ -1549,17 +1549,17 @@
         {
           "offset": "0x6a30",
           "original": "どのぐらい滑れるんだ？",
-          "text": "How well can you ski?"
+          "text": "So how well do you ski?"
         },
         {
           "offset": "0x6a48",
           "original": "スキーなら俺に任せてくれ。{q}ソリなら自信あるんだけどな。{q}とりあえず滑れるよ。",
-          "text": "Skiing's my specialty.{q}Now, sledding I'm good at.{q}I can ski, more or less."
+          "text": "Leave the skiing to me!{q}Now, sledding I'm good at...{q}I can get down the hill, at least."
         },
         {
           "offset": "0x6aa0",
           "original": "だったら、\nこの壁を降りようぜ。{q}しょうがないなぁ。\n教えてやるよ。{q}それじゃ、こっちのコースを\n降りるか。",
-          "text": "Then let's\ntake this steep wall.{q}Oh, fine.\nI'll teach you.{q}Then let's go\ndown this run."
+          "text": "Then let's go\ndown this wall!{q}Oh, all right.\nI'll teach you.{q}Then let's take\nthis run down."
         },
         {
           "offset": "0x6b0c",
@@ -1574,17 +1574,17 @@
         {
           "offset": "0x6b40",
           "original": "このスキーウェア、\nどうかな？",
-          "text": "How does this\nski wear look?"
+          "text": "So, how do I look in this ski wear?"
         },
         {
           "offset": "0x6b60",
           "original": "よく似合って、可愛いよ。{q}似合わないね。{q}かっこいいね。",
-          "text": "It suits you. Very cute.{q}It doesn't suit you.{q}It looks cool."
+          "text": "It suits you. You look cute.{q}It doesn't suit you.{q}You look cool."
         },
         {
           "offset": "0x6ba0",
           "original": "可愛い？\n嬉しいよ。{q}そうか。\n似合わないか…。{q}かっこいいねぇ…。\nまあ、別にいいけど。",
-          "text": "Cute?\nThat makes me happy.{q}Oh.\nIt doesn't suit me...{q}Cool, huh...\nWell, I guess that's okay."
+          "text": "Cute?\nThanks, that's nice to hear.{q}Oh.\nSo it doesn't suit me...{q}\"Cool\"...\nNot that I mind."
         },
         {
           "offset": "0x6d74",
@@ -1594,22 +1594,22 @@
         {
           "offset": "0x6d8c",
           "original": "そうだね。\n中に入ろうか？",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x6db0",
           "original": "見るのと、\n実際にプレイするの、\nどっちが好き？",
-          "text": "Which do you like,\nwatching or\nactually playing?"
+          "text": "Which do you like better: watching or actually playing?"
         },
         {
           "offset": "0x6de0",
           "original": "実際にプレイするほうかな。{q}野球嫌いなんだよ。{q}見てるほうがいいかな。",
-          "text": "Playing it, I'd say.{q}I hate baseball.{q}I'd rather watch, I guess."
+          "text": "Playing, I'd say.{q}I hate baseball.{q}I'd rather watch, I guess."
         },
         {
           "offset": "0x6e30",
           "original": "私も、プレイするほうが\n好きだよ。{q}ふーん。\nそうだったんだ。{q}私は、プレイするほうが\n好きだな。",
-          "text": "I like playing\nbetter too.{q}Huh.\nI didn't know that.{q}Me, I like playing\nbetter."
+          "text": "Me too. I'd much\nrather play.{q}Oh.\nI didn't know that.{q}Me, I'd rather\nbe out there playing."
         },
         {
           "offset": "0x6e94",
@@ -1619,7 +1619,7 @@
         {
           "offset": "0x6eac",
           "original": "そうだね。\n中に入ろうか？",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x6ed0",
@@ -1629,12 +1629,12 @@
         {
           "offset": "0x6ee8",
           "original": "やっぱり、プロだよ。{q}すごくないね。{q}俺にもできるかな。",
-          "text": "That's the pros for you.{q}That wasn't amazing.{q}Could I do that too?"
+          "text": "That's the pros for you.{q}That was nothing special.{q}Think I could do that?"
         },
         {
           "offset": "0x6f28",
           "original": "そうだね。\nさすがだね。{q}そう？\n負けず嫌いなんだな。{q}一緒に練習してみようか？",
-          "text": "Yeah.\nThey're the real deal.{q}No?\nYou just hate losing.{q}Wanna practice together?"
+          "text": "Yeah.\nThey're the real deal.{q}No?\nYou just hate to lose.{q}Wanna practice together?"
         },
         {
           "offset": "0x6f7c",
@@ -1644,22 +1644,22 @@
         {
           "offset": "0x6f94",
           "original": "そうだね。\n中に入ろうか？",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x6fb8",
           "original": "格闘技って、\nなんか、ゾクゾクするよな。",
-          "text": "Martial arts\nget me all fired up."
+          "text": "Watching fights really gets me going."
         },
         {
           "offset": "0x6fe0",
           "original": "血が騒ぐんだよね。{q}おかしいんじゃない？{q}{G}、格闘技好きなんだ。",
-          "text": "Gets my blood pumping.{q}Aren't you a little weird?{q}{G}, you like fights?"
+          "text": "Gets your blood pumping, right?{q}Isn't that kinda messed up?{q}You like fighting, {G}?"
         },
         {
           "offset": "0x7028",
           "original": "そう。\nそんな感じかな。{q}どこがおかしいんだ？{q}あぁ、わりとね。",
-          "text": "Yeah.\nSomething like that.{q}What's weird about it?{q}Yeah, kinda."
+          "text": "Yeah.\nSomething like that.{q}What's messed up about it?{q}Yeah, kinda."
         },
         {
           "offset": "0x706c",
@@ -1669,22 +1669,22 @@
         {
           "offset": "0x7084",
           "original": "そうだね。\n中に入ろうか？",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x70a8",
           "original": "うわぁ、血が出てるよ。",
-          "text": "Whoa, he's bleeding."
+          "text": "Whoa, he's bleeding!"
         },
         {
           "offset": "0x70c0",
           "original": "痛み感じてるのかな？{q}インチキじゃ無いの？{q}見てるだけで、痛そう。",
-          "text": "Can he even feel pain?{q}Isn't it all fake?{q}Hurts just to watch."
+          "text": "Do you think he feels it?{q}Isn't it all fake?{q}It hurts just watching."
         },
         {
           "offset": "0x710c",
           "original": "ロボットじゃ\nないんだから…。\n痛いと思うぜ。{q}そう？\n痛そうだけどなぁ。{q}私も…。\n何か、痛くなってきた\n気がする。",
-          "text": "He's not\na robot...\nI bet it hurts.{q}Really?\nIt looks like it hurts.{q}Me too...\nI feel like I'm\nstarting to hurt."
+          "text": "He's not\na robot.\nI bet it hurts.{q}You think?\nLooks painful to me.{q}Me too...\nI think I'm starting\nto feel it too."
         },
         {
           "offset": "0x7470",
@@ -1694,22 +1694,22 @@
         {
           "offset": "0x748c",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x74ac",
           "original": "このぐらい\n速く泳げればなぁ…。",
-          "text": "If only I could\nswim this fast..."
+          "text": "If only I could swim that fast..."
         },
         {
           "offset": "0x74cc",
           "original": "{G}なら、きっとできるよ。{q}水泳なんてやめたら？{q}今だって、十分じゃないか。",
-          "text": "You'll do it, {G}{q}Why not quit swimming?{q}You're fast enough now, huh?"
+          "text": "You'll get there, {G}.{q}Why not just quit swimming?{q}You're plenty fast already."
         },
         {
           "offset": "0x751c",
           "original": "ありがとう。\n自信が出てきたよ。{q}水泳の事を\n悪く言う奴は許さないぜ。{q}自分自身では、\n納得できてないんだ。",
-          "text": "Thanks.\nThat gives me confidence.{q}Nobody bad-mouths\nswimming in front of me!{q}I'm just not\nsatisfied with myself."
+          "text": "Thanks.\nThat gives me a boost.{q}Nobody talks trash\nabout swimming around me!{q}Well, I'm not\nhappy with it yet."
         },
         {
           "offset": "0x7588",
@@ -1719,22 +1719,22 @@
         {
           "offset": "0x75a4",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x75c4",
           "original": "すっごく奇麗な魚がいたぜ。",
-          "text": "I saw a super pretty fish!"
+          "text": "I just saw a really pretty fish!"
         },
         {
           "offset": "0x75e0",
           "original": "{G}もね。{q}そんな事言うの似合わないよ。{q}本当だ、いるいる。",
-          "text": "So are you, {G}{q}That doesn't sound like you.{q}You're right, there it is."
+          "text": "So are you, {G}.{q}That doesn't sound like you.{q}Yeah, there it is!"
         },
         {
           "offset": "0x7620",
           "original": "そんな、恥ずかしい事\nよく言えるな。\n嬉しいけど…。{q}ちょっと傷ついたぞ…。{q}な、いるだろ。",
-          "text": "How can you say\nsomething so embarrassing?\nI'm happy, though...{q}Ouch, that kinda hurt...{q}See, there it is."
+          "text": "How can you say\nsomething so embarrassing?\nI'm glad, though...{q}Ouch. That kinda hurt...{q}See? Told you."
         },
         {
           "offset": "0x7680",
@@ -1744,72 +1744,72 @@
         {
           "offset": "0x769c",
           "original": "そうだね。\n中に入ろう。",
-          "text": "Sure.\nLet's go in."
+          "text": "Sure, let's go in."
         },
         {
           "offset": "0x76bc",
           "original": "今のイルカのショー\n面白かったな。",
-          "text": "That dolphin show\nwas great."
+          "text": "That dolphin show was awesome."
         },
         {
           "offset": "0x76e0",
           "original": "イルカって頭良いねぇ。{q}イルカってほ乳類なんだよ。{q}イルカの歯って怖くない？",
-          "text": "Dolphins are so smart.{q}Dolphins are mammals, see.{q}Don't their teeth scare you?"
+          "text": "Dolphins are so smart.{q}Dolphins are mammals, you know.{q}Aren't dolphin teeth scary?"
         },
         {
           "offset": "0x7734",
           "original": "本当。\n頭良いよねぇ。{q}そんなのわかってるよ。\n馬鹿にしてんのか？{q}そうだね。\nわりと怖いと思うよ。",
-          "text": "Really.\nThey're so smart.{q}I know that already.\nAre you making fun of me?{q}Yeah.\nThey're kinda scary."
+          "text": "Yeah.\nThey're really smart.{q}I know that already.\nYou making fun of me?{q}Yeah.\nThey're kinda scary."
         },
         {
           "offset": "0x79cc",
           "original": "それじゃ、中に入るの？",
-          "text": "So, we're going in?"
+          "text": "So we're really going in?"
         },
         {
           "offset": "0x79e4",
           "original": "入ろうよ。",
-          "text": "Let's go in."
+          "text": "Come on, let's go in."
         },
         {
           "offset": "0x79f8",
           "original": "私、この雰囲気、\n駄目なんだ。",
-          "text": "I can't stand\nthis atmosphere."
+          "text": "I can't handle the atmosphere in here."
         },
         {
           "offset": "0x7a18",
           "original": "それじゃ、やめよう。{q}我慢しろよ。{q}重苦しい空気だよね。",
-          "text": "Then we won't go in.{q}Just put up with it.{q}The air's so heavy, huh?"
+          "text": "Then let's forget it.{q}Just deal with it.{q}It does feel kind of stuffy."
         },
         {
           "offset": "0x7a58",
           "original": "ホント？\nそれはありがたいよ。{q}我慢するけどさ…。{q}そうそう、そんな感じ。",
-          "text": "Really?\nThat's a relief.{q}I'll put up with it, but...{q}Yeah, exactly."
+          "text": "Really?\nThat'd be great.{q}I'll deal with it, but...{q}Yeah, exactly."
         },
         {
           "offset": "0x7aa4",
           "original": "それじゃ、中に入るの？",
-          "text": "So, we're going in?"
+          "text": "So we're really going in?"
         },
         {
           "offset": "0x7abc",
           "original": "入ろうよ。",
-          "text": "Let's go in."
+          "text": "Come on, let's go in."
         },
         {
           "offset": "0x7ad0",
           "original": "なぁ…。\nやっぱりやめようぜ。",
-          "text": "Hey...\nLet's just bail."
+          "text": "Hey... can we just bail?"
         },
         {
           "offset": "0x7af0",
           "original": "そんなに嫌なら…。{q}声を出すなよ。{q}どうして、嫌いなの？",
-          "text": "If you really hate it...{q}Shh, keep it down.{q}Why do you hate it so?"
+          "text": "If you hate it that much...{q}Shh, keep your voice down.{q}Why do you hate it so much?"
         },
         {
           "offset": "0x7b30",
           "original": "うん。\nさっさと帰ろうぜ。{q}だから\n図書館は嫌なんだよ。{q}何か\nいらいらしてくんだよ。",
-          "text": "Yeah.\nLet's get outta here.{q}That's why\nI hate libraries.{q}It just\ngets on my nerves."
+          "text": "Yeah.\nLet's get outta here.{q}See, this is why\nI hate libraries.{q}It just\ngets on my nerves."
         },
         {
           "offset": "0x7d00",
@@ -1819,67 +1819,67 @@
         {
           "offset": "0x7d1c",
           "original": "そうだね。",
-          "text": "Yeah."
+          "text": "Sure."
         },
         {
           "offset": "0x7d30",
           "original": "あっ、向こうで\nヒーローショーを\nやってるぞ。",
-          "text": "Oh, there's a hero\nshow going on\nover that way."
+          "text": "Oh, there's a hero show going on over there."
         },
         {
           "offset": "0x7d60",
           "original": "{G}を誘って見に行く。{q}ショーの事は全然無視する。",
-          "text": "Go with {G}{q}Ignore the show."
+          "text": "Ask {G} to go watch it.{q}Ignore the show completely."
         },
         {
           "offset": "0x7d98",
           "original": "{G}、\nヒーローショーを\n見にかないか？",
-          "text": "{G},\nwant to go see\nthe hero show?"
+          "text": "{G}, want to go see the hero show?"
         },
         {
           "offset": "0x7dc0",
           "original": "そんなの見るのか？",
-          "text": "You watch stuff like that?"
+          "text": "You actually watch that stuff?"
         },
         {
           "offset": "0x7dd4",
           "original": "いいから行こうよ。{q}それじゃやめよう。",
-          "text": "Come on, let's go.{q}Okay, let's skip it."
+          "text": "Come on, let's just go.{q}Okay, let's skip it."
         },
         {
           "offset": "0x7e04",
           "original": "しょうがないなぁ。",
-          "text": "Oh, all right."
+          "text": "Oh, fine."
         },
         {
           "offset": "0x7e1c",
           "original": "子供と一緒で、\n恥ずかしくないか？",
-          "text": "Aren't you embarrassed,\nwith all the kids?"
+          "text": "Doesn't it embarrass you, sitting with all these kids?"
         },
         {
           "offset": "0x7e40",
           "original": "いや、恥ずかしいんだけどね。{q}どうなんだろう…。{q}全然恥ずかしくないよ。",
-          "text": "Well, I am, but...{q}Hmm, I don't know...{q}Not embarrassing at all."
+          "text": "Well, it does, kind of.{q}Hmm, I don't know...{q}Nope, not one bit."
         },
         {
           "offset": "0x7e90",
           "original": "そう。\nだけど見たいんだ。\n好きだねぇ。{q}はっきりしろよ。\n男らしくないぞ。{q}うらやましいよ。\nその性格。",
-          "text": "So you are.\nBut you wanna watch.\nYou really love this.{q}Make up your mind.\nThat's not very manly.{q}I envy you,\nbeing like that."
+          "text": "So it does.\nBut you still wanna watch.\nYou really love this.{q}Make up your mind.\nBe a man.{q}I envy you,\nbeing like that."
         },
         {
           "offset": "0x7efc",
           "original": "ぬいぐるみって、\nすごい暑いんだってな。",
-          "text": "I hear those costumes\nget really hot."
+          "text": "I hear those costumes get crazy hot."
         },
         {
           "offset": "0x7f24",
           "original": "うん。かなり暑いらしいよ。{q}着たこと無いからな…。{q}特に怪獣が暑いらしいね。",
-          "text": "Yeah, they're super hot.{q}I've never worn one, so...{q}Monster suits are the worst."
+          "text": "Yeah, apparently they're really hot.{q}I've never worn one, so...{q}Monster suits are the worst, I hear."
         },
         {
           "offset": "0x7f78",
           "original": "やっぱり。\n私は着たくないな。{q}そんな奴の方が\n珍しいよ。{q}何か、詳しいな…。",
-          "text": "Figures.\nI wouldn't wanna wear one.{q}Most people\nhaven't, dummy.{q}You sure know a lot..."
+          "text": "Figures.\nI wouldn't wanna wear one.{q}Well, sure.\nHardly anybody has.{q}You sure know a lot..."
         },
         {
           "offset": "0x7fc8",
@@ -1889,12 +1889,12 @@
         {
           "offset": "0x7fe0",
           "original": "ジェットコースターに乗ろう。{q}ゴーストハウスに行こう。{q}観覧車に乗ろうよ。",
-          "text": "Let's do the roller coaster.{q}Let's go to the Ghost House.{q}Let's ride the Ferris wheel."
+          "text": "Let's ride the roller coaster.{q}Let's go to the Ghost House.{q}Let's ride the Ferris wheel."
         },
         {
           "offset": "0x8034",
           "original": "ちょっと、\nこういうの苦手だな。",
-          "text": "I'm not great\nwith stuff like this."
+          "text": "I'm kinda bad with stuff like this."
         },
         {
           "offset": "0x8058",
@@ -1904,27 +1904,27 @@
         {
           "offset": "0x8070",
           "original": "やっぱり女の子だね。{q}あんなの子供だましだね。{q}あのスピード感、最高だね。",
-          "text": "You're a girl after all.{q}That was for kids.{q}That speed was the best!"
+          "text": "Guess you're a girl after all.{q}That thing's for little kids.{q}That rush of speed was awesome!"
         },
         {
           "offset": "0x80c4",
           "original": "そ、そうだよ。{q}そうなのかなぁ…。{q}好きな人には、\nいいんだろうね。",
-          "text": "Y-yeah, so what?{q}Was it, though...?{q}I guess it's great\nif you like that."
+          "text": "Y-yeah, so what?{q}Was it, though...?{q}I guess it's great\nif you're into that."
         },
         {
           "offset": "0x810c",
           "original": "何度乗っても怖いよ。",
-          "text": "It's scary every time."
+          "text": "It's scary no matter how many times I ride it."
         },
         {
           "offset": "0x8124",
           "original": "そうだよね。ごめんね。{q}怖くないよ。{q}気持ち良くない？",
-          "text": "You're right. Sorry.{q}It's not scary at all.{q}Doesn't it feel great?"
+          "text": "Yeah, you're right. Sorry.{q}It's not scary.{q}Doesn't it feel great?"
         },
         {
           "offset": "0x8164",
           "original": "別にいいよ。\nちょっと\n苦手なだけだから。{q}私は怖いのよ。{q}そんな気分には\nなれないよ。",
-          "text": "It's okay.\nI'm just not\ngreat with it.{q}Well, I'm scared!{q}I can't feel\nthat way about it."
+          "text": "It's fine.\nI'm just not\ngreat with these.{q}Well, it scares me!{q}I can't really\nget into it."
         },
         {
           "offset": "0x81bc",
@@ -1939,27 +1939,27 @@
         {
           "offset": "0x81ec",
           "original": "俺も、そう思うよ。{q}意外と、怖かったよ。{q}立体映像が奇麗だったね。",
-          "text": "Yep, I think so too.{q}Scarier than I expected.{q}The 3D images were pretty."
+          "text": "Yeah, I thought so too.{q}It was scarier than I expected.{q}The 3D images were really pretty."
         },
         {
           "offset": "0x8238",
           "original": "そう思うよね。{q}臆病だな。{q}確かに、奇麗だったな。",
-          "text": "You think so too, huh?{q}You're such a scaredy-cat.{q}They sure were pretty."
+          "text": "Right?{q}What a scaredy-cat.{q}Yeah, they sure were."
         },
         {
           "offset": "0x8270",
           "original": "何回も入ると、\n慣れちゃうな。",
-          "text": "Go in a few times,\nand you get used to it."
+          "text": "Go in enough times and you get used to it."
         },
         {
           "offset": "0x8290",
           "original": "そうだね。{q}そんなことないよ。{q}慣れても、面白いよね？",
-          "text": "Yeah, that's true.{q}No, you don't.{q}Still fun though, right?"
+          "text": "Yeah, that's true.{q}No, you don't.{q}It's still fun, though, right?"
         },
         {
           "offset": "0x82d0",
           "original": "やっぱり、そうだよね。{q}そうかぁ。\n不思議だなぁ。{q}そうだけどね。",
-          "text": "Yeah, I figured.{q}Really?\nThat's weird.{q}Well, yeah."
+          "text": "Yeah, I figured.{q}Really?\nThat's weird.{q}Well, sure."
         },
         {
           "offset": "0x8314",
@@ -1969,32 +1969,32 @@
         {
           "offset": "0x832c",
           "original": "いい眺めだったな。",
-          "text": "What a great view."
+          "text": "Great view, wasn't it?"
         },
         {
           "offset": "0x8340",
           "original": "{G}ばかり見てたから…。{q}眠かったよ。{q}うん、いい眺めだったね。",
-          "text": "My eyes were on {G}{q}I was so sleepy.{q}Yeah, it was a great view."
+          "text": "I was watching you, {G}...{q}I was half asleep.{q}Yeah, it was a great view."
         },
         {
           "offset": "0x8384",
           "original": "ば、馬鹿…。\n照れるだろう…。{q}そうか。\nつまんなかったか…。{q}そうだろう。",
-          "text": "Y-you dummy...\nThat's embarrassing...{q}I see.\nSo you were bored...{q}Right?"
+          "text": "Y-you dummy...\nThat's embarrassing...{q}Oh.\nSo you were bored...{q}Right?"
         },
         {
           "offset": "0x83d4",
           "original": "高いとこで、\nすごく揺れたね。",
-          "text": "It really swayed\nway up high, huh."
+          "text": "It really rocked up at the top, didn't it?"
         },
         {
           "offset": "0x83f4",
           "original": "{G}に気を取られててたから。{q}全然、気がつかなかったよ。{q}わりと怖かったよね。",
-          "text": "Too busy watching {G}{q}I didn't notice it at all.{q}That was kinda scary, huh."
+          "text": "I only noticed you, {G}.{q}I didn't notice at all.{q}That was kinda scary, right?"
         },
         {
           "offset": "0x8448",
           "original": "えっ？\nそ、そう。{q}あんなに揺れたのに、\n気がつかないのか…。{q}私も、そう思うよ。",
-          "text": "Huh?\nO-oh, really.{q}It swayed that much\nand you didn't notice...{q}I think so too."
+          "text": "Huh?\nO-oh. Okay.{q}It rocked that much\nand you didn't notice?{q}Yeah, I thought so too."
         },
         {
           "offset": "0x849c",
@@ -2009,12 +2009,12 @@
         {
           "offset": "0x850c",
           "original": "これは、私\n苦手そうだな。",
-          "text": "I don't think I'm\ngonna like this one."
+          "text": "I don't think I'm gonna like this one."
         },
         {
           "offset": "0x8528",
           "original": "とりあえず、乗ろう。",
-          "text": "Let's just ride it."
+          "text": "Let's just give it a try."
         },
         {
           "offset": "0x8548",
@@ -2024,27 +2024,27 @@
         {
           "offset": "0x8560",
           "original": "すごく、スリルあったよ。{q}ぜ、全然怖くなかったね。{q}俺は、わりと好きだけどな…。",
-          "text": "That was really thrilling.{q}I w-wasn't scared one bit.{q}I kind of like it, though..."
+          "text": "That was a real thrill.{q}Th-that wasn't scary at all.{q}I kinda liked it, though..."
         },
         {
           "offset": "0x85b8",
           "original": "でも、面白い人には、\nこのスリルが\nいいんだろうな。{q}ホントか？\n信じらんないぜ。{q}好きな人は、\nいいんだろうな。",
-          "text": "But I guess for\npeople who enjoy it,\nthe thrill is great.{q}Seriously?\nI can't believe it.{q}I guess it's great\nfor people who like it."
+          "text": "But I guess for\npeople who like it,\nthat's the thrill.{q}Seriously?\nI don't buy it.{q}I guess it's great\nif you like it."
         },
         {
           "offset": "0x862c",
           "original": "何度乗っても、\nちょっと慣れないね。",
-          "text": "No matter how often,\nI can't get used to it."
+          "text": "No matter how many times I ride it, I can't get used to it."
         },
         {
           "offset": "0x8650",
           "original": "あんまり、無理はいけないよね。{q}どうして、慣れないの？{q}もっと何度も、乗らなきゃ。",
-          "text": "Don't push yourself.{q}Why aren't you used to it?{q}You've gotta ride it more."
+          "text": "You shouldn't push yourself.{q}How come you can't get used to it?{q}You've gotta ride it more."
         },
         {
           "offset": "0x86ac",
           "original": "そうだね。\n私もそう思うけどね。{q}知るかよ。{q}もっと乗ったら、\n慣れるかな？",
-          "text": "Yeah.\nI think so too.{q}How should I know?{q}If I ride it more,\nwill I get used to it?"
+          "text": "Yeah.\nI know that, but still.{q}How should I know?{q}If I ride it more,\nmaybe I'll get used to it?"
         },
         {
           "offset": "0x86fc",
@@ -2059,27 +2059,27 @@
         {
           "offset": "0x872c",
           "original": "俺も、そう思うよ。{q}意外と、怖かったよ。{q}立体映像が奇麗だったね。",
-          "text": "Yep, I think so too.{q}Scarier than I expected.{q}The 3D images were pretty."
+          "text": "Yeah, I thought so too.{q}It was scarier than I expected.{q}The 3D images were really pretty."
         },
         {
           "offset": "0x8778",
           "original": "そう思うよね。{q}臆病だな。{q}確かに、奇麗だったな。",
-          "text": "You think so too, huh?{q}You're such a scaredy-cat.{q}They sure were pretty."
+          "text": "Right?{q}What a scaredy-cat.{q}Yeah, they sure were."
         },
         {
           "offset": "0x87b0",
           "original": "何回も入ると、\n慣れちゃうな。",
-          "text": "Go in a few times,\nand you get used to it."
+          "text": "Go in enough times and you get used to it."
         },
         {
           "offset": "0x87d0",
           "original": "そうだね。{q}そんなことないよ。{q}慣れても、面白いよね？",
-          "text": "Yeah, that's true.{q}No, you don't.{q}Still fun though, right?"
+          "text": "Yeah, that's true.{q}No, you don't.{q}It's still fun, though, right?"
         },
         {
           "offset": "0x8810",
           "original": "やっぱり、そうだよね。{q}そうかぁ。\n不思議だなぁ。{q}そうだけどね。",
-          "text": "Yeah, I figured.{q}Really?\nThat's weird.{q}Well, yeah."
+          "text": "Yeah, I figured.{q}Really?\nThat's weird.{q}Well, sure."
         },
         {
           "offset": "0x8854",
@@ -2089,32 +2089,32 @@
         {
           "offset": "0x886c",
           "original": "いい眺めだったな。",
-          "text": "What a great view."
+          "text": "Great view, wasn't it?"
         },
         {
           "offset": "0x8880",
           "original": "{G}ばかり見てたから…。{q}眠かったよ。{q}うん、いい眺めだったね。",
-          "text": "My eyes were on {G}{q}I was so sleepy.{q}Yeah, it was a great view."
+          "text": "I was watching you, {G}...{q}I was half asleep.{q}Yeah, it was a great view."
         },
         {
           "offset": "0x88c4",
           "original": "ば、馬鹿…。\n照れるだろう…。{q}そうか。\nつまんなかったか…。{q}そうだろう。",
-          "text": "Y-you dummy...\nThat's embarrassing...{q}I see.\nSo you were bored...{q}Right?"
+          "text": "Y-you dummy...\nThat's embarrassing...{q}Oh.\nSo you were bored...{q}Right?"
         },
         {
           "offset": "0x8914",
           "original": "高いとこで、\nすごく揺れたね。",
-          "text": "It really swayed\nway up high, huh."
+          "text": "It really rocked up at the top, didn't it?"
         },
         {
           "offset": "0x8934",
           "original": "{G}に気を取られててたから。{q}全然、気がつかなかったよ。{q}わりと怖かったよね。",
-          "text": "Too busy watching {G}{q}I didn't notice it at all.{q}That was kinda scary, huh."
+          "text": "I only noticed you, {G}.{q}I didn't notice at all.{q}That was kinda scary, right?"
         },
         {
           "offset": "0x8988",
           "original": "えっ？\nそ、そう。{q}あんなに揺れたのに、\n気がつかないのか…。{q}私も、そう思うよ。",
-          "text": "Huh?\nO-oh, really.{q}It swayed that much\nand you didn't notice...{q}I think so too."
+          "text": "Huh?\nO-oh. Okay.{q}It rocked that much\nand you didn't notice?{q}Yeah, I thought so too."
         },
         {
           "offset": "0x89dc",
@@ -2129,12 +2129,12 @@
         {
           "offset": "0x8a4c",
           "original": "これは、私\n苦手そうだな。",
-          "text": "I don't think I'm\ngonna like this one."
+          "text": "I don't think I'm gonna like this one."
         },
         {
           "offset": "0x8a68",
           "original": "とりあえず、乗ろう。",
-          "text": "Let's just ride it."
+          "text": "Let's just give it a try."
         },
         {
           "offset": "0x8a88",
@@ -2144,32 +2144,32 @@
         {
           "offset": "0x8aa0",
           "original": "すごく、スリルあったよ。{q}ぜ、全然怖くなかったね。{q}俺は、わりと好きだけどな…。",
-          "text": "That was really thrilling.{q}I w-wasn't scared one bit.{q}I kind of like it, though..."
+          "text": "That was a real thrill.{q}Th-that wasn't scary at all.{q}I kinda liked it, though..."
         },
         {
           "offset": "0x8af8",
           "original": "でも、面白い人には、\nこのスリルが\nいいんだろうな。{q}ホントか？\n信じらんないぜ。{q}好きな人は、\nいいんだろうな。",
-          "text": "But I guess for\npeople who enjoy it,\nthe thrill is great.{q}Seriously?\nI can't believe it.{q}I guess it's great\nfor people who like it."
+          "text": "But I guess for\npeople who like it,\nthat's the thrill.{q}Seriously?\nI don't buy it.{q}I guess it's great\nif you like it."
         },
         {
           "offset": "0x8b6c",
           "original": "何度乗っても、\nちょっと慣れないね。",
-          "text": "No matter how often,\nI can't get used to it."
+          "text": "No matter how many times I ride it, I can't get used to it."
         },
         {
           "offset": "0x8b90",
           "original": "あんまり、無理はいけないよね。{q}どうして、慣れないの？{q}もっと何度も、乗らなきゃ。",
-          "text": "Don't push yourself.{q}Why aren't you used to it?{q}You've gotta ride it more."
+          "text": "You shouldn't push yourself.{q}How come you can't get used to it?{q}You've gotta ride it more."
         },
         {
           "offset": "0x8bec",
           "original": "そうだね。\n私もそう思うけどね。{q}知るかよ。{q}もっと乗ったら、\n慣れるかな？",
-          "text": "Yeah.\nI think so too.{q}How should I know?{q}If I ride it more,\nwill I get used to it?"
+          "text": "Yeah.\nI know that, but still.{q}How should I know?{q}If I ride it more,\nmaybe I'll get used to it?"
         },
         {
           "offset": "0x8c3c",
           "original": "こういう乗り物、\n好きなんだ。",
-          "text": "I love rides\nlike this."
+          "text": "I love rides like this."
         },
         {
           "offset": "0x8c60",
@@ -2179,27 +2179,27 @@
         {
           "offset": "0x8c7c",
           "original": "すごい、現実感があったよね。{q}子供だましじゃない？{q}うん。すごかったね。",
-          "text": "It felt totally real, huh?{q}Wasn't it kid stuff?{q}Yeah, it was so amazing."
+          "text": "It felt so real, didn't it?{q}Wasn't that kind of kiddie?{q}Yeah. It was amazing."
         },
         {
           "offset": "0x8ccc",
           "original": "すごい。\nこれだったら、\n何度でも乗りたいね。{q}そうかぁ…？{q}それしか言えないね。",
-          "text": "Amazing.\nI could ride this\nover and over.{q}You think...?{q}Is that all you can say?"
+          "text": "Totally.\nThis one, I could\nride again and again.{q}You think...?{q}Yep. Nothing else to say."
         },
         {
           "offset": "0x8d20",
           "original": "人間の感覚って、\nいい加減だよな。",
-          "text": "Human senses are\npretty easy to fool."
+          "text": "Human senses sure are easy to fool."
         },
         {
           "offset": "0x8d44",
           "original": "思い知らされるね。{q}そんなことないよ。{q}どうなんだろうね。",
-          "text": "It sure shows you.{q}No, they're not.{q}I wonder about that."
+          "text": "It really drives that home.{q}No, they're not.{q}Hard to say."
         },
         {
           "offset": "0x8d88",
           "original": "うん。\nホント、そう思うよ。{q}ホントに\nそう思ってるのか？{q}ま、はっきりは\nしないけどね。",
-          "text": "Yeah.\nI really think so.{q}Do you\nreally think that?{q}Well, it's not\nexactly clear."
+          "text": "Yeah.\nI really think so.{q}Do you\nreally think that?{q}Well, it's not\nlike I know for sure."
         },
         {
           "offset": "0x8de4",
@@ -2209,92 +2209,92 @@
         {
           "offset": "0x8dfc",
           "original": "いい眺めだったな。",
-          "text": "What a great view."
+          "text": "Great view, wasn't it?"
         },
         {
           "offset": "0x8e10",
           "original": "{G}ばかり見てたから…。{q}眠かったよ。{q}うん、いい眺めだったね。",
-          "text": "My eyes were on {G}{q}I was so sleepy.{q}Yeah, it was a great view."
+          "text": "I was watching you, {G}...{q}I was half asleep.{q}Yeah, it was a great view."
         },
         {
           "offset": "0x8e54",
           "original": "ば、馬鹿…。\n照れるだろう…。{q}そうか。\nつまんなかったか…。{q}そうだろう。",
-          "text": "Y-you dummy...\nThat's embarrassing...{q}I see.\nSo you were bored...{q}Right?"
+          "text": "Y-you dummy...\nThat's embarrassing...{q}Oh.\nSo you were bored...{q}Right?"
         },
         {
           "offset": "0x8ea4",
           "original": "高いとこで、\nすごく揺れたね。",
-          "text": "It really swayed\nway up high, huh."
+          "text": "It really rocked up at the top, didn't it?"
         },
         {
           "offset": "0x8ec4",
           "original": "{G}に気を取られててたから。{q}全然、気がつかなかったよ。{q}わりと怖かったよね。",
-          "text": "Too busy watching {G}{q}I didn't notice it at all.{q}That was kinda scary, huh."
+          "text": "I only noticed you, {G}.{q}I didn't notice at all.{q}That was kinda scary, right?"
         },
         {
           "offset": "0x8f18",
           "original": "えっ？\nそ、そう。{q}あんなに揺れたのに、\n気がつかないのか…。{q}私も、そう思うよ。",
-          "text": "Huh?\nO-oh, really.{q}It swayed that much\nand you didn't notice...{q}I think so too."
+          "text": "Huh?\nO-oh. Okay.{q}It rocked that much\nand you didn't notice?{q}Yeah, I thought so too."
         },
         {
           "offset": "0x9c48",
           "original": "それじゃ、\n散歩でもしようか。",
-          "text": "Okay,\nwant to take a walk?"
+          "text": "So, wanna take a walk?"
         },
         {
           "offset": "0x9c68",
           "original": "今日は、\n並木道の方に行こうよ。",
-          "text": "Today let's head\nfor the tree-lined path."
+          "text": "Let's take the tree-lined path today."
         },
         {
           "offset": "0x9c88",
           "original": "うん。\nいいぜ。",
-          "text": "Yeah.\nSure."
+          "text": "Yeah, sure."
         },
         {
           "offset": "0x9ca4",
           "original": "ここを走るのが\n気持ちいいんだ。",
-          "text": "Running here\nfeels so good."
+          "text": "Running here feels great."
         },
         {
           "offset": "0x9cc4",
           "original": "今度、一緒に走ろうか？{q}走るのは疲れるよ。{q}恋愛小説の一場面みたいだね。",
-          "text": "Wanna run together sometime?{q}Running just wears me out.{q}Like a scene from a romance."
+          "text": "Wanna go running together sometime?{q}Running just wears me out.{q}It's like a scene from a romance novel."
         },
         {
           "offset": "0x9d14",
           "original": "うん。\nいいね、走ろう。{q}何かだらしねぇなぁ…。{q}そういうの、\nあんまり読まないけど、\nそうなの？",
-          "text": "Yeah.\nSure, let's run.{q}You're such a slacker...{q}I don't really\nread stuff like that,\nbut is it?"
+          "text": "Yeah.\nSure, let's run!{q}Man, you're such a slacker.{q}I don't really\nread that kind of thing,\nbut is it?"
         },
         {
           "offset": "0x9d78",
           "original": "それじゃ、\n散歩でもしようか。",
-          "text": "Okay,\nwant to take a walk?"
+          "text": "So, wanna take a walk?"
         },
         {
           "offset": "0x9d98",
           "original": "今日は、\n池の方に行こうよ。",
-          "text": "Today let's head\nover to the pond."
+          "text": "Let's head over to the pond today."
         },
         {
           "offset": "0x9db4",
           "original": "うん。\nいいぜ。",
-          "text": "Yeah.\nSure."
+          "text": "Yeah, sure."
         },
         {
           "offset": "0x9dd0",
           "original": "昔ここで、溺れた人を\n助けたことがあるんだ。",
-          "text": "I once saved someone\nfrom drowning here."
+          "text": "I saved someone from drowning here once."
         },
         {
           "offset": "0x9dfc",
           "original": "さすが、{G}だね。{q}そんな事、自慢するなよ。{q}そんな事があったんだ。",
-          "text": "You're amazing, {G}{q}Don't brag about that.{q}So that really happened?"
+          "text": "That's {G} for you.{q}Don't brag about it.{q}Wow, that really happened?"
         },
         {
           "offset": "0x9e44",
           "original": "まあね。\nちょっと、照れるな…。{q}自慢なんかじゃないよ。{q}昔の事だけどね。",
-          "text": "Well, yeah.\nKinda embarrassing...{q}I'm not bragging.{q}That was a while back."
+          "text": "Well, yeah.\nKinda embarrassing...{q}I'm not bragging.{q}It was a long time ago, though."
         },
         {
           "offset": "0x9e90",
@@ -2304,12 +2304,12 @@
         {
           "offset": "0x9ea4",
           "original": "よし、花見に行こう。",
-          "text": "Let's go blossom viewing!"
+          "text": "Okay, let's go see the blossoms!"
         },
         {
           "offset": "0x9ebc",
           "original": "うん。\n行こうぜ。",
-          "text": "Yeah.\nLet's go!"
+          "text": "Yeah, let's go!"
         },
         {
           "offset": "0x9edc",
@@ -2319,12 +2319,12 @@
         {
           "offset": "0x9ef0",
           "original": "{G}も奇麗だよ。{q}何それ？{G}らしくないよ。{q}後で、道路が汚くなるんだよね。",
-          "text": "So are you, {G}{q}That's not you, {G}{q}The roads get messy after."
+          "text": "So are you, {G}.{q}What? Not like you, {G}.{q}The streets get messy after."
         },
         {
           "offset": "0x9f40",
           "original": "ば、馬鹿…。\nて、照れるじゃないか。{q}私だって女の子だぜ。\nそんな事言われたら\n傷つくだろ。{q}そうそう。\nそうなんだよね。",
-          "text": "Y-you dummy...\nYou're embarrassing me.{q}I'm a girl too, y'know.\nWhen you say stuff\nlike that, it hurts.{q}Yeah, yeah.\nThat's so true."
+          "text": "Y-you dummy...\nYou're embarrassing me.{q}I'm a girl too, you know.\nSaying stuff like that\nhurts.{q}Yeah, yeah.\nThey really do."
         }
       ]
     }

@@ -14,7 +14,10 @@ as they were. The script checks that by parsing the result.
 Without --exact, every other line of the block with the same Japanese and
 the same old English gets the same new English, so a stock line repeated
 across sections (the date openers, "I'll give you a call.") changes
-everywhere at once and `share_identical` keeps storing it once.
+everywhere at once and `share_identical` keeps storing it once. If the
+table gives two copies of the same line different English, the other
+copies would be ambiguous: it refuses and names them (list every copy, or
+use --exact).
 
 Used for the natural-English rewrite (docs/style-guide.md). The table can
 stay in the scratchpad or extracted/: it holds no Japanese. Run
@@ -50,10 +53,20 @@ def apply(raw: str, table: dict, block_file: str | None = None, exact: bool = Fa
         for l in lines:
             by.setdefault((l["original"], l.get("text", "")), []).append(int(l["offset"], 16))
         extra = {}
+        conflicts = []
         for o, v in t.items():
             for o2 in by.get(old.get(o), []):
                 if o2 not in t:
+                    if o2 in extra and extra[o2] != v:
+                        conflicts.append(o2)
                     extra[o2] = v
+        if conflicts:
+            # The table gives the same Japanese (with the same old English)
+            # different new English at different offsets: which one the
+            # other copies should get is ambiguous. List them, or use --exact.
+            raise ValueError("the table gives different English to copies of the same line; "
+                             "list every copy or use --exact: "
+                             + " ".join(f"{o:#x}" for o in sorted(set(conflicts))))
         t.update(extra)
     for o in t:
         if count.get(o) != 1:
