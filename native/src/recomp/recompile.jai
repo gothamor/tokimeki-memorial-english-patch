@@ -1,0 +1,316 @@
+// The build on the player's PC: read the code from the virtual disc,
+// discover the functions, write C into the build folder, compile it with
+// clang and link game.dll. Incremental: a C file whose text didn't change
+// keeps its object.
+
+NEVER_LOADED :: string.["CDROM/EXEDIR/EVENT.EXN", "CDROM/EXEDIR/GYOZI.EXN"];   // game-internals §3
+
+TK_RUNTIME_H :: #run -> string {
+    data, ok := read_entire_file(tprint("%/../../c/tk_runtime.h", #filepath));
+    assert(ok, "native/c/tk_runtime.h is missing");
+    return data;
+};
+
+Toolchain :: struct {
+    clang:    string;
+    lld_link: string;
+    lld_flavor_link: bool;   // lld_link is ld.lld (llvm-mingw): run it as `-flavor link`
+}
+
+Recompile_Options :: struct {
+    build_dir:  string;
+    toolchain:  Toolchain;
+    jobs:       s32;
+    opt:        string = "-O2";
+    emit_only:  bool;
+}
+
+Recompile_Result :: struct {
+    ok:         bool;
+    error:      string;
+    stats:      Emit_Stats;
+    modules:    s64;
+    c_files:    s64;
+    compiled:   s64;      // objects rebuilt this time
+    dll_path:   string;
+    seconds_analysis, seconds_emit, seconds_compile, seconds_link: float64;
+}
+
+load_modules :: (vd: *Virtual_Disc, p: *Program) -> string {
+    entries, problem := iso_list(vd);
+    if problem  return problem;
+
+    exe := iso_find(entries, "SLPM_86.053");
+    if !exe  return "SLPM_86.053 isn't on the disc";
+    data, read_problem := vdisc_read_file(vd, exe.lba, exe.size);
+    if read_problem  return read_problem;
+    if data.count < 0x800 || memcmp(data.data, "PS-X EXE".data, 8) != 0  return "SLPM_86.053 isn't a PS-X EXE";
+    t_addr := (cast(*u32) (data.data + 0x18)).*;
+    t_size := (cast(*u32) (data.data + 0x1C)).*;
+    if t_addr != EXE_BASE || 0x800 + cast(s64) t_size > data.count  return "SLPM_86.053 has an unexpected layout";
+    m := New(Code_Module);
+    m.name = "SLPM_86.053";
+    m.prefix = "f";
+    m.index = 0;
+    m.base = t_addr;
+    m.words.data = cast(*u32) (data.data + 0x800);
+    m.words.count = t_size / 4;
+    m.lba = exe.lba;
+    m.sectors = (exe.size + DATA_SIZE - 1) / DATA_SIZE;
+    array_add(*p.modules, m);
+
+    overlays: [..] *Iso_Entry;
+    overlays.allocator = temp;
+    for * entries {
+        if !begins_with(it.path, "CDROM/EXEDIR/") || !ends_with(it.path, ".EXN")  continue;
+        if array_find(NEVER_LOADED, it.path)  continue;
+        array_add(*overlays, it);
+    }
+    quick_sort(overlays, (a: *Iso_Entry, b: *Iso_Entry) -> s64 { return compare(a.path, b.path); });
+    for e: overlays {
+        bytes, problem := vdisc_read_file(vd, e.lba, min(e.size, OVERLAY_SIZE));
+        if problem  return problem;
+        o := New(Code_Module);
+        o.name = copy_string(path_name(e.path));
+        stem := slice(o.name, 0, find_index_from_left(o.name, #char "."));
+        prefix := copy_string(stem);
+        for 0..prefix.count - 1 {
+            c := prefix[it];
+            if !((c >= #char "A" && c <= #char "Z") || (c >= #char "0" && c <= #char "9"))  prefix[it] = #char "_";
+        }
+        o.prefix = prefix;
+        o.index = cast(s32) p.modules.count;
+        o.base = OVERLAY_BASE;
+        o.words.data = cast(*u32) bytes.data;
+        o.words.count = bytes.count / 4;
+        o.lba = e.lba;
+        o.sectors = (e.size + DATA_SIZE - 1) / DATA_SIZE;
+        array_add(*p.modules, o);
+    }
+    return "";
+}
+
+#scope_file
+
+write_if_changed :: (path: string, text: string) -> changed: bool, ok: bool {
+    old, exists := read_entire_file(path, log_errors = false);
+    if exists && old == text { free(old); return false, true; }
+    if exists  free(old);
+    return true, write_entire_file(path, text);
+}
+
+file_mtime :: (path: string) -> s64 {
+    modtime, size, ok := file_modtime_and_size(path);
+    return ifx ok then to_milliseconds(modtime) else 0;
+}
+
+Compile_Job :: struct {
+    commands:  [] [] string;
+    next:      s32;    // atomically claimed
+    failed:    s32;
+    errors:    [..] string;
+    lock:      Mutex;
+}
+
+compile_worker :: (thread: *Thread) -> s64 {
+    job := cast(*Compile_Job) thread.data;
+    while true {
+        k := atomic_add(*job.next, 1);   // returns the value before the add
+        if k >= job.commands.count || job.failed  break;
+        result, out, err := run_command(..job.commands[k], capture_and_return_output = true);
+        if result.type != .EXITED || result.exit_code != 0 {
+            lock(*job.lock);
+            job.failed = 1;
+            array_add(*job.errors, tprint("% failed:\n%\n%", job.commands[k][job.commands[k].count - 1], out, err));
+            unlock(*job.lock);
+        }
+    }
+    return 0;
+}
+
+#scope_export
+
+recompile :: (vd: *Virtual_Disc, opts: Recompile_Options) -> Recompile_Result {
+    p := New(Program);
+    problem := load_modules(vd, p);
+    if problem  return .{error = problem};
+    return recompile_program(p, opts);
+}
+
+// Discover, emit, compile and link an already loaded program (the game, or
+// a test's hand-assembled modules).
+recompile_program :: (p: *Program, opts: Recompile_Options) -> Recompile_Result {
+    r: Recompile_Result;
+    fail :: (message: string) #expand { r.error = message; `return r; }
+
+    t0 := current_time_monotonic();
+    discover(p);
+    r.modules = p.modules.count;
+    t1 := current_time_monotonic();
+    r.seconds_analysis = to_float64_seconds(t1 - t0);
+
+    if !make_directory_if_it_does_not_exist(opts.build_dir, recursive = true)  fail(tprint("Couldn't create %", opts.build_dir));
+    c_dir := copy_string(tprint("%/c", opts.build_dir));
+    make_directory_if_it_does_not_exist(c_dir);
+
+    // Functions in a stable order: module, then address.
+    funcs := array_copy(p.functions);
+    quick_sort(funcs, (a: *Function, b: *Function) -> s64 {
+        if a.module.index != b.module.index  return a.module.index - b.module.index;
+        return cast(s64) a.start - cast(s64) b.start;
+    });
+
+    write_if_changed(tprint("%/tk_runtime.h", c_dir), TK_RUNTIME_H);
+
+    // Declarations.
+    {
+        b: String_Builder;
+        print_to_builder(*b, "/* Generated by the Tokimeki native port's recompiler %. Game code: never commit or share. */\n", RECOMP_VERSION);
+        print_to_builder(*b, "#include \"tk_runtime.h\"\n");
+        for funcs  print_to_builder(*b, "void %(Tk *t);\n", func_name(it));
+        write_if_changed(tprint("%/decls.h", c_dir), builder_to_string(*b));
+    }
+
+    // Function bodies, in chunks of about the same instruction count.
+    CHUNK_INSTRUCTIONS :: 20000;
+    c_files: [..] string;
+    {
+        k := 0;
+        chunk := 0;
+        while k < funcs.count {
+            b: String_Builder;
+            print_to_builder(*b, "#include \"decls.h\"\n\n");
+            n := 0;
+            while k < funcs.count && (n < CHUNK_INSTRUCTIONS || n == 0) {
+                emit_function(p, funcs[k], *b, *r.stats);
+                n += funcs[k].insns.count;
+                k += 1;
+            }
+            path := copy_string(tprint("%/game_%.c", c_dir, formatInt(chunk, minimum_digits = 3)));
+            _, ok := write_if_changed(path, builder_to_string(*b));
+            if !ok  fail(tprint("Couldn't write %", path));
+            array_add(*c_files, path);
+            chunk += 1;
+            reset_temporary_storage();
+        }
+    }
+
+    // Indirect calls and the exported entry points.
+    {
+        b: String_Builder;
+        print_to_builder(*b, "#include \"decls.h\"\n\n");
+        for m: p.modules {
+            print_to_builder(*b, "static int dispatch_%(Tk *t, u32 a) {\n    switch (a) {\n", m.prefix);
+            for f: funcs {
+                if f.module != m  continue;
+                print_to_builder(*b, "    case 0x%u: %(t); return 1;\n", formatInt(f.start, base = 16), func_name(f));
+            }
+            print_to_builder(*b, "    }\n    return 0;\n}\n\n");
+        }
+        print_to_builder(*b, "#define TK_MODULES %\n", p.modules.count);
+        print_to_builder(*b, "static int (*const dispatch[TK_MODULES])(Tk *, u32) = {");
+        for p.modules  print_to_builder(*b, " dispatch_%,", it.prefix);
+        print_to_builder(*b, " };\n");
+        print_to_builder(*b, "static const char *const module_names[TK_MODULES] = {");
+        for p.modules  print_to_builder(*b, " \"%\",", it.name);
+        print_to_builder(*b, " };\n");
+        print_to_builder(*b, "static const u32 module_lbas[TK_MODULES] = {");
+        for p.modules  print_to_builder(*b, " %,", it.lba);
+        print_to_builder(*b, " };\n\n");
+        print_to_builder(*b, #string C
+void tk_icall(Tk *t, u32 a, u32 pc) {
+    u32 k = (a & 0x1FFFFFFFu) | 0x80000000u;
+    if (k >= 0x80132000u && k < 0x80162000u) {
+        if (t->overlay > 0 && t->overlay < TK_MODULES && dispatch[t->overlay](t, k)) return;
+    } else if (dispatch[0](t, k)) return;
+    t->api->bad_call(t, a, pc);
+}
+
+__declspec(dllexport) u32 tk_abi_version(void) { return TK_ABI_VERSION; }
+__declspec(dllexport) u32 tk_sizeof_tk(void) { return (u32)sizeof(Tk); }
+__declspec(dllexport) u32 tk_sizeof_api(void) { return (u32)sizeof(Tk_Api); }
+__declspec(dllexport) u32 tk_module_count(void) { return TK_MODULES; }
+__declspec(dllexport) const char *tk_module_name(u32 i) { return i < TK_MODULES ? module_names[i] : 0; }
+__declspec(dllexport) u32 tk_module_lba(u32 i) { return i < TK_MODULES ? module_lbas[i] : 0; }
+__declspec(dllexport) void tk_call(Tk *t, u32 a) { tk_icall(t, a, 0); }
+C);
+        entry := find_function(p, p.modules[0], p.entry);
+        if !entry  fail("The entry point isn't a function");
+        print_to_builder(*b, "__declspec(dllexport) void tk_run(Tk *t) { %(t); }\n", func_name(entry));
+        path := copy_string(tprint("%/dispatch.c", c_dir));
+        write_if_changed(path, builder_to_string(*b));
+        array_add(*c_files, path);
+    }
+    r.c_files = c_files.count;
+    t2 := current_time_monotonic();
+    r.seconds_emit = to_float64_seconds(t2 - t1);
+    if opts.emit_only { r.ok = true; return r; }
+
+    // Compile what changed (an object older than its C file or the headers).
+    obj_dir := tprint("%/obj", opts.build_dir);
+    make_directory_if_it_does_not_exist(obj_dir);
+    headers := max(file_mtime(tprint("%/decls.h", c_dir)), file_mtime(tprint("%/tk_runtime.h", c_dir)));
+    commands: [..] [] string;
+    objects: [..] string;
+    for c: c_files {
+        obj := tprint("%/%.obj", obj_dir, path_strip_extension(path_filename(c)));
+        array_add(*objects, obj);
+        om := file_mtime(obj);
+        if om && om >= file_mtime(c) && om >= headers  continue;
+        array_add(*commands, array_copy(string.[
+            opts.toolchain.clang, "--target=x86_64-pc-windows-msvc", opts.opt,
+            "-ffreestanding", "-fno-builtin", "-nostdlib", "-fno-stack-protector", "-mno-stack-arg-probe",
+            "-w", "-g", "-gcodeview", "-c", "-o", obj, c,
+        ]));
+    }
+    r.compiled = commands.count;
+    if commands.count {
+        job: Compile_Job;
+        job.commands = commands;
+        init(*job.lock);
+        n := clamp(opts.jobs, 1, 64);
+        threads := NewArray(n, Thread,, temp);
+        for * threads { thread_init(it, compile_worker); it.data = *job; thread_start(it); }
+        for * threads { while !thread_is_done(it)  sleep_milliseconds(20); thread_deinit(it); }
+        if job.failed {
+            b: String_Builder;
+            for job.errors  append(*b, it);
+            fail(builder_to_string(*b));
+        }
+    }
+    t3 := current_time_monotonic();
+    r.seconds_compile = to_float64_seconds(t3 - t2);
+
+    r.dll_path = tprint("%/game.dll", opts.build_dir);
+    link: [..] string;
+    array_add(*link, opts.toolchain.lld_link);
+    if opts.toolchain.lld_flavor_link  array_add(*link, "-flavor", "link");
+    array_add(*link, "-dll", "-noentry", "-nodefaultlib", "-debug", "-machine:x64",
+              tprint("-out:%", r.dll_path), tprint("-pdb:%/game.pdb", opts.build_dir));
+    array_add(*link, ..objects);
+    result, out, err := run_command(..link, capture_and_return_output = true);
+    if result.type != .EXITED || result.exit_code != 0  fail(tprint("Linking failed:\n%\n%", out, err));
+    r.seconds_link = to_float64_seconds(current_time_monotonic() - t3);
+    r.ok = true;
+    return r;
+}
+
+// clang and lld-link: an explicit folder, then the installed build tools,
+// then PATH.
+find_toolchain :: (explicit_dir := "") -> Toolchain, ok: bool {
+    tc: Toolchain;
+    try_dir :: (dir: string, tc: *Toolchain) -> bool {
+        clang := path_combine(dir, "clang.exe");
+        lld := path_combine(dir, "lld-link.exe");
+        if os_path_kind(clang) == .FILE && os_path_kind(lld) == .FILE { tc.clang = copy_string(clang); tc.lld_link = copy_string(lld); return true; }
+        return false;
+    }
+    if explicit_dir.count  return tc, try_dir(explicit_dir, *tc);
+    installed, ok := installed_toolchain();
+    if ok  return installed, true;
+    path_var := env("PATH");
+    for split(path_var, ";") {
+        if it.count && try_dir(trim(it, "\""), *tc)  return tc, true;
+    }
+    return tc, false;
+}

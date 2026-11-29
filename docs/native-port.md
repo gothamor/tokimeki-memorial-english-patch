@@ -6,8 +6,11 @@ asks of the PlayStation's libraries and BIOS is answered by native code
 written in Jai. Direct3D 11 on Windows now; Vulkan (Linux) and Metal
 (macOS) later, behind the same split as `app/`.
 
-Status: **P0 (research) under way** (2026-11-30). Nothing under `native/`
-exists yet. The phases are below; update the status table as they move.
+Status: **P0 and P1 done** (2026-11-30): the whole game recompiles from the
+player's disc into `game.dll` with downloaded build tools, starts and runs
+its own start-up code natively until its first library call (BIOS
+`InitHeap`), where P2 begins. The phases are below; update the status
+table as they move.
 
 ## Decisions (with the user, 2026-11-29/30)
 
@@ -108,8 +111,8 @@ and how they were identified):
 
 | Phase | Work | Done when | Status |
 |---|---|---|---|
-| P0 Research | Survey tools; libraries and hook points (§13); `patch_one_sector` shared | §13 written; HLE scope decided; patcher byte-identical | **In progress**: survey, §13 and `patch_one_sector` done; per-function naming of the library APIs continues with each hook |
-| P1 Pipeline | Recompiler, toolchain, build driver, `game.dll` loading | All modules compile and link with only the downloaded clang; headless start to the first unhooked call; build time measured | Not started |
+| P0 Research | Survey tools; libraries and hook points (§13); `patch_one_sector` shared | §13 written; HLE scope decided; patcher byte-identical | **Done** 2026-11-30. Per-function naming of the library APIs continues with each hook (P2 on) |
+| P1 Pipeline | Recompiler, toolchain, build driver, `game.dll` loading | All modules compile and link with only the downloaded clang; headless start to the first unhooked call; build time measured | **Done** 2026-11-30 (below) |
 | P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | Not started |
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | Not started |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | Not started |
@@ -134,9 +137,89 @@ All in game-internals §13. In short:
 - Two computed jumps the recompiler needs a pattern for: libgs
   `0x8009B4D4` (8-byte blocks) and BUNKA_SD `0x8013A378`.
 
+## Building and running (P1)
+
+```
+jai native/build.jai [- release]                 # native/.build/bin/tkn.exe
+tkn install-tools                                # fetch and check clang + lld (once)
+tkn build <game.cue> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]
+tkn run   <game.cue> [--out DIR]
+jai native/tests/recomp_test.jai && native/tests/recomp_test.exe
+```
+
+`DIR` defaults to `%LOCALAPPDATA%\TokimekiNative\build`; for development
+use `--out native/.build/game` (gitignored). The build folder holds
+generated C, i.e. game code: never commit or share it. `build` downloads
+the tools itself when none are found.
+
+**Measured** (2026-11-30, this 8-thread dev box): 25 modules, 7,403
+functions, 446,035 instructions emitted into 29 C files. Analysis 0.1 s,
+C 0.9 s, **compile 46 s** with the downloaded clang (`-O2`, 8 jobs), link
+0.4 s. `game.dll` is 12 MB, imports nothing and exports `tk_run`,
+`tk_call` and the ABI checks. A rebuild with nothing changed takes about
+a second (only changed C files are recompiled).
+
+**First run** (`tkn run`): the EXE is loaded into RAM as the BIOS would
+(header `gp`, `sp` from SYSTEM.CNF's STACK), `tk_run` calls the entry on a
+thread with a 256 MB stack, the game's start-up code runs natively and
+stops at its first service request: BIOS `A0(39) InitHeap(0x801FF800,
+0x7F0)` from `0x800420F4`.
+
+### Source layout
+
+| Path | What |
+|---|---|
+| `native/c/tk_runtime.h` | The contract with the generated code: `Tk` (registers, RAM, scratchpad, active overlay), `Tk_Api` (native services), inline memory access (RAM and scratchpad inline; anything else is a service call, i.e. a stray hardware access), lwl/lwr/swl/swr, mult/div with the R3000's divide-by-zero results. Hand-written, no game code |
+| `native/src/recomp/mips.jai` | R3000 decoder (Python twin: `tools/native/mipsinfo.py`) |
+| `native/src/recomp/analysis.jai` | Function discovery, as `survey.py`; jump tables; BIOS stub detection |
+| `native/src/recomp/emit_c.jai` | C generation: labels and gotos, delay slots, jal as a C call, `jr ra` as return, `j` to a function as a `musttail` call, switches for jump tables, BIOS stubs as `api->bios`, `jalr`/computed jumps through `tk_icall`, load-delay hazards emitted exactly |
+| `native/src/recomp/recompile.jai` | Reads the EXE and the 24 loaded overlays from the virtual disc, writes `decls.h`, `game_NNN.c` (about 20,000 instructions each) and `dispatch.c` (per-module address → function switches, `tk_icall`, the exports), compiles in parallel, links |
+| `native/src/toolchain/` | `toolchain.jai` (pinned llvm-mingw 20261117 members), `http_windows.jai` (WinHTTP, range requests), `inflate.jai` (DEFLATE), `sha256.jai`: all from scratch |
+| `native/src/vdisc.jai` | The virtual disc and an ISO 9660 walker (with the `/CDROM` subheader quirk, game-internals §1) |
+| `native/src/runtime/` | `abi.jai` (Jai mirror of `tk_runtime.h`, size-checked against the DLL), `runtime.jai` (loads `game.dll`, sets up RAM and registers, runs; P1's services report and stop) |
+| `native/src/tkn.jai`, `common.jai` | The developer tool; shared imports |
+| `native/tests/recomp_test.jai` | Hand-assembled snippets (not game code) for each tricky rule, recompiled, compiled, run |
+
+### The build tools
+
+The generated C is freestanding (`-ffreestanding -fno-builtin -nostdlib
+-mno-stack-arg-probe`, no headers), so the only tools needed are a clang
+driver and lld. From the llvm-mingw 20261117 UCRT release, only seven
+files: `clang-23.exe` (the real driver; llvm-mingw's `clang.exe` is a
+MinGW target wrapper), `ld.lld.exe` (run as `ld.lld -flavor link`),
+`libLLVM-23.dll`, `libclang-cpp.dll`, `libc++.dll`, `libunwind.dll`,
+`libwinpthread-1.dll`. They are fetched with HTTP range requests at their
+local-header offsets in the release zip (52 MB instead of 191 MB; 3.8 s
+here), inflated and checked against pinned CRC32 and SHA-256 values
+(`toolchain.jai`), into `%LOCALAPPDATA%\TokimekiNative\toolchain\<release>\`.
+Checked with only System32 on PATH: clean build and run as above. Found
+before the download: an installed toolchain, then `clang.exe` +
+`lld-link.exe` on PATH (e.g. an LLVM install), or `--clang-dir`.
+
+GitHub refuses suffix ranges (`bytes=-N`, answer 501); explicit ranges
+work through the redirect.
+
+### What the generator found in the game
+
+- **No load-delay hazards** anywhere (no instruction reads a register the
+  previous load writes), so GCC's scheduling never relies on the delay.
+  The generator still handles the case exactly (tested).
+- 10 computed jumps (`jr` that isn't `ra`, a table or a BIOS stub): libgs
+  `0x8009B4D4` and nine others; they become calls through `tk_icall`.
+- 3 branches in delay slots, all in TT.EXN functions found only through
+  data words (`0x8014E2B8`, `0x8014E2C8`, `0x80156804`) whose "code" jumps
+  to `0x80000020` or `0x842404B4`: data decoded as code, never called. They
+  report if they ever are.
+- 52 BIOS stubs reached by the code.
+
 ## Testing
 
 - `tools/native/survey.py` must keep running cleanly on the extracted disc.
+- `native/tests/recomp_test.jai`: branch and return delay slots, jal with
+  its argument in the delay slot, a GCC jump table, lwl/lwr/swl/swr,
+  div/divu by zero and INT_MIN / -1, mult, sltiu/slti with -1, sra/srav,
+  the load delay slot, `j` as a tail call, a BIOS stub, jalr. Needs the
+  build tools (installed, PATH or `TKN_CLANG_DIR`).
 - `app/tests/engine_test.jai` covers `patch_one_sector` (plain, refused,
   grown-file copy); the CLI's `--verify` proves the patcher still writes
   the reference English track (checked 2026-11-30: CRC32 6ab6f5dc).
