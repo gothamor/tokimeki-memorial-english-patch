@@ -1530,7 +1530,10 @@ python tools/text_coverage.py --unseen yuina_events.json
   matches nothing (untranslated screens; short kana-only lines are taken
   for the player's name), text drawn off screen, and warnings: a dialogue
   line over the box width (px), a monospaced string past the screen's
-  right edge, a screen past 128 glyph slots.
+  right edge, a screen past its 384 glyph slots (three 128-slot VRAM
+  columns, game-internals §6a; 128 is **not** a limit). Text that is
+  laid out but hidden (an entry whose visible byte stays 0, like the
+  ending's confessions) still counts as drawn.
 - First runs (`.emu/grammar/` build): Yuina's walking-home scenes 1 and 7
   (`force_event.py 2 1`/`2 7`) showed 27 of her 97 event strings, including
   the restored `0x26C` and `0x1950`; the weekday/holiday prompts; a
@@ -1539,6 +1542,49 @@ python tools/text_coverage.py --unseen yuina_events.json
   untranslated 0x8006612C titles). `date_run.ps1 -Extra "--event 15"`
   from the grammar state forced the event but the run fell back into
   ordinary weeks; not followed up.
+
+### Scene runner (2026-11-29)
+
+One entry point for the forcers and their run scripts:
+
+```powershell
+python tools/emu/scene.py list
+python tools/emu/scene.py run yuko_staffroom christmas [--shots] [--hidden]
+python tools/emu/scene.py run --all          # the baseline, about 1.5 h
+python tools/emu/scene.py report             # coverage of every scene trace
+```
+
+`tools/emu/scenes.json` names each scene: the forcer and its arguments,
+the keys that start it (default: the first weekly command), the presses
+that follow (key, wait, a per-press key list) and the translation files it
+is for. `run` loads the Sunday 4/23 state of the build (`--state`,
+`--build`; default the `grammar` build's state), starts the forcer, presses
+the keys, traces the scene once the forcer has let go
+(`.emu/trace/scene_NAME.jsonl`) and prints the scene's coverage, marking a
+file it is for that showed nothing. A scene whose forcer never fires
+before the presses end is reported as such. The old `*_run.ps1` scripts
+still work and remain the way to take screenshot sheets of one scene;
+add a scene to the catalog rather than a new script.
+
+**Baseline (2026-11-29, `.emu/grammar/` build, visible emulator, all 24
+scenes, about 80 minutes).** Every forcer fired; 2,135 strings drawn;
+1,431 translated strings seen in 34 files (`scene.py report` lists them,
+with distinct texts beside strings, since many strings share their
+English). No untranslated Japanese on screen apart from the off-screen menu
+titles, and no line over its box or past the screen edge. Findings:
+- The report first warned of screens past 128 glyph slots (the ending's
+  confessions, and an epilogue line starting at slot 122). **That limit
+  was wrong**: `render_glyph` has three 128-slot columns (§6a). Checked
+  on screen the same day (`scene.py run ending_shiori --shots`): Shiori's
+  whole epilogue scrolls past complete, "paths, so we may" included, and
+  its last line was laid out at slot 226. The check now warns past 384.
+- **Why the confessions show no text:** a probe at the tree (break on
+  `add_text` with attribute 1, then dump the entry list 0x800B3DC0 every
+  0.7 s) showed Shiori's lines added, typed (0x800B3F68 climbing) and
+  scrolled, with every entry's visible byte (byte 7) at 0, so the drawer
+  skips them. The player's entries in the same scene have 1
+  (game-internals §6ac).
+- The ending scene needs 160 presses to reach the epilogue (90 didn't).
 
 ## Finding graphics (VRAM dumps)
 

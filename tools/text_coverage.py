@@ -11,7 +11,9 @@ inserted name). Prints:
     screens), with the caller's address;
   - warnings: a dialogue line wider than the box (px, tokipatch/vwf.py), a
     monospaced string running off the screen's right edge, or a screen past
-    its 128 glyph slots (the glyphs after the 128th aren't drawn).
+    its 384 glyph slots (render_glyph has three 128-slot VRAM columns; from
+    slot 0x180 on it reuses the third column's places, so earlier glyphs
+    would be overwritten).
 --unseen NAME.json lists that file's strings no trace has shown yet.
 
 A string counts as seen when any of its lines was drawn, so a box that
@@ -34,7 +36,7 @@ from tokipatch import font, grammar, patcher, renderer, script, text, vwf  # noq
 
 BRACKETS = {"「".encode("shift_jis"), "『".encode("shift_jis"), "（".encode("shift_jis")}
 CODES = set(script.CONTROL) - {script.LINE_BREAK, script.CHOICE}
-MAX_SLOTS = 128
+MAX_SLOTS = 0x180                   # three glyph columns (game-internals §6a)
 SCREEN_RIGHT = 160
 SCREEN_BOTTOM = 120                 # add_text's y is from the centre too
 BOX_PX = script.px_limit(script.MAX_CELLS)
@@ -157,17 +159,20 @@ def is_dialogue(ra: int) -> bool:
     return any(lo <= ra < hi for lo, hi in renderer.DIALOGUE)
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("logs", nargs="*")
-    ap.add_argument("--unseen")
-    ap.add_argument("--json")
-    args = ap.parse_args()
-    logs = [Path(p) for p in args.logs] or sorted((ROOT / ".emu" / "trace").glob("*.jsonl"))
-    index, strings, nlines = build_index()
-    total = collections.Counter(k[0] for k in strings)
-    seen, untranslated, warnings = set(), collections.Counter(), collections.Counter()
-    offscreen = collections.Counter()
+class Result:
+    """What a set of traces showed (analyze)."""
+
+    def __init__(self):
+        self.seen, self.untranslated, self.warnings = set(), collections.Counter(), collections.Counter()
+        self.offscreen = collections.Counter()
+        self.drawn = 0
+
+
+def analyze(logs, built) -> Result:
+    """Match traces (paths) against an index from build_index()."""
+    index, strings, nlines = built
+    res = Result()
+    seen, untranslated, warnings, offscreen = res.seen, res.untranslated, res.warnings, res.offscreen
     drawn = 0
     for log in logs:
         matched = []                    # per drawn line: {(string key, line number)}
@@ -189,9 +194,11 @@ def main() -> int:
                             hits.add((key, number))
             matched.append(hits)
             shown = readable(raw)
-            japanese = re.findall("[぀-ヿ一-鿿]", shown)
-            # (a short kana-only line is a name: the player's, as a label)
-            if not hits and japanese and not (len(japanese) <= 6 and not re.search("[一-鿿]", shown)):
+            # A short kana-only line is a name (the player's, as a label),
+            # also with the honorific the game adds (君, さん, ちゃん).
+            bare = re.sub("(君|さん|ちゃん)$", "", shown.strip())
+            japanese = re.findall("[぀-ヿ一-鿿]", bare)
+            if not hits and japanese and not (len(japanese) <= 6 and not re.search("[一-鿿]", bare)):
                 off = e["x"] <= -SCREEN_RIGHT or abs(e["y"]) > SCREEN_BOTTOM
                 (offscreen if off else untranslated)[(shown, e["ra"])] += 1
             codes = len(raw) // 2
@@ -204,6 +211,23 @@ def main() -> int:
             elif e["x"] > -SCREEN_RIGHT and e["x"] + 14 * codes > SCREEN_RIGHT:
                 warnings[(f"runs off screen: x {e['x']} + {14 * codes} px", shown)] += 1
         seen |= attribute(matched, nlines)
+
+    res.drawn = drawn
+    return res
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("logs", nargs="*")
+    ap.add_argument("--unseen")
+    ap.add_argument("--json")
+    args = ap.parse_args()
+    logs = [Path(p) for p in args.logs] or sorted((ROOT / ".emu" / "trace").glob("*.jsonl"))
+    built = build_index()
+    index, strings, nlines = built
+    total = collections.Counter(k[0] for k in strings)
+    res = analyze(logs, built)
+    seen, untranslated, warnings, offscreen, drawn = res.seen, res.untranslated, res.warnings, res.offscreen, res.drawn
     per = collections.Counter(k[0] for k in seen)
     if not drawn:
         print("no traces")

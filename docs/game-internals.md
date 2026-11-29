@@ -671,7 +671,7 @@ screen opens, not every frame.
 |---|---|
 | `0x8004E788` | `add_text(a0 = x, a1 = y, a2 = colour/attr byte, a3 = string, [sp+0x38] = extra byte)`. Appends an 8-byte entry to the text list at `0x800B3DC0` (x s16, y s16, attr u8, glyph count u8, extra u8, 1). Entry count is at `0x800B3F60` (max 52 = 0x34). Called e.g. from `OPTION.EXN` at `0x80132CF0`. |
 | `0x8004F268` | `layout_string(string)`. Reads **2 bytes per character, always**, combining them into a 16-bit code; stops at a NUL in either byte. Codes `< 0x8140` go to an error routine (`0x800AE0B0`) and the rest of the string is dropped. Other codes go through the range table to a glyph index. Returns the number of glyphs used. **Patched:** codes ≥ 0xA000 are English letter pairs, drawn by the renderer hook, proportionally in dialogue (§6f). |
-| `0x8004F364` | `render_glyph(index)`. Decodes the glyph (`0x8004F4F0`) into 16×12 4bpp and uploads it to a VRAM glyph-cache slot: x = 0x320 + (slot & 7)·4, y = 0x100 + (slot & 0x78)·2, 4×12 halfwords (`0x8004435C` = LoadImage). The slot counter is at `0x800B3F62`. **Three 128-slot columns:** slots 0x00–0x7F go to VRAM x 0x320, 0x80–0xFF to x 0x360 (`0x8004F410`–), 0x100 and up to x 0x3A0 (`0x8004F478`–), all at y = 0x100 + (slot & 0x78)·2; slots from 0x180 on reuse the third column's places. The drawer switches texture page to match (below). Whether other graphics share the second and third columns on every screen isn't known (static, 2026-11-28). |
+| `0x8004F364` | `render_glyph(index)`. Decodes the glyph (`0x8004F4F0`) into 16×12 4bpp and uploads it to a VRAM glyph-cache slot: x = 0x320 + (slot & 7)·4, y = 0x100 + (slot & 0x78)·2, 4×12 halfwords (`0x8004435C` = LoadImage). The slot counter is at `0x800B3F62`. **Three 128-slot columns:** slots 0x00–0x7F go to VRAM x 0x320, 0x80–0xFF to x 0x360 (`0x8004F410`–), 0x100 and up to x 0x3A0 (`0x8004F478`–), all at y = 0x100 + (slot & 0x78)·2; slots from 0x180 on reuse the third column's places. The drawer switches texture page to match (below). Whether other graphics share the second and third columns on every screen isn't known (static, 2026-11-28); the ending's epilogue lays its text out up to slot 226 and shows whole on screen (2026-11-29), so the second column works there. |
 | `0x8004F4F0` | Expands one 18-byte 1bpp glyph into nibbles, into the upload buffer `0x801255F0` + (slot & 15)·0x60 (16×12 4bpp, 8 bytes a row). |
 | `0x8004EE10` | **The drawer**, every frame (2026-11-28, static). For each revealed glyph (index `s4` < `0x800B3F68`) it walks the entries (8 bytes: x, y, attr, glyph count, byte 6, byte 7 = visible), skipping entries whose byte 7 isn't 1. Per glyph it takes 16 bytes from the primitive allocator `0x800490F0` and builds a **`SPRT_16`** (code `0x7C`, a fixed 16×16 textured sprite): x = screen origin + entry x + `s7` × advance (`s7` = glyph index within the entry), y = origin + entry y, u = (slot & 7)·16 + 0x80, v = (slot & 0x78)·2, CLUT from attr (`GetClut(0x100 + (attr & 8)·4, 0x1F8 + (attr & 7))`), colour from `0x800E62BA`. Then a second `SPRT_16` at +1,+1 in black with CLUT x 0x110: the drop shadow. Both go through `AddPrim` (0x8009EED0), which prepends, so the GPU draws an entry's glyphs from last to first and each glyph's shadow lands over the *next* glyph's text (§6f, split glyphs). It switches the texture page at slots 0x80 and 0x100. Byte 6 (add_text's 5th argument) selects the ordering-table layer (`0x800E8CA0` + buffer·0x400 + 4·layer; 0 means 1). |
 | `0x8004E970` / `0x8004E93C` / `0x8004ECE0` / `0x8004ECB4` | entry pointer by index (index ≥ 0x35 → a dummy at `0x800B3F58`) / set an entry's visible byte / entry count / "all glyphs revealed". |
@@ -2631,6 +2631,18 @@ full-width characters a line) play as voice only, unpatched as well
 (voice mode `0x800E62BC` makes no difference: ENDING.EXN never reads it).
 Their English is kept within 28 cells anyway. ENDING.BIN is also loaded
 by OPTION.EXN (`0x8013878C`, the Extras "Ending" replay).
+**Why the confessions show no text (2026-11-29, emulator probe):** their
+lines do go through `add_text` (caller `0x80081DD0`/`0x8008272C`,
+attribute 1, x −130, a bracket entry at −144), are typed (the reveal
+counter 0x800B3F68 climbs) and scroll (entry y moves up 16 per line), but
+every one of their entries has the visible byte (byte 7) at 0, so the
+drawer (§6a) skips them. Entries added in the same screen for the
+player's lines have 1. add_text writes 1, so something clears the byte
+after the lines are added; the writer isn't traced (a write watchpoint on
+0x800B3DC0–0x800B3F5F during the confession would find it). Setting it to 1
+there would show the text; not tried. It isn't the glyph slots: the
+screen's counter passes 128 in the same scene and in the epilogue, which
+shows whole (§6a's three columns).
 
 **Epilogue** (EPILOG.BIN): a narrow column (about 22 cells) scrolling
 over the tree art, with the girl's name and ENDING.EXN's career words

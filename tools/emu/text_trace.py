@@ -60,17 +60,32 @@ def main() -> None:
 
     time.sleep(float(opts["--delay"]))
     g = connect(float(opts["--wait"]))
-    g.break_at(ADD_TEXT)
     print(f"tracing add_text for {seconds:.0f}s -> {out}", flush=True)
+    t0 = time.time()
+    hits = trace(g, out, lambda: time.time() - t0 > seconds)
+    print(f"done: {hits} string(s)", flush=True)
+
+
+def trace(g: Gdb, out: Path, stop) -> int:
+    """Log add_text calls to `out` until stop() is true; detaches `g`."""
+    s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v
+    g.break_at(ADD_TEXT)
     t0, hits = time.time(), 0
     try:
         with open(out, "a", encoding="utf-8") as log:
-            while (left := seconds - (time.time() - t0)) > 0:
-                try:
-                    g.cont(timeout=left)
-                except socket.timeout:
-                    g.interrupt()
-                    break
+            while True:
+                g._send("c")
+                while True:
+                    try:
+                        g.sock.settimeout(1.0)
+                        g._recv()
+                        break
+                    except socket.timeout:
+                        if stop():
+                            g.sock.settimeout(5)
+                            g.interrupt()
+                            return hits
+                g.sock.settimeout(5)
                 try:
                     r = g.regs()
                     end = min(r["a3"] + MAX_BYTES, 0x80200000)
@@ -80,19 +95,19 @@ def main() -> None:
                     print("skipped a garbled reply", flush=True)
                     continue
                 raw = raw.split(b"\0", 1)[0]
-                s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v
                 log.write(json.dumps({
                     "t": round(time.time() - t0, 2), "x": s32(r["a0"]), "y": s32(r["a1"]),
                     "attr": r["a2"] & 0xFF, "ra": f"{r['ra']:08x}", "ptr": f"{r['a3']:08x}",
                     "slots": slots, "raw": raw.hex()}) + "\n")
                 log.flush()
                 hits += 1
+                if stop():
+                    return hits
     finally:
         try:
             g.clear_break(ADD_TEXT)
         finally:
             g.detach()
-        print(f"done: {hits} string(s)", flush=True)
 
 
 if __name__ == "__main__":
