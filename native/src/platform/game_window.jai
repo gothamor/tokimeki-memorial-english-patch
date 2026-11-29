@@ -1,6 +1,6 @@
 // The game's window (Windows): a resizable window the presenter draws
-// into, and the keyboard as the first controller. Runs on the main thread;
-// the game runs on its own.
+// into, the keyboard as the first controller, and Raw Input from gamepads
+// (input/input.jai). Runs on the main thread; the game runs on its own.
 //
 // Keys (Japanese convention, as the test harness: C = Circle confirms,
 // X = Cross goes back): arrows D-pad, C Circle, X Cross, S Square,
@@ -111,7 +111,7 @@ toggle_fullscreen :: () {
 }
 
 game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s64 #c_call {
-    push_context runtime.ctx {
+    push_context runtime.main_ctx {
         if msg == {
           case WM_CLOSE;
             runtime.screen.quit = true;
@@ -129,15 +129,20 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             if vk == 0x1B /* Esc */ { runtime.screen.quit = true; return 0; }
             if vk == 0x71 /* F2 */ { if !(lparam & (1 << 30))  present_toggle_renderer(); return 0; }
             if vk == 0x72 /* F3 */ { if !(lparam & (1 << 30))  present_next_scale(); return 0; }
-            for KEYS  if it.vk == vk  runtime.screen.buttons |= it.button;
+            for KEYS  if it.vk == vk  input.keyboard |= it.button;
             if msg == WM_KEYDOWN  return 0;
           case WM_KEYUP; #through;
           case WM_SYSKEYUP;
             vk := cast(u32) wparam;
-            for KEYS  if it.vk == vk  runtime.screen.buttons &= ~it.button;
+            for KEYS  if it.vk == vk  input.keyboard &= ~it.button;
             if msg == WM_KEYUP  return 0;
           case WM_KILLFOCUS;
-            runtime.screen.buttons = 0;
+            input_release_all();
+          case 0x00FF;   // WM_INPUT
+            input_raw(lparam);
+          case 0x00FE;   // WM_INPUT_DEVICE_CHANGE
+            input_device_change(wparam, lparam);
+            return 0;
         }
     }
     return DefWindowProcW(hwnd, msg, wparam, lparam);

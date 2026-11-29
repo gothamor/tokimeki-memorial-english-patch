@@ -6,12 +6,16 @@ asks of the PlayStation's libraries and BIOS is answered by native code
 written in Jai. Direct3D 11 on Windows now; Vulkan (Linux) and Metal
 (macOS) later, behind the same split as `app/`.
 
-Status: **P0-P3 done** (2026-11-30). The game plays in a
-window (`tkn play`), drawn by the native Authentic renderer or the D3D11
-high-resolution renderer (F2), with the keyboard as the controller. It
-boots to the title, shows the English menus and the album screen, and runs
-the attract cycle. Not done yet: a frame-synchronized pixel comparison with
-DuckStation, lines in the high-resolution renderer, sound and movies (P5).
+Status: **P0-P3 done, P4 in progress** (2026-11-30). The game plays in a
+window (`tkn play`), drawn by the native Authentic renderer (pixel-exact
+with DuckStation on the screens compared) or the D3D11 high-resolution
+renderer (F2), with the keyboard, Xbox pads, DualShock 4, DualSense,
+Switch Pro or other HID gamepads. Memory cards are `.mcd` files; a
+DuckStation card imports and its save loads into the main game; a new game
+goes from album creation through name entry and the English prologue into
+the main game; an in-game save, quitting and loading it back work. Not
+done yet: checking each controller's buttons by hand, remapping, the
+mouse; MDEC stills and movies, sound (P5).
 
 ## Decisions (with the user, 2026-11-29/30)
 
@@ -116,7 +120,7 @@ and how they were identified):
 | P1 Pipeline | Recompiler, toolchain, build driver, `game.dll` loading | All modules compile and link with only the downloaded clang; headless start to the first unhooked call; build time measured | **Done** 2026-11-30 (below) |
 | P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | **Done** 2026-11-30 (below). Not yet compared read-for-read with a fresh `trace_reads.py` run |
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
-| P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | Not started |
+| P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | Not started |
 | P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | Not started |
 | P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | Not started |
@@ -363,6 +367,107 @@ the memory card..." for a while, the native card answers at once.
 RGBC and color-FIFO reads, its packed-register reads with a negative low
 half, and PutDrawEnv's background color; all fixed, and the native
 sources were searched for the pattern.
+
+## P4: input and saves
+
+**Memory cards** (hle/memcard.jai). A card is the standard 128 KB image,
+the format of DuckStation's `.mcd` (raw) files. `tkn play` keeps slot 1 in
+`%APPDATA%\TokimekiNative\saves\card1.mcd` (created formatted when
+missing, written when the game first saves) and slot 2 in `card2.mcd`
+only if that file exists; `--saves DIR` puts them elsewhere; `tkn run`
+keeps them in memory unless `--saves` is given. A changed card is written
+30 frames after the game's last change to it, and at once when the game
+stops (Esc, closing the window, `--frames`), through `cardN.mcd.tmp` and
+an atomic replace, so a crash can't leave half a card. `tkn import-card
+FILE [--slot 1|2] [--saves DIR]` copies a raw (`.mcd`, `.mcr`) or DexDrive
+(`.gme`) card in and keeps the replaced one as `cardN.mcd.bak`.
+
+BIOS card calls answered natively: InitCard, StartCard, _bu_init,
+_card_info, _card_async_load_directory, FileOpen/Read/Write/Close/Delete,
+FormatDevice on `bu00:`/`bu10:`, and get_card_status/wait_card_status
+(B0:5C/5D: 0x01 ready, 0x11 no card). The game polls get_card_status at
+`0x80053DDC` and switches on 0x01/0x02/0x04/0x08/0x11/0x21 (jump table
+`0x800AFC80`), closing the open file in each case and counting errors for
+0x11 and 0x21.
+
+**Checked** (in the window, 2026-11-30):
+- Import: the DuckStation card `.emu/memcard_backup/mainloop_*.mcd` copied
+  byte for byte (its files `BISLPS-000650` system, `-000651` album 1).
+  GAME START and ○ load album 1: Sunday 95/4/23 night, as DuckStation
+  shows it; the game's update of its system file is written back.
+- The weekend played from it matches DuckStation: on 4/29 and 4/30 the
+  same stats and the prompt "(What should I do today?)".
+- Save: on the Sunday-night planning screen (4/30) the card icon, Save,
+  slot 1, "OK to overwrite?" ○ rewrote blocks 1 (album) and 2 (system),
+  and the card was written on exit. Load in a fresh run: Sunday 4/30
+  night with exactly the saved stats.
+- New game from a blank card: "No save data" → Yes → "Which album?" → the
+  hand on slot 1 → the system-file explanation → "Make a system file?" Yes
+  wrote both files (valid directory checksums, `SC` headers, the same names
+  as DuckStation's); name entry, the birthday pages, Shiori's details, the
+  whole prologue in English (Yoshio, Rei Ijuin's entrance with his banner,
+  Shiori; voiced lines advancing by themselves), then the main game, whose
+  first weeks ran.
+- Loads are instant natively: one ○ loads an album, and a button still
+  held when the main screen appears is taken by it (in DuckStation the
+  load takes long enough that a second ○ is needed). Harmless in play,
+  but scripted presses have to allow for it.
+
+**The main screen's command grid** behaves as a list: any direction moves
+the hand to the next (down, right) or previous (up, left) enabled icon in
+reading order, skipping disabled ones; left from the first icon wraps to
+the last, the memory card (enabled only on the Sunday-night planning
+screen). The album and name entry move a free hand, about 3 px a frame
+while a direction is held.
+
+**A stale game.dll garbles English** (found 2026-11-30). The renderer
+hook's code builds the address of the English font inside the extension
+segment with `lui`/`addiu` (region B, `0x8004B778`), and the font sits
+after the string bank, so its address moves whenever the translation's
+bank strings change. When `app/data/english.tkp` was regenerated after
+game.dll had been built, the data (read through the virtual disc with
+the new bundle) and the code (compiled from the old one) disagreed by
+0x54 bytes, about ten 8-byte glyphs, and the main screen's prompt came
+out as other letters. game.dll now carries a SHA-256 of everything it was
+generated from (`tk_code_hash`: each module's name, base and bytes after
+the English patch, plus `hooks.txt`), and `tkn run`/`play` refuse a
+game.dll whose hash isn't the one the disc and bundle give, asking for a
+rebuild (incremental: 2 C files, seconds). The launcher (P8) will rebuild
+by itself.
+
+**Controllers** (input/input.jai), all mapped onto the first pad and by
+position (right face button = ○ confirm, bottom = × back, left = □, top
+= △; sticks also steer the D-pad):
+- keyboard: arrows, C ○, X ×, S □, D △, Enter Start, Backspace Select,
+  Q/W L1/R1, E/R L2/R2;
+- Xbox pads through XInput (`xinput1_4.dll`, else `xinput9_1_0.dll`,
+  loaded at run time), polled each frame; an empty slot is asked again
+  only every 120 frames (asking is slow);
+- HID gamepads through Raw Input (joystick and gamepad usages, with
+  arrival/removal notices): DualShock 4 (054C:05C4/09CC/0BA0; USB report
+  0x01, Bluetooth 0x11 or the simple 0x01), DualSense (054C:0CE6/0DF2; USB
+  0x01, Bluetooth 0x31 or the simple 0x01), Switch Pro (057E:2009;
+  Bluetooth 0x3F simple and 0x30 full reports; over USB it is first sent
+  the handshake 80 02 and 80 04), and any other gamepad through hid.dll's
+  parser (buttons 1-10, X/Y, hat). XInput pads (`IG_` in the device path)
+  are skipped in Raw Input.
+- A DualSense on this PC was recognised at start (`Controller: DUALSENSE
+  (054c:0ce6)`); its buttons haven't been checked yet: `tkn play
+  --log-input` prints the combined buttons whenever they change.
+
+**Threads and temporary storage.** The game thread has its own
+`Temporary_Storage` (in `runtime.ctx`) and resets it every frame; the
+main thread (window, input, presenter) uses its own context and resets
+after each presented frame. Sharing one had crashed the game as soon as
+Raw Input reports arrived.
+
+**Scripted runs in the window.** `tkn play` takes the same `--press`,
+`--shots`, `--screenshot` and `--frames` as `tkn run`, plus
+`--fast-until FRAME` (no pacing before that frame), `--log-input` (prints
+the buttons the game gets whenever they change) and `--dump-ram
+FRAME[,...]` (development: the 2 MB of guest RAM to
+`<screenshot>_ram_FRAME.bin`; never commit it). `--press` holds take
+`*FRAMES` (e.g. `2150:left*30`).
 
 ## Testing
 

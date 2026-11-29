@@ -39,6 +39,7 @@
 #load "hle/gte.jai";
 #load "render/soft.jai";
 #load "render/display.jai";
+#load "input/input.jai";
 #load "render/present_d3d11.jai";
 #load "platform/game_window.jai";
 #load "../../app/src/render/png.jai";

@@ -13,6 +13,7 @@ Game_Dll :: struct {
     module_names: [..] string;
     module_lbas:  [..] u32;
     hook_names:   [..] string;
+    code_hash:    string;       // what it was generated from (program_code_hash)
 }
 
 load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
@@ -28,10 +29,12 @@ load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
     lba      := cast(#type (i: u32) -> u32 #c_call) get(*g, "tk_module_lba");
     hook_count := cast(#type () -> u32 #c_call) get(*g, "tk_hook_count");
     hook_name  := cast(#type (i: u32) -> *u8 #c_call) get(*g, "tk_hook_name");
+    code_hash  := cast(#type () -> *u8 #c_call) get(*g, "tk_code_hash");
     g.run    = cast(type_of(g.run)) get(*g, "tk_run");
     g.call   = cast(type_of(g.call)) get(*g, "tk_call");
-    if !abi || !size_tk || !size_api || !count || !name || !lba || !g.run || !g.call || !hook_count || !hook_name
-        return g, false, tprint("% isn't a game build of this version (missing exports)", path);
+    if !abi || !size_tk || !size_api || !count || !name || !lba || !g.run || !g.call || !hook_count || !hook_name || !code_hash
+        return g, false, tprint("% isn't a game build of this version (missing exports); rebuild it", path);
+    g.code_hash = copy_string(to_string(code_hash()));
     if abi() != TK_ABI_VERSION || size_tk() != size_of(Tk) || size_api() != size_of(Tk_Api)
         return g, false, tprint("% was built for another runtime version; rebuild it", path);
     g.module_count = count();
@@ -52,7 +55,9 @@ Runtime :: struct {
     ram:      [] u8;
     scratch:  [] u8;
     game:     *Game_Dll;
-    ctx:      #Context;
+    ctx:      #Context;          // the game thread's (its own temporary storage)
+    main_ctx: #Context;          // the main (window) thread's
+    game_temp: Temporary_Storage;
     bios:     Bios;
     libetc:   Libetc;
     screen:   Screen;
@@ -61,6 +66,7 @@ Runtime :: struct {
     shots:    [..] u32;              // tkn run --shots: frames to save
     dump_prims_frame: u32;           // tkn run --dump-prims
     dump_vram_frame: u32;            // tkn run --dump-vram (to <screenshot>_vram.png)
+    dump_ram_frames: [..] u32;       // tkn run --dump-ram (to <screenshot>_ram_FRAME.bin; development, never commit)
     libcd:    Libcd;
     rcnt:     Root_Counters;
     memcards: Memcards;
@@ -101,6 +107,12 @@ STACK_TOP :: 0x801F_FF00;   // SYSTEM.CNF STACK (game-internals §1)
 runtime_init :: (vd: *Virtual_Disc, game: *Game_Dll) -> ok: bool, error: string {
     r := *runtime;
     r.ctx = context;
+    r.main_ctx = context;
+    // The game thread's own temporary storage: the main thread allocates from
+    // its own while presenting and handling input.
+    r.game_temp.data = alloc(1024 * 1024);
+    r.game_temp.size = 1024 * 1024;
+    r.ctx.temporary_storage = *r.game_temp;
     r.game = game;
     r.ram = NewArray(2 * 1024 * 1024, u8);
     r.scratch = NewArray(1024, u8);
@@ -145,7 +157,8 @@ runtime_init :: (vd: *Virtual_Disc, game: *Game_Dll) -> ok: bool, error: string 
     a.bad_jump    = svc_bad_jump;
     a.unsupported = svc_unsupported;
     a.hook        = svc_hook;
-    memcards_init();
+    cards_ok, cards_error := memcards_init();
+    if !cards_ok  return false, cards_error;
     gpu_init();
     screen_init();
     bind_hooks(game);
@@ -157,6 +170,11 @@ runtime_frame_hook :: () {
     r := *runtime;
     capture_display();   // before the record is cleared: the high-resolution renderer takes it
     r.frame_prims = r.gpu.prims.count;
+    for r.dump_ram_frames  if it == r.libetc.vblanks && r.screenshot_path {
+        stem := r.screenshot_path;
+        if ends_with(stem, ".png")  stem = slice(stem, 0, stem.count - 4);
+        write_entire_file(tprint("%_ram_%.bin", stem, it), r.ram.data, r.ram.count);
+    }
     if r.dump_vram_frame && r.libetc.vblanks == r.dump_vram_frame && r.screenshot_path {
         stem := r.screenshot_path;
         if ends_with(stem, ".png")  stem = slice(stem, 0, stem.count - 4);
@@ -179,15 +197,18 @@ runtime_frame_hook :: () {
     }
     array_reset_keeping_memory(*r.gpu.prims);
     array_reset_keeping_memory(*r.gpu.load_data);
+    push_context r.ctx { reset_temporary_storage(); }
     for r.shots  if it == r.libetc.vblanks && r.screenshot_path {
         stem := r.screenshot_path;
         if ends_with(stem, ".png")  stem = slice(stem, 0, stem.count - 4);
         save_screenshot(tprint("%_%.png", stem, formatInt(it, minimum_digits = 5)));
     }
+    memcards_flush();
     pace_frame();
     update_pads();
-    if r.screen.quit  ExitProcess(0);
+    if r.screen.quit { memcards_flush(now = true); ExitProcess(0); }
     if r.max_frames && r.libetc.vblanks >= r.max_frames {
+        memcards_flush(now = true);
         print("\n== Ran % frames\n", r.libetc.vblanks);
         if r.screenshot_path  save_screenshot(r.screenshot_path);
         ExitProcess(0);
@@ -240,8 +261,16 @@ runtime_play :: () {
     runtime.screen.realtime = true;
     if !game_window_create("Tokimeki Memorial (English, native)") { print("Couldn't create the window\n"); exit(1); }
     if !present_init(game_window.hwnd) { print("Couldn't start Direct3D 11\n"); exit(1); }
-    runtime_start();
-    while game_window_pump()  present_frame();
+    input_init(game_window.hwnd);
+    thread := runtime_start();
+    while game_window_pump() {
+        present_frame();
+        reset_temporary_storage();
+    }
+    // The game thread writes changed memory cards at its next frame and ends
+    // the process; give it a moment.
+    runtime.screen.quit = true;
+    WaitForSingleObject(thread, 3000);
     ExitProcess(0);
 }
 

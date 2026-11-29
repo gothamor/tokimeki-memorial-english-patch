@@ -194,6 +194,12 @@ bios_call :: (t: *Tk, vector: u32, n: u32) -> bool {
           case 0x4A; #through;    // InitCard(pad_enable)
           case 0x4B; ret(t, 1);   // StartCard
           case 0x50; ret(t, 1);   // allow_new_card
+          // get_card_status(slot) / wait_card_status(slot): 0x01 ready,
+          // 0x02/0x04/0x08 busy reading/writing/getting info, 0x11 no card or
+          // timeout, 0x21 error (psx-spx; the game's switch at 0x80053E08
+          // handles exactly these). Card work here finishes at once.
+          case 0x5C; #through;
+          case 0x5D; c := card_for_port(ifx a0(t) == 1 then 0x10 else a0(t)); ret(t, ifx c.present then cast(u32) 0x01 else 0x11);
           case 0x17; #through;    // ReturnFromException
           case 0x18; ret(t, 0);   // SetDefaultExitFromException
           case 0x19; ret(t, 0);   // SetCustomExitFromException: libetc's interrupt hook; interrupts are native

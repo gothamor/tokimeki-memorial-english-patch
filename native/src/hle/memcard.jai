@@ -5,9 +5,13 @@
 // opens in polled mode at 0x80053838 and checks with TestEvent.
 //
 // A card is the standard 128 KB image (the format DuckStation's .mcd files
-// use): frame 0 "MC", 15 directory frames, 15 blocks of 8 KB. P2 gives
-// slot 1 a freshly formatted card and leaves slot 2 empty; P4 adds files,
-// saving to disk and importing DuckStation cards.
+// use): frame 0 "MC", 15 directory frames, 15 blocks of 8 KB. Each slot's
+// card is a file (`tkn play`: %APPDATA%\TokimekiNative\saves\card1.mcd,
+// card2.mcd only if it exists), read at start and written back a moment
+// after the game changes it, through a temporary file so a crash can't
+// leave half a card. `tkn import-card` copies a DuckStation (or other raw,
+// .mcr, .gme) card in. Without a saves folder (`tkn run`) the cards live
+// only in memory.
 
 SWCARD :: 0xF400_0001;
 HWCARD :: 0xF000_0011;
@@ -23,12 +27,17 @@ Memory_Card :: struct {
     present: bool;
     data:    [] u8;
     dirty:   bool;   // changed since loaded or saved
+    changed_frame: u32;   // the frame of the last change
+    path:    string;      // the card file ("" = memory only)
 }
 
 Memcards :: struct {
     slots: [2] Memory_Card;
     auto_format: bool;
+    saves_dir: string;    // "" = no files
 }
+
+CARD_WRITE_DELAY :: 30;   // frames without further changes before a card is written
 
 // An empty, formatted card (psx-spx "Memory Card Data Format").
 format_card :: (card: *Memory_Card) {
@@ -57,9 +66,91 @@ format_card :: (card: *Memory_Card) {
     card.present = true;
 }
 
-memcards_init :: () {
-    format_card(*runtime.memcards.slots[0]);
-    runtime.memcards.slots[1].present = false;
+memcards_init :: () -> bool, string {
+    m := *runtime.memcards;
+    m.slots[1].present = false;
+    if !m.saves_dir {
+        format_card(*m.slots[0]);
+        return true, "";
+    }
+    if !make_directory_if_it_does_not_exist(m.saves_dir, recursive = true)  return false, tprint("Can't create the saves folder %", m.saves_dir);
+    for k: 0..1 {
+        c := *m.slots[k];
+        c.path = copy_string(tprint("%/card%.mcd", m.saves_dir, k + 1));
+        if file_exists(c.path) {
+            data, ok := read_entire_file(c.path);
+            if !ok  return false, tprint("Can't read the memory card %", c.path);
+            image, why := card_image_from_file(cast([] u8) data);
+            if !image.count  return false, tprint("% isn't a memory card: %", c.path, why);
+            c.data = image;
+            c.present = true;
+        } else if k == 0 {
+            format_card(c);   // written when the game first saves
+        }
+    }
+    return true, "";
+}
+
+// A card image from a card file: raw 128 KB (.mcd, .mcr, DuckStation's),
+// or DexDrive .gme (a 3904-byte header first).
+card_image_from_file :: (data: [] u8) -> [] u8, why: string {
+    raw: [] u8;
+    if data.count == CARD_SIZE  raw = data;
+    else if data.count == CARD_SIZE + 3904 && data[0] == #char "1" && data[1] == #char "2"  raw = array_view(data, 3904, CARD_SIZE);
+    else return .[], tprint("% bytes; a card is % bytes", data.count, CARD_SIZE);
+    if raw[0] != #char "M" || raw[1] != #char "C"  return .[], "no MC header";
+    image := NewArray(CARD_SIZE, u8);
+    memcpy(image.data, raw.data, CARD_SIZE);
+    return image, "";
+}
+
+// Write a changed card once the game has left it alone for a moment
+// (each frame), or at once (`now`, when the game stops).
+memcards_flush :: (now := false) {
+    for * c: runtime.memcards.slots {
+        if !c.dirty || !c.path || !c.present  continue;
+        if !now && runtime.libetc.vblanks - c.changed_frame < CARD_WRITE_DELAY  continue;
+        tmp := tprint("%.tmp", c.path);
+        if !write_entire_file(tmp, c.data.data, c.data.count) { print("Can't write %\n", tmp); continue; }
+        if !MoveFileExW(utf8_to_wide(tmp,, temp), utf8_to_wide(c.path,, temp), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) {
+            print("Can't replace %\n", c.path);
+            continue;
+        }
+        c.dirty = false;
+    }
+}
+
+// tkn import-card: a card file becomes the card in `slot` (0 or 1). The
+// card it replaces is kept beside it as cardN.mcd.bak.
+import_card :: (source: string, saves_dir: string, slot: s64) -> bool, string {
+    data, ok := read_entire_file(source);
+    if !ok  return false, tprint("Can't read %", source);
+    image, why := card_image_from_file(cast([] u8) data);
+    if !image.count  return false, tprint("% isn't a memory card: %", source, why);
+    if !make_directory_if_it_does_not_exist(saves_dir, recursive = true)  return false, tprint("Can't create %", saves_dir);
+    dest := tprint("%/card%.mcd", saves_dir, slot + 1);
+    if file_exists(dest) {
+        backup := tprint("%.bak", dest);
+        if !MoveFileExW(utf8_to_wide(dest,, temp), utf8_to_wide(backup,, temp), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+            return false, tprint("Can't keep the old card as %", backup);
+        print("The old card is kept as %\n", backup);
+    }
+    if !write_entire_file(dest, image.data, image.count)  return false, tprint("Can't write %", dest);
+    return true, copy_string(dest);
+}
+
+// The saves on a card, for messages.
+card_file_names :: (image: [] u8) -> [..] string {
+    names: [..] string;
+    if image.count < CARD_SIZE  return names;
+    for n: 1..15 {
+        f := image.data + n * FRAME_SIZE;
+        if f[0] != 0x51  continue;
+        len := 0;
+        while len < 20 && f[10 + len]  len += 1;
+        array_add(*names, copy_string(string.{len, f + 10}));
+    }
+    return names;
 }
 
 // port: 0x00 slot 1, 0x10 slot 2.
@@ -166,7 +257,7 @@ new_fd :: () -> s64 {
 
 #scope_export
 
-card_changed :: (c: *Memory_Card) { c.dirty = true; }
+card_changed :: (c: *Memory_Card) { c.dirty = true; c.changed_frame = runtime.libetc.vblanks; }
 
 card_file_open :: (path: string, mode: u32) -> s32 {
     slot, name, ok := parse_path(path);
@@ -247,3 +338,9 @@ card_format :: (path: string) -> s32 {
     card_changed(c);
     return 1;
 }
+
+#scope_file
+kernel32_card :: #system_library "kernel32";
+MOVEFILE_REPLACE_EXISTING :: 0x1;
+MOVEFILE_WRITE_THROUGH    :: 0x8;
+MoveFileExW :: (from: *u16, to: *u16, flags: u32) -> s32 #foreign kernel32_card;

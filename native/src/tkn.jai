@@ -3,8 +3,15 @@
 //
 //   tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]
 //   tkn run   <disc> [--out DIR] [--frames N] [--screenshot out.png] [--trace-reads] [--log-stray]
-//   tkn play  <disc> [--out DIR]     the game in a window
+//   tkn play  <disc> [--out DIR] [--saves DIR]     the game in a window
+//             (also takes --press, --shots, --screenshot, --frames, and
+//             --fast-until FRAME: no pacing before that frame)
+//   tkn import-card <card file> [--slot 1|2] [--saves DIR]
 //   tkn install-tools        download clang and lld (pinned llvm-mingw files)
+//
+// Memory cards are DIR/card1.mcd and card2.mcd (raw 128 KB images, as
+// DuckStation's). `play` keeps them in %APPDATA%\TokimekiNative\saves;
+// `run` keeps them in memory unless --saves is given.
 //
 // <disc> is the original game's .cue (or Track 1 .bin, or its folder).
 // DIR defaults to %LOCALAPPDATA%\TokimekiNative\build. The build folder
@@ -13,8 +20,14 @@
 #load "common.jai";
 
 usage :: () {
-    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR]\n");
+    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
     exit(2);
+}
+
+default_saves_dir :: () -> string {
+    appdata := env("APPDATA");
+    if !appdata.count  appdata = ".";
+    return copy_string(tprint("%\\TokimekiNative\\saves", appdata));
 }
 
 default_build_dir :: () -> string {
@@ -30,6 +43,24 @@ main :: () {
         tc, ok, error := install_toolchain((message: string) { print("  %\n", message); });
         if !ok { print("%\n", error); exit(1); }
         print("Installed and checked: %\n", tc.clang);
+        return;
+    }
+    if args.count >= 3 && args[1] == "import-card" {
+        saves := default_saves_dir();
+        slot := 0;
+        i := 3;
+        while i < args.count {
+            if args[i] == "--saves" && i + 1 < args.count { saves = copy_string(path_absolute(args[i + 1])); i += 2; }
+            else if args[i] == "--slot" && i + 1 < args.count { slot = string_to_int(args[i + 1]) - 1; i += 2; }
+            else usage();
+        }
+        if slot < 0 || slot > 1  usage();
+        ok, result := import_card(args[2], saves, slot);
+        if !ok { print("%\n", result); exit(1); }
+        data := read_entire_file(result);
+        print("Imported % as %:", args[2], result);
+        for card_file_names(cast([] u8) data)  print(" %", it);
+        print("\n");
         return;
     }
     if args.count < 3  usage();
@@ -52,11 +83,18 @@ main :: () {
         else if a == "--frames" && i + 1 < args.count { frames = cast(u32) string_to_int(args[i + 1]); i += 2; }
         else if a == "--trace-reads" { runtime.trace_reads = true; i += 1; }
         else if a == "--log-stray"   { runtime.log_stray = true; i += 1; }
+        else if a == "--log-input" { runtime.screen.log_input = true; i += 1; }
+        else if a == "--fast-until" && i + 1 < args.count { runtime.screen.fast_until = cast(u32) string_to_int(args[i + 1]); i += 2; }
+        else if a == "--saves" && i + 1 < args.count { runtime.memcards.saves_dir = copy_string(path_absolute(args[i + 1])); i += 2; }
         else if a == "--screenshot" && i + 1 < args.count { runtime.screenshot_path = copy_string(args[i + 1]); i += 2; }
         else if a == "--press" && i + 1 < args.count {
             ok: bool;
             runtime.presses, ok = parse_presses(args[i + 1]);
             if !ok { print("--press: expected FRAME:BUTTON[+BUTTON],... (up down left right circle cross square triangle start select l1 r1 l2 r2)\n"); exit(2); }
+            i += 2;
+        }
+        else if a == "--dump-ram" && i + 1 < args.count {
+            for split(args[i + 1], ",")  array_add(*runtime.dump_ram_frames, cast(u32) string_to_int(it));
             i += 2;
         }
         else if a == "--dump-vram" && i + 1 < args.count { runtime.dump_vram_frame = cast(u32) string_to_int(args[i + 1]); i += 2; }
@@ -108,7 +146,16 @@ main :: () {
         game, ok, error := load_game_dll(dll);
         if !ok { print("%\n", error); exit(1); }
         print("game.dll: % modules, % hooks\n", game.module_count, game.hook_names.count);
+        expected, hash_problem := expected_code_hash(*vd, HOOKS_TXT);
+        if hash_problem { print("%\n", hash_problem); exit(1); }
+        if game.code_hash != expected {
+            print("% was built from other code than this disc and English patch give\n(an older translation, or other hooks). Rebuild it: tkn build <disc>%\n",
+                  dll, ifx out != default_build_dir() then tprint(" --out %", out) else "");
+            exit(1);
+        }
         runtime.max_frames = frames;
+        if command == "play" && !runtime.memcards.saves_dir  runtime.memcards.saves_dir = default_saves_dir();
+        if runtime.memcards.saves_dir  print("Memory cards: %\n", runtime.memcards.saves_dir);
         init_ok, init_error := runtime_init(*vd, *game);
         if !init_ok { print("%\n", init_error); exit(1); }
         if command == "play"  runtime_play();

@@ -17,9 +17,11 @@ Screen :: struct {
     lock:       Mutex;
     latest:     Frame_Image;     // written by the game thread under the lock
     realtime:   bool;            // pace to the console's frame rate (a window is open)
+    fast_until: u32;             // tkn play --fast-until: no pacing before this frame
+    log_input:  bool;            // tkn play --log-input: print button changes
+    last_buttons: u16;
     next_tick:  s64;             // QueryPerformanceCounter time of the next frame
     timer:      HANDLE;
-    buttons:    u16;             // pressed digital buttons (PAD_*), set by the window thread
     quit:       bool;
     hw_requested: bool;          // the D3D11 high-resolution renderer is shown (main thread sets it)
     hw:         Hw_Frame;        // the frame's drawing record for it (under the lock)
@@ -91,7 +93,7 @@ capture_display :: () {
 // Wait for the next frame time (when a window shows the game).
 pace_frame :: () {
     s := *runtime.screen;
-    if !s.realtime  return;
+    if !s.realtime || runtime.libetc.vblanks < s.fast_until  return;
     freq: s64;
     QueryPerformanceFrequency_(*freq);
     period := cast(s64) (cast(float64) freq / NTSC_FRAME_RATE);
@@ -117,8 +119,9 @@ pace_frame :: () {
 
 // The BIOS pad buffers (InitPad): status 0, ID 0x41 (digital pad), the
 // buttons active low; port 2 has nothing plugged in.
-// Scripted presses (tkn run --press): each holds its buttons for 6 frames.
-Scripted_Press :: struct { frame: u32; buttons: u16; }
+// Scripted presses (tkn run --press FRAME:BUTTON[+BUTTON][*HOLD]): each
+// holds its buttons for HOLD frames (default 6).
+Scripted_Press :: struct { frame: u32; buttons: u16; hold: u32 = 6; }
 
 parse_presses :: (text: string) -> [..] Scripted_Press, ok: bool {
     out: [..] Scripted_Press;
@@ -132,7 +135,13 @@ parse_presses :: (text: string) -> [..] Scripted_Press, ok: bool {
         if colon <= 0  return out, false;
         p: Scripted_Press;
         p.frame = cast(u32) string_to_int(slice(item, 0, colon));
-        for b: split(slice(item, colon + 1, item.count - colon - 1), "+") {
+        rest := slice(item, colon + 1, item.count - colon - 1);
+        star := find_index_from_left(rest, #char "*");
+        if star >= 0 {
+            p.hold = cast(u32) string_to_int(slice(rest, star + 1, rest.count - star - 1));
+            rest = slice(rest, 0, star);
+        }
+        for b: split(rest, "+") {
             found := false;
             for names  if it.name == b { p.buttons |= it.bit; found = true; }
             if !found  return out, false;
@@ -145,9 +154,17 @@ parse_presses :: (text: string) -> [..] Scripted_Press, ok: bool {
 update_pads :: () {
     b := *runtime.bios;
     if !b.pad_started  return;
-    buttons := runtime.screen.buttons;
+    buttons := ifx runtime.screen.realtime then input_buttons() else cast(u16) 0;
     for runtime.presses {
-        if runtime.libetc.vblanks >= it.frame && runtime.libetc.vblanks < it.frame + 6  buttons |= it.buttons;
+        if runtime.libetc.vblanks >= it.frame && runtime.libetc.vblanks < it.frame + it.hold  buttons |= it.buttons;
+    }
+    if runtime.screen.log_input && buttons != runtime.screen.last_buttons {   // tkn play --log-input
+        runtime.screen.last_buttons = buttons;
+        print("[input] frame %:", runtime.libetc.vblanks);
+        NAMES :: string.["select", "l3", "r3", "start", "up", "right", "down", "left", "l2", "r2", "l1", "r1", "triangle", "circle", "cross", "square"];
+        for NAMES  if buttons & (1 << it_index)  print(" %", it);
+        if !buttons  print(" (none)");
+        print("\n");
     }
     p1 := guest_ptr(b.pad_buffers[0].addr, 4);
     if p1 {

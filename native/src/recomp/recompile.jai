@@ -171,6 +171,41 @@ compile_worker :: (thread: *Thread) -> s64 {
 
 #scope_export
 
+// What the generated code was made from: every module's name, base and
+// bytes (the EXE and overlays with the English patch applied) and the hook
+// list. game.dll carries it (tk_code_hash); the runtime refuses a game.dll
+// whose hash isn't the one of the disc and bundle it runs with, since the
+// code would then disagree with the data (for example the English font's
+// address in the extension segment, which moves when the string bank
+// changes).
+program_code_hash :: (p: *Program, hooks_text: string) -> string {
+    s: Sha256;
+    sha256_init(*s);
+    for m: p.modules {
+        sha256_update(*s, m.name.data, m.name.count);
+        base := m.base;
+        sha256_update(*s, cast(*u8) *base, 4);
+        sha256_update(*s, cast(*u8) m.words.data, m.words.count * 4);
+    }
+    sha256_update(*s, hooks_text.data, hooks_text.count);
+    digest := sha256_final(*s);
+    hex :: "0123456789abcdef";
+    out := alloc_string(64);
+    for i: 0..31 {
+        out[2 * i]     = hex[digest[i] >> 4];
+        out[2 * i + 1] = hex[digest[i] & 15];
+    }
+    return out;
+}
+
+// The hash a game.dll for this disc and bundle must carry.
+expected_code_hash :: (vd: *Virtual_Disc, hooks_text: string) -> string, problem: string {
+    p := New(Program);
+    problem := load_modules(vd, p);
+    if problem  return "", problem;
+    return program_code_hash(p, hooks_text), "";
+}
+
 recompile :: (vd: *Virtual_Disc, opts: Recompile_Options) -> Recompile_Result {
     p := New(Program);
     problem := load_modules(vd, p);
@@ -288,6 +323,7 @@ C);
         entry := find_function(p, p.modules[0], p.entry);
         if !entry  fail("The entry point isn't a function");
         print_to_builder(*b, "__declspec(dllexport) void tk_run(Tk *t) { %(t); }\n", func_name(entry));
+        print_to_builder(*b, "__declspec(dllexport) const char *tk_code_hash(void) { return \"%\"; }\n", program_code_hash(p, opts.hooks_text));
         path := copy_string(tprint("%/dispatch.c", c_dir));
         write_if_changed(path, builder_to_string(*b));
         array_add(*c_files, path);
