@@ -1708,6 +1708,29 @@ Arcade conversation (her plushie version played), Ijuin's welcome and the
 cocktail-glass exchange (the forced player was turned away at the door),
 Shiori's Literature tour (the forced festival played her own exhibit, FU_S6).
 
+**Batch 2, the core loop (2026-11-29).** `walk_home`, `invitations`,
+`club_welcome`, `meetings`, the rest of `shiori_dates`, `shiori_events`,
+`date_shared`, `phone_calls`, and the dialogue of `main_events` and
+`main_screen` rewritten, each read against the Japanese by a second
+reader (6 fixes). `draft.py --check` 0 problems on all; no new bank
+strings; against the pilot build only GEKO, DATE_FU, TEL, G_APPEAR,
+G_INVITE, EVENT_FU, NYUBU, SERIFU.BIN and 3 EXE sectors changed. The EXE
+changed, so new states: `b2_sunday_0423.sav` and `b2_sat0429.sav` (real
+boot of `.emu/b2/`, visible; Saturday = one `C` and 40 s). Seen:
+- the phone from the Saturday state (`Down` ×8, `C`, `Down`, `C`, then
+  `C`s, `Down`,`C` at the place book): "Hello, Fujisaki residence." / "Um...
+  This is まま." (the player's own line has no suffix) / "Oh, ま-kun?!
+  What's the occasion?", the assembled "How about / Theme Park / on
+  4／30?", her refusal (a 4-line string: its first line and 「 scroll
+  away, as before), "Click.", the closing thought;
+- `scene.py run ... --build b2 --state .emu/savestates_backup/b2_sunday_0423.sav`:
+  `walk_shiori` (her refusal), `invite_shiori` (through the meeting place
+  "the zoo gate" and the date's start), `invite_nozomi`, `meet_yuko` and
+  Mio's meeting, `meet_yumi`, `welcome_mio`, `date_themepark`; every line
+  inside its box. `walk_nozomi`'s forcer didn't fire on this state in two runs (it did on the names build's state; not investigated).
+Not seen: Shiori's special events, the shared date blurbs, the rumor
+thoughts of `main_events`.
+
 ## Finding graphics (VRAM dumps)
 
 1. In `.emu/duckstation/settings.ini` set `[Debug] DumpCPUToVRAMCopies = true`.

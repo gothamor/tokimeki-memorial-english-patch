@@ -250,17 +250,17 @@
     {
      "offset": "0x702EC",
      "original": "最近女の子の間で\n変な噂が流れているらしい…）",
-     "text": "An odd rumor is going\naround about girls...)"
+     "text": "Lately a weird rumor's\ngoing around the girls)"
     },
     {
      "offset": "0x70324",
      "original": "今日は伊集院の家で、\nクリスマスパーティだ。\n会場に行こうかな）",
-     "text": "A Christmas party at\nIjuin's house today.\nShall I go?)"
+     "text": "Ijuin's having his\nChristmas party today.\nShould I go?)"
     },
     {
      "offset": "0x7037C",
      "original": "ん？\n誰だろう）",
-     "text": "Huh?\nWho's it?)"
+     "text": "Hm?\nSomebody?)"
     },
     {
      "offset": "0x703A4",
@@ -310,22 +310,22 @@
     {
      "offset": "0x709D0",
      "original": "怪我をしてしまった）",
-     "text": "I got injured...)"
+     "text": "I went and got hurt.)"
     },
     {
      "offset": "0x709F4",
      "original": "ノイローゼになってしまった）",
-     "text": "I'm burned out...)"
+     "text": "I went and burned out.)"
     },
     {
      "offset": "0x70A1C",
      "original": "病気になってしまった）",
-     "text": "I got sick...)"
+     "text": "I went and got sick.)"
     },
     {
      "offset": "0x70A3C",
      "original": "怪我が治った）",
-     "text": "Injury gone!)"
+     "text": "All healed!)"
     },
     {
      "offset": "0x70A54",
@@ -335,7 +335,7 @@
     {
      "offset": "0x70A74",
      "original": "病気が治った）",
-     "text": "I'm healthy!)"
+     "text": "All better!)"
     },
     {
      "offset": "0x70F50",

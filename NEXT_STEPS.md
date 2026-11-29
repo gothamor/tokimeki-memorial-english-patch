@@ -1,6 +1,44 @@
-# Next steps: translate the rest of the game
+# Next steps
 
-This is the only active task: a long-running, file-by-file translation of
+## Active: rewrite the whole translation into natural English (from 2026-11-29)
+
+Players found the English dry; most of it was written under limits that
+are gone now (28-cell lines, Japanese line counts, every byte in its own
+file). The rewrite keeps every line's meaning, facts, mood and choice tone,
+and makes the wording idiomatic with distinct voices, honorifics kept.
+The rules are [docs/style-guide.md](docs/style-guide.md).
+
+**Per file:**
+1. `python tools/scene_script.py translation/<file>.json`: read the file in
+   play order (`extracted/rewrite/`), with the voice sheet and the girl's
+   files already rewritten.
+2. English-only table keyed by offset → `python tools/apply_rewrite.py
+   translation/<file>.json TABLE.json [--file=...]` (translation-guide
+   "Rewriting in place").
+3. A fidelity pass: Japanese against English (meaning, facts, choice tone,
+   name codes); for big files a second reader.
+4. `python tools/draft.py --check` with 0 problems; `tools/style_lint.py`
+   warnings looked at. Bank use small (keep the game-wide bank under
+   about 20 KB).
+5. Per batch: unit tests, full build (expected sectors only), bundle
+   regenerated, one or two `tools/emu/scene.py` scenes per file on a fresh
+   state of the build, a commit, the AGENTS.md row noted "rewritten".
+
+**Queue:**
+
+| Batch | Files | State |
+|---|---|---|
+| 0 Tools, style guide, names, long dash | — | Done 2026-11-29 (`a08732c`) |
+| 1 Pilot | sections of `shiori_dates`, `yuko_dates`, `mira_dates`, `festival_shiori` (FU_S6W), `christmas` (arrival), `prologue` | Done 2026-11-29 (testing.md "Pilot of the natural-English rewrite") |
+| 2 Core loop | `walk_home`, `invitations`, `club_welcome`, `meetings`, rest of `shiori_dates`, `shiori_events`, `date_shared`, `phone_calls`, `main_events`, `main_screen` (dialogue) | Done 2026-11-29 (testing.md "Batch 2") |
+| 3 Per girl | `<girl>_dates`, `<girl>_events`, `festival_<girl>` for Yuko, Mio, Yuina, Ayako, Mira, Yukari, Nozomi, Saki, Megumi, Yumi; then `other_events` | |
+| 4 Seasonal and shared | `birthday`, `girl_birthdays`, `christmas`, `valentine`, `white_day`, `new_year`, `training_camp`, `school_trip`, `encouragement`, `sickbed`, `group_dates` | |
+| 5 Ending and the rest | `ending`, `epilogue` (free their line counts first, with an on-screen test), `festival_player`, `stage_shows`, contests, sports day, practice matches, karaoke, thugs, folk dance, trip battles, `help_qa` | |
+| 6 UI words | in-place `strings` where stiff, within rule 5 | |
+
+## Earlier: translate the rest of the game (done 2026-10-11)
+
+This was a long-running, file-by-file translation of
 everything that's still Japanese. Work through the queue below in order.
 For each item: investigate (only if the queue says so), translate, check,
 build, test on screen with the emulator hidden, promote, document, commit,

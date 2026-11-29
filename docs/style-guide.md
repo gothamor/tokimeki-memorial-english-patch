@@ -261,6 +261,9 @@ The translation files are the source of truth for names; reuse these:
 - Places: the names in `date_shared.json` (DATE.EXN place names) and
   `date_banners.json` (Kirameki Park, Theme Park, ...). Use the same name
   in dialogue as on the banner.
+- 植物園 is "the botanic garden" (the place-name table's word). 国立
+  (競技場) is "the National Stadium" for the place and "Nationals" where
+  it means reaching the national tournament.
 - Inserted words: `{S}`, `{O}`, `{W}`, `{A}`, `{M}` insert a place,
   present, club, destination or meeting place; check how each reads in a
   sentence ("the Theme Park" vs "Theme Park") against its table before
@@ -277,4 +280,11 @@ The translation files are the source of truth for names; reuse these:
 5. `python tools/draft.py --check translation/<file>.json`: 0 problems;
    the block packs without more than its share of the bank.
 6. A second reader checks the Japanese against the English for drift.
+   What batch 2's readers caught (2026-11-29), so watch for it: an English
+   set phrase that flips a kind line's tone ("Sorry I asked" for "sorry I
+   brought you here"); a hedge made into a fact (だろう, らしい: "it must
+   hurt", not "it hurts"); small qualifiers dropped when a line is
+   shortened (変な "weird", 最近 "lately"); a pronoun that could point at
+   the wrong thing; "promised to someone" (reads as engaged) for "I have
+   plans with someone".
 7. Spot-check one or two scenes on screen (`tools/emu/scene.py`).

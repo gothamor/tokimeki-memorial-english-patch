@@ -249,7 +249,7 @@
         {
           "offset": "0x6f638",
           "original": "明日から、念願の\n全国高校野球大会だ）",
-          "text": "Tomorrow at last:\nKoshien begins!)"
+          "text": "Tomorrow, at last,\nKoshien begins!)"
         },
         {
           "offset": "0x6f660",
@@ -264,7 +264,7 @@
         {
           "offset": "0x6f694",
           "original": "文化祭に向けて部活をせねば\nでも病気で身体が動かない）",
-          "text": "Need club work for the fest,\nbut I'm too sick to move)"
+          "text": "I should help my club prep,\nbut I'm too sick to move.)"
         },
         {
           "offset": "0x6f6cc",
@@ -274,12 +274,12 @@
         {
           "offset": "0x6f6e4",
           "original": "一週間強制補習を\nしなければならない）",
-          "text": "A week of forced\nmake-up classes...)"
+          "text": "A week of mandatory\nmake-up classes.)"
         },
         {
           "offset": "0x6f70c",
           "original": "病気で身体が動かない）",
-          "text": "Too sick to move...)"
+          "text": "I'm too sick to move.)"
         },
         {
           "offset": "0x6f724",
@@ -304,12 +304,12 @@
         {
           "offset": "0x70da4",
           "original": "一週間強制補習を\nしなければならない）",
-          "text": "A week of forced\nmake-up classes...)"
+          "text": "A week of mandatory\nmake-up classes.)"
         },
         {
           "offset": "0x70dcc",
           "original": "病気で身体が動かない）",
-          "text": "Too sick to move...)"
+          "text": "I'm too sick to move.)"
         },
         {
           "offset": "0x70de4",
@@ -324,22 +324,22 @@
         {
           "offset": "0x70e04",
           "original": "今日は、部活の練習試合だ）",
-          "text": "Club practice match today)"
+          "text": "Practice match today!)"
         },
         {
           "offset": "0x70e20",
           "original": "今日は、部活の練習試合だ）",
-          "text": "Club practice match today)"
+          "text": "Practice match today!)"
         },
         {
           "offset": "0x70e40",
           "original": "今日は、部活の練習日だ）",
-          "text": "Club practice today)"
+          "text": "Club practice today.)"
         },
         {
           "offset": "0x70e5c",
           "original": "今日は、部活の練習日だ）",
-          "text": "Club practice today)"
+          "text": "Club practice today.)"
         },
         {
           "offset": "0x70e78",
@@ -354,7 +354,7 @@
         {
           "offset": "0x70ecc",
           "original": "それじゃ、\n",
-          "text": "Well then,\n"
+          "text": "All right,\n"
         },
         {
           "offset": "0x70ed8",
