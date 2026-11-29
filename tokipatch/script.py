@@ -56,10 +56,18 @@ MAX_CELLS = 28
 # deliberately generous estimates where the real maximum isn't known yet.
 # {G} is filled only by 0x80051438 (short-name table + suffix, or the fixed
 # Shiori/Yumi/Ijuin names) and three overlay strcpy's (館林さん, 伊集院):
-# 10 cells at most, Japanese or English (game-internals 6e).
+# in English the family name + "-san", at most "Tatebayashi-san", 16 cells
+# (game-internals 6e).
 TOKEN_CELLS: Dict[str, int] = {
-    "P": 12, "p": 6, "m": 6, "F": 12, "G": 10, "Y": 6, "S": 18,
+    "P": 12, "p": 6, "m": 6, "F": 12, "G": 16, "Y": 6, "S": 18,
     "O": 18, "W": 18, "A": 18, "M": 18, "n": 0,
+}
+# Name codes whose every value is known English: the widest value, as the
+# pieces the game concatenates (each pair-encoded on its own), so the
+# proportional width check measures it as drawn instead of as full-width
+# characters. {G}: the short-name table entry, then the suffix (0x80051438).
+TOKEN_TEXT: Dict[str, Tuple[str, ...]] = {
+    "G": ("Tatebayashi", "-san"),
 }
 
 _TOKEN = re.compile(r"\{([A-Za-z])\}|\n")
@@ -171,7 +179,7 @@ def encode_english(text: str, pairs) -> Tuple[bytes, List[int]]:
         # Drawn on its own before the bracket: a fixed size and no width on
         # the text's line. ASCII letters are padded with spaces.
         size = LABELS[ord(prefix)]
-        if label and all(c < "\x7f" for c in label):
+        if label and all(pairfont.english(c) for c in label):
             if len(label) > size:
                 raise ValueError(f"{text!r}: speaker label {label!r} is longer than {size} letters")
             encoded = pairs.encode(label.ljust(size))
@@ -188,8 +196,8 @@ def encode_english(text: str, pairs) -> Tuple[bytes, List[int]]:
             else:
                 widths[-1] += TOKEN_CELLS[chr(token[0])]
             continue
-        for run in re.findall(r"[\x20-\x7e]+|[^\x20-\x7e]+", piece):
-            if run[0] < "\x7f":
+        for run in re.findall(pairfont.RUNS, piece):
+            if pairfont.english(run[0]):
                 for ch in run:
                     if not pairfont.supported(ch):
                         raise ValueError(f"{text!r}: character {ch!r} isn't in the English pair font")
@@ -215,10 +223,14 @@ def pixel_widths(text: str, pairs) -> List[int]:
         data = bytearray()
         for piece, token in _split(line):
             if token is not None:
-                data += "亜".encode("shift_jis") * (TOKEN_CELLS[chr(token[0])] // 2)
+                longest = TOKEN_TEXT.get(chr(token[0]))
+                if longest:
+                    data += b"".join(pairs.encode(part) for part in longest)
+                else:
+                    data += "亜".encode("shift_jis") * (TOKEN_CELLS[chr(token[0])] // 2)
                 continue
-            for run in re.findall(r"[\x20-\x7e]+|[^\x20-\x7e]+", piece):
-                data += pairs.encode(run) if run[0] < "\x7f" else run.encode("shift_jis")
+            for run in re.findall(pairfont.RUNS, piece):
+                data += pairs.encode(run) if pairfont.english(run[0]) else run.encode("shift_jis")
         out.append(vwf.extent(bytes(data)))
     return out
 

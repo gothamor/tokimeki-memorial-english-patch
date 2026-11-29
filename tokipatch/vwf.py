@@ -59,7 +59,7 @@ Rows = Tuple[int, ...]  # 12 rows, bit 11 = leftmost pixel
 @lru_cache(maxsize=None)
 def letter_rows(index: int) -> Rows:
     """Rows of letter `index` (byte - 0xA0) as the 5-px cell, bit 11 leftmost."""
-    ch = chr(FIRST_CHAR + index)
+    ch = pairfont.char(FIRST_CHAR + index)
     rows = pairfont.letter_rows(ch) if pairfont.supported(ch) else [0] * 12
     return tuple(r << 7 for r in rows)
 
@@ -230,7 +230,7 @@ def text_width(text: str) -> int:
     (the end of the last glyph's ink). Japanese isn't measured here."""
     data = bytearray()
     for ch in text:
-        data.append(ord(ch) | 0x80)
+        data.append(pairfont.code(ch) | 0x80)
     if len(data) % 2:
         data.append(ord(PAD) | 0x80)
     end = 0

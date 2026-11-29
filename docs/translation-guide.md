@@ -1,7 +1,9 @@
 # Translation guide
 
 How to add English to the patch. Read [game-internals.md](game-internals.md)
-for the formats, and the rules in [../AGENTS.md](../AGENTS.md) first.
+for the formats, and the rules in [../AGENTS.md](../AGENTS.md) first. What
+the English should sound like (voices, punctuation, honorifics, set
+phrases) is in [style-guide.md](style-guide.md).
 
 ## Translation files
 
@@ -56,10 +58,26 @@ holds two letters (ASCII with the top bit set), and a hook in the game's text
 renderer draws the pair from a narrow font as it lays the text out
 (game-internals §6f). On screen that's 7 px per letter; on disc it's 1 byte
 per letter (odd lengths are padded with a space).
-- Supported characters: `A–Z a–z 0–9`, space, and `. , ! ? ' " - : ; ( ) / & + %`.
-  Anything else is rejected with an error. To add a character, draw it in
-  `tokipatch/pairfont.py` (5 px wide, same metrics as the rest); the hook's
-  font table covers all of ASCII 0x20–0x7F, so no code change is needed.
+- Supported characters: `A–Z a–z 0–9`, space, `. , ! ? ' " - : ; ( ) / & + %`,
+  and the long dash `—` (U+2014, an em dash: write the real character in
+  the JSON, no spaces around it, e.g. `"Wait—what?"`, `"I just—"`).
+  Anything else is rejected with an error, including a literal backtick
+  and `~`.
+- The long dash is for being cut off and for breaking off mid-sentence;
+  `...` is for trailing off and pauses. On screen it is as wide as a letter
+  (5 px, the whole letter cell), on the hyphen's row, so it's only 2 px
+  longer than `-`: never use it for a hyphenated word or a range, and don't
+  write `--`. Automatic wrapping breaks only at spaces, so `Wait—what` stays
+  on one line.
+- To add a character, draw it in `tokipatch/pairfont.py` (5 px wide, same
+  metrics as the rest); the hook's font table covers all of ASCII
+  0x20–0x7F, so no code change is needed. A character outside ASCII (like
+  `—`) is stored as a spare ASCII code no translation writes
+  (`pairfont.STAND_INS`; `—` is the backtick, byte 0xE0); the encoders and
+  width checks take it through `pairfont.code`/`char`/`english`. Spare
+  codes left: `$ * < = > @ [ \ ] ^ _ | ~` (`#` is the pad, `{ }` are
+  tokens). Prefer codes whose byte lies in 0xA1–0xFA, the range English
+  already uses on screen.
 - Every pair is available, so there's no glyph budget: vocabulary costs
   nothing, only bytes do.
 - The hook is in the EXE's shared renderer, so pair-encoded text works on any
@@ -69,7 +87,8 @@ per letter (odd lengths are padded with a space).
 **`fullwidth`.** Each letter becomes a full-width Shift-JIS character
 (`Name?` → `Ｎａｍｅ？`): 2 bytes and 12 px per letter, using the font's
 original Latin glyphs. Space → ideographic space, `'` → `’`, `"` → `”`,
-`-` → `−`, `~` → `〜`. Only use it where pair glyphs can't be used.
+`-` → `−`, `~` → `〜`. It has no long dash (`—` is rejected). Only use it
+where pair glyphs can't be used.
 
 ### Space budget
 Original bytes + 1 (NUL) + NUL padding up to the next 4-byte boundary.
@@ -149,7 +168,86 @@ punctuation-only pauses, and writes the rest to a todo list in
 checks on any file: the patcher's own (structure, widths, ceilings,
 looking at the English after automatic wrapping), `)` kept, the patcher's
 packing and, for files not drawn proportionally, odd runs before names, odd
-names followed by text, thought and menu-option endings.
+names followed by text, thought and menu-option endings. It then prints the
+style lint summary below (warnings only; the exit code counts only the
+problems above).
+
+**Rewriting a translated file** (`--rewrite`). For the naturalness pass
+([style-guide.md](style-guide.md)), draft an already translated file with
+`python tools/draft.py CDROM/SERIFU/GEKO.BIN -o translation/extra/walk_home.json
+--rewrite --table extracted/tables/GEKO_rewrite.json`. Each line then starts
+from the file's current English at its offset (from the `-o` file if it
+exists, so repeated runs keep the work so far, else from the committed
+`translation/*.json` that has that file); table entries still win
+(`"@0x1c"` first, then plain Japanese keys). The translation memory never
+fills a line, so the same Japanese can get different English in different
+scenes; where the memory's English differs from the current line it's
+printed as a suggestion (offset and English). The todo file lists every
+offset no table entry covers as a ready `"@0x1c": "current English",` line,
+followed by the Japanese and the memory's suggestion as a comment. With no
+table the draft is the committed file again, line for line.
+
+**Rewriting in place** (`tools/apply_rewrite.py`). draft.py writes a whole
+new file with one dialogue block; for a file with several blocks (the
+festival files) or with `strings`/`bytes` entries, put the new English
+straight into the committed file instead: `python tools/apply_rewrite.py
+translation/<file>.json TABLE.json [--file=CDROM/BUNKA/FU_S6W.BIN]`, where
+the table is English only, keyed by offset (`{"0x3104": "No sign of {G}
+yet."}`). Only those `text` values change; without `--exact`, every other
+line of the block with the same Japanese and the same old English changes
+with it, so a repeated stock line stays identical and shared. Then run
+`draft.py --check`. Used for the pilot (testing.md "Pilot of the
+natural-English rewrite").
+
+**Reading a file as it plays** (`tools/scene_script.py`). draft.py's todo
+list shows each Japanese string once, out of its scene. `python
+tools/scene_script.py CDROM/SERIFU/DATE_FU.BIN` (or a `translation/*.json`:
+every file it has a dialogue block for) writes
+`extracted/rewrite/DATE_FU.BIN.txt`, the file grouped by section and part
+in the order the section tables list them: for each string its offset, code
+byte and speaker (player 『, the section's girl 「, her reply, choice,
+thought, note, narration, sound; an in-string label such as `{>Capt}`
+names the speaker instead), whether its lines are fixed
+(`timing.fixed_lines`, with the reason) or free, the Japanese, the current
+English (choice options numbered one per line), and its budget as
+`dialogue_budget.py --all` counts it: own slot, the gap it belongs to, the
+English bytes after wrapping, `over-slot` / `OVER-GAP` (longer than the
+file's largest gap). Pauses are marked and stay Japanese (a few already
+have English, e.g. EVENT_AS `0x1878`, GASSHUKU's nine `......`: shown as
+"translated anyway", which is why those files' JSON have a line or more
+than draft.py's count); strings no
+section reaches come last under "unplaced". `--section N` (or `unplaced`)
+prints one section, `--json` writes `.json` instead, `-o -` prints to the
+console. The sections come from `date_sections.py` (DATE_*: the girl's 27
+sections, named by place), `geko_sections.py`'s tables (GEKO, G_INVITE,
+G_APPEAR, NYUBU, XMAS, WHITE, VALEN, SHOGATU, GASSHUKU, GASSH_FU, SHUGAKU:
+one section per girl), the prologue's list in NAME_ENT.EXN (the rest of
+that overlay is unplaced; its code-addressed `strings` entries aren't
+listed, as in draft.py), and otherwise `script_survey.py`'s tables (EVENT_*:
+the shared event table's entries; BUNKA: one code-built section per file,
+a second pointer into the same list dropped). The string set is draft.py's,
+so the counts agree (DATE_FU 471, GEKO 996, EVENT_AS 84, KT_S61 641,
+NAME_ENT 125 to translate). The output is the game script: it stays in
+`extracted/` (AGENTS.md rule 9).
+
+**Style lint.** `python tools/style_lint.py translation/<file>.json` lists,
+per dialogue string with English (offset and English only, never the
+Japanese): `...`/`…`, stutters (`I-is`), "huh", stock phrases ("well then",
+"I see", "is that so", "it seems", "excuse me", "I'm in your hands", "so
+then", "I suppose"), manual line breaks copied from the Japanese (the
+English has breaks and exactly as many lines as the Japanese, in a string
+whose lines are free: `timing.fixed_lines`), a line ending on a name code
+like `{G}` with no punctuation (proportional files, not choice lists), and
+a missing honorific where the Japanese has 君/くん/さん/ちゃん/先輩 right
+after a character's name or a person code (`{G}` `{P}` `{p}` `{F}` `{m}`
+`{Y}`). Then a summary of each warning's share of the strings (copied
+breaks: share of the strings with free lines). `--summary` prints only the
+table, `--kind breaks` only one kind, `--all` one row per
+`translation/*.json` plus a total. These are warnings: a stutter or an
+ellipsis can be right for the line; the rates show where a file reads like a
+gloss. Baseline before the rewrite (2026-11-29, 31,310 strings): `...` 20.8%,
+stutters 5.4%, "huh" 3.7%, stock phrases 5.2%, copied breaks 75.2%, name at
+line end 7.5%, missing honorifics 0.6%.
 
 ### Code and data patches (`bytes`)
 
@@ -448,8 +546,14 @@ where it's easy (automatic wrapping does; `draft.py --check` warns).
 `TOKEN_CELLS` must cover the widest text a control code can insert after name
 tables are translated, not merely the width of the original Japanese value.
 The current conservative widths are 18 cells for `{S}`, `{O}`, `{W}`,
-`{A}` and `{M}`, 10 for `{G}` (its writers are all known, game-internals
-§6e), 6 for `{Y}`, and 12 for `{P}`. If an inserted-name table is
+`{A}` and `{M}`, 16 for `{G}` ("Tatebayashi-san"; its writers are all
+known, game-internals §6e), 6 for `{Y}`, and 12 for `{P}` (a 3-character
+name and "-kun"). `script.TOKEN_TEXT` gives `{G}`'s widest value as text,
+so the proportional check measures it as drawn (85 px) rather than as
+eight full-width characters. Since 2026-11-29 `{G}` already carries the
+honorific (family name + "-san", "Yumi-chan"; only "Shiori" and "Ijuin"
+have none) and `{P}` carries "-kun"/"-san", so English never adds one
+after them. If an inserted-name table is
 changed, update these limits and revalidate every translated line containing
 the affected code; otherwise the static width check can accept a line that
 overruns the dialogue box.

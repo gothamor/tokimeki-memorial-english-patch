@@ -1,5 +1,5 @@
 {
- "description": "In-place words of BUNKASAI.EXN and BUNKAKEN.EXN (the festival overlays): the club menu, girl names, exhibit names, the PC fortune screen's labels; plus one nop per overlay so the PC fortune doesn't draw the girl's given name twice (game-internals 6ab). Verified in DuckStation on forced festival days (tools/emu/force_festival.py, hidden emulator; docs/testing.md 'The culture festival'): the club menu, the girl menu, the PC fortune screens with Shiori, Ayako and Yuina. Layout and flow in game-internals 6ab. The stage shows (Drama play, Band concert, Literature speech contest) are BUNKA_SD.EXN, still Japanese. Natural triggers, other years and moods checked only statically.",
+ "description": "In-place words of BUNKASAI.EXN and BUNKAKEN.EXN (the festival overlays): the club menu, girl names, exhibit names, the PC fortune screen's labels (game-internals 6ab). The PC fortune draws the girl's family name from the EXE's short-name table and her given name from its own list, as in Japanese (the nops that hid the given name while the table held given names were removed 2026-11-29; both given names now start at x -0x40, as an 8-letter family name reaches -0x48). Verified in DuckStation on forced festival days (tools/emu/force_festival.py, hidden emulator; docs/testing.md 'The culture festival'): the club menu, the girl menu, the PC fortune screens with Shiori, Ayako and Yuina. Layout and flow in game-internals 6ab. The stage shows (Drama play, Band concert, Literature speech contest) are BUNKA_SD.EXN, still Japanese. Natural triggers, other years and moods checked only statically.",
  "strings": [
   {
    "file": "CDROM/EXEDIR/BUNKASAI.EXN",
@@ -683,19 +683,9 @@
   }
  ],
  "bytes": [
-  {
-   "file": "CDROM/EXEDIR/BUNKASAI.EXN",
-   "offset": "0x29388",
-   "original": "e239010c",
-   "replacement": "00000000",
-   "comment": "PC fortune screen: skip drawing the girl's given name after her family name (jal 0x8004E788 at 0x8015B388); character_names.json maps the family-name table 0x800B35F4 to given names, so both calls showed 'Shiori Shiori'"
-  },
-  {
-   "file": "CDROM/EXEDIR/BUNKAKEN.EXN",
-   "offset": "0x20A98",
-   "original": "e239010c",
-   "replacement": "00000000",
-   "comment": "PC fortune screen: skip drawing the girl's given name after her family name (jal 0x8004E788 at 0x80152A98); character_names.json maps the family-name table 0x800B35F4 to given names, so both calls showed 'Shiori Shiori'"
-  }
+  {"file": "CDROM/EXEDIR/BUNKASAI.EXN", "offset": "0x29370", "original": "b8ff0424", "replacement": "c0ff0424", "comment": "PC fortune screen: the girl's given name at x -0x40 instead of -0x48 (addiu a0 at 0x8015b370), so it doesn't touch an 8-letter family name drawn at -0x80 (monospaced, 56 px: 'FujisakiShiori')"},
+  {"file": "CDROM/EXEDIR/BUNKASAI.EXN", "offset": "0x29544", "original": "b8ff0424", "replacement": "c0ff0424", "comment": "PC fortune screen: the player's given name at x -0x40 instead of -0x48 (addiu a0 at 0x8015b544), so it doesn't touch an 8-letter family name drawn at -0x80 (monospaced, 56 px: 'FujisakiShiori')"},
+  {"file": "CDROM/EXEDIR/BUNKAKEN.EXN", "offset": "0x20A80", "original": "b8ff0424", "replacement": "c0ff0424", "comment": "PC fortune screen: the girl's given name at x -0x40 instead of -0x48 (addiu a0 at 0x80152a80), so it doesn't touch an 8-letter family name drawn at -0x80 (monospaced, 56 px: 'FujisakiShiori')"},
+  {"file": "CDROM/EXEDIR/BUNKAKEN.EXN", "offset": "0x20C54", "original": "b8ff0424", "replacement": "c0ff0424", "comment": "PC fortune screen: the player's given name at x -0x40 instead of -0x48 (addiu a0 at 0x80152c54), so it doesn't touch an 8-letter family name drawn at -0x80 (monospaced, 56 px: 'FujisakiShiori')"}
  ]
 }

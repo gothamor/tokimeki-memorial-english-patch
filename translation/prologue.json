@@ -46,7 +46,7 @@
         {
           "offset": "0x1b348",
           "original": "あ、あぁ…。\n別に…。\n（なれなれしい奴だなぁ…。）",
-          "text": "Uh, oh...\nNothing...\n(Kind of a pushy guy...)"
+          "text": "Uh, yeah...\nNothing.\n(Kind of a pushy guy...)"
         },
         {
           "offset": "0x1b37c",
@@ -81,7 +81,7 @@
         {
           "offset": "0x1b438",
           "original": "この僕の事を知らない者は\nいないと思うが…。\n僕が理事長の孫の\n伊集院レイだ。",
-          "text": "Surely you all know who\nI am, but...\nthe chairman's grandson,\nRei Ijuin."
+          "text": "I trust you all know me,\nbut allow me to say it.\nI'm the chairman's grandson,\nRei Ijuin."
         },
         {
           "offset": "0x1b484",
@@ -166,7 +166,7 @@
         {
           "offset": "0x1b730",
           "original": "よし、\nチェックだ。\nチェック。",
-          "text": "Alright,\nnoted.\nNoted."
+          "text": "All right,\nnoting that.\nNoted!"
         },
         {
           "offset": "0x1b750",

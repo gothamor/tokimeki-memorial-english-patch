@@ -367,7 +367,7 @@ these as `\n` and `{X}` in translation files (`tokipatch/script.py`).
 | `0x20` | end of display line |
 | `q` (0x71) | end of a choice option (also ends the line) |
 | `P` | player's full name, family + given with no space (on screen: "My name's みみ.") |
-| `G` | the girl's name (RAM 0x800CA190). Written only by `0x80051438(buf, girl)` (girl 0: the fixed 詩織 `0x800AFB7C`; 10: 優美 + ちゃん; 12: 伊集院; others: the short-name table `0x800B35F4` + さん), called from set_girl `0x80084838` and SHUGAKU `0x801397F8`, and by literal strcpy's in GEKO (`0x80141488`: 館林さん, Miharu) and SHOUGATU (`0x8013DFA8`: 伊集院). So at most 10 cells, Japanese or English (longest English: "Yukinojo", 8; the suffixes are empty in English): `TOKEN_CELLS["G"]` = 10 (was a guessed 18; changed 2026-10-10) |
+| `G` | the girl's name with its honorific (RAM **0x800FCCA0** in the patched game, 24 bytes; 0x800CA190 in the original, 12 bytes). Written only by `0x80051438(buf, girl)` (girl 0: the fixed 詩織 `0x800AFB7C`; 10: table entry 15 優美 + ちゃん `0x800AFB84`; 12: 伊集院, no suffix; others: the short-name table `0x800B35F4` + さん `0x800AFB8C`), called from set_girl `0x80084838` and SHUGAKU `0x801397F8`, and by literal strcpy's in GEKO (`0x80141488`: 館林さん, Miharu) and SHOUGATU (`0x8013DFA8`: 伊集院). In English (2026-11-29) the family name + "-san" as in the Japanese: Shiori, Kisaragi-san, ..., Yumi-chan, Ijuin; at most "Tatebayashi-san" (16 cells, 85 px): `TOKEN_CELLS["G"]` = 16, `TOKEN_TEXT["G"]` (was 10 while the table held bare given names). The buffer was moved because it no longer fit ("Speaker-label source" below, §10) |
 | `p`, `m` | RAM 0x800CA16C / 0x800CA174 (likely family / given name; unverified) |
 | `F` | `sprintf("%s%s", p-buffer, 0x800CA174)` (unverified) |
 | `Y` | the fixed string 好雄 (Yoshio) at 0x800B2240; a parallel expansion path uses 0x800B2250 |
@@ -391,15 +391,76 @@ cache and 14 px advance as the UI, and **letter-pair English works unchanged**.
   an English `)` showed up doubled on screen (§6j). The patcher therefore
   requires the English to end with `)` exactly when the original ends with
   `）`.
-- **Speaker-label source:** EXE function `0x80051438` constructs the normal
-  character label. Character 0 copies Shiori from `0x800AFB7C`; the other
-  character IDs select a pointer from the 16-entry table at `0x800B35F4`.
-  It then appends `ちゃん` from `0x800AFB84` for its special case, or `さん`
-  from `0x800AFB8C` normally. `translation/character_names.json` replaces the
-  short-name strings and blanks both suffixes, because English uses bare given
-  names here. This was found by statically following the string references and
-  table loads in `SLPM_86.053`; EXE RAM addresses convert to file offsets by
-  subtracting `0x80040800` (§2).
+- **Speaker-label source** (corrected 2026-11-29; the earlier note had the
+  label and `{G}` as one string). set_girl `0x800847B8(girl)` fills five
+  buffers in a row: `strcpy(0x800CA16C, family)` and `(0x800CA174, given)`
+  (`{p}`/`{m}`), `0x80051508(0x800CA17C, girl)` (`{P}`, 12 bytes),
+  `strcpy(0x800CA188, table[girl])`, **the speaker label**: the bare
+  short-name table entry, 8 bytes in the original, and
+  `0x80051438(0x800CA190, girl)`, `{G}`. speak `0x8007EF48` draws the label
+  with `sprintf(sp+0x68, "%s ", 0x800CA188)` (formats `0x800B2110`–`0x800B2150`,
+  `0x800B2218`) at x = −0x68 − 4·strlen, then 「 at −0x56 and the text at
+  −0x48, proportionally (§6f). So the Japanese label is the bare family name
+  (如月, 朝日奈, 早乙女 for Yumi, 藤崎 for Shiori) and `{G}` the family name +
+  さん; the two share only the table. Overlays write their own labels into
+  `0x800CA188` (30 sites: Yuko's 女の子, SHUGAKU's 外国人, GEKO's 館林 for
+  Miharu, ...). Found statically: the `jal`s to both functions (EXE
+  `0x80051178`, `0x80061584`, `0x800757F0`, `0x80076D24`, set_girl, SHUGAKU,
+  TEL ×5 for `0x80051438`), every `lui`/low-half pair building the two
+  buffers, and the code around each.
+- **Family names in English (2026-11-29, the user's decision).**
+  `character_names.json` puts the family names in the table (Fujisaki,
+  Kisaragi, Himoo, Katagiri, Nijino, Koshiki, Kiyokawa, Kagami, Asahina,
+  Mikihara, Saotome, Tatebayashi, Ijuin, Yoshio, Sotoi, Yumi; the
+  pooled strings overflow, "Tatebayashi" goes to the bank), the suffixes
+  "-san"/"-chan", and "Fujisaki" in the four special Shiori label literals
+  (each moved to the bank by CodeBank: their slots are 8 bytes, every
+  reference is a strlen or an add_text). Neither buffer had room: the label
+  fits 6 letters (8 bytes, "Tatebayashi#" needs 13) and `{G}` a 6-letter
+  name + "-san" (12 bytes, then the banner buffer `0x800CA19C`;
+  "Kisaragi-san" needs 13, "Tatebayashi#-san" 17). So `{G}` moved to
+  `0x800FCCA0` (§10) and the label owns `0x800CA188`–`0x800CA19B` (20
+  bytes). The move rewrites every pair that builds `0x800CA190` (13: EXE
+  `0x800816C8/D0`, `0x800816D8/DC`, `0x8008172C/34`, `0x80081744/50`,
+  `0x80082000/08`, `0x80082010/1C` (an indexed `lbu` after `addu`, which
+  coderefs can't attribute), `0x80082028/2C`, `0x80082068/70`,
+  `0x80082080/8C`, `0x8008482C/38`; GEKO `0x80141478/88`; SHOUGATU
+  `0x8013DF98/A8`; SHUGAKU `0x801397F0/F8`) as `bytes` patches;
+  `tests/test_name_buffer.py` rescans the EXE and every loaded overlay for
+  any instruction with a low half in `0x800CA190`–`0x800CA19B` under a
+  `lui 0x800D` (directly or through an `addu`) and fails unless the patch
+  list is exactly those, and checks that no data word points into either
+  buffer. Room checked for the longer strings: speak's `sp+0x68` label
+  buffer is 12 bytes (`sp+0x74` follows, a scratch label only the code-07
+  branch uses), so "Tatebayashi# " spills 2 bytes into it, harmless; the
+  builder's stack callers have 16–32 bytes (`0x80061584` loops girls 0–10,
+  13 bytes at most); GEKO's 館林/館林さん literals moved to the bank with
+  `copy_limit` 20/24. On screen (`.emu/names/`, testing.md "Names as in
+  Japanese"): labels Fujisaki, Kisaragi, Kiyokawa, Saotome, Himoo,
+  Tatebayashi (it starts at x −152, over the box's left frame: 63 px in the
+  46 px between the frame and 「; accepted for now), `{G}` "Kiyokawa-san",
+  "Himoo-san", "Shiori", and "Tatebayashi-san" in RAM after GEKO's strcpy.
+- **Other readers of the short-name table** (`lw` from `0x800B35F4`
+  indexed, or a fixed entry): TEL (~120 sites, almost all `label_c`
+  `0x80050DFC`, the second renderer's speaker label; Yoshio's lookup
+  "Fujisaki, Fujisaki...hmm." builds entry + ", " + entry + "...hmm." into a
+  44-byte stack buffer, 35 bytes at most), NAME_ENT (`label_c`, the
+  prologue's labels), BUNKAKEN/BUNKASAI (the PC fortune, §6ab), RPG_BAT
+  (strcat into its 40-byte message buffer `0x8015E878`: player + ": " +
+  partner + " covered", 24 bytes; and the partner's name at (0x11, 0x4B)),
+  EXE `0x80051C74` (a girl grid, 64 px columns), `0x800602C4` (add_text at
+  positions from two tables) and `0x80084930` (Yoshio's girl list: strcpy
+  into an 8-byte stack buffer at `sp+0x64`; an 8-letter name's NUL lands on
+  `sp+0x6C`, which the loop stores after the draw; "Tatebayashi" isn't in
+  its girls 0–10). `label_c` centred 2/4/6-byte Japanese labels on x −107
+  and put anything else at −0x80, monospaced, so "Fujisaki" ran into the
+  bracket ("Fujisak「i"): `character_names.json` rewrites it (2 and 4 bytes
+  as before, up to 8 at −0x80, longer at −0x58 − 5·len) and the hook now
+  treats its `add_text` as dialogue (§6f), so these labels are
+  proportional. Seen: the phone ("Fujisaki 「Hello, Fujisaki here.", Yoshio's
+  labels, the girl list, the lookup line), the prologue's Ijuin / Fujisaki /
+  Yoshio labels, the PC fortune. Not seen: RPG_BAT's "covered" line and its
+  partner name, the grid at `0x80051C74`, the screen of `0x800602C4`.
 - **Name tables:** the adjacent full-name strings occupy file offsets
   `0x72C80`–`0x72D37` (Shiori's at `0x72C80`), with their 16-entry pointer table
   beginning at `0x72D38`.
@@ -407,7 +468,8 @@ cache and 14 px advance as the UI, and **letter-pair English works unchanged**.
   by their pointer table at `0x72DF4` (`0x800B35F4` in RAM). Both string areas
   are pooled and repointed by the dialogue patcher. The English full-name pool
   uses all 184 available bytes (with Shiori's "S. Fujisaki", §6m), so several given names have to be initials;
-  the short-name pool uses 100 of 124 bytes.
+  the family names need more than the short-name pool's 124 bytes, so the
+  patcher moves "Tatebayashi" to the bank (2026-11-29).
 - Four special Shiori literals and four special Yoshio literals live at file
   offsets `0x71980`–`0x719DC` (RAM `0x800B2180`–`0x800B21DC`) and bypass the
   normal short-name table. The fixed `{Y}` expansions are at file offsets
@@ -535,7 +597,12 @@ reaches its end sector and the text is fully typed, a counter at
 `0x800E7384` runs to 61 frames (~1 s) and the scene moves on. Pressing ○
 also advances. Per prologue line `i`: speaker/voice byte at
 `NAME_ENT.EXN` 0x1BA04+i (low nibble 0xF = no voice), XA position at
-0x1BA30+8i, a second table at 0x1BB88+8i.
+0x1BA30+8i, a second table at 0x1BB88+8i. Read against the lines
+themselves (2026-11-29, static, for `tools/scene_script.py`), the byte also
+says who speaks: `0F` the player, `1F` the player's thought (line 21 ends
+in its `）`), `0D` Yoshio, `0C` Ijuin, `00` Shiori, `1E`/`2E` two
+classmate girls ("Oh, here he comes!", "So dreamy!"). Not traced in the
+code.
 
 **Pointers and relocation.** Every dialogue string found so far is reached
 only through 32-bit pointers in its own file, as absolute RAM addresses
@@ -741,7 +808,19 @@ address (0x8004F2CC, 0x8004F304). Dialogue goes through the same path (§6e).
 **Encoding.** English is ASCII with the top bit set (0x20–0x7E → 0xA0–0xFE),
 1 byte per letter, read by `layout_string` two at a time as a code
 0xA0A0–0xFEFE. An odd run of letters ends with the pad byte `#` (0xA3),
-which is blank and takes no room in proportional text. These codes are free:
+which is blank and takes no room in proportional text. Characters outside
+ASCII take a spare ASCII code (`pairfont.STAND_INS`, 2026-11-29): the long
+dash `—` (U+2014) is the backtick 0x60, byte **0xE0**, font entry 0x40 (row
+5, all 5 columns: `0x1F << 25` in the entry's first word). 0xE0 was picked
+over `~` (0xFE) because it lies inside 0xA1–0xFA, the bytes English had
+already put on screen, while no build had ever drawn a byte above `z`
+(0xFA); and `~` means `〜` in the fullwidth encoder. The hook needed no
+change: its table already covers 0x20–0x7F, so the dash only changes the
+font bytes in the extension segment (§10; the normal build differs from
+the one before only in LBA 298350, the dash's entry and the payload sum,
+and LBA 298351, the segment's trailer sum). Seen on screen in Yuko's staff
+room (scratch build with two dashed lines, testing.md "Long dash"). These
+codes are free:
 - No game text uses a lead byte ≥ 0xA0. The font ends at 0x9872 and the
   original lookup draws nothing for higher codes (the range loop at
   0x8004F30C falls off the end of the table without calling `render_glyph`).
@@ -756,8 +835,10 @@ glyph slot and one 16×16 sprite, `advance` (14) px after the previous one,
 so glyph counts, the typewriter, scrolling and the page icon are unchanged.
 What goes into each sprite depends on who called `add_text`:
 - **Dialogue** (the caller's return address is in speak/the dialogue
-  renderer 0x8007EF48–0x80082760, or in the second renderer's per-line
-  function 0x80051010–0x8005142C): a *run* starts at a letter-pair code and
+  renderer 0x8007EF48–0x80082760, or in the second renderer's speaker
+  label `label_c` and per-line function 0x80050DFC–0x8005142C; the range
+  started at 0x80051010 until 2026-11-29, when the labels became family
+  names, §6e): a *run* starts at a letter-pair code and
   continues through letter pairs and Japanese codes 0x8141–0x9872; it ends at
   the string's end, at 0x8140 (which keeps its own slot) or at anything else.
   The run is laid out proportionally and slot k shows the k-th 14 px slice of
@@ -765,8 +846,8 @@ What goes into each sprite depends on who called `add_text`:
   Japanese glyph ink + 2 px, a space 3 px, the pad 0 px. Japanese before
   the first letter of a string, and strings with no English, take the
   game's own path untouched.
-- **Everything else** (menus, labels, panels, the message helpers
-  0x80050D78/0x80050DFC that centre text by byte count): the monospaced
+- **Everything else** (menus, labels, panels, the message helper
+  0x80050D78 that centres text by byte count): the monospaced
   pairs of earlier builds, letter 1 in columns 0–4 and letter 2 in 7–11,
   pixel for pixel.
 
@@ -2448,9 +2529,10 @@ the padding for "Ferris Wheel", "Theme Park", "Pond". DATE's place banners
 for regular dates (`0x28B20`–`0x28E84`) are still Japanese (out of scope;
 they show on every date).
 
-**`{G}` width.** Every writer of the `{G}` buffer `0x800CA190` is known
-(§6e table): its longest English value is 8 letters, so the width check now
-counts `{G}` as 10 cells, not 18. Text after an odd-length name shows its
+**`{G}` width.** Every writer of the `{G}` buffer is known (§6e table):
+since 2026-11-29 its longest English value is "Tatebayashi-san", 16 cells
+or 85 px (`TOKEN_CELLS`/`TOKEN_TEXT`; it was 8 letters, 10 cells, while
+the table held given names). Text after an odd-length name shows its
 pair padding ("Yuina ,"), so these files end lines on `{G}` for Yuina, Mio,
 Rei (Ijuin) and the other odd names.
 
@@ -2578,12 +2660,18 @@ the Band concert and the Literature speech contest are BUNKA_SD.EXN's
 stage shows (state 0x80, phase B13), still Japanese.
 
 **PC fortune** (BUNKASAI `0x8015B308`, BUNKAKEN `0x80152A18`): draws
-the girl's family name from the EXE table `0x800B35F4` and then her given
-name from a stack table. `character_names.json` maps that table to given
-names, so the screen read "Shiori Shiori"; the second `jal 0x8004E788`
-(BUNKASAI file `0x29388`, BUNKAKEN `0x20A98`) is replaced by a `nop` in
-the festival word files. The player's line takes the family name and the
-name the player typed.
+the girl's family name from the EXE table `0x800B35F4` at x −0x80 and then
+her given name from a stack table at −0x48 (monospaced). While
+`character_names.json` mapped that table to given names the screen read
+"Shiori Shiori" and a `nop` hid the second name; since the table holds the
+family names (2026-11-29) the nops are gone and it reads "Fujisaki Shiori",
+as the Japanese. An 8-letter family name fills its 56 px exactly
+("FujisakiShiori" on screen), so both given names, the girl's and the
+player's (BUNKASAI `0x8015B370`/`0x8015B544`, BUNKAKEN
+`0x80152A80`/`0x80152C54`), start at −0x40 (`festival_words.json`
+`bytes`); "Blood" at −0x10 still leaves 6 px after a 6-letter name.
+Seen on the Computer Club's festival day. The player's line takes the
+family name and the name the player typed.
 
 **Stage shows** (BUNKA_SD.EXN, state 0x80; translated in
 `stage_shows.json`): the text is file `0x7910`–`0x9670`, one string per
@@ -3003,9 +3091,27 @@ sectors at the end of track 1 (§1); the patcher refuses if they aren't
 zero. Layout: `TKX1`, payload size in words, the payload's 32-bit word sum,
 0; the payload (the string bank, then the renderer's 5x12 font, 768 bytes);
 zeros; and the game's own file trailer (`[sum16][12 10]`) in the last
-sector's last 4 bytes, without which `read` never finishes (§4). Up to 20
-sectors (a whole-sector read must stay below pool B), 40,940 bytes of
-payload. The normal build uses 1 sector (the font).
+sector's last 4 bytes, without which `read` never finishes (§4). Up to 19
+sectors, 38,892 bytes of payload (20 sectors, the most below pool B, until
+2026-11-29; the disc still keeps 20 for it, `segment.DISC_SECTORS`, so
+grown files start at the same LBA). The normal build uses 2 sectors (the
+font and 17 bank strings).
+
+**The writable tail (2026-11-29).** The segment's last 2 KB,
+`0x800FCCA0`–`0x800FD4A0` (`segment.WRITABLE`), is now outside every
+segment read, so it is RAM that nothing writes: the census (§9) saw pool A
+use at most 11 KB of its old halves, and since the stride change the
+segment area is written by nothing but the segment loader, whose reads stop
+at 19 sectors. Static: no code in the EXE or a loaded overlay builds an
+address there, and no data word points into it, apart from the
+never-loaded EVENT.EXN (`tests/test_name_buffer.py` re-checks). Unlike
+the segment it survives a reload of the segment, so it can hold buffers
+the game writes. First use: the `{G}` buffer, 24 bytes at `0x800FCCA0`
+(`segment.G_BUFFER`, moved from `0x800CA190`, §6e). It is not cleared at
+boot (BIOS leftovers until set_girl writes it), which matters only for a
+`{G}` drawn before any girl is set, as in the original, where it held the
+EXE file's bytes. An emulator save state made with an older build has
+whatever the old build left there: the next set_girl fixes it.
 
 **Loading.** The overlay loader (§3) calls the cache flush `0x80042458`
 after an overlay passes its checksum (`jal` at `0x80079044`, with the
@@ -3120,14 +3226,21 @@ now reads "How about / Theme Park / on 4／30?", and its confirmation
 then went on normally.
 
 **Name suffixes.** `{P}` (the player's name as a girl says it) is built by
-`0x80051540`–`0x80051A60`: the name, then `strcat` of 君 (`0x800B3634`,
-16 call sites) or さん (`0x800B3638`, 7), by girl. Both are in-place EXE
-strings right after the short-name table: a `strings` patch with `""`
-removes the honorific for every girl, like the `{G}` suffixes (§6e). **The
-translation keeps them: the user's decision (2026-11-29).** Don't blank
-them. SHOUGATU's `%sさん`
-(`0x11890`, its own `sprintf` at `0x8013B0C0`) is a format string: the
-patcher keeps its `%s` (below).
+`0x80051508(buf, girl)` (`0x80051540`–`0x80051A60`, a jump table by
+girl): the family `0x800E6354` or given name `0x800E635C`, then `strcat`
+of 君 (`0x800B3634`, 16 call sites) or さん (`0x800B3638`, 7); at high
+affection the nickname `0x800E6364` alone. Callers: set_girl and DATE2
+into `0x800CA17C` (12 bytes, up to the label buffer), the second renderer
+into `sp+0x48` (20), TEL into `sp+0x2C` (16). Names are 3 characters at
+most (§6d), so at least 6 bytes are left for the suffix. **The
+translation keeps the honorifics in English letters (the user's decision,
+2026-11-29):** さん → "-san" in place, 君 → "-kun" in the bank (its slot is
+4 bytes; `copy_limit` 6; CodeBank repoints all 16 pairs), SHOUGATU's
+`%sさん` (`0x11890`, `sprintf(0x800CA17C, fmt, family)` at `0x8013B0C0`,
+Yumi's scenes) → `%s-san` (the patcher keeps its `%s`, below). No other
+standalone 君/さん/ちゃん string exists in the EXE or a loaded overlay.
+Seen: "Oh, ま-kun." (Shiori, Nozomi, Yuina), "ま-san!" (Yumi's
+first meeting).
 
 **Format strings.** A `strings` patch whose original contains printf
 conversions (`%s`, `%d`, ...) must keep the same conversions in the same

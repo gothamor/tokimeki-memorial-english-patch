@@ -246,11 +246,11 @@ def encode(text: str) -> bytes:
             s = "".join(run)
             if len(s) % 2:
                 s += vwf.PAD
-            out.extend(ord(c) | 0x80 for c in s)
+            out.extend(pairfont.code(c) | 0x80 for c in s)
             run.clear()
 
     for ch in text:
-        if ch < "\x7f":
+        if pairfont.english(ch):
             run.append(ch)
         else:
             flush()
@@ -265,6 +265,8 @@ SAMPLES = [
     "Mmm... What should I do this week?",
     "Oh, まさ君! So you were invited too.",
     "Wait‥ Really?",
+    "Wait— I— I mean——no.",          # the long dash (pairfont.STAND_INS)
+    "—まさ君—", "a—", "—",
     "  Yes.....    button",
     "Illicit lilliputian 1111 mmmm WWWW",
     "a", "ab", "abc", "x‥y", "『Go with Yuina』",
@@ -360,7 +362,7 @@ def main() -> int:
     m = Machine()
     check_loader(m)
     print(f"ok: strcat reorder, {check_grammar(m, 60 if quick else 600)} cases")
-    chars = [chr(c) for c in range(0x20, 0x7F) if pairfont.supported(chr(c))]
+    chars = [pairfont.char(c) for c in range(0x20, 0x7F) if pairfont.supported(pairfont.char(c))]
     rnd = random.Random(1)
     samples = list(SAMPLES)
     # Every letter in both halves of a pair, and every pair boundary column.

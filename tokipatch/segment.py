@@ -53,7 +53,20 @@ END = 0x800FD4A0
 LBA = 298350
 FREE_SECTORS = 150                  # LBA 298350-298499
 SECTOR = 2048
-MAX_SECTORS = (END - ADDR) // SECTOR    # 20: a whole-sector read must stay below END
+DISC_SECTORS = (END - ADDR) // SECTOR   # 20 disc sectors kept for the segment
+# The segment's reads stop at 19 sectors (0x800F34A0-0x800FCCA0): the last
+# 2 KB below END is RAM no read and nothing in the game writes (§9, §10),
+# so the patched game keeps buffers there that must outlive a segment
+# reload. A whole-sector read must stay below WRITABLE.
+MAX_SECTORS = DISC_SECTORS - 1
+WRITABLE = ADDR + MAX_SECTORS * SECTOR  # 0x800FCCA0
+# The {G} buffer (the girl's name with its suffix), moved here from
+# 0x800CA190 (12 bytes, followed by the banner buffer 0x800CA19C), so
+# "Tatebayashi-san" fits and the speaker label 0x800CA188 can use the old
+# room (game-internals §6e, §10). translation/character_names.json rewrites
+# every address build; tests/test_name_buffer.py checks the list is whole.
+G_BUFFER = WRITABLE
+G_BUFFER_SIZE = 24
 MAGIC = b"TKX1"
 HEADER = 16
 TRAILER = 4

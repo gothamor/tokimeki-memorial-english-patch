@@ -214,13 +214,17 @@
    "file": "CDROM/EXEDIR/GEKO.EXN",
    "offset": "0x12B1C",
    "original": "館林",
-   "text": "Miharu"
+   "text": "Tatebayashi",
+   "copy_limit": 20,
+   "comment": "Miharu's speaker label, strcpy'd (GEKO 0x80141470) into the label buffer 0x800CA188, which has 20 bytes since {G} moved out (character_names.json)"
   },
   {
    "file": "CDROM/EXEDIR/GEKO.EXN",
    "offset": "0x12B24",
    "original": "館林さん",
-   "text": "Miharu"
+   "text": "Tatebayashi-san",
+   "copy_limit": 24,
+   "comment": "Miharu's {G}, strcpy'd (GEKO 0x80141484) into the {G} buffer, 24 bytes at 0x800FCCA0 since it moved (character_names.json)"
   },
   {
    "file": "CDROM/EXEDIR/GEKO.EXN",

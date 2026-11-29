@@ -5,6 +5,8 @@ Usage:
         [--table extracted/tables/KT_S61.json ...] [--name Ayako] [--base 0x801E8000]
         [--description "..."] [--todo extracted/todo/KT_S61.txt]
   python tools/draft.py --check translation/foo.json [--name Yuina]
+  python tools/draft.py CDROM/SERIFU/GEKO.BIN -o translation/extra/walk_home.json \
+        --rewrite [--table extracted/tables/GEKO_rewrite.json ...]
 
 The long-running translation plan (NEXT_STEPS.md) uses it for every file:
 
@@ -21,7 +23,22 @@ The long-running translation plan (NEXT_STEPS.md) uses it for every file:
    code and offsets: the work list. Tables and todo files hold Japanese
    script, so keep them in extracted/ (AGENTS.md rule 9).
 4. It writes the draft JSON (one dialogue block, share_identical) and runs
-   the checks below on it, plus the patcher's real packing.
+   the checks below on it, plus the patcher's real packing, then prints
+   the style lint summary (tools/style_lint.py; warnings only).
+
+--rewrite (for rewriting a file that is already translated, e.g. the
+naturalness pass of docs/style-guide.md): the file's current English in
+translation/ (the block for the same disc file, found in the -o file if
+it exists, else in any translation/*.json) is the starting point, per
+offset. A line is filled from, in order: an "@0x1c" table entry, a plain
+Japanese -> English table entry, then the current English at that offset.
+The translation memory never fills a line, so identical Japanese may get
+different English in different contexts. Every line no table entry covers
+goes to the todo list, one per offset ("@0x1c" key ready to paste into a
+table) with its current English and, where the memory has English for
+that Japanese that differs from the current one, that as a suggestion;
+the suggestions are also printed (offset and English only). A line with
+no current English starts empty and is listed the same way.
 
 Checks (all printed with the offset and the English):
 - the patcher's checks (patcher.prepare_dialogue): structure (the same
@@ -47,6 +64,12 @@ Checks (all printed with the offset and the English):
 - budget: the block must pack into the file's string space; when it
   doesn't, the lines longer than their own original slot are listed (the
   pool can be split into small gaps, BUNKA/*.BIN: shorten those first).
+
+After the checks, --check (and every draft run) prints tools/style_lint.py's
+summary for the file: the share of strings with "...", stutters, "huh",
+stock phrases, line breaks copied from the Japanese, lines ending on a name
+code and missing honorifics. These are warnings only and never change the
+exit code; run style_lint.py on the file for the individual lines.
 """
 
 from __future__ import annotations
@@ -66,6 +89,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from tokipatch import font, patcher, script, segment, timing  # noqa: E402
 import dump_dialogue  # noqa: E402
 import script_survey  # noqa: E402
+import style_lint  # noqa: E402
 
 PUNCT = re.compile(r"^[‥…。・？！\s　\n]*$")
 NAME_CODE = re.compile(r"\{[GPMSOWAYFpm]\}")
@@ -83,6 +107,31 @@ def translation_memory(exclude: str = None):
                 if line.get("text"):
                     seen[line["original"]].add(line["text"])
     return {k: next(iter(v)) for k, v in seen.items() if len(v) == 1}
+
+
+def current_english(disc: str, output: str = None):
+    """({offset: text}, source path) of the committed translation of `disc`:
+    the -o file's block for it if that file exists, else the first
+    translation/*.json with a dialogue block for that file."""
+    want = timing._short(disc)
+    paths = []
+    if output and Path(output).exists():
+        paths.append(Path(output))
+    paths += sorted((ROOT / "translation").glob("*.json"))
+    for p in paths:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        found = {}
+        for b in doc.get("dialogue", []):
+            if timing._short(b["file"]) == want:
+                found.update({int(x["offset"], 16): x["text"] for x in b["lines"] if x.get("text")})
+        if found:
+            return found, p
+    return {}, None
+
+
+def style_summary(path: Path) -> str:
+    """tools/style_lint.py's one-line summary of a translation file."""
+    return style_lint.summary(style_lint.lint_path(path)[0])
 
 
 def check_line(jp: str, en: str, code=None, name=None, pairs=None, certain=True,
@@ -241,10 +290,14 @@ def main():
     ap.add_argument("--todo")
     ap.add_argument("--no-tm", action="store_true")
     ap.add_argument("--check")
+    ap.add_argument("--rewrite", action="store_true",
+                    help="start from the file's current English per offset; "
+                         "the translation memory only suggests")
     a = ap.parse_args()
     if a.check:
         n = check_doc(Path(a.check), a.name)
         print(f"{a.check}: {n} problem(s)")
+        print(style_summary(Path(a.check)))
         sys.exit(1 if n else 0)
     if not a.file or not a.output:
         sys.exit(__doc__)
@@ -278,8 +331,16 @@ def main():
             else:
                 table[k] = v
     tm = {} if a.no_tm else translation_memory(exclude=a.output)
+    current, current_src = {}, None
+    if a.rewrite:
+        current, current_src = current_english(disc, a.output)
+        if current_src is None:
+            sys.exit(f"--rewrite: no translation of {disc} in {a.output} or translation/")
+        tm = {} if a.no_tm else translation_memory(exclude=current_src)
+        print(f"rewriting from {current_src} ({len(current)} lines with English)")
 
     out, todo, src = [], collections.OrderedDict(), collections.Counter()
+    rewrite_todo, suggestions = [], []
     for o, jp in lines:
         if PUNCT.match(jp):
             continue
@@ -287,6 +348,17 @@ def main():
             en, s = per_off[o], "offset"
         elif jp in table:
             en, s = table[jp], "table"
+        elif a.rewrite:
+            # The memory never fills a line here: the same Japanese may need
+            # different English in different contexts. It only suggests.
+            en = current.get(o, "")
+            s = "current" if en else "todo"
+            hint = tm.get(jp)
+            if hint is not None and hint != en:
+                suggestions.append((o, hint, en))
+            else:
+                hint = None
+            rewrite_todo.append((o, jp, en, hint))
         elif jp in tm:
             en, s = tm[jp], "memory"
         else:
@@ -294,11 +366,20 @@ def main():
             todo.setdefault(jp, []).append(o)
         src[s] += 1
         out.append({"offset": f"{o:#x}", "original": jp, "text": en})
+    if a.rewrite:
+        dropped = sorted(set(current) - {o for o, _ in lines})
+        if dropped:
+            print(f"{len(dropped)} offset(s) of the current translation aren't strings of the "
+                  "file and were dropped: " + " ".join(hex(o) for o in dropped[:20]))
+        for o, hint, en in suggestions:
+            print(f"  {o:#07x} memory suggests: {hint!r}  (current: {en!r})")
 
     outp = Path(a.output)
     desc = a.description
     if desc is None and outp.exists():
         desc = json.loads(outp.read_text(encoding="utf-8")).get("description")
+    if desc is None and current_src is not None:
+        desc = json.loads(current_src.read_text(encoding="utf-8")).get("description")
     outp.parent.mkdir(parents=True, exist_ok=True)
     with open(outp, "w", encoding="utf-8", newline="\n") as f:
         f.write("{\n  \"description\": " + json.dumps(desc or "DRAFT", ensure_ascii=False) + ",\n")
@@ -314,10 +395,19 @@ def main():
             c = codes.get(offs[0])
             f.write(f"{json.dumps(jp, ensure_ascii=False)}  # c{c if c is not None else -1:02x} "
                     f"{' '.join(hex(o) for o in offs[:4])}\n")
-    print(f"{disc}: {len(out)} lines ({dict(src)}), {len(todo)} distinct to translate -> {todo_path}")
+        # --rewrite: one line per offset no table covers, keyed for a table.
+        for o, jp, en, hint in rewrite_todo:
+            c = codes.get(o)
+            f.write(f"\"@{o:#x}\": {json.dumps(en, ensure_ascii=False)},  "
+                    f"# c{c if c is not None else -1:02x} {json.dumps(jp, ensure_ascii=False)}"
+                    + (f" memory: {json.dumps(hint, ensure_ascii=False)}" if hint else "") + "\n")
+    left = len(rewrite_todo) if a.rewrite else len(todo)
+    what = "offsets no table covers" if a.rewrite else "distinct to translate"
+    print(f"{disc}: {len(out)} lines ({dict(src)}), {left} {what} -> {todo_path}")
     print(f"tables cover {r['covered']}/{r['strings']} strings")
     n = check_doc(outp, a.name, codes, certain)
     print(f"{outp}: {n} problem(s)")
+    print(style_summary(outp))
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from tokipatch import font, grammar, patcher, renderer, script, text, vwf  # noqa: E402
+from tokipatch import font, grammar, pairfont, patcher, renderer, script, text, vwf  # noqa: E402
 
 BRACKETS = {"「".encode("shift_jis"), "『".encode("shift_jis"), "（".encode("shift_jis")}
 CODES = set(script.CONTROL) - {script.LINE_BREAK, script.CHOICE}
@@ -119,7 +119,7 @@ def readable(raw: bytes) -> str:
     while i < len(raw):
         b = raw[i]
         if b >= 0xA0:
-            out.append("" if b == ord(vwf.PAD) | 0x80 else chr(b & 0x7F))
+            out.append("" if b == ord(vwf.PAD) | 0x80 else pairfont.char(b & 0x7F))
             i += 1
         elif (0x81 <= b <= 0x9F or 0xE0 <= b <= 0xEA) and i + 1 < len(raw):
             try:

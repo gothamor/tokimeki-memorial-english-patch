@@ -9,14 +9,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tokipatch import font, pairfont, renderer, script, vwf  # noqa: E402
+from tokipatch import font, pairfont, renderer, script, text, vwf  # noqa: E402
 
-CHARS = [chr(c) for c in range(0x20, 0x7F) if pairfont.supported(chr(c))]
+CHARS = [pairfont.char(c) for c in range(0x20, 0x7F) if pairfont.supported(pairfont.char(c))]
+DASH = "—"
 
 
 def samples(n=300, seed=7):
     rnd = random.Random(seed)
-    out = ["".join(CHARS), "Hey, she just looked at you!", "KNRX knrx && kx"]
+    out = ["".join(CHARS), "Hey, she just looked at you!", "KNRX knrx && kx",
+           "Wait" + DASH, "I" + DASH + "I mean" + DASH + DASH + "no."]
     for _ in range(n):
         out.append("".join(rnd.choice(CHARS + [" "] * 6) for _ in range(rnd.randint(1, 40))))
     return out
@@ -56,7 +58,7 @@ class LayoutTest(unittest.TestCase):
         # Every letter, wherever it crosses a sprite's edge, has a split column
         # that shades at most one pixel, so no letter is moved (no gap).
         for code in range(0x21, 0x7F):
-            ch = chr(code)
+            ch = pairfont.char(code)
             if not pairfont.supported(ch):
                 continue
             rows = vwf.letter_rows(code - 0x20)
@@ -89,8 +91,51 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(len(table), renderer.CHAR_COUNT * renderer.ENTRY_BYTES)
         for code in range(0x20, 0x7F):
             entry = table[(code - 0x20) * 8:(code - 0x19) * 8]
-            if pairfont.supported(chr(code)) and chr(code) != " ":
-                self.assertTrue(any(entry), chr(code))
+            if pairfont.supported(pairfont.char(code)) and code != 0x20:
+                self.assertTrue(any(entry), pairfont.char(code))
+
+
+class DashTest(unittest.TestCase):
+    """The long dash: written as U+2014, stored as the spare backtick code."""
+
+    def test_encoded_as_the_backtick_code(self):
+        self.assertEqual(renderer.encode_char(DASH), 0xE0)
+        self.assertEqual(font.PairEncoder().encode("a" + DASH), bytes([0xE1, 0xE0]))
+        self.assertEqual(script.encode_english("Wait" + DASH + "what?", font.PairEncoder())[0],
+                         font.PairEncoder().encode("Wait" + DASH + "what?"))
+        self.assertEqual(vwf.letter_rows(0x40), vwf.letter_rows(ord("`") - 0x20))
+        self.assertEqual(pairfont.char(0x60), DASH)
+
+    def test_literal_backtick_is_rejected(self):
+        # Nobody gets a dash by typing the stand-in code itself.
+        self.assertFalse(pairfont.supported("`"))
+        with self.assertRaises(ValueError):
+            font.PairEncoder().encode("a`b")
+
+    def test_full_width_encoding_unchanged(self):
+        # The full-width fallback has no long dash, as before.
+        with self.assertRaises(UnicodeEncodeError):
+            text.encode(DASH)
+
+    def test_metrics(self):
+        # One row on the hyphen's row, the full 5 px cell: as wide as M, two px
+        # longer than the hyphen; the font table holds it at the backtick.
+        rows = vwf.letter_rows(ord("`") - 0x20)
+        self.assertEqual([y for y, r in enumerate(rows) if r], [5])
+        self.assertEqual(vwf.ink(rows), (0, 5))
+        self.assertEqual(vwf.ink(rows)[1], vwf.ink(vwf.letter_rows(ord("M") - 0x20))[1])
+        self.assertEqual(vwf.ink(rows)[1], vwf.ink(vwf.letter_rows(ord("-") - 0x20))[1] + 2)
+        self.assertEqual(vwf.text_width("a" + DASH + "b"), vwf.text_width("amb"))
+        self.assertEqual(vwf.text_width("a" + DASH + "b"), vwf.text_width("a-b") + 2)
+        table = renderer.narrow_font()
+        entry = table[(0x60 - 0x20) * 8:(0x61 - 0x20) * 8]
+        self.assertEqual(entry, (0x1F << 25).to_bytes(4, "little") + bytes(4))
+
+    def test_wraps_and_measures_as_english(self):
+        widths = script.pixel_widths("Wait" + DASH + "what", font.PairEncoder())
+        self.assertEqual(widths, [vwf.text_width("Wait" + DASH + "what")])
+        lines = script.wrap("Hey" + DASH + "listen " * 8, font.PairEncoder())
+        self.assertTrue(all(DASH not in ln or ln.startswith("Hey" + DASH) for ln in lines.split("\n")))
 
 
 @unittest.skipUnless((ROOT / "extracted" / "SLPM_86.053").is_file(), "needs extracted/SLPM_86.053")

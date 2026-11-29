@@ -17,8 +17,8 @@ pad byte '#' (0xA3), which takes no room.
 Three patch sites (game-internals §6f):
   - layout_string's start (0x8004F28C): notes whether add_text was called
     from the dialogue code (speak/renderer 0x8007EF48-0x80082760, or the
-    second renderer's line function 0x80051010-0x8005142C), and forgets the
-    previous string's run.
+    second renderer's label and line functions 0x80050DFC-0x8005142C), and
+    forgets the previous string's run.
   - layout_string's lookup (0x8004F2CC): a letter-pair code, or in dialogue a
     Japanese code right after one, calls render_glyph(-1) instead of the
     game's lookup; other codes take exactly the original path.
@@ -70,8 +70,11 @@ EXPANDER = 0x8004F4F0
 ADD_TEXT_RA = 0x64
 # Callers of add_text whose text is dialogue (game-internals §6f): speak
 # 0x8007EF48 and the dialogue renderer 0x80081190 (to 0x8008275C), and the
-# second renderer's per-line function 0x80051010 (to 0x80051424).
-DIALOGUE = ((0x8007EF48, 0x80082760), (0x80051010, 0x8005142C))
+# second renderer's per-line function 0x80051010 (to 0x80051424), from its
+# speaker label 0x80050DFC on (label_c, rewritten by character_names.json;
+# then box 0x80050E8C, which draws through the line function): the labels
+# are family names since 2026-11-29 and monospaced ones ran into the bracket.
+DIALOGUE = ((0x8007EF48, 0x80082760), (0x80050DFC, 0x8005142C))
 
 CODE_ADDR, CODE_SIZE, CODE_CRC32 = 0x8004443C, 708, 0x95CF8D48
 NARROW_ADDR, NARROW_SIZE, NARROW_CRC32 = 0x8004B778, 948, 0xC57F80EA
@@ -91,8 +94,9 @@ ROWS_BYTES = 24                     # 12 halfwords: the current glyph's rows
 
 
 def encode_char(ch: str) -> int:
-    """The byte for one English character."""
-    return ord(ch) | 0x80
+    """The byte for one English character (a stand-in's spare code for the
+    long dash, pairfont.STAND_INS)."""
+    return pairfont.code(ch) | 0x80
 
 
 def narrow_font() -> bytes:
@@ -100,7 +104,7 @@ def narrow_font() -> bytes:
     5 bits (bit 4 = leftmost pixel) at bit 5*r of its word."""
     out = bytearray()
     for code in range(FIRST_CHAR, FIRST_CHAR + CHAR_COUNT):
-        ch = chr(code)
+        ch = pairfont.char(code)
         rows = pairfont.letter_rows(ch) if pairfont.supported(ch) else [0] * 12
         words = [0, 0]
         for y, bits in enumerate(rows):

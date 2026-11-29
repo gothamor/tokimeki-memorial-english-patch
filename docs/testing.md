@@ -1609,6 +1609,105 @@ titles, and no line over its box or past the screen edge. Findings:
   (game-internals §6ac).
 - The ending scene needs 160 presses to reach the epilogue (90 didn't).
 
+### Long dash (2026-11-29)
+
+The long dash `—` (pairfont `STAND_INS`, game-internals §6f) only changes
+font bytes in the extension segment, so a save state made from another
+build can't show it: the segment in RAM passes its check and isn't
+reloaded, and the RAM EXE's font address depends on that build's bank.
+Recipe used:
+1. A scratch tree (the working `tokipatch/` and a copy of `translation/`)
+   with two of Yuko's staff-room lines in `yuko_events.json` rewritten
+   with dashes (`0x1BC` "I was—like—\na teeny bit late—", `0x214` "No
+   way—not really.\nThree—four times a week?"), built into `.emu/dash/`.
+2. A fresh boot of `.emu/dash/` (visible), the 95/4/23 card save loaded
+   (`wait:22000,Return,until:title:60000,C,wait:16000,C,wait:3000,C,wait:20000`),
+   `F2` on the Sunday screen, copied to
+   `.emu/savestates_backup/dash_sunday_0423.sav` (the quick-save slot
+   restored afterwards).
+3. `python tools/emu/scene.py run yuko_staffroom --state
+   .emu/savestates_backup/dash_sunday_0423.sav --build dash --shots`.
+
+The trace shows the four dashed lines drawn (`text_coverage.readable`
+prints the byte 0xE0 as `—`); in the screenshots each dash is a clean 5 px
+rule on the hyphen's row with the usual 1 px spacing and shadow, at the
+end of a line and between words, and the scene ends and the week goes on.
+At normal size it reads as a long hyphen: 5 px is the whole letter cell,
+2 px more than `-`. A longer or gapless dash would need the hook's advance
+rule changed (`vwf.layout` and its MIPS). Not seen on screen: the dash in
+monospaced pairs (menus; `tools/check_renderer.py` covers both contexts).
+
+### Names as in Japanese (2026-11-29)
+
+Labels became bare family names, `{G}` the family name + "-san" (moved to
+`0x800FCCA0`) and `{P}` the name + "-kun"/"-san" (game-internals §6e,
+§10, "Name suffixes"). The EXE changed (the buffer move, `label_c`, the
+hook's dialogue range), so a fresh state was made:
+1. `python -m tokipatch <cue> -o .emu/names --force`.
+2. A real boot (visible): `-fastboot`, then
+   `wait:22000,Return,until:title:60000,C,wait:16000,C,wait:3000,C,wait:20000`,
+   `F2` on the Sunday screen: `.emu/savestates_backup/names_sunday_0423.sav`.
+   From it one `C` and 40 s reach the 4/29 holiday: `F2`,
+   `names_sat0429.sav` (the quick-save slot restored afterwards).
+3. Scenes (`--state` the Sunday state, `--build names --shots`), traced:
+   - `walk_shiori`: label "Fujisaki" at x −136, ending left of 「;
+     "Oh, ま-kun."; `{G}` "Shiori".
+   - `invite_nozomi` (new): label "Kiyokawa"; the player's
+     "Kiyokawa-san. / What's up?" (`{G}` from the moved buffer).
+   - `meet_yumi`: `{P}` "ま-san!" (SHOUGATU's `%s-san`); label "Saotome".
+   - `miharu_1`, `miharu_2`, `miharu_4` (new): "???", "Girl", then
+     "Tatebayashi" at x −152, which starts over the box's left frame (63 px
+     where the Japanese label had 28; accepted for now); Mio's meeting
+     after them with "Kisaragi". The GDB stub showed `0x800CA188` =
+     "Tatebayashi" and `0x800FCCA0` = "Tatebayashi-san" after GEKO's
+     strcpy; no line drawing Miharu's `{G}` was reached.
+   - The school trip (`xmas_run.ps1 -Tool "tools/emu/force_trip.py --week 7
+     --year 2" -Opts "--met 2 --girl 2 --mood 0"`, as `u1`; it went to
+     Kyoto this time): label "Himoo", "Oh, ま-kun.", SHUGAKU's own builder
+     call into the moved buffer: "I'll be with Himoo-san", then the deer
+     battle (no partner line reached).
+   - `festival_pc` (new, `force_festival.py --only 0 --club 3`): the PC
+     fortune read "FujisakiShiori" until both given names moved to x −0x40;
+     re-run: "Fujisaki Shiori Blood O".
+   - `prologue`: `label_c` labels Yoshio, Ijuin, Fujisaki, Girl,
+     proportional; Rei's entrance played.
+4. The phone from `names_sat0429.sav` (`Down:300` ×8 at 900 ms, `C`):
+   Shiori's call first showed "Fujisak「i": `label_c` drew the 8-letter
+   label monospaced at −0x80. After the `label_c` rewrite and the hook
+   range change (a new boot and states): "Fujisaki 「Hello, Fujisaki
+   here." Yoshio (`C` on the first entry, `C` ×4, `Up`, `C` ×4, `Up`, `C`):
+   his proportional label, the girl list (Fujisaki, Ijuin), "Fujisaki,
+   Fujisaki...hmm."
+Not seen: RPG_BAT's "covered" message and partner name, the grid at
+`0x80051C74`, the screen `0x800602C4` draws, Yumi-chan as `{G}`,
+Miharu's `{G}` on screen, TEL's Miharu label (2 sites).
+
+### Pilot of the natural-English rewrite (2026-11-29)
+
+The first rewritten scenes (style-guide.md): in `shiori_dates.json`
+DATE_FU sections 3 (Zoo), 22–24, 26; in `yuko_dates.json` DATE_AS 5
+(Arcade), 22, 23; in `mira_dates.json` DATE_KG 3 (Zoo), 22, 23; FU_S6W
+parts 0–28 in `festival_shiori.json`; XMAS section 11 in `christmas.json`;
+three prologue lines. Stock player lines were changed in every identical
+copy of the same file. `draft.py --check`: 0 problems in each; the build
+packs every file without new bank strings (the prologue's one bank string
+grew by 2 bytes, so states of earlier builds hold a shifted bank: a fresh
+state was made). State: `.emu/savestates_backup/pilot_sunday_0423.sav` (a
+real boot of `.emu/pilot/`, visible, as in "Names as in Japanese" step 2).
+`scene.py run date_themepark date_yuko_arcade date_mira_zoo christmas
+festival_shiori prologue --build pilot --shots` (two new catalog scenes:
+`date_yuko_arcade`, `date_mira_zoo`): every forcer fired and every scene
+played to its end. Seen: Shiori's and Yuko's meeting and end-of-date lines,
+"Okay, let's head home, ま-kun."; Mira's whole meeting with the late
+arrival, the zoo's monkey remark wrapped to 3 lines, its choice (with
+"Kagami-san" from `{G}`) and reply, her verdict; the Christmas guard's
+lines and the turned-away evening at home; the prologue's three changed
+lines with Rei's entrance. Wrapped lines stay inside the box and clear of
+the page icon. **Not reached in this run:** the Zoo for Shiori, Yuko's
+Arcade conversation (her plushie version played), Ijuin's welcome and the
+cocktail-glass exchange (the forced player was turned away at the door),
+Shiori's Literature tour (the forced festival played her own exhibit, FU_S6).
+
 ## Finding graphics (VRAM dumps)
 
 1. In `.emu/duckstation/settings.ini` set `[Debug] DumpCPUToVRAMCopies = true`.

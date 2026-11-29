@@ -44,7 +44,7 @@ from . import loadmap, segment
 from .cd import DATA_SIZE
 
 POOL = ("CDROM/EXEDIR/EVENT.EXN", "CDROM/EXEDIR/GYOZI.EXN", "CDROM/EXEDIR/O.BIN")
-HIGH_START = segment.LBA + segment.MAX_SECTORS
+HIGH_START = segment.LBA + segment.DISC_SECTORS
 # Data words that equal a sector number but aren't one, checked by hand.
 NOT_LBAS = {
     ("BUNKAKEN.EXN", 0x80155E08): "text: 81 96 00 00, the full-width * and its NUL",

@@ -15,6 +15,13 @@ Metrics match the game's own Latin glyphs: capitals on rows 1-9 (baseline
 row 9), lowercase x-height rows 4-9, descenders rows 10-11.
 
 Each glyph below is (top_row, [rows...]); rows are 5 chars of '#'/'.'.
+
+Characters outside ASCII are stored as a spare ASCII code that no
+translation writes (STAND_INS): the long dash "—" (U+2014, what
+translators write in JSON) is the backtick 0x60, byte 0xE0. Its byte lies
+inside the range English already uses (0xA1-0xFA), and a literal backtick
+stays unsupported, so nobody gets a dash by accident. code() and char()
+convert between the two.
 """
 
 from __future__ import annotations
@@ -102,7 +109,34 @@ GLYPHS: Dict[str, Tuple[int, List[str]]] = {
     "&": (CAP, [".##..", "#..#.", "#..#.", ".##..", ".#...", "#.#.#", "#..#.", "#..#.", ".##.#"]),
     "+": (3, ["..#..", "..#..", "#####", "..#..", "..#.."]),
     "%": (CAP, ["##..#", "##..#", "...#.", "...#.", "..#..", ".#...", ".#...", "#..##", "#..##"]),
+    # The long dash (em dash): the whole 5 px cell, the width of M, on the
+    # hyphen's row, so "Wait—" and "—what" read as one word broken off.
+    "—": (5, ["#####"]),
 }
+
+# Characters drawn from a spare ASCII code (see the module's docstring).
+STAND_INS: Dict[str, str] = {"—": "`"}
+_FROM_CODE = {ord(v): k for k, v in STAND_INS.items()}
+
+
+def code(ch: str) -> int:
+    """The ASCII code (0x20-0x7F) a supported character is stored as."""
+    return ord(STAND_INS.get(ch, ch))
+
+
+def char(code: int) -> str:
+    """The character drawn for ASCII code `code` (inverse of code())."""
+    return _FROM_CODE.get(code, chr(code))
+
+
+def english(ch: str) -> bool:
+    """Whether `ch` is written in the English run of a string (printable
+    ASCII or a stand-in), as opposed to full-width Japanese."""
+    return "\x20" <= ch <= "\x7e" or ch in STAND_INS
+
+
+# A string's English runs and the full-width text between them (re pattern).
+RUNS = "[\\x20-\\x7e%s]+|[^\\x20-\\x7e%s]+" % (("".join(STAND_INS),) * 2)
 
 
 def _letter_grid(ch: str) -> List[List[bool]]:
@@ -136,4 +170,5 @@ def render_pair(pair: str) -> bytes:
 
 
 def supported(ch: str) -> bool:
+    """Whether the font draws `ch` (a stand-in's ASCII code itself isn't)."""
     return ch in GLYPHS
