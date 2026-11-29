@@ -17,7 +17,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x4F94",
    "original": "項目を選んでください",
-   "text": "Please choose an item"
+   "text": "Please pick a topic."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -47,19 +47,19 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x51F8",
    "original": "　また、アイコンの位置を自由に移動でき",
-   "text": "  There is also a Free mode where you"
+   "text": "  There's also a Free mode, where you"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5220",
    "original": "るフリーモードもあります。",
-   "text": "can move the icons"
+   "text": "can put icons anywhere."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x523C",
    "original": "お好みのアイコンの配置でお楽しみ下さい。",
-   "text": "anywhere. Enjoy any layout you like."
+   "text": "Enjoy whatever layout you like."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -95,13 +95,13 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5318",
    "original": "　例えば、コマンドアイコンの場合は、",
-   "text": "  For the command icons the order is:"
+   "text": "  With the command icons, for example:"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5340",
    "original": "『文系』→『理系』→『芸術』→『運動』",
-   "text": "Arts, Science, Fine Arts, Sports,"
+   "text": "Literature, Science, Art, Sports,"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -119,7 +119,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x53B0",
    "original": "『情報』→『システム』→『カレンダー』",
-   "text": "Save/Load, Forced."
+   "text": "Save/Load, then Forced."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -173,61 +173,61 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x54F4",
    "original": "　選択肢がある場合に１Ｐコントローラの",
-   "text": "  When there's a choice, SELECT on"
+   "text": "  When there's a choice, pressing"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x551C",
    "original": "セレクトボタンを押すと、",
-   "text": "controller 1 switches the"
+   "text": "SELECT on controller 1"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5538",
    "original": "メニューモードを",
-   "text": "menu mode: Menu A,"
+   "text": "cycles menu modes:"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x554C",
    "original": "　『メニューＡ』→",
-   "text": "Mouse-like + Menu"
+   "text": "  『Menu A』→"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5560",
    "original": "　『マウスライク＋メニューＡ』→",
-   "text": "A, Menu B, Mouse-like, in that"
+   "text": "  『Mouse-like + Menu A』→"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5584",
    "original": "　『メニューＢ』→",
-   "text": "order."
+   "text": "  『Menu B』→"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5598",
    "original": "　『マウスライク』",
-   "text": ""
+   "text": "  『Mouse-like』"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x55AC",
    "original": "の順で変更できます。",
-   "text": ""
+   "text": "in that order."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x55C4",
    "original": "　画面上にクリアしたことのある女の子の",
-   "text": "  You can show the mascots of the"
+   "text": "  You can put mascots of the girls"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x55EC",
    "original": "マスコットを表示することができます。",
-   "text": "girls you've cleared on screen."
+   "text": "you've cleared up on the screen."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -263,13 +263,13 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5890",
    "original": "　ときめきメモリアルでは、１ブロックに",
-   "text": "  Tokimeki Memorial makes one album"
+   "text": "  Tokimeki Memorial saves one album"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x58B8",
    "original": "一つのアルバムを作成します。",
-   "text": "per block."
+   "text": "in each memory card block."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -311,49 +311,49 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5998",
    "original": "　システムファイルがある場合、メモリー",
-   "text": "  With a system file, never remove or"
+   "text": "  With a system file, while the"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x59C0",
    "original": "カードアイコンが、",
-   "text": "insert a memory"
+   "text": "memory card icon"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x59D4",
    "original": "　　『セーブ中』",
-   "text": "card while the"
+   "text": "says 『Saving』,"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x59E8",
    "original": "と表示されている間は、絶対にメモリーカ",
-   "text": "card icon shows \"Saving\"."
+   "text": "never remove or insert the memory"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5A10",
    "original": "ードの抜き差しをしないでください。",
-   "text": ""
+   "text": "card."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5A34",
    "original": "『カードに空きがありません』",
-   "text": "If the message \"The card is"
+   "text": "『The card is full』"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5A54",
    "original": "とのメッセージが表示された場合は、メモ",
-   "text": "full\" appears, erase other data on the"
+   "text": "If this message appears, erase other"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5A7C",
    "original": "リーカードの他のデータを消去してから、",
-   "text": "card first, then save."
+   "text": "data on the memory card, then save."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -389,25 +389,25 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5D70",
    "original": "左が過去一週間、右がこの先一週間のあな",
-   "text": "today. Left is your past week, right"
+   "text": "today. Left is the past week and right"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5D98",
    "original": "たのバイオリズムです。",
-   "text": "is your next week."
+   "text": "is the week ahead."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5DB0",
    "original": "　画面中央の黒い線と交差する日が、コマ",
-   "text": "  Commands fail more on days that"
+   "text": "  On days that cross the black line in"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5DD8",
    "original": "ンドが特に失敗しやすい日になります。",
-   "text": "cross the black line in the middle."
+   "text": "the middle, commands fail most often."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -425,13 +425,13 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5E40",
    "original": "　同じ距離ならば、黒い線の上側にある場",
-   "text": "  At the same distance, above the"
+   "text": "  At the same distance, commands go"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5E68",
    "original": "合のほうが、コマンドが成功しやすくなり",
-   "text": "black line is more likely to succeed."
+   "text": "better above the line than below it."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -443,43 +443,43 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5E98",
    "original": "　赤は主に、身体を使うコマンドに影響し",
-   "text": "  Red mostly affects body commands."
+   "text": "  Red mainly affects commands of the"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5EC0",
    "original": "ます。",
-   "text": ""
+   "text": "body."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5EC8",
    "original": "　青は、主に感性を必要とするコマンドに",
-   "text": "  Blue mostly affects commands needing"
+   "text": "  Blue mainly affects commands of the"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5EF0",
    "original": "影響します。",
-   "text": "feeling."
+   "text": "heart."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5F00",
    "original": "　緑は、主に頭脳を必要とするコマンドに",
-   "text": "  Green mainly affects commands that"
+   "text": "  Green mainly affects commands of the"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5F28",
    "original": "影響します。",
-   "text": "need brains."
+   "text": "mind."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5F38",
    "original": "　ゲームをクリアするのに、特に必要はあ",
-   "text": "  It isn't really needed to clear the"
+   "text": "  It's not really needed to clear the"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -569,13 +569,13 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6300",
    "original": "　アイコンの位置は、システムファイルを",
-   "text": "  Icon positions are saved only if you"
+   "text": "  Icon positions are only saved if"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6328",
    "original": "作成した場合のみセーブされます。",
-   "text": "made a system file."
+   "text": "you've made a system file."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -605,13 +605,13 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x63CC",
    "original": "コントローラにつなぎ替えて、アイコンを",
-   "text": "Switch to a controller, move the"
+   "text": "Swap in a controller, move the icons,"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x63F4",
    "original": "移動してから、御遊び下さい。",
-   "text": "icons, then play."
+   "text": "then enjoy the game."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -635,25 +635,25 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6474",
    "original": "　万一メモリーカードからのデータのロー",
-   "text": "  If all the icons pile up after"
+   "text": "  If all the icons ever pile up when"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x649C",
    "original": "ド時に全てのアイコンが重なってしまった",
-   "text": "loading data from a memory card,"
+   "text": "you load data from a memory card,"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x64C4",
    "original": "場合、ゲームスタート画面のオプションで",
-   "text": "change Icon Mode in the Options of the"
+   "text": "change Icon Mode in Options on the"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x64EC",
    "original": "アイコンモードを変更してから、ゲームを",
-   "text": "start screen before starting."
+   "text": "title screen, then start the game."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -761,19 +761,19 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6908",
    "original": "　途中でメモリーカードを差し替えると前",
-   "text": "  If you swap cards midway, the old"
+   "text": "  If you swap memory cards midway,"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6930",
    "original": "のデータのハイスコアなどが、上書きされ",
-   "text": "card's high scores and such get"
+   "text": "the old high scores and such will be"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6958",
    "original": "るので注意してください。",
-   "text": "overwritten. Careful."
+   "text": "overwritten. Be careful."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -785,13 +785,13 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6BBC",
    "original": "　Ｌ１＋Ｒ１＋セレクト＋スタートボタン",
-   "text": "  Hold L1 + R1 + SELECT + START for a"
+   "text": "  Hold L1 + R1 + SELECT + START"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6BE4",
    "original": "を少しの間押し続けることにより、ソフト",
-   "text": "moment for a soft reset."
+   "text": "for a moment to soft-reset the game."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -809,13 +809,13 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6C58",
    "original": "ボタンを同時に押すと、１Ｐコントローラ",
-   "text": "buttons together, and controller 1's O"
+   "text": "buttons at once to make controller 1's"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6C80",
    "original": "の○ボタンが連射される状態になります。",
-   "text": "button auto-fires."
+   "text": "○ button auto-fire."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -863,19 +863,19 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6D9C",
    "original": "　デートなどで、場所を知りたいときは１",
-   "text": "  To see where you are on a date, call"
+   "text": "  To check where you are on dates and"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6DC4",
    "original": "Ｐコントローラの△ボタンで、",
-   "text": "the place window with triangle"
+   "text": "such, press △ on controller 1"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6DE4",
    "original": "場所ウィンドウを呼び出すことができます。",
-   "text": "on controller 1."
+   "text": "to bring up the location window."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -983,13 +983,13 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x720C",
    "original": "　同じメモリーカード内で、データをコピ",
-   "text": "  You can copy data within one memory"
+   "text": "  You can copy data within the same"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x7234",
    "original": "ーすることができます。",
-   "text": "card."
+   "text": "memory card."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -1049,13 +1049,13 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x7380",
    "original": "白抜き数字で番号が表示されているのが、",
-   "text": "The album whose number is shown"
+   "text": "The album with an outlined number is"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x73A8",
    "original": "現在選択されているアルバムです。",
-   "text": "outlined is the one selected now."
+   "text": "the one currently selected."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -1079,19 +1079,19 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x7438",
    "original": "　△ボタンを押すと、そのアルバムのパラ",
-   "text": "  Press triangle to show that album's"
+   "text": "  Press △ to see that album's stats,"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x7460",
    "original": "メータや、女の子の評価、クリア回数が表",
-   "text": "stats, the girls' ratings and the"
+   "text": "the girls' ratings and the number"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x7488",
    "original": "示されます。",
-   "text": "clear count."
+   "text": "of clears."
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -1409,7 +1409,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0xA8A0",
    "original": "『○ボタン連打』",
-   "text": "『O auto-fire』"
+   "text": "『○ auto-fire』"
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",

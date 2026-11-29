@@ -23,13 +23,13 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1AC10",
    "original": "差し込み口１",
-   "text": "card, slot 1"
+   "text": "card in slot 1"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1AC20",
    "original": "　　　　　　にセットして、",
-   "text": "            then press"
+   "text": "               then press"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -77,7 +77,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1AD40",
    "original": "ただいま、セーブ中です。",
-   "text": "Saving now."
+   "text": "Now saving..."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -107,19 +107,19 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1AE28",
    "original": "アルバムモードをセーブしますか？",
-   "text": "save the Album Mode?"
+   "text": "save the Album Mode data?"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1AE4C",
    "original": "システムファイルを作成しています。",
-   "text": "Making the system file."
+   "text": "Making the system file..."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1AE70",
    "original": "（アルバムモードのデータをセーブ後、",
-   "text": "(After saving the Album data,"
+   "text": "(After saving the Album Mode data,"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -167,13 +167,13 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1AF88",
    "original": "他の空きブロックのあるメモリーカードを",
-   "text": "Please prepare another memory"
+   "text": "Please use another memory card"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1AFB0",
    "original": "用意してください。",
-   "text": "card with space."
+   "text": "with free blocks."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -191,19 +191,19 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B008",
    "original": "システムファイルを作り直していいですか？",
-   "text": "May I remake the system file?"
+   "text": "OK to remake the system file?"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B034",
    "original": "システムファイルを作成しています。",
-   "text": "Making the system file."
+   "text": "Making the system file..."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B058",
    "original": "（アルバムモードのデータをセーブ後、",
-   "text": "(After saving the Album data,"
+   "text": "(After saving the Album Mode data,"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -341,13 +341,13 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B40C",
    "original": "差し込み口１",
-   "text": "card, slot 1"
+   "text": "card in slot 1"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B41C",
    "original": "　　　　　　にセットして、",
-   "text": "            then press"
+   "text": "               then press"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -371,7 +371,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B530",
    "original": "第一日目の試験科目は\n語学だ。）",
-   "text": "Day one's exam is\nlanguage.)"
+   "text": "Exam day one:\nlanguages.)"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -383,7 +383,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B55C",
    "original": "第二日目の試験科目は\n数学だ。）",
-   "text": "Day two's exam is\nmath.)"
+   "text": "Exam day two:\nmath.)"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -395,7 +395,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B588",
    "original": "第三日目の試験科目は\n理科だ。）",
-   "text": "Day three's exam is\nscience.)"
+   "text": "Exam day three:\nscience.)"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -407,7 +407,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B5B4",
    "original": "第四日目の試験科目は\n社会だ。）",
-   "text": "Day four's exam:\nhistory.)"
+   "text": "Exam day four:\nsocial studies.)"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -419,7 +419,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B5E0",
    "original": "第五日目の試験科目は\n美術だ。）",
-   "text": "Day five's exam is\nart.)"
+   "text": "Exam day five:\nart.)"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -443,7 +443,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B644",
    "original": "いいできだ。）",
-   "text": "Nice work.)"
+   "text": "Went well.)"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -467,13 +467,13 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B698",
    "original": "３科目以上赤点だった。\n明日から、一週間補習だぁ。\n勉強しかできないー！）",
-   "text": "Failed 3+ subjects.\nA week of make-up class.\nNothing but study now!)"
+   "text": "I flunked 3+ subjects.\nA week of make-up classes!\nNothing but studying!)"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1B6E4",
    "original": "やったー、一番だ！\nこれで試験の帝王だな。）",
-   "text": "Yes, top of the class!\nKing of Exams, me.)"
+   "text": "Yes! Number one!\nI'm the King of Exams.)"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -545,7 +545,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1E7DC",
    "original": "有名ゲーム会社を目指す",
-   "text": "Join a game studio"
+   "text": "Join a big game studio"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -563,19 +563,19 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1E81C",
    "original": "プロ球団からの誘いを待つ",
-   "text": "Await a pro team's call"
+   "text": "Wait for a pro team offer"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1E838",
    "original": "Ｊリーグからの誘いを待つ",
-   "text": "Await a J.League call"
+   "text": "Wait for a J.League offer"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1E854",
    "original": "プロテニスプレイヤーになる",
-   "text": "Turn pro in tennis"
+   "text": "Become a pro tennis player"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -593,13 +593,13 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1E8A4",
    "original": "帰宅部マスターを目指す",
-   "text": "Master of going home"
+   "text": "Go-Home Club master"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1E8EC",
    "original": "明日は、\n大学の試験日だ",
-   "text": "Tomorrow:\ncollege exam"
+   "text": "College exam\ntomorrow"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -611,7 +611,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1E91C",
    "original": "やめて、就職試験を受けに行く",
-   "text": "No, take a job exam"
+   "text": "Take a job exam instead"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -623,7 +623,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1E954",
    "original": "明日は、\n就職試験の日だ",
-   "text": "Tomorrow:\nmy job exam"
+   "text": "Job exam\ntomorrow"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -635,7 +635,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1E984",
    "original": "やめて、大学入試に行く",
-   "text": "No, take college exam"
+   "text": "College exam instead"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -683,37 +683,37 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EA3C",
    "original": "よし、一流大学の\n試験を受けよう",
-   "text": "Okay, I'll try\na top college"
+   "text": "Okay, top-tier\ncollege it is"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EA5C",
    "original": "よし、二流大学の\n試験を受けよう",
-   "text": "Okay, I'll try\na mid college"
+   "text": "Okay, mid-tier\ncollege it is"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EA7C",
    "original": "よし、三流大学の\n試験を受けよう",
-   "text": "Okay, I'll try\na low college"
+   "text": "Okay, low-tier\ncollege it is"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EAA8",
    "original": "よし、一流企業の\n試験を受けよう",
-   "text": "Okay, I'll try\na top company"
+   "text": "Okay, top-tier\ncompany it is"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EAC8",
    "original": "よし、二流企業の\n試験を受けよう",
-   "text": "Okay, I'll try\na mid company"
+   "text": "Okay, mid-tier\ncompany it is"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EAE8",
    "original": "よし、三流企業の\n試験を受けよう",
-   "text": "Okay, I'll try\na low company"
+   "text": "Okay, low-tier\ncompany it is"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -779,13 +779,13 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EC7C",
    "original": "俺は、本場アメリカに\nバスケで留学しよう",
-   "text": "I'll go to America\nto play basketball"
+   "text": "I'll go to America,\nhome of basketball"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1ECA4",
    "original": "俺は、プータローの星に\nなることにしよう",
-   "text": "I'll become a\nstar of idleness"
+   "text": "I'll be a shining\nstar of slackers"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -845,19 +845,19 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EEE0",
    "original": "今日から、俺も３年生だ。",
-   "text": "From today, I'm a senior."
+   "text": "As of today, I'm a senior."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EEFC",
    "original": "あっ、そう言えば\n進路相談があるんだ。\n職員室へ行かなきゃ。",
-   "text": "Oh, that's right,\ncareer counseling.\nOff to the office."
+   "text": "Oh, right, I've got\ncareer counseling.\nTo the staff room."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EF38",
    "original": "俺の進路は、\nどうしようかな？）",
-   "text": "What's my\nfuture plan?)"
+   "text": "My future...\nwhat should I do?)"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -881,91 +881,91 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EF98",
    "original": "それじゃあ、\n誰の進路を調べようかな。",
-   "text": "Well then,\nwhose plans should I check?"
+   "text": "Okay, whose plans\nshould I check?"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1EFC0",
    "original": "えーと、詩織は、\n一流大学に進学かぁ。\n詩織なら、合格するだろうな。",
-   "text": "Let's see, Shiori is\ngoing to a top college.\nShe'll surely pass."
+   "text": "Let's see, Shiori is\ngoing to a top college.\nShe's sure to pass."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F004",
    "original": "えーと、如月さんは、\n一流大学に進学かぁ。\n如月さんなら、大丈夫だな。",
-   "text": "Let's see, Kisaragi is\ngoing to a top college.\nShe'll be fine."
+   "text": "Let's see, Kisaragi-san\nis going to a top college.\nShe'll be fine."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F04C",
    "original": "えーと、紐緒さんは、\n一流企業に就職かぁ。\n紐緒さんは就職するのか。",
-   "text": "Let's see, Himoo is\njoining a top company.\nSo she'll get a job."
+   "text": "Let's see, Himoo-san's\njoining a top company.\nSo she'll get a job."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F090",
    "original": "えーと、片桐さんは、\n絵の勉強で、海外留学かぁ。\n片桐さんは留学するのか。",
-   "text": "Let's see, Katagiri is\nstudying art abroad.\nSo Katagiri's going abroad."
+   "text": "Let's see, Katagiri-san's\nstudying art abroad.\nSo she's going abroad."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F0DC",
    "original": "えーと、虹野さんは、\n料理の専門学校に\n進学かぁ。",
-   "text": "Let's see, Nijino is\ngoing to a cooking\nschool."
+   "text": "Let's see, Nijino-san's\ngoing to\ncooking school."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F110",
    "original": "えーと、古式さんは、\n二流大学に進学かぁ。\n古式さんは進学するのか。",
-   "text": "Let's see, Koshiki is\ngoing to a mid college.\nSo she's going on."
+   "text": "Hmm, Koshiki-san's\ngoing to a mid-tier college.\nSo she's going on."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F154",
    "original": "えーと、清川さんは、\n水泳を続ける様だ。\n実業団に行くのかな？",
-   "text": "Let's see, Kiyokawa\nwill keep swimming.\nFor a company team?"
+   "text": "Kiyokawa-san will likely\nkeep swimming.\nA company team, maybe?"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F194",
    "original": "えーと、鏡さんは、\n二流企業に就職かぁ。\nでも、鏡さんは\nモデルの噂も\n流れているしなぁ。",
-   "text": "Let's see, Kagami is\njoining a mid company.\nBut there are\nrumors she'll\nmodel, too."
+   "text": "Kagami-san's joining\na mid-tier company.\nBut I've heard\nrumors she'll\nmodel, too."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F1EC",
    "original": "えーと、朝日奈さんは、\n三流大学に進学かぁ。\n合格できるのかな？",
-   "text": "Let's see, Asahina is\ngoing to a low college.\nCan she pass?"
+   "text": "Asahina-san's going to\na low-tier college.\nWill she pass?"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F22C",
    "original": "えーと、美樹原さんは、\n二流企業に就職かぁ。\n美樹原さん大学に\n行かないんだ。",
-   "text": "Let's see, Mikihara is\njoining a mid company.\nSo, no\ncollege for her."
+   "text": "Mikihara-san's joining\na mid-tier company.\nSo no college\nfor her, then."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F278",
    "original": "えーと、優美ちゃんは、\nまだ２年生だったな。",
-   "text": "Let's see, Yumi is\nonly a junior."
+   "text": "Oh, right, Yumi-chan's\nonly a junior."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F2A4",
    "original": "えーと、館林見晴は、\nあれ、こんな娘知らないぞ。",
-   "text": "Let's see, Miharu T...\nhuh, I don't know her."
+   "text": "Miharu Tatebayashi...?\nHuh? I don't know her."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F2D4",
    "original": "えーと、伊集院は、\n海外留学か。\nこれで、平和な日々が\n戻って来そうだぜ。",
-   "text": "Let's see, Ijuin is\nstudying abroad.\nPeaceful days\nare coming back."
+   "text": "Let's see, Ijuin's\nstudying abroad.\nSo peace and quiet\nshould be back!"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F31C",
    "original": "えーと、好雄は、\n三流大学か。\nふーん、\n好雄は進学するんだ。",
-   "text": "Let's see, Yoshio,\na low college.\nHuh,\nhe's going on."
+   "text": "Yoshio...\na low-tier college.\nHuh.\nSo he's going on."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -983,19 +983,19 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F3F0",
    "original": "お前の今の学力だったら、\n二流大学になら\n合格できるだろう。",
-   "text": "With your grades,\na mid college\nis within reach."
+   "text": "With your grades,\na mid-tier college\nis within reach."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F42C",
    "original": "お前の今の学力だったら、\n三流大学には\n合格できるだろう。",
-   "text": "With your grades,\na low college\nis within reach."
+   "text": "With your grades,\na low-tier college\nis within reach."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F468",
    "original": "お前の今の学力だったら、\n頑張らないと、\n浪人してしまうぞ！",
-   "text": "With your grades,\nwork hard, or\nyou'll repeat a year!"
+   "text": "With your grades,\nwork hard, or no\ncollege will take you!"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -1007,13 +1007,13 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F528",
    "original": "お前の今の学力だったら、\n二流企業になら\n就職できるだろう。",
-   "text": "With your grades,\na mid company\nis within reach."
+   "text": "With your grades,\na mid-tier company\nis within reach."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F564",
    "original": "お前の今の学力だったら、\n三流企業には\n就職できるだろう。",
-   "text": "With your grades,\na low company\nis within reach."
+   "text": "With your grades,\na low-tier company\nis within reach."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -1025,7 +1025,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F634",
    "original": "なるほど。",
-   "text": "I see."
+   "text": "Got it."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -1049,19 +1049,19 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F674",
    "original": "卒業まで、あと一年か…。\nこの調子でいけば、\n詩織の理想に届くかな…？",
-   "text": "A year to graduation...\nAt this rate, will I\nmeet Shiori's ideal...?"
+   "text": "A year till graduation...\nAt this rate, can I\nbe Shiori's ideal...?"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F6BC",
    "original": "卒業まで、あと一年か…。\n詩織の理想に届くには…。",
-   "text": "A year to graduation...\nTo meet Shiori's ideal..."
+   "text": "A year till graduation...\nTo be Shiori's ideal..."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F6F0",
    "original": "卒業まで、あと一年か…。\nこの調子だと、詩織の\n理想にはちょっとな…。",
-   "text": "A year to graduation...\nAt this rate, Shiori's\nideal is a stretch..."
+   "text": "A year till graduation...\nI'm still a bit short\nof Shiori's ideal..."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -1085,7 +1085,7 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F794",
    "original": "もっと\n身も心\nも鍛えないとな。",
-   "text": "Must train\nbody, mind\nmore."
+   "text": "Must train\nbody & mind\nmore."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -1109,19 +1109,19 @@
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F810",
    "original": "ちょっと\nかっこ悪い\nよな。",
-   "text": "I'm a bit\nuncool,\nhuh."
+   "text": "I'm not\nvery cool,\nam I?"
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F82C",
    "original": "とにかく、頑張らねば。",
-   "text": "Anyway, I must try."
+   "text": "Anyway, I'll try hard."
   },
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
    "offset": "0x1F844",
    "original": "でも、 Gとは 仲良くやっていけそうかな。",
-   "text": "But I bet\n{G}\nand I'll get along."
+   "text": "Still, I think\n{G}\nand I'll get along."
   }
  ]
 }

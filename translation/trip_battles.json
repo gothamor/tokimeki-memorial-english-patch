@@ -5,7 +5,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x289A0",
    "original": "朝日奈「つまんな〜い！",
-   "text": "Yuko: Boooring!"
+   "text": "Asahina: Sooo boring!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -35,7 +35,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28ABC",
    "original": "「だめだ！　喰われてしまう！",
-   "text": "「No good! It'll eat me!"
+   "text": "「No! It's going to eat me!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -59,7 +59,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28B1C",
    "original": "「次郎丸」エネルギー充填",
-   "text": "「Jiromaru charging up"
+   "text": "「Jiromaru」 charging up"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -119,13 +119,13 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28D30",
    "original": "藤崎「もう、",
-   "text": "Shiori: Jeez,"
+   "text": "Fujisaki: Oh,"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28D40",
    "original": "なにバカなこと言ってるのよ。",
-   "text": "what silly things you say."
+   "text": "what are you talking about?"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -137,25 +137,25 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28E20",
    "original": "美樹原「きゃっ！",
-   "text": "Megumi: Eek!"
+   "text": "Mikihara: Eek!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28E34",
    "original": "美樹原「はっ！",
-   "text": "Megumi: Hah!"
+   "text": "Mikihara: Ah!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28EB0",
    "original": "早乙女「えーん",
-   "text": "Yumi: Waaah"
+   "text": "Saotome: Waaah"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28EC0",
    "original": "えーん（うそなき）",
-   "text": "Waaah (fake cry)"
+   "text": "Waaah (fake tears)"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -167,7 +167,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28EEC",
    "original": "女子供を泣かせては、男がすたる。",
-   "text": "Making a girl cry? A man's shame."
+   "text": "No real man makes girls cry."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -179,7 +179,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x28F24",
    "original": "女子供を泣かせては、番長の名折れ！",
-   "text": "Making a girl cry shames a boss!"
+   "text": "Making girls cry disgraces a Boss!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -197,7 +197,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x29070",
    "original": "虹野「がんばってっ！",
-   "text": "Saki: Go for it!"
+   "text": "Nijino: Go for it!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -221,7 +221,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x291B4",
    "original": "出直してきやがれ！",
-   "text": "Come back later!"
+   "text": "Go home and train!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -233,7 +233,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x291EC",
    "original": "しかたねぇ、番長様に御報告だ！",
-   "text": "Gotta report to the Boss!"
+   "text": "Guess we gotta tell the Boss!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -251,7 +251,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2924C",
    "original": "子分達が随分と世話になったようだな。",
-   "text": "You've been busy with my boys."
+   "text": "Seems you've been good to my boys."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -263,7 +263,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x29290",
    "original": "礼をさせてもらうぞ。",
-   "text": "Here's my thanks."
+   "text": "Let me repay you."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -281,13 +281,13 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x292CC",
    "original": "番長「ふっ、思い知ったか。",
-   "text": "Boss: Heh, learned now?"
+   "text": "Boss: Heh. Get it now?"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x292E8",
    "original": "俺様に逆らう者の末路はこうなるのだ。",
-   "text": "This is how my enemies end up."
+   "text": "This is the fate of all who defy me."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -299,7 +299,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2932C",
    "original": "天使の声「お願い、立ちあがって。",
-   "text": "Angel: Please, stand up."
+   "text": "Angel: Please, get up."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -311,19 +311,19 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x29360",
    "original": "まだやるべきことがあるのよ！",
-   "text": "have things to do!"
+   "text": "have a job to do!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x29380",
    "original": "そうよ、あなたにならできるわ！",
-   "text": "Yes, you can do it!"
+   "text": "Yes, I know you can do it!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x293A0",
    "original": "新しい力をあげる。",
-   "text": "Take new power."
+   "text": "Here's new power."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -341,13 +341,13 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x293E8",
    "original": "番長「こわっぱが、",
-   "text": "Boss: Brat,"
+   "text": "Boss: You brat,"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x293FC",
    "original": "超眼力を見切った程度で図に乗りおって",
-   "text": "you think you're hot, dodging my Glare"
+   "text": "you dodge one Glare and get cocky?"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -611,7 +611,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x29690",
    "original": "（どこからともなく声が聞こえてきた）",
-   "text": "(A voice came from nowhere.)"
+   "text": "(A voice came out of nowhere.)"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -623,7 +623,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x296D4",
    "original": "番長！　負ける訳にはいかない！！",
-   "text": "Boss! I can't lose this!!"
+   "text": "Boss! I can't lose to you!!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -659,7 +659,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x29A40",
    "original": "鏡「つまらないわ…よっ！",
-   "text": "Mira: How dull... hah!"
+   "text": "Kagami: How dull... hah!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -701,7 +701,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x29BE0",
    "original": "片桐「はっ、",
-   "text": "Ayako: Hah,"
+   "text": "Katagiri: Hah,"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -713,7 +713,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x29D80",
    "original": "如月「いいかげんにして下さい…。",
-   "text": "Mio: Please, that's enough..."
+   "text": "Kisaragi: Please stop this..."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -749,25 +749,25 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x29F9C",
    "original": "「よせっ！　紐緒さん！",
-   "text": "「Stop it! Himoo!"
+   "text": "「Stop it, Himoo-san!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A1E0",
    "original": "清川「いいかげんに…してっ！",
-   "text": "Nozomi: Cut it... out!"
+   "text": "Kiyokawa: Cut it... out!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A200",
    "original": "清川「いいかげんに…しろっ！",
-   "text": "Nozomi: Knock it... off!"
+   "text": "Kiyokawa: Knock it... off!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A260",
    "original": "藤崎「やめてっ！",
-   "text": "Shiori: Stop it!"
+   "text": "Fujisaki: Stop it!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -797,13 +797,13 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A420",
    "original": "古式「まぁ、おもしろいですねぇ。",
-   "text": "Yukari: Oh, how amusing."
+   "text": "Koshiki: My, how very amusing."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A520",
    "original": "美樹原「いいかげんに…",
-   "text": "Megumi: Enough..."
+   "text": "Mikihara: Stop it..."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -815,7 +815,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A558",
    "original": "美樹原「いいかげんに…",
-   "text": "Megumi: Enough..."
+   "text": "Mikihara: Stop it..."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -833,7 +833,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A614",
    "original": "「だめだ！　やられてしまう！",
-   "text": "「No good! I'm done for!"
+   "text": "「It's over! I'm done for!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -845,7 +845,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A648",
    "original": "「なっ、なんだ！",
-   "text": "「Wh-what!"
+   "text": "「Wh-what?!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -917,7 +917,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A810",
    "original": "では、拙僧はこれにて。",
-   "text": "Now, I take my leave."
+   "text": "I shall take my leave."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -929,7 +929,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A850",
    "original": "「だめだ！　体が動かない！",
-   "text": "「No good! I can't move!"
+   "text": "「Oh no! I can't move!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -947,7 +947,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2A8AC",
    "original": "鹿・グレートは去っていった。",
-   "text": "Deer the Great left."
+   "text": "Deer the Great went away."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -977,7 +977,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2AA80",
    "original": "虹野「な、なんだかな…",
-   "text": "Saki: Wh-what now..."
+   "text": "Nijino: Oh, brother..."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -995,7 +995,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2AC30",
    "original": "早乙女「優美つまんなーい！",
-   "text": "Yumi: Yumi's bored!"
+   "text": "Saotome: Yumi's so bored!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1013,13 +1013,13 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2AF10",
    "original": "鏡「また私のとりこが一人。",
-   "text": "Mira: Another one smitten."
+   "text": "Kagami: Another conquest."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2AF2C",
    "original": "鏡「でなおしてらっしゃい！",
-   "text": "Mira: Come back later!"
+   "text": "Kagami: Come back later!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1031,7 +1031,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2AFD8",
    "original": "宇宙人は去っていった。",
-   "text": "The alien left."
+   "text": "The alien went away."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1355,7 +1355,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2B7EC",
    "original": "毒消し",
-   "text": "Antidt"
+   "text": "Remedy"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1367,7 +1367,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2B7FC",
    "original": "鹿せんべい",
-   "text": "Deer Cake"
+   "text": "Deer Snack"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1403,7 +1403,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2B840",
    "original": "熊の剥製",
-   "text": "Stuffed"
+   "text": "Bear Mount"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1541,7 +1541,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BAE0",
    "original": "如月「ああっ！　めまいが！",
-   "text": "Mio: Ah! I'm dizzy!"
+   "text": "Kisaragi: Ah! I'm dizzy!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1553,43 +1553,43 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BBA0",
    "original": "朝日奈「ねえ、ねえっ。",
-   "text": "Yuko: Hey, hey."
+   "text": "Asahina: Hey, hey!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BBB8",
    "original": "聞いて、聞いてっ！",
-   "text": "Listen, listen!"
+   "text": "Listen to this!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BBCC",
    "original": "不良達「なんだ、なんだ？",
-   "text": "Thugs: What, what?"
+   "text": "Thugs: What's this?"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BBE8",
    "original": "番長「なんだ、なんだ？",
-   "text": "Boss: What, what?"
+   "text": "Boss: What's this?"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BC50",
    "original": "清川「フザケンナヨー！",
-   "text": "Nozomi: Quit fooling!"
+   "text": "Kiyokawa: Quit joking!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BC68",
    "original": "あっ！いや、なんでもない・・・",
-   "text": "Ah! N-nothing..."
+   "text": "Oh! Er, it's nothing..."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BC88",
    "original": "清川「フザケンナヨー！",
-   "text": "Nozomi: Quit fooling!"
+   "text": "Kiyokawa: Quit joking!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1655,13 +1655,13 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BE60",
    "original": "番長「男の意地にかけて、",
-   "text": "Boss: On my pride as man,"
+   "text": "Boss: On my manly pride,"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BE7C",
    "original": "負ける訳にはいかねぇ！",
-   "text": "I can't lose!"
+   "text": "I refuse to lose!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1673,13 +1673,13 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BEB0",
    "original": "俺様に楯突こうとは十年早いわ！",
-   "text": "You're ten years too early!"
+   "text": "Come back in ten years!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BED0",
    "original": "番長「ふっ、恐れ入ったぜっ",
-   "text": "Boss: Heh, you got me."
+   "text": "Boss: Heh, I'm impressed."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1691,7 +1691,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BF04",
    "original": "この世にいたとはな・・・。",
-   "text": "could beat me..."
+   "text": "out there could beat me..."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1709,19 +1709,19 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BF54",
    "original": "これからは、お前が番長だ。",
-   "text": "From now on, you're Boss."
+   "text": "You're the Boss now."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BF70",
    "original": "元・番長「あばよ、彼女と仲良くなっ！",
-   "text": "Ex-Boss: Bye. Be good to her!"
+   "text": "Ex-Boss: So long. Treat her well!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BF98",
    "original": "番長「貴様の力はそんなもんか！",
-   "text": "Boss: Is that all you've got!"
+   "text": "Boss: That all you've got?!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1739,19 +1739,19 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2BFE4",
    "original": "番長「少しはできそうだな。",
-   "text": "Boss: You've got skill."
+   "text": "Boss: You can fight a bit."
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2C000",
    "original": "番長「男の意地にかけて、",
-   "text": "Boss: On my pride as man,"
+   "text": "Boss: On my manly pride,"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2C01C",
    "original": "負ける訳にはいかねぇ！",
-   "text": "I can't lose!"
+   "text": "I refuse to lose!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1769,7 +1769,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2C060",
    "original": "こんな所で負ける訳にはいかん！",
-   "text": "can't lose in a dump like this"
+   "text": "can't lose in such a place!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
@@ -1901,7 +1901,7 @@
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",
    "offset": "0x2C3E0",
    "original": "古式「お父様ーーっ！！",
-   "text": "Yukari: Fatherrr!!"
+   "text": "Koshiki: Fatherrr!!"
   },
   {
    "file": "CDROM/EXEDIR/RPG_BAT.EXN",

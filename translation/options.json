@@ -107,19 +107,19 @@
       "file": "CDROM/EXEDIR/OPTION.EXN",
       "offset": "0xAA00",
       "original": "　通常は、マウスライクと同じ動作を",
-      "text": "Normally works like Mouse-like."
+      "text": "Usually works like Mouse-like."
     },
     {
       "file": "CDROM/EXEDIR/OPTION.EXN",
       "offset": "0xAA24",
       "original": "します。Ｌ１ボタンを押している間は、",
-      "text": "While holding L1, it works the"
+      "text": "While you hold down L1, it works"
     },
     {
       "file": "CDROM/EXEDIR/OPTION.EXN",
       "offset": "0xAA4C",
       "original": "メニューＡと同じ動作をします",
-      "text": "same as Menu A."
+      "text": "like Menu A instead."
     },
     {
       "file": "CDROM/EXEDIR/OPTION.EXN",

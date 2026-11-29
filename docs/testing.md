@@ -1785,6 +1785,33 @@ her popularity) when joined; it now reads "Still, that doesn't worry
 me." `trip_okinawa` (new): its forcer didn't fire on this state; the
 school trip is checked only statically in this batch.
 
+**Batch 6, in-place strings and the stage shows (2026-11-30).**
+`stage_shows`, `help_qa`, `etc_words`, `room_hints`, `opening_words`,
+`trip_battles`, `info_card`, `town_news`, `album`, `system_settings`,
+`options`: only stiff or wrong strings changed, each within its slot (no
+bank use); a second reader fixed meaning and layout (stage lines over 28
+letters run off the screen: `prefixed_lines.py` now refuses them,
+game-internals "Stage shows"; the "unformatted card" prompts share one
+row, confirmed from the code, and two old album copies were fixed the
+same way). Fresh state `b6_sunday_0423.sav` (real boot of `.emu/b6/`,
+visible); `scene.py run career stage_kintaro stage_romeo ending_shiori`:
+career counselling ("With your grades, work hard, or no college will take
+you!"), Kintaro Samurai and Romeo and Julietta with the new script inside
+the screen (the coverage report shows 0 for `stage_shows.json` because
+it can't attribute `bytes` patches), the epilogue's "Still, that doesn't
+worry me." New catalog scenes: `stage_kintaro`, `stage_romeo`. Not seen:
+Yoshio's info card (the phone sequence of "Names as in Japanese" landed
+on another menu item from this state), the help screen, the RPG battle,
+the Town News.
+
+**The rewrite as a whole** (`style_lint.py --all --summary`, 31,310
+dialogue strings), before (2026-11-29) → after (2026-11-30): `...` 20.8% →
+15.9%, stutters 5.4% → 3.9%, "huh" 3.7% → 0.7%, stock phrases 5.2% →
+0.3%, copied Japanese line breaks 75.2% → 0.5%, name code at a line end
+7.5% → 0%, missing honorifics 0.6% → 0%. The remaining ellipses and
+stutters are mostly where the Japanese trails off or stammers (Megumi,
+Mio, confessions, cold-mood pauses).
+
 ## Finding graphics (VRAM dumps)
 
 1. In `.emu/duckstation/settings.ini` set `[Debug] DumpCPUToVRAMCopies = true`.

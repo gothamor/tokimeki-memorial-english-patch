@@ -11,7 +11,7 @@
    "file": "SLPM_86.053",
    "offset": "0x76214",
    "original": "ページの中央・現在の位置\n赤・身体　青・感情\n緑・知性　のリズム）",
-   "text": "Page center: today.\nRed: body  Blue: mood\nGreen: mind rhythm)"
+   "text": "Page center: today\nRed: body  Blue: feelings\nGreen: intellect)"
   },
   {
    "file": "SLPM_86.053",
@@ -29,13 +29,13 @@
    "file": "SLPM_86.053",
    "offset": "0x762D8",
    "original": "電話を使って女の子に直接、\n電話をかけることができる）",
-   "text": "You can phone\ngirls directly with this)"
+   "text": "I can use the phone to\ncall girls directly)"
   },
   {
    "file": "SLPM_86.053",
    "offset": "0x76310",
    "original": "このステレオ\nラジオ放送があんまりよく\n聞こえないんだよな）",
-   "text": "This stereo's\nradio reception\nisn't so great)"
+   "text": "This stereo\ndoesn't pick up the radio\nvery well)"
   },
   {
    "file": "SLPM_86.053",
@@ -47,13 +47,13 @@
    "file": "SLPM_86.053",
    "offset": "0x7638C",
    "original": "マスコットは\nＲ１押しながら…移動\nＲ２押しながら…紐を伸ばす）",
-   "text": "Mascot:\nhold R1 to move it,\nhold R2 to drop its string)"
+   "text": "Mascots:\nhold R1 to move them,\nhold R2 for longer strings)"
   },
   {
    "file": "SLPM_86.053",
    "offset": "0x763CC",
    "original": "そういえば、このゲームの\n説明書を机に置いたような）",
-   "text": "Come to think of it, I left\nthe manual on my desk)"
+   "text": "Oh, I think I left this\ngame's manual on my desk)"
   },
   {
    "file": "SLPM_86.053",

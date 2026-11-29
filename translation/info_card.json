@@ -401,25 +401,25 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12614",
    "original": "成績優秀、スポーツ万能",
-   "text": "Top grades, sporty"
+   "text": "Straight A's, athletic"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12634",
    "original": "クラシックと恋愛物の映画が好み",
-   "text": "Likes classical, love movies"
+   "text": "Likes classic & romance films"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12654",
    "original": "ヘアバンドを集めてるらしい",
-   "text": "Collects hairbands"
+   "text": "Seems to collect hairbands"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12674",
    "original": "アクセサリーを集めてるらしい",
-   "text": "Collects accessories"
+   "text": "Seems to collect accessories"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -443,7 +443,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x126F4",
    "original": "激しいスポーツはしない",
-   "text": "No rough sports"
+   "text": "Avoids intense sports"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -455,19 +455,19 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12734",
    "original": "激しいスポーツはしない",
-   "text": "No rough sports"
+   "text": "Avoids intense sports"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12754",
    "original": "趣味は読書で、文学作品を好む",
-   "text": "Reads, loves literature"
+   "text": "Loves reading literature"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12774",
    "original": "怪しげな研究をしてるらしい",
-   "text": "Does shady research"
+   "text": "Said to do shady research"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -485,7 +485,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x127D4",
    "original": "破壊的なものが好きらしい",
-   "text": "Likes destructive stuff"
+   "text": "Said to love destruction"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -497,7 +497,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12814",
    "original": "頭脳のためにクラシックを聴く",
-   "text": "Hears classical for brains"
+   "text": "Classical to boost her brain"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -509,31 +509,31 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12854",
    "original": "明るく友達が多い、運動は駄目",
-   "text": "Cheery, many friends, unsporty"
+   "text": "Cheery, popular, not sporty"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12874",
    "original": "グロテスクな絵、ポップスが好み",
-   "text": "Likes weird art and pop music"
+   "text": "Likes grotesque art, pop"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12894",
    "original": "静かなところは苦手",
-   "text": "Hates quiet"
+   "text": "Hates quiet places"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x128B4",
    "original": "水泳の授業の日は休みがち",
-   "text": "Skips swimming classes"
+   "text": "Often skips swim class"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x128D4",
    "original": "グロテスクな絵、ポップスが好み",
-   "text": "Likes weird art and pop music"
+   "text": "Likes grotesque art, pop"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -545,7 +545,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12914",
    "original": "運動はやるより、見るタイプ",
-   "text": "Likes watching sports"
+   "text": "Would rather watch sports"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -557,13 +557,13 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12954",
    "original": "趣味は料理、誰にでも優しい",
-   "text": "Cooks, kind to all"
+   "text": "Loves cooking, kind to all"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12974",
    "original": "何事にも頑張る人が好きらしい",
-   "text": "Likes people who try hard"
+   "text": "Seems to like hard workers"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -593,7 +593,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12A14",
    "original": "うるさいものは嫌いらしい",
-   "text": "Dislikes noisy things"
+   "text": "Seems to hate noise"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -605,7 +605,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12A54",
    "original": "うるさいものは嫌いらしい",
-   "text": "Dislikes noisy things"
+   "text": "Seems to hate noise"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -617,13 +617,13 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12A94",
    "original": "優柔不断な男は嫌い",
-   "text": "Hates wishy-washy"
+   "text": "Hates waffling men"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12AB4",
    "original": "身体を動かすことが大好き",
-   "text": "Loves to keep moving"
+   "text": "Loves being active"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -635,7 +635,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12AF4",
    "original": "男っぽいことを気にしてる",
-   "text": "Self-conscious: boyish"
+   "text": "Worried she's too boyish"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -659,7 +659,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12B74",
    "original": "高価なものを好む",
-   "text": "Likes pricey"
+   "text": "Likes luxury"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -677,19 +677,19 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12BD4",
    "original": "美的で高価なものしか愛さない",
-   "text": "Loves only fine, pricey stuff"
+   "text": "Only loves the fine & pricey"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12BF4",
    "original": "流行に敏感で、遊び歩く",
-   "text": "Trendy, always out"
+   "text": "Trendy, out having fun"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12C14",
    "original": "勉強は苦手で、うるさい",
-   "text": "Bad at study, loud"
+   "text": "Bad at school, loud"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -725,7 +725,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12CD4",
    "original": "赤面症で、男子の友達は少ない",
-   "text": "Blushes; few guy friends"
+   "text": "Blushes easily; few guy pals"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -737,7 +737,7 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12D14",
    "original": "赤面症で、男子の友達は少ない",
-   "text": "Blushes; few guy friends"
+   "text": "Blushes easily; few guy pals"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
@@ -749,19 +749,19 @@
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12D54",
    "original": "うるさい音楽は、嫌いらしい",
-   "text": "Dislikes loud music"
+   "text": "Seems to hate loud music"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12D74",
    "original": "俺の妹、スポーツは得意",
-   "text": "My sister; sporty"
+   "text": "My sis, good at sports"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",
    "offset": "0x12DB4",
    "original": "アニメと、プロレスが好み",
-   "text": "Likes anime, pro wrestling"
+   "text": "Anime, pro wrestling fan"
   },
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",

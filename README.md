@@ -293,6 +293,12 @@ that. The patcher and `draft.py --check` enforce most of these.
 - **Lines that are only punctuation** (a pause like `……`) stay Japanese.
 - **Keep each character's voice** (Yuko's slang, for example). Read a
   girl's other files before changing her lines.
+- **Write natural English, faithfully.** The whole script was rewritten
+  that way in November 2026: sentences instead of the Japanese line
+  breaks, few ellipses and stutters, Japanese honorifics kept (the game
+  itself adds "-san"/"-kun" to inserted names). The rules, set phrases and
+  a voice sheet per character are in
+  [docs/style-guide.md](docs/style-guide.md).
 - **Don't commit Japanese script** beyond the lines being patched, and no
   disc images, extracted files or screenshots.
 

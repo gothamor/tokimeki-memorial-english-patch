@@ -78,7 +78,10 @@ def apply(raw: str, table: dict, block_file: str | None = None, exact: bool = Fa
                              + ("" if block_file else " (use --file= to pick a block)"))
     lo, hi = 0, len(raw)
     if block_file:
-        fm = re.search(r'"file":\s*"' + re.escape(blocks[0]["file"]) + '"', raw)
+        # Search from the "dialogue" key: a `strings` entry before it can
+        # name the same disc file (the EXE's).
+        fm = re.compile(r'"file":\s*"' + re.escape(blocks[0]["file"]) + '"').search(
+            raw, raw.index('"dialogue"'))
         lo = fm.start()
         nf = re.compile(r'"file":\s*"').search(raw, fm.end())
         hi = nf.start() if nf else len(raw)

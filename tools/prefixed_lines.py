@@ -46,6 +46,8 @@ def main() -> None:
     ap.add_argument("--prefixes", default=" gE")
     ap.add_argument("--description", default="DRAFT")
     ap.add_argument("-o", "--output", required=True)
+    ap.add_argument("--max-letters", type=int, default=28,
+                    help="widest line in letters (a full-width character counts 2)")
     a = ap.parse_args()
 
     data = (ROOT / "extracted" / a.file).read_bytes()
@@ -90,6 +92,13 @@ def main() -> None:
         new += FW_SPACE * pad
         if len(new) > room:
             print(f"{i:#07x}: {len(new) - room} byte(s) too long: {en!r}")
+            bad += 1
+            continue
+        # BUNKA_SD draws these lines with add_text at x = -72 in monospaced
+        # pairs (game-internals 6ab): 28 letters (14 cells) reach the edge.
+        width = sum(2 if ord(c) > 0x7F and c != "—" else 1 for c in en.rstrip("　"))
+        if width > a.max_letters:
+            print(f"{i:#07x}: {width} letters wide (max {a.max_letters}): {en!r}")
             bad += 1
             continue
         old = data[i:i + len(new) + 1]

@@ -1,6 +1,6 @@
 # Next steps
 
-## Active: rewrite the whole translation into natural English (from 2026-11-29)
+## Done: rewrite the whole translation into natural English (2026-11-29 to 2026-11-30)
 
 Players found the English dry; most of it was written under limits that
 are gone now (28-cell lines, Japanese line counts, every byte in its own
@@ -34,7 +34,22 @@ The rules are [docs/style-guide.md](docs/style-guide.md).
 | 3 Per girl | `<girl>_dates`, `<girl>_events`, `festival_<girl>` for Yuko, Mio, Yuina, Ayako, Mira, Yukari, Nozomi, Saki, Megumi, Yumi; the rest of `festival_shiori` (all blocks but the pilot's FU_S6W parts 0–28); then `other_events` | Done 2026-11-30 (testing.md "Batch 3") |
 | 4 Seasonal and shared | `birthday`, `girl_birthdays`, `christmas`, `valentine`, `white_day`, `new_year`, `training_camp`, `school_trip`, `encouragement`, `sickbed`, `group_dates` | Done 2026-11-30 (testing.md "Batches 4 and 5") |
 | 5 Ending and the rest | `ending`, `epilogue` (free their line counts first, with an on-screen test), `festival_player`, `stage_shows`, contests, sports day, practice matches, karaoke, thugs, folk dance, trip battles, `help_qa` | Done 2026-11-30 (testing.md "Batches 4 and 5") |
-| 6 UI words | in-place `strings` where stiff, within rule 5 | |
+| 6 UI words | in-place `strings` where stiff, within rule 5 | Done 2026-11-30 (testing.md "Batch 6") |
+
+**Follow-ups left by the rewrite:**
+- Free the line counts of `ENDING.BIN`/`EPILOG.BIN` (and TEL) with an
+  on-screen test (`timing.FIXED_FILES`); they were rewritten within the
+  Japanese line counts.
+- `draft.py --check` passes in-place strings that the build then refuses
+  to move to the bank (copied or unreachable): teach it CodeBank's rules.
+- Sound effects: the renderer recognises some sound lines by their
+  Japanese text (ドン, ガチャ...) to colour and place them; translated
+  sounds are drawn as plain text (game-internals §6p).
+- `tools/text_coverage.py` doesn't attribute `bytes` patches (the stage
+  shows show 0 even when drawn).
+- Not seen on screen after the rewrite: the school trip (the
+  `trip_okinawa` forcer didn't fire on the rewrite states), Yoshio's info
+  card, the help screen, the RPG battle, the Town News.
 
 ## Earlier: translate the rest of the game (done 2026-10-11)
 

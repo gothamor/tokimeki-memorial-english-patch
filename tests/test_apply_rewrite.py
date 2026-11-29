@@ -59,6 +59,13 @@ class ApplyRewriteTest(unittest.TestCase):
         self.assertEqual(d["strings"][0]["text"], "keep")
         self.assertEqual(d["dialogue"][0]["lines"][0]["text"], "Go!")
 
+    def test_block_found_after_strings_with_same_file(self):
+        doc = DOC.replace('"strings": [{"file": "CDROM/A.EXN"', '"strings": [{"file": "CDROM/S/A.BIN"')
+        new, n = apply_rewrite.apply(doc, {"0x80": "New"}, "CDROM/S/A.BIN")
+        d = json.loads(new)
+        self.assertEqual(d["dialogue"][0]["lines"][2]["text"], "New")
+        self.assertEqual(d["strings"][0]["text"], "keep")
+
     def test_ambiguous_offset_needs_block(self):
         with self.assertRaises(ValueError):
             apply_rewrite.apply(DOC, {"0x10": "Go."})

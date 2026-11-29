@@ -41,13 +41,13 @@
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x19878",
       "original": "差し込み口１",
-      "text": "card, slot 1"
+      "text": "card in slot 1"
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x19888",
       "original": "　　　　　　にセットして、",
-      "text": "            then press"
+      "text": "               then press"
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
@@ -83,7 +83,7 @@
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x1994C",
       "original": "番アルバムのデータは",
-      "text": ": this album's data"
+      "text": ": Album data"
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
@@ -257,7 +257,7 @@
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x19C78",
       "original": "作成しています。",
-      "text": "being created."
+      "text": "Creating..."
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
@@ -269,7 +269,7 @@
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x19CA0",
       "original": "作成しています。",
-      "text": "being created."
+      "text": "Creating..."
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
@@ -371,7 +371,7 @@
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x19E3C",
       "original": "本当に消去していいですか？",
-      "text": "Really delete it?"
+      "text": "Really erase it?"
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
@@ -425,7 +425,7 @@
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x19F90",
       "original": "抜かないで下さい。",
-      "text": "while it works."
+      "text": "until it's done."
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
@@ -473,7 +473,7 @@
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x1A054",
       "original": "抜かないで下さい。",
-      "text": "while it works."
+      "text": "until it's done."
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
@@ -515,13 +515,13 @@
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x1A104",
       "original": "差し込み口１",
-      "text": "card, slot 1"
+      "text": "card in slot 1"
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",
       "offset": "0x1A114",
       "original": "　　　　　　にセットして、",
-      "text": "            then press"
+      "text": "               then press"
     },
     {
       "file": "CDROM/EXEDIR/NAME_ENT.EXN",

@@ -2683,8 +2683,12 @@ string per use, unprefixed); code-built addresses reach the speech
 titles, the 題目 "Topic" header, the speakers' names and the 「 drawn
 before each line. Jump tables sit inside the text run (`0x7FD8`,
 `0x8994`, `0x8A40`, `0x8D94`, `0x9524`, `0x95F0`), and two lines follow
-one with no NUL in between (`0x8090`, `0x8AD0`). The box is wider than
-a dialogue box (28+ letters per line fit) and scrolls line by line.
+one with no NUL in between (`0x8090`, `0x8AD0`). The lines are drawn
+through `add_text` at x = −72 in **monospaced** pairs (14 px per 2
+letters, not proportional), so 28 letters (14 cells, the Japanese
+maximum) reach the screen edge and anything longer runs off it (found in
+the 2026-11-30 rewrite review); `prefixed_lines.py` refuses wider lines
+(`--max-letters`, default 28). The box scrolls line by line.
 Which show plays: the Drama Club's by year (95 Kintaro Samurai, 96
 Cultman, 97 Romeo and Julietta), the Literature Club's speech contest in
 97 (95 poems, 96 essays), the Band's concert (no text). `tools/
