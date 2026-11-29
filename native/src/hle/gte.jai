@@ -41,7 +41,7 @@ UNR_TABLE :: #run -> [257] u8 {
 
 lo16 :: inline (v: u32) -> s16 { return cast,no_check(s16) (v & 0xFFFF); }
 hi16 :: inline (v: u32) -> s16 { return cast,no_check(s16) (v >> 16); }
-pack :: inline (a: s16, b: s16) -> u32 { return (cast,no_check(u32) cast(s32) a & 0xFFFF) | (cast,no_check(u32) (cast(s32) b) << 16); }
+pack :: inline (a: s16, b: s16) -> u32 { return ((cast,no_check(u32) (cast(s32) a)) & 0xFFFF) | ((cast,no_check(u32) (cast(s32) b)) << 16); }
 sx32 :: inline (v: s16) -> u32 { return cast,no_check(u32) cast(s32) v; }
 ir_to_5bit :: (v: s16) -> u32 { x := cast(s32) v >> 7; return cast(u32) clamp(x, 0, 0x1F); }
 
@@ -76,7 +76,7 @@ gte_read :: (g: *Gte, reg: u32) -> u32 {
           case 3; return sx32(g.v[1][2]);
           case 4; return pack(g.v[2][0], g.v[2][1]);
           case 5; return sx32(g.v[2][2]);
-          case 6; return (cast(u32) g.rgbc[0]) | (cast(u32) g.rgbc[1] << 8) | (cast(u32) g.rgbc[2] << 16) | (cast(u32) g.rgbc[3] << 24);
+          case 6; return (cast(u32) g.rgbc[0]) | ((cast(u32) g.rgbc[1]) << 8) | ((cast(u32) g.rgbc[2]) << 16) | ((cast(u32) g.rgbc[3]) << 24);
           case 7; return g.otz;
           case 8; #through; case 9; #through; case 10; #through;
           case 11; return sx32(g.ir[reg - 8]);
@@ -86,7 +86,7 @@ gte_read :: (g: *Gte, reg: u32) -> u32 {
           case 16; #through; case 17; #through; case 18; #through;
           case 19; return g.sz[reg - 16];
           case 20; #through; case 21; #through;
-          case 22; c := g.rgb[reg - 20]; return (cast(u32) c[0]) | (cast(u32) c[1] << 8) | (cast(u32) c[2] << 16) | (cast(u32) c[3] << 24);
+          case 22; c := g.rgb[reg - 20]; return (cast(u32) c[0]) | ((cast(u32) c[1]) << 8) | ((cast(u32) c[2]) << 16) | ((cast(u32) c[3]) << 24);
           case 23; return g.res1;
           case 24; #through; case 25; #through; case 26; #through;
           case 27; return cast,no_check(u32) g.mac[reg - 24];
@@ -397,7 +397,7 @@ gte_command :: (g: *Gte, cmd: u32) -> bool {
           case 1; m = g.llm;
           case 2; m = g.lcm;
           case;   // the "garbage" matrix
-            r := cast(s16) (cast(s32) g.rgbc[0] << 4);
+            r := cast(s16) ((cast(s32) g.rgbc[0]) << 4);
             m = .[.[-r, r, g.ir[0]], .[g.rt[0][2], g.rt[0][2], g.rt[0][2]], .[g.rt[1][1], g.rt[1][1], g.rt[1][1]]];
         }
         base: [3] s64;

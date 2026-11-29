@@ -1,0 +1,167 @@
+// The game thread's side of the screen: at each vertical blank the display
+// area of VRAM (PutDispEnv) becomes a BGRA image handed to the presenter
+// on the main thread, the game is paced to the console's frame rate, and
+// the controller state goes into the pad buffers the game gave InitPad.
+
+FRAME_MAX_W :: 1024;
+FRAME_MAX_H :: 512;
+NTSC_FRAME_RATE :: 59.826;   // 263 lines, non-interlaced (psx-spx "GPU Timings")
+
+Frame_Image :: struct {
+    w, h:    s32;
+    pixels:  [] u32;     // BGRA, FRAME_MAX_W per row
+    serial:  u64;        // increments with each new frame
+}
+
+Screen :: struct {
+    lock:       Mutex;
+    latest:     Frame_Image;     // written by the game thread under the lock
+    realtime:   bool;            // pace to the console's frame rate (a window is open)
+    next_tick:  s64;             // QueryPerformanceCounter time of the next frame
+    timer:      HANDLE;
+    buttons:    u16;             // pressed digital buttons (PAD_*), set by the window thread
+    quit:       bool;
+    hw_requested: bool;          // the D3D11 high-resolution renderer is shown (main thread sets it)
+    hw:         Hw_Frame;        // the frame's drawing record for it (under the lock)
+}
+
+// Digital pad buttons, as the pad reports them (active low in the buffer).
+PAD_SELECT :: 0x0001; PAD_L3 :: 0x0002; PAD_R3 :: 0x0004; PAD_START :: 0x0008;
+PAD_UP :: 0x0010; PAD_RIGHT :: 0x0020; PAD_DOWN :: 0x0040; PAD_LEFT :: 0x0080;
+PAD_L2 :: 0x0100; PAD_R2 :: 0x0200; PAD_L1 :: 0x0400; PAD_R1 :: 0x0800;
+PAD_TRIANGLE :: 0x1000; PAD_CIRCLE :: 0x2000; PAD_CROSS :: 0x4000; PAD_SQUARE :: 0x8000;
+
+screen_init :: () {
+    s := *runtime.screen;
+    init(*s.lock);
+    s.latest.pixels = NewArray(FRAME_MAX_W * FRAME_MAX_H, u32);
+    s.hw.vram = NewArray(VRAM_W * VRAM_H, u16);
+}
+
+// The display area as BGRA (15-bit pixels, or 24-bit for movies).
+capture_display :: () {
+    g := gpu();
+    s := *runtime.screen;
+    w := cast(s64) g.disp.w; h := cast(s64) g.disp.h;
+    if w <= 0 || w > FRAME_MAX_W  w = 320;
+    if h <= 0 || h > FRAME_MAX_H  h = 240;
+    lock(*s.lock);
+    defer unlock(*s.lock);
+    f := *s.latest;
+    f.w = cast(s32) w; f.h = cast(s32) h;
+    if !g.display_on {
+        for y: 0..h - 1  memset(f.pixels.data + y * FRAME_MAX_W, 0, w * 4);
+    } else if g.rgb24 {
+        for y: 0..h - 1 {
+            row := cast(*u8) vram_at(g.disp.x, g.disp.y + y);
+            line := f.pixels.data + y * FRAME_MAX_W;
+            for x: 0..w - 1 {
+                // 24-bit pixels run on across the row's halfwords.
+                p := cast(*u8) vram_at(g.disp.x + (x * 3) / 2, g.disp.y + y) + ((x * 3) & 1);
+                r := cast(u32) p[0]; gg := cast(u32) p[1]; b := cast(u32) p[2];
+                line[x] = 0xFF00_0000 | (r << 16) | (gg << 8) | b;
+            }
+        }
+    } else {
+        for y: 0..h - 1 {
+            line := f.pixels.data + y * FRAME_MAX_W;
+            for x: 0..w - 1 {
+                c := cast(u32) vram_at(g.disp.x + x, g.disp.y + y).*;
+                r := c & 0x1F; gg := (c >> 5) & 0x1F; b := (c >> 10) & 0x1F;
+                r = (r << 3) | (r >> 2); gg = (gg << 3) | (gg >> 2); b = (b << 3) | (b >> 2);
+                line[x] = 0xFF00_0000 | (r << 16) | (gg << 8) | b;
+            }
+        }
+    }
+    f.serial += 1;
+
+    // The drawing record for the high-resolution renderer.
+    if s.hw_requested {
+        h := *s.hw;
+        array_reset_keeping_memory(*h.prims);
+        array_add(*h.prims, ..g.prims);
+        array_reset_keeping_memory(*h.load_data);
+        array_add(*h.load_data, ..g.load_data);
+        memcpy(h.vram.data, g.vram.data, VRAM_W * VRAM_H * 2);
+        h.disp = g.disp; h.display_on = g.display_on; h.rgb24 = g.rgb24;
+        h.serial += 1;
+    }
+}
+
+// Wait for the next frame time (when a window shows the game).
+pace_frame :: () {
+    s := *runtime.screen;
+    if !s.realtime  return;
+    freq: s64;
+    QueryPerformanceFrequency_(*freq);
+    period := cast(s64) (cast(float64) freq / NTSC_FRAME_RATE);
+    now: s64;
+    QueryPerformanceCounter_(*now);
+    if !s.next_tick || now - s.next_tick > period * 4  s.next_tick = now;   // first frame, or far behind: resync
+    s.next_tick += period;
+    remaining := s.next_tick - now;
+    if remaining <= 0  return;
+    // Sleep for most of it, then spin the last half millisecond.
+    if !s.timer  s.timer = CreateWaitableTimerExW(null, null, 0x2 /* HIGH_RESOLUTION */, 0x1F0003 /* TIMER_ALL_ACCESS */);
+    spin := freq / 2000;
+    if remaining > spin && s.timer {
+        due: s64 = -((remaining - spin) * 10_000_000 / freq);   // relative, in 100 ns units
+        SetWaitableTimer(s.timer, *due, 0, null, null, 0);
+        WaitForSingleObject(s.timer, 0xFFFF_FFFF);
+    }
+    while true {
+        QueryPerformanceCounter_(*now);
+        if now >= s.next_tick  break;
+    }
+}
+
+// The BIOS pad buffers (InitPad): status 0, ID 0x41 (digital pad), the
+// buttons active low; port 2 has nothing plugged in.
+// Scripted presses (tkn run --press): each holds its buttons for 6 frames.
+Scripted_Press :: struct { frame: u32; buttons: u16; }
+
+parse_presses :: (text: string) -> [..] Scripted_Press, ok: bool {
+    out: [..] Scripted_Press;
+    names :: struct { name: string; bit: u16; }.[
+        .{"up", PAD_UP}, .{"down", PAD_DOWN}, .{"left", PAD_LEFT}, .{"right", PAD_RIGHT},
+        .{"circle", PAD_CIRCLE}, .{"cross", PAD_CROSS}, .{"square", PAD_SQUARE}, .{"triangle", PAD_TRIANGLE},
+        .{"start", PAD_START}, .{"select", PAD_SELECT}, .{"l1", PAD_L1}, .{"r1", PAD_R1}, .{"l2", PAD_L2}, .{"r2", PAD_R2},
+    ];
+    for item: split(text, ",") {
+        colon := find_index_from_left(item, #char ":");
+        if colon <= 0  return out, false;
+        p: Scripted_Press;
+        p.frame = cast(u32) string_to_int(slice(item, 0, colon));
+        for b: split(slice(item, colon + 1, item.count - colon - 1), "+") {
+            found := false;
+            for names  if it.name == b { p.buttons |= it.bit; found = true; }
+            if !found  return out, false;
+        }
+        array_add(*out, p);
+    }
+    return out, true;
+}
+
+update_pads :: () {
+    b := *runtime.bios;
+    if !b.pad_started  return;
+    buttons := runtime.screen.buttons;
+    for runtime.presses {
+        if runtime.libetc.vblanks >= it.frame && runtime.libetc.vblanks < it.frame + 6  buttons |= it.buttons;
+    }
+    p1 := guest_ptr(b.pad_buffers[0].addr, 4);
+    if p1 {
+        p1[0] = 0x00; p1[1] = 0x41;
+        p1[2] = cast(u8) (~buttons & 0xFF);
+        p1[3] = cast(u8) ((~buttons >> 8) & 0xFF);
+    }
+    p2 := guest_ptr(b.pad_buffers[1].addr, 2);
+    if p2 { p2[0] = 0xFF; p2[1] = 0xFF; }
+}
+
+#scope_file
+kernel32_screen :: #system_library "kernel32";
+CreateWaitableTimerExW :: (attributes: *void, name: *u16, flags: u32, access: u32) -> HANDLE #foreign kernel32_screen;
+SetWaitableTimer :: (timer: HANDLE, due: *s64, period: s32, routine: *void, arg: *void, resume: s32) -> s32 #foreign kernel32_screen;
+QueryPerformanceCounter_   :: (count: *s64) -> s32 #foreign kernel32_screen "QueryPerformanceCounter";
+QueryPerformanceFrequency_ :: (freq: *s64) -> s32 #foreign kernel32_screen "QueryPerformanceFrequency";

@@ -2,7 +2,8 @@
 // launcher will drive the same steps.
 //
 //   tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]
-//   tkn run   <disc> [--out DIR]
+//   tkn run   <disc> [--out DIR] [--frames N] [--screenshot out.png] [--trace-reads] [--log-stray]
+//   tkn play  <disc> [--out DIR]     the game in a window
 //   tkn install-tools        download clang and lld (pinned llvm-mingw files)
 //
 // <disc> is the original game's .cue (or Track 1 .bin, or its folder).
@@ -51,6 +52,19 @@ main :: () {
         else if a == "--frames" && i + 1 < args.count { frames = cast(u32) string_to_int(args[i + 1]); i += 2; }
         else if a == "--trace-reads" { runtime.trace_reads = true; i += 1; }
         else if a == "--log-stray"   { runtime.log_stray = true; i += 1; }
+        else if a == "--screenshot" && i + 1 < args.count { runtime.screenshot_path = copy_string(args[i + 1]); i += 2; }
+        else if a == "--press" && i + 1 < args.count {
+            ok: bool;
+            runtime.presses, ok = parse_presses(args[i + 1]);
+            if !ok { print("--press: expected FRAME:BUTTON[+BUTTON],... (up down left right circle cross square triangle start select l1 r1 l2 r2)\n"); exit(2); }
+            i += 2;
+        }
+        else if a == "--dump-vram" && i + 1 < args.count { runtime.dump_vram_frame = cast(u32) string_to_int(args[i + 1]); i += 2; }
+        else if a == "--dump-prims" && i + 1 < args.count { runtime.dump_prims_frame = cast(u32) string_to_int(args[i + 1]); i += 2; }
+        else if a == "--shots" && i + 1 < args.count {
+            for split(args[i + 1], ",")  array_add(*runtime.shots, cast(u32) string_to_int(it));
+            i += 2;
+        }
         else usage();
     }
 
@@ -89,7 +103,7 @@ main :: () {
         return;
     }
 
-    if command == "run" {
+    if command == "run" || command == "play" {
         dll := tprint("%/game.dll", out);
         game, ok, error := load_game_dll(dll);
         if !ok { print("%\n", error); exit(1); }
@@ -97,7 +111,8 @@ main :: () {
         runtime.max_frames = frames;
         init_ok, init_error := runtime_init(*vd, *game);
         if !init_ok { print("%\n", init_error); exit(1); }
-        runtime_run();
+        if command == "play"  runtime_play();
+        else runtime_run();
         return;
     }
     usage();

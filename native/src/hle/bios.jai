@@ -185,6 +185,12 @@ bios_call :: (t: *Tk, vector: u32, n: u32) -> bool {
           case 0x13; b.pad_started = true; ret(t, 1);   // StartPad
           case 0x14; b.pad_started = false; ret(t, 1);  // StopPad
           case 0x5B; ret(t, 0);   // ChangeClearPad
+          case 0x32; ret(t, cast,no_check(u32) card_file_open(guest_cstring(a0(t)), a1(t)));                 // FileOpen(name, mode)
+          case 0x34; ret(t, cast,no_check(u32) card_file_transfer(cast,no_check(s32) a0(t), a1(t), a2(t), false));   // FileRead(fd, dst, len)
+          case 0x35; ret(t, cast,no_check(u32) card_file_transfer(cast,no_check(s32) a0(t), a1(t), a2(t), true));    // FileWrite(fd, src, len)
+          case 0x36; ret(t, cast,no_check(u32) card_file_close(cast,no_check(s32) a0(t)));                  // FileClose(fd)
+          case 0x45; ret(t, cast,no_check(u32) card_file_delete(guest_cstring(a0(t))));                     // FileDelete(name)
+          case 0x41; ret(t, cast,no_check(u32) card_format(guest_cstring(a0(t))));                          // FormatDevice(device)
           case 0x4A; #through;    // InitCard(pad_enable)
           case 0x4B; ret(t, 1);   // StartCard
           case 0x50; ret(t, 1);   // allow_new_card

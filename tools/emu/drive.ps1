@@ -13,7 +13,9 @@
 #   until:screen:ms  take screenshots until tools/emu/screens.py recognises
 #                 <screen> (e.g. "title"), failing after ms. Runs in-process, so
 #                 the next step follows within ~2 s (the title times out quickly).
-param([string]$Seq)
+# -EmuDir: another isolated copy (default .emu\duckstation), e.g. the native
+# port's comparison emulator .emu\duckstation_native (docs/native-port.md).
+param([string]$Seq, [string]$EmuDir = "")
 
 $ErrorActionPreference = 'Stop'
 
@@ -40,7 +42,7 @@ public class W {
 "@
 
 $Repo = Resolve-Path "$PSScriptRoot\..\.."
-$Emu = "$Repo\.emu\duckstation"
+$Emu = if ($EmuDir) { (Resolve-Path $EmuDir).Path } else { "$Repo\.emu\duckstation" }
 $Shots = "$Repo\.emu\shots"
 New-Item -ItemType Directory -Force $Shots | Out-Null
 

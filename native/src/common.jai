@@ -13,6 +13,8 @@
 #import "System";
 #import "Windows";
 #import "Windows_Utf8";
+#import "d3d11"()(INCLUDE_DEBUG_BINDINGS = false);
+#import "dxgi";
 
 #load "../../app/src/platform/files_windows.jai";
 #load "../../app/src/patch/patch.jai";
@@ -35,6 +37,11 @@
 #load "hle/memcard.jai";
 #load "hle/libgpu.jai";
 #load "hle/gte.jai";
+#load "render/soft.jai";
+#load "render/display.jai";
+#load "render/present_d3d11.jai";
+#load "platform/game_window.jai";
+#load "../../app/src/render/png.jai";
 
 // An environment variable, in temporary storage ("" if unset).
 env :: (name: string) -> string {

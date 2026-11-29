@@ -22,6 +22,7 @@ FRAME_SIZE :: 128;
 Memory_Card :: struct {
     present: bool;
     data:    [] u8;
+    dirty:   bool;   // changed since loaded or saved
 }
 
 Memcards :: struct {
@@ -71,4 +72,178 @@ card_for_port :: (port: u32) -> *Memory_Card {
 card_finish :: (port: u32) {
     c := card_for_port(port);
     deliver_event(SWCARD, ifx c.present then cast(u32) EVSP_IOE else EVSP_TIMOUT);
+}
+
+// --- Files on a card (BIOS FileOpen/Read/Write/Close/Delete, FormatDevice
+// on "bu00:" for slot 1, "bu10:" for slot 2). psx-spx "Memory Card Data
+// Format": directory frames 1-15 (one per 8 KB block): state (0x51 first,
+// 0x52 middle, 0x53 last block; 0xA0 free; 0xA1-0xA3 deleted), file size,
+// next block (0xFFFF none), name, checksum; block n's data at n * 8 KB.
+
+FMODE_READ   :: 0x0001;
+FMODE_WRITE  :: 0x0002;
+FMODE_ASYNC  :: 0x8000;
+FMODE_CREATE :: 0x0200;
+BLOCK_SIZE   :: 8192;
+
+Card_File :: struct {
+    open:   bool;
+    slot:   s64;
+    first:  s64;      // first block (1-15)
+    pos:    s64;
+    size:   s64;
+    async:  bool;
+}
+
+Card_Files :: struct {
+    files: [16] Card_File;   // fd = index + 2
+}
+
+#scope_file
+
+frame_ptr :: (c: *Memory_Card, n: s64) -> *u8 { return c.data.data + n * FRAME_SIZE; }
+
+frame_checksum :: (f: *u8) { x: u8 = 0; for 0..126  x ^= f[it]; f[127] = x; }
+
+dir_name :: (f: *u8) -> string {
+    n := 0;
+    while n < 20 && f[10 + n]  n += 1;
+    return string.{n, f + 10};
+}
+
+// "bu00:NAME" -> slot 0, "NAME".
+parse_path :: (path: string) -> slot: s64, name: string, ok: bool {
+    if path.count < 5 || !begins_with(path, "bu") || path[4] != #char ":"  return 0, "", false;
+    slot := ifx path[2] == #char "1" then 1 else 0;
+    return slot, slice(path, 5, path.count - 5), true;
+}
+
+find_file :: (c: *Memory_Card, name: string) -> s64 {
+    if !c.present  return -1;
+    for n: 1..15 {
+        f := frame_ptr(c, n);
+        if f[0] == 0x51 && dir_name(f) == name  return n;
+    }
+    return -1;
+}
+
+next_block :: (c: *Memory_Card, n: s64) -> s64 {
+    v := cast(s64) (cast(*u16) (frame_ptr(c, n) + 8)).*;
+    return ifx v == 0xFFFF then -1 else v + 1;
+}
+
+// The card bytes at a file position, following the block chain.
+file_at :: (c: *Memory_Card, first: s64, pos: s64) -> *u8 {
+    b := first;
+    for 1..pos / BLOCK_SIZE { b = next_block(c, b); if b < 0  return null; }
+    return c.data.data + b * BLOCK_SIZE + (pos % BLOCK_SIZE);
+}
+
+create_file :: (c: *Memory_Card, name: string, blocks: s64) -> s64 {
+    free: [15] s64;
+    count := 0;
+    for n: 1..15  if count < blocks && (frame_ptr(c, n)[0] & 0xF0) == 0xA0 { free[count] = n; count += 1; }
+    if count < blocks  return -1;
+    for k: 0..blocks - 1 {
+        f := frame_ptr(c, free[k]);
+        memset(f, 0, FRAME_SIZE);
+        f[0] = cast(u8) (ifx k == 0 then 0x51 else ifx k == blocks - 1 then 0x53 else 0x52);
+        if blocks == 1  f[0] = 0x51;
+        if k == 0 { (cast(*u32) (f + 4)).* = cast(u32) (blocks * BLOCK_SIZE); }
+        (cast(*u16) (f + 8)).* = ifx k + 1 < blocks then cast(u16) (free[k + 1] - 1) else 0xFFFF;
+        if k == 0  for i: 0..min(name.count, 20) - 1  f[10 + i] = name[i];
+        frame_checksum(f);
+        memset(c.data.data + free[k] * BLOCK_SIZE, 0, BLOCK_SIZE);
+    }
+    card_changed(c);
+    return free[0];
+}
+
+new_fd :: () -> s64 {
+    for * runtime.card_files.files  if !it.open  return it_index;
+    return -1;
+}
+
+#scope_export
+
+card_changed :: (c: *Memory_Card) { c.dirty = true; }
+
+card_file_open :: (path: string, mode: u32) -> s32 {
+    slot, name, ok := parse_path(path);
+    if !ok  return -1;
+    c := *runtime.memcards.slots[slot];
+    if !c.present  return -1;
+    first := find_file(c, name);
+    if mode & FMODE_CREATE {
+        if first >= 0  return -1;   // the BIOS won't create over an existing file
+        blocks := max(1, cast(s64) (mode >> 16));
+        first = create_file(c, name, blocks);
+    }
+    if first < 0  return -1;
+    k := new_fd();
+    if k < 0  return -1;
+    f := *runtime.card_files.files[k];
+    f.* = .{open = true, slot = slot, first = first, pos = 0, async = (mode & FMODE_ASYNC) != 0};
+    f.size = cast(s64) (cast(*u32) (frame_ptr(c, first) + 4)).*;
+    return cast(s32) (k + 2);
+}
+
+card_fd :: (fd: s32) -> *Card_File {
+    k := cast(s64) fd - 2;
+    if k < 0 || k >= runtime.card_files.files.count || !runtime.card_files.files[k].open  return null;
+    return *runtime.card_files.files[k];
+}
+
+// Read or write `count` bytes at the file position; returns the count done.
+card_file_transfer :: (fd: s32, guest: u32, count: s64, write: bool) -> s32 {
+    f := card_fd(fd);
+    if !f  return -1;
+    c := *runtime.memcards.slots[f.slot];
+    done := 0;
+    while done < count && f.pos < f.size {
+        p := file_at(c, f.first, f.pos);
+        if !p  break;
+        g := guest_ptr(guest + cast(u32) done);
+        if !g  break;
+        if write  p.* = g.*; else g.* = p.*;
+        f.pos += 1;
+        done += 1;
+    }
+    if write && done  card_changed(c);
+    if f.async  deliver_event(SWCARD, EVSP_IOE);
+    return cast(s32) done;
+}
+
+card_file_close :: (fd: s32) -> s32 {
+    f := card_fd(fd);
+    if !f  return -1;
+    f.open = false;
+    return fd;
+}
+
+card_file_delete :: (path: string) -> s32 {
+    slot, name, ok := parse_path(path);
+    if !ok  return 0;
+    c := *runtime.memcards.slots[slot];
+    n := find_file(c, name);
+    if n < 0  return 0;
+    while n >= 0 {
+        f := frame_ptr(c, n);
+        next := next_block(c, n);
+        f[0] = (f[0] & 0x0F) | 0xA0;
+        frame_checksum(f);
+        n = next;
+    }
+    card_changed(c);
+    return 1;
+}
+
+card_format :: (path: string) -> s32 {
+    slot, name, ok := parse_path(path);
+    if !ok  return 0;
+    c := *runtime.memcards.slots[slot];
+    if !c.present  return 0;
+    format_card(c);
+    card_changed(c);
+    return 1;
 }

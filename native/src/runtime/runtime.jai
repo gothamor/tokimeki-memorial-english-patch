@@ -55,9 +55,16 @@ Runtime :: struct {
     ctx:      #Context;
     bios:     Bios;
     libetc:   Libetc;
+    screen:   Screen;
+    screenshot_path: string;
+    presses:  [..] Scripted_Press;   // tkn run --press
+    shots:    [..] u32;              // tkn run --shots: frames to save
+    dump_prims_frame: u32;           // tkn run --dump-prims
+    dump_vram_frame: u32;            // tkn run --dump-vram (to <screenshot>_vram.png)
     libcd:    Libcd;
     rcnt:     Root_Counters;
     memcards: Memcards;
+    card_files: Card_Files;
     gpu:      Gpu;
     frame_prims: s64;     // primitives drawn in the last frame
     cop0:       [32] u32;
@@ -140,6 +147,7 @@ runtime_init :: (vd: *Virtual_Disc, game: *Game_Dll) -> ok: bool, error: string 
     a.hook        = svc_hook;
     memcards_init();
     gpu_init();
+    screen_init();
     bind_hooks(game);
     return true, "";
 }
@@ -147,18 +155,65 @@ runtime_init :: (vd: *Virtual_Disc, game: *Game_Dll) -> ok: bool, error: string 
 // Called at every frame boundary (each vertical blank).
 runtime_frame_hook :: () {
     r := *runtime;
+    capture_display();   // before the record is cleared: the high-resolution renderer takes it
     r.frame_prims = r.gpu.prims.count;
+    if r.dump_vram_frame && r.libetc.vblanks == r.dump_vram_frame && r.screenshot_path {
+        stem := r.screenshot_path;
+        if ends_with(stem, ".png")  stem = slice(stem, 0, stem.count - 4);
+        save_vram(tprint("%_vram_%.png", stem, r.libetc.vblanks));
+    }
+    if r.dump_prims_frame && r.libetc.vblanks == r.dump_prims_frame {
+        print("== frame %: % primitives (display % %, % x %)\n", r.libetc.vblanks, r.gpu.prims.count, r.gpu.disp.x, r.gpu.disp.y, r.gpu.disp.w, r.gpu.disp.h);
+        for p: r.gpu.prims {
+            print("  [%]", formatInt(p.words[0] >> 24, base = 16, minimum_digits = 2));
+            for k: 0..p.count - 1  print(" %", formatInt(p.words[k], base = 16, minimum_digits = 8));
+            print("  tp % ofs % area % %\n", formatInt(p.texpage & 0xFFFF, base = 16), formatInt(p.offset & 0x3F_FFFF, base = 16),
+                  formatInt(p.area_tl & 0xF_FFFF, base = 16), formatInt(p.area_br & 0xF_FFFF, base = 16));
+        }
+    }
     array_reset_keeping_memory(*r.gpu.prims);
+    array_reset_keeping_memory(*r.gpu.load_data);
+    for r.shots  if it == r.libetc.vblanks && r.screenshot_path {
+        stem := r.screenshot_path;
+        if ends_with(stem, ".png")  stem = slice(stem, 0, stem.count - 4);
+        save_screenshot(tprint("%_%.png", stem, formatInt(it, minimum_digits = 5)));
+    }
+    pace_frame();
+    update_pads();
+    if r.screen.quit  ExitProcess(0);
     if r.max_frames && r.libetc.vblanks >= r.max_frames {
         print("\n== Ran % frames\n", r.libetc.vblanks);
+        if r.screenshot_path  save_screenshot(r.screenshot_path);
         ExitProcess(0);
     }
+}
+
+// All of VRAM as an image (15-bit pixels shown as colors; development).
+save_vram :: (path: string) {
+    bgra := NewArray(VRAM_W * VRAM_H * 4, u8,, temp);
+    for y: 0..VRAM_H - 1  for x: 0..VRAM_W - 1 {
+        c := cast(u32) vram_at(x, y).*;
+        r := c & 0x1F; g := (c >> 5) & 0x1F; b := (c >> 10) & 0x1F;
+        o := (y * VRAM_W + x) * 4;
+        bgra[o] = cast(u8) ((b << 3) | (b >> 2)); bgra[o + 1] = cast(u8) ((g << 3) | (g >> 2));
+        bgra[o + 2] = cast(u8) ((r << 3) | (r >> 2)); bgra[o + 3] = 255;
+    }
+    if write_png_bgra(path, VRAM_W, VRAM_H, bgra)  print("Saved %\n", path);
+}
+
+save_screenshot :: (path: string) {
+    s := *runtime.screen;
+    f := *s.latest;
+    bgra := NewArray(f.w * f.h * 4, u8,, temp);
+    for y: 0..f.h - 1  memcpy(bgra.data + y * f.w * 4, f.pixels.data + y * FRAME_MAX_W, f.w * 4);
+    if write_png_bgra(path, f.w, f.h, bgra)  print("Saved % (%x%)\n", path, f.w, f.h);
+    else print("Couldn't write %\n", path);
 }
 
 // Run the game on a thread with a large stack (guest calls are C calls).
 GAME_STACK :: 256 * 1024 * 1024;
 
-runtime_run :: () {
+runtime_start :: () -> HANDLE {
     proc :: (param: *void) -> u32 #c_call {
         guarantee: u32 = 256 * 1024;   // stack left for the crash report after an overflow
         SetThreadStackGuarantee(*guarantee);
@@ -171,6 +226,22 @@ runtime_run :: () {
     install_crash_report();
     thread := CreateThread(null, GAME_STACK, cast(*void) proc, null, STACK_SIZE_PARAM_IS_A_RESERVATION, null);
     if !thread { print("Couldn't start the game thread: %\n", os_error_string()); exit(1); }
+    return thread;
+}
+
+// With a window: the main thread draws while the game runs.
+runtime_play :: () {
+    runtime.screen.realtime = true;
+    if !game_window_create("Tokimeki Memorial (English, native)") { print("Couldn't create the window\n"); exit(1); }
+    if !present_init(game_window.hwnd) { print("Couldn't start Direct3D 11\n"); exit(1); }
+    runtime_start();
+    while game_window_pump()  present_frame();
+    ExitProcess(0);
+}
+
+// Headless (development).
+runtime_run :: () {
+    thread := runtime_start();
     // Watchdog (development): if no frame passes for 5 seconds, show where
     // the game thread is, as offsets into game.dll; `llvm-symbolizer
     // --obj=game.dll 0xOFFSET` turns them into function names.

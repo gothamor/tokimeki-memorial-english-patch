@@ -13,9 +13,16 @@ LIBGPU_DISPENV_COPY :: 0x800D_D5F4;   // what GetDispEnv 0x8009D10C copies (20 b
 
 Rect16 :: struct { x, y, w, h: s16; }
 
+// One entry of a frame's ordered drawing record (for the D3D11 renderer,
+// which replays it at a higher resolution): a primitive, or a VRAM fill,
+// copy or load (whose pixels are kept in Gpu.load_data).
+Gpu_Op :: enum u8 { PRIM; FILL; COPY; LOAD; }
+
 Gpu_Prim :: struct {
-    words: [16] u32;      // the command and its parameters
+    op:    Gpu_Op;
+    words: [16] u32;      // PRIM: the command and its parameters; FILL x y w h color; COPY sx sy dx dy w h; LOAD x y w h
     count: u8;
+    data_offset: s64;     // LOAD: where its pixels start in Gpu.load_data
     // The drawing state it's drawn with (E1-E6 at the time).
     texpage:   u32;
     texwindow: u32;
@@ -36,6 +43,7 @@ Gpu :: struct {
     rgb24:       bool;
     // This frame's primitives, in drawing order.
     prims:       [..] Gpu_Prim;
+    load_data:   [..] u16;
     packets:     s64;    // OT entries walked since start
     reported_loop: bool;
 }
@@ -143,6 +151,7 @@ gp0_run :: (addr: u32, count: s64) {
             for 0..p.count - 1  p.words[it] = guest_u32(addr + cast(u32) (4 * (k + it)));
             p.texpage = g.texpage; p.texwindow = g.texwindow; p.area_tl = g.area_tl; p.area_br = g.area_br;
             p.offset = g.offset; p.mask = g.mask;
+            soft_draw(g, array_view(p.words, 0, p.count));   // the Authentic renderer, into VRAM now
             array_add(*g.prims, p);
             k += max(n, 1);
             continue;
@@ -155,22 +164,36 @@ gp0_run :: (addr: u32, count: s64) {
 xfer_w :: (wh: u32) -> u32 { return (((wh & 0xFFFF) - 1) & 0x3FF) + 1; }
 xfer_h :: (wh: u32) -> u32 { return (((wh >> 16) - 1) & 0x1FF) + 1; }
 
+record_op :: (op: Gpu_Op, a: u32, b: u32, c: u32, d: u32, e: u32 = 0, f: u32 = 0) {
+    p: Gpu_Prim;
+    p.op = op;
+    p.words[0] = a; p.words[1] = b; p.words[2] = c; p.words[3] = d; p.words[4] = e; p.words[5] = f;
+    p.count = 6;
+    array_add(*gpu().prims, p);
+}
+
 vram_fill :: (x: u32, y: u32, w: u32, h: u32, color24: u32) {
+    record_op(.FILL, x, y, w, h, color24);
     c := cast(u16) (((color24 >> 3) & 0x1F) | (((color24 >> 11) & 0x1F) << 5) | (((color24 >> 19) & 0x1F) << 10));
     for j: 0..cast(s64) h - 1  for i: 0..cast(s64) w - 1  vram_at(x + i, y + j).* = c;
 }
 
 vram_copy :: (sx: u32, sy: u32, dx: u32, dy: u32, w: u32, h: u32) {
     if !w || !h  return;
+    record_op(.COPY, sx, sy, dx, dy, w, h);
     tmp := NewArray(cast(s64) w * h, u16,, temp);
     for j: 0..cast(s64) h - 1  for i: 0..cast(s64) w - 1  tmp[j * w + i] = vram_at(sx + i, sy + j).*;
     for j: 0..cast(s64) h - 1  for i: 0..cast(s64) w - 1  vram_at(dx + i, dy + j).* = tmp[j * w + i];
 }
 
 vram_load :: (x: u32, y: u32, w: s64, h: s64, src: u32) {
+    g := gpu();
+    record_op(.LOAD, x, y, cast(u32) w, cast(u32) h);
+    g.prims[g.prims.count - 1].data_offset = g.load_data.count;
     for j: 0..h - 1  for i: 0..w - 1 {
         p := guest_ptr(src + cast(u32) (2 * (j * w + i)), 2);
         if p  vram_at(x + i, y + j).* = (cast(*u16) p).*;
+        array_add(*g.load_data, vram_at(x + i, y + j).*);
     }
 }
 
@@ -281,7 +304,7 @@ hle_put_draw_env :: (t: *Tk) {
     g.texpage = 0xE100_0000 | (tpage & 0x1FF) | (dtd << 9) | (dfe << 10);
     if p[24] {   // isbg
         if clip.w > 0 && clip.h > 0  vram_fill(rect_pos(clip.x, VRAM_W), rect_pos(clip.y, VRAM_H), rect_size(clip.w, VRAM_W), rect_size(clip.h, VRAM_H),
-                  cast(u32) p[25] | (cast(u32) p[26] << 8) | (cast(u32) p[27] << 16));
+                  cast(u32) p[25] | ((cast(u32) p[26]) << 8) | ((cast(u32) p[27]) << 16));
     }
     hle_ret(t, env);
 }

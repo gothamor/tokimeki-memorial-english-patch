@@ -6,13 +6,12 @@ asks of the PlayStation's libraries and BIOS is answered by native code
 written in Jai. Direct3D 11 on Windows now; Vulkan (Linux) and Metal
 (macOS) later, behind the same split as `app/`.
 
-Status: **P0, P1 and P2 done** (2026-11-30). The recompiled game boots
-headless with native system libraries: the boot reads come in the order
-DuckStation's trace shows (MAINROM, DUM.TMD, TITLE.NBN, NAME_ENT.EXN, then
-the extension segment), it sits at the title and runs the attract cycle,
-6000 frames without a single stray hardware access. Nothing is drawn or
-heard yet (P3, P5). The phases are below; update the status table as they
-move.
+Status: **P0-P2 done, P3 mostly done** (2026-11-30). The game plays in a
+window (`tkn play`), drawn by the native Authentic renderer or the D3D11
+high-resolution renderer (F2), with the keyboard as the controller. It
+boots to the title, shows the English menus and the album screen, and runs
+the attract cycle. Not done yet: a frame-synchronized pixel comparison with
+DuckStation, lines in the high-resolution renderer, sound and movies (P5).
 
 ## Decisions (with the user, 2026-11-29/30)
 
@@ -116,7 +115,7 @@ and how they were identified):
 | P0 Research | Survey tools; libraries and hook points (§13); `patch_one_sector` shared | §13 written; HLE scope decided; patcher byte-identical | **Done** 2026-11-30. Per-function naming of the library APIs continues with each hook (P2 on) |
 | P1 Pipeline | Recompiler, toolchain, build driver, `game.dll` loading | All modules compile and link with only the downloaded clang; headless start to the first unhooked call; build time measured | **Done** 2026-11-30 (below) |
 | P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | **Done** 2026-11-30 (below). Not yet compared read-for-read with a fresh `trace_reads.py` run |
-| P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | Not started |
+| P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Mostly done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; the pixel comparison needs frame-synchronized captures (open). The Konami logo is a movie (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | Not started |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | Not started |
 | P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | Not started |
@@ -264,6 +263,83 @@ native sequencer, XA and STR players.
 Build after these: 7,917 functions, 481,900 instructions, 32 C files,
 compile 32 s. Headless speed: 6000 frames in 3.8 s (about 1,580 frames a
 second, debug runtime, no pacing).
+
+## P3: the picture
+
+```
+tkn play <cue>                       # the game in a window
+tkn run <cue> --frames N --press 1400:start --shots 1410,1500 --screenshot out.png
+             [--dump-prims FRAME] [--dump-vram FRAME]
+```
+
+Keys: arrows, C Circle (confirm), X Cross (back), S Square, D Triangle,
+Enter Start, Backspace Select, Q/W L1/R1, E/R L2/R2; F2 Authentic / D3D11
+high resolution, F3 its scale (2-8x), F11 or Alt+Enter fullscreen, Esc
+quits. `--press FRAME:BUTTON[+BUTTON],...` holds buttons for 6 frames in a
+headless run (circle cross square triangle start select up down left
+right l1 r1 l2 r2); `--shots` saves the given frames next to
+`--screenshot`; `--dump-prims` prints a frame's primitives, `--dump-vram`
+saves all of VRAM. Headless runs are deterministic: the same command gives
+the same pixels.
+
+**Threads.** The game thread runs the recompiled game. At each vertical
+blank (`frame_tick`, render/display.jai) it converts the display area
+(PutDispEnv) to BGRA for the presenter, waits for the next frame time
+(59.826 Hz, NTSC non-interlaced, a high-resolution waitable timer and a
+short spin) and writes the keyboard state into the pad buffers the game
+gave InitPad (status 0, ID 0x41, buttons active low; port 2 empty). The
+main thread runs the window (platform/game_window.jai) and the presenter.
+
+**Authentic renderer** (render/soft.jai): each GP0 primitive is drawn
+into the native VRAM as DrawOTag walks the ordering table, by the
+PlayStation's rules: polygons flat/gouraud/textured (4-, 8-, 15-bit
+through the CLUT, texture window), rectangles, lines, the four
+semi-transparency modes (textured: only texels with bit 15), dithering
+(not for rectangles), the mask bit, drawing area and offset, the size
+limits; a texel of 0 is transparent. VRAM stays exact for the game's own
+reads.
+
+**D3D11 high-resolution renderer** (render/present_d3d11.jai, hw.hlsl):
+the game thread records each frame's operations in order (libgpu.jai
+`Gpu_Prim`: primitives, fills, copies, and loads with their pixels); the
+main thread replays them into a VRAM-sized render target at N times the
+resolution (default 4x), with the frame's VRAM as an R16_UINT texture: the
+shader does the CLUT lookups, the texture window, transparent texels and
+modulation; semi-transparency draws the primitive twice (opaque texels,
+then the semi-transparent ones with the mode's blend state). The display
+area is shown with smooth scaling. Movies' 24-bit display uses the
+Authentic frame. Lines aren't drawn yet in this renderer.
+
+**What the screens showed** (native, compared with DuckStation where the
+same moment could be caught): the title logo, the English GAME START /
+OPTIONS menu, the album screen in English ("No save data for this game.
+Create a new album and start playing?", Copy/New/Clear/Load, Name,
+Nickname, Club, Clears), the opening's images. The title menu draws GAME
+START and the hand only every other frame (the display alternates between
+the buffers at rows 0 and 240; the frames showing row 240 have the 4 extra
+sprites): a 30 Hz flicker, which DuckStation shows the same way. Where the
+background was still, it matched DuckStation pixel for pixel; whole-frame
+comparisons failed only on animation (fades, pans, a scrolling pattern)
+caught at different moments. **The attract cycle differs in timing**:
+DuckStation leaves the title for the opening after about 8 s, the native
+build after about 33 s; most likely the title waits for its music
+sequence to end, which the silent sound stand-ins never report (P5).
+
+**Comparing with DuckStation.** `.emu/duckstation_native` is a second
+isolated copy for the port (software renderer, screenshots at internal
+resolution, its own memory cards, GDB port 2346), so the translation
+harness's emulator isn't touched; drive it with `tools/emu/drive.ps1
+-EmuDir .emu/duckstation_native`. `.emu/native_ref` is the English disc
+written by the CLI from the same `english.tkp` the native build embeds.
+`tools/native/compare_png.py A B [--region] [--tolerance] [--diff]` compares
+two screenshots; `tools/native/capture_window.ps1` captures the native
+window (and can send it keys).
+
+**Bugs found on the way:** Jai's `cast` binds looser than `<<`, so
+`cast(u32) x << n` shifts the narrow value first. It had broken the GTE's
+RGBC and color-FIFO reads, its packed-register reads with a negative low
+half, and PutDrawEnv's background color; all fixed, and the native
+sources were searched for the pattern.
 
 ## Testing
 
