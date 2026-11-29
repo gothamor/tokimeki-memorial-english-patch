@@ -9,147 +9,147 @@
     {
      "offset": "0x0",
      "original": "今日は野球部の\n練習試合の日だ。",
-     "text": "Today the baseball team\nhas a practice match."
+     "text": "Today the Baseball Club has a practice match."
     },
     {
      "offset": "0x24",
      "original": "今日はサッカー部の\n練習試合の日だ。",
-     "text": "Today the soccer team\nhas a practice match."
+     "text": "Today the Soccer Club has a practice match."
     },
     {
      "offset": "0x4c",
      "original": "今日はテニス部の\n練習試合の日だ。",
-     "text": "Today the tennis team\nhas a practice match."
+     "text": "Today the Tennis Club has a practice match."
     },
     {
      "offset": "0x74",
      "original": "今日は水泳部の\n練習試合の日だ。",
-     "text": "Today the swim team\nhas a practice meet."
+     "text": "Today the Swimming Club has a practice meet."
     },
     {
      "offset": "0x98",
      "original": "今日はバスケット部の\n練習試合の日だ。",
-     "text": "Today the basketball team\nhas a practice match."
+     "text": "Today the Basketball Club has a practice match."
     },
     {
      "offset": "0xc4",
      "original": "相手の高校は、\n大東京高校だ。",
-     "text": "Our opponent is\nDaitokyo High."
+     "text": "We're up against Daitokyo High."
     },
     {
      "offset": "0xe8",
      "original": "相手の高校は、\n東風高校だ。",
-     "text": "Our opponent is\nKochi High."
+     "text": "We're up against Kochi High."
     },
     {
      "offset": "0x108",
      "original": "相手の高校は、\n第三高校だ。",
-     "text": "Our opponent is\nDaisan High."
+     "text": "We're up against Daisan High."
     },
     {
      "offset": "0x128",
      "original": "相手の高校は、\n宮前山高校だ。",
-     "text": "Our opponent is\nMiyamaeyama High."
+     "text": "We're up against Miyamaeyama High."
     },
     {
      "offset": "0x14c",
      "original": "相手の高校は、\n近衛高校だ。",
-     "text": "Our opponent is\nKonoe High."
+     "text": "We're up against Konoe High."
     },
     {
      "offset": "0x16c",
      "original": "相手の高校は、\n明和高校だ。",
-     "text": "Our opponent is\nMeiwa High."
+     "text": "We're up against Meiwa High."
     },
     {
      "offset": "0x18c",
      "original": "相手の高校は、\n第七高校だ。",
-     "text": "Our opponent is\nDaishichi High."
+     "text": "We're up against Daishichi High."
     },
     {
      "offset": "0x1ac",
      "original": "相手の高校は、\n平城高校だ。",
-     "text": "Our opponent is\nHeijo High."
+     "text": "We're up against Heijo High."
     },
     {
      "offset": "0x1cc",
      "original": "相手の高校は、\n鬼ヶ原高校だ。",
-     "text": "Our opponent is\nOnigahara High."
+     "text": "We're up against Onigahara High."
     },
     {
      "offset": "0x1f0",
      "original": "相手の高校は、\n大門高校だ。",
-     "text": "Our opponent is\nDaimon High."
+     "text": "We're up against Daimon High."
     },
     {
      "offset": "0x210",
      "original": "相手の高校は、\n末賀高校だ。",
-     "text": "Our opponent is\nSuega High."
+     "text": "We're up against Suega High."
     },
     {
      "offset": "0x230",
      "original": "試合開始",
-     "text": "Match start"
+     "text": "The match begins."
     },
     {
      "offset": "0x240",
      "original": "きらめき高校の勝ち",
-     "text": "Kirameki High wins"
+     "text": "Kirameki High wins."
     },
     {
      "offset": "0x258",
      "original": "大東京高校の勝ち！\nきらめき高校の負け",
-     "text": "Daitokyo High wins!\nKirameki High loses"
+     "text": "Daitokyo High wins! Kirameki High loses."
     },
     {
      "offset": "0x284",
      "original": "東風高校の勝ち！\nきらめき高校の負け",
-     "text": "Kochi High wins!\nKirameki High loses"
+     "text": "Kochi High wins! Kirameki High loses."
     },
     {
      "offset": "0x2ac",
      "original": "第三高校の勝ち！\nきらめき高校の負け",
-     "text": "Daisan High wins!\nKirameki High loses"
+     "text": "Daisan High wins! Kirameki High loses."
     },
     {
      "offset": "0x2d4",
      "original": "宮前山高校の勝ち！\nきらめき高校の負け",
-     "text": "Miyamaeyama wins!\nKirameki High loses"
+     "text": "Miyamaeyama High wins! Kirameki High loses."
     },
     {
      "offset": "0x300",
      "original": "近衛高校の勝ち！\nきらめき高校の負け",
-     "text": "Konoe High wins!\nKirameki High loses"
+     "text": "Konoe High wins! Kirameki High loses."
     },
     {
      "offset": "0x328",
      "original": "明和高校の勝ち！\nきらめき高校の負け",
-     "text": "Meiwa High wins!\nKirameki High loses"
+     "text": "Meiwa High wins! Kirameki High loses."
     },
     {
      "offset": "0x350",
      "original": "第七高校の勝ち！\nきらめき高校の負け",
-     "text": "Daishichi High wins!\nKirameki High loses"
+     "text": "Daishichi High wins! Kirameki High loses."
     },
     {
      "offset": "0x378",
      "original": "平城高校の勝ち！\nきらめき高校の負け",
-     "text": "Heijo High wins!\nKirameki High loses"
+     "text": "Heijo High wins! Kirameki High loses."
     },
     {
      "offset": "0x3a0",
      "original": "鬼ヶ原高校の勝ち！\nきらめき高校の負け",
-     "text": "Onigahara High wins!\nKirameki High loses"
+     "text": "Onigahara High wins! Kirameki High loses."
     },
     {
      "offset": "0x3cc",
      "original": "大門高校の勝ち！\nきらめき高校の負け",
-     "text": "Daimon High wins!\nKirameki High loses"
+     "text": "Daimon High wins! Kirameki High loses."
     },
     {
      "offset": "0x3f4",
      "original": "末賀高校の勝ち！\nきらめき高校の負け",
-     "text": "Suega High wins!\nKirameki High loses"
+     "text": "Suega High wins! Kirameki High loses."
     },
     {
      "offset": "0x41c",
@@ -159,7 +159,7 @@
     {
      "offset": "0x434",
      "original": "こんちくしょうめー",
-     "text": "Dammit all!"
+     "text": "Damn it all!"
     },
     {
      "offset": "0x44c",
@@ -169,17 +169,17 @@
     {
      "offset": "0x460",
      "original": "今度こそ勝つぞ！",
-     "text": "Next time we'll win!"
+     "text": "Next time, we win!"
     },
     {
      "offset": "0x478",
      "original": "なんとか勝ったぞっ！",
-     "text": "We just barely won!"
+     "text": "We managed to win!"
     },
     {
      "offset": "0x494",
      "original": "見たか、俺様の実力を。",
-     "text": "Did you see my skills?"
+     "text": "See that? That's what I can do!"
     },
     {
      "offset": "0x4b0",
@@ -189,97 +189,97 @@
     {
      "offset": "0x4c8",
      "original": "楽勝ー！、楽勝ー！",
-     "text": "Too easy! Too easy!"
+     "text": "Piece of cake! Piece of cake!"
     },
     {
      "offset": "0x4e0",
      "original": "練習のかいがあったぜ。",
-     "text": "The practice paid off."
+     "text": "All that practice paid off."
     },
     {
      "offset": "0x4fc",
      "original": "せっかく勝ったけど、\n応援が伊集院じゃなぁ。",
-     "text": "We won, but my\ncheerleader was Ijuin."
+     "text": "We won and all, but my cheering section was Ijuin..."
     },
     {
      "offset": "0x52c",
      "original": "次は頑張ろう。",
-     "text": "Next time, I'll do better."
+     "text": "I'll try harder next time."
     },
     {
      "offset": "0x540",
      "original": "次は頑張ろう…\nといいたいところだけど、\nもう次はないんだよな。",
-     "text": "Next time...\nI'd like to say, but\nthere is no next time."
+     "text": "I'd like to say I'll try harder next time... but there is no next time."
     },
     {
      "offset": "0x584",
      "original": "あっ、{P}。",
-     "text": "Oh, {P}"
+     "text": "Oh, {P}."
     },
     {
      "offset": "0x594",
      "original": "あっ、{G}。\n来てくれたんだ。",
-     "text": "Oh, {G}\nYou came."
+     "text": "Oh, {G}. You came!"
     },
     {
      "offset": "0x5b0",
      "original": "今日の試合、頑張ってね。\n応援してるから。",
-     "text": "Good luck in today's match.\nI'm cheering for you."
+     "text": "Good luck in today's match. I'll be cheering for you."
     },
     {
      "offset": "0x5dc",
      "original": "{G}の応援があれば、\n大丈夫だよ。",
-     "text": "If you cheer, {G}\nI'll be fine."
+     "text": "With you cheering for me, {G}, I'll be fine."
     },
     {
      "offset": "0x5fc",
      "original": "よし、頑張るぞ。",
-     "text": "All right, let's go."
+     "text": "All right, let's do this."
     },
     {
      "offset": "0x620",
      "original": "お疲れさま。\n大活躍だったね。",
-     "text": "Good game.\nYou were great."
+     "text": "Good job today. You were amazing out there."
     },
     {
      "offset": "0x640",
      "original": "{G}の応援のおかげだよ。",
-     "text": "All thanks to {G}"
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0x658",
      "original": "本当？嬉しいな。",
-     "text": "Really? I'm glad."
+     "text": "Really? That makes me happy."
     },
     {
      "offset": "0x678",
      "original": "お疲れさま。\n…頑張ったのにね。",
-     "text": "Good game.\n...after all that effort."
+     "text": "Good effort today. ...And you tried so hard, too."
     },
     {
      "offset": "0x698",
      "original": "ごめんね、せっかく\n応援してくれたのに。",
-     "text": "Sorry, after you\ncheered me on."
+     "text": "Sorry, after you cheered me on and everything."
     },
     {
      "offset": "0x6c0",
      "original": "ううん。\n頑張ってたもの。",
-     "text": "No.\nYou tried hard."
+     "text": "Don't be. You gave it your all."
     },
     {
      "offset": "0x6e8",
      "original": "あっ、{P}。",
-     "text": "Oh, {P}"
+     "text": "Oh, {P}."
     },
     {
      "offset": "0x6f8",
      "original": "あっ、{G}。\n来てくれたんだ。",
-     "text": "Oh, {G}\nYou came."
+     "text": "Oh, {G}. You came!"
     },
     {
      "offset": "0x714",
      "original": "はい。\n頑張って下さいね。",
-     "text": "Yes.\nPlease do your best."
+     "text": "Yes. Good luck out there."
     },
     {
      "offset": "0x730",
@@ -289,32 +289,32 @@
     {
      "offset": "0x740",
      "original": "よし、頑張るぞ。",
-     "text": "All right, let's go."
+     "text": "All right, let's do this."
     },
     {
      "offset": "0x764",
      "original": "おめでとうございます。\nすごかったですね。",
-     "text": "Congratulations.\nThat was amazing."
+     "text": "Congratulations. You were amazing."
     },
     {
      "offset": "0x790",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0x7a8",
      "original": "そんな…。",
-     "text": "Oh, no..."
+     "text": "Oh, I didn't do anything..."
     },
     {
      "offset": "0x7c0",
      "original": "残念でしたね。\nでも、頑張ったと思います。",
-     "text": "That's too bad.\nBut I think you did well."
+     "text": "That's too bad. But I think you did your best."
     },
     {
      "offset": "0x7ec",
      "original": "ごめんね、せっかく\n応援に来てくれたのに。",
-     "text": "Sorry, after you came\nall this way to cheer."
+     "text": "Sorry, after you came all this way to cheer me on."
     },
     {
      "offset": "0x818",
@@ -324,37 +324,37 @@
     {
      "offset": "0x838",
      "original": "あっ、{P}。",
-     "text": "Oh, {P}"
+     "text": "Oh, {P}."
     },
     {
      "offset": "0x848",
      "original": "あっ、{G}。\n来てくれたんだ。",
-     "text": "Oh, {G}\nYou came."
+     "text": "Oh, {G}. You came!"
     },
     {
      "offset": "0x864",
      "original": "ちょっと、息抜きにね。\n見ててあげるから、\n勝ちなさいよ。",
-     "text": "Just taking a break.\nI'll watch,\nso you'd better win."
+     "text": "Just taking a little break. I'll watch, so you'd better win."
     },
     {
      "offset": "0x8a0",
      "original": "うん、\n見ててよ。",
-     "text": "Okay,\nwatch me."
+     "text": "Yeah, watch me."
     },
     {
      "offset": "0x8b4",
      "original": "よし、頑張るぞ",
-     "text": "All right, let's go."
+     "text": "All right, let's do this."
     },
     {
      "offset": "0x8d4",
      "original": "なかなかだったじゃない。",
-     "text": "Not bad at all."
+     "text": "That wasn't half bad."
     },
     {
      "offset": "0x8f0",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0x908",
@@ -364,12 +364,12 @@
     {
      "offset": "0x920",
      "original": "今度から、\nもっとしっかり練習しなさい。",
-     "text": "From now on,\npractice more seriously."
+     "text": "From now on, practice harder."
     },
     {
      "offset": "0x948",
      "original": "ごめんね、せっかく\n応援に来てくれたのに。",
-     "text": "Sorry, after you came\nall this way to cheer."
+     "text": "Sorry, after you came all this way to cheer me on."
     },
     {
      "offset": "0x974",
@@ -379,67 +379,67 @@
     {
      "offset": "0x990",
      "original": "ハーイ、{P}。",
-     "text": "Hi there, {P}."
+     "text": "Hi, {P}!"
     },
     {
      "offset": "0x9a0",
      "original": "あっ、{G}。\n来てくれたんだ。",
-     "text": "Oh, {G}\nYou came."
+     "text": "Oh, {G}. You came!"
     },
     {
      "offset": "0x9bc",
      "original": "失敗したら、\n大笑いしてあげるからね、\n頑張んなさいよ。",
-     "text": "If you mess up,\nI'll laugh my head off,\nso do your best."
+     "text": "If you mess up, I'll laugh my head off, so give it your best!"
     },
     {
      "offset": "0x9f4",
      "original": "あっ、ひどいなぁ。\nプレッシャーかけるなんて。",
-     "text": "Hey, that's mean.\nPutting pressure on me."
+     "text": "Hey, that's mean. Don't put pressure on me."
     },
     {
      "offset": "0xa24",
      "original": "よし、頑張るぞ。",
-     "text": "All right, let's go."
+     "text": "All right, let's do this."
     },
     {
      "offset": "0xa48",
      "original": "グレイト！\nすごかったじゃない。",
-     "text": "Great!\nThat was amazing!"
+     "text": "Great! That was amazing!"
     },
     {
      "offset": "0xa68",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0xa80",
      "original": "じゃあ、また来るわね。",
-     "text": "Well, I'll come again."
+     "text": "Then I'll come again sometime."
     },
     {
      "offset": "0xaa4",
      "original": "ネバーマインド、\n誰にだって調子の\n悪い時くらいあるわよ。",
-     "text": "Never mind,\neveryone has\nan off day."
+     "text": "Never mind. Everybody has an off day."
     },
     {
      "offset": "0xae0",
      "original": "ごめんね、せっかく\n応援に来てくれたのに。",
-     "text": "Sorry, after you came\nall this way to cheer."
+     "text": "Sorry, after you came all this way to cheer me on."
     },
     {
      "offset": "0xb0c",
      "original": "トライアゲイン、\nまた今度頑張って。",
-     "text": "Try again,\ndo your best next time."
+     "text": "Try again! Give it your best next time."
     },
     {
      "offset": "0xb3c",
      "original": "あっ、{P}。",
-     "text": "Oh, {P}"
+     "text": "Oh, {P}."
     },
     {
      "offset": "0xb4c",
      "original": "あっ、{G}。\n来てくれたんだ。",
-     "text": "Oh, {G}\nYou came."
+     "text": "Oh, {G}. You came!"
     },
     {
      "offset": "0xb68",
@@ -449,27 +449,27 @@
     {
      "offset": "0xb84",
      "original": "私、一生懸命応援してるから。",
-     "text": "I'll cheer my heart out."
+     "text": "I'll be cheering my heart out for you."
     },
     {
      "offset": "0xba4",
      "original": "うん、\n俺も一生懸命頑張るよ。",
-     "text": "Okay,\nI'll give it my all too."
+     "text": "Okay, I'll give it everything I've got too."
     },
     {
      "offset": "0xbc4",
      "original": "よし、力が湧いてきたぞ。",
-     "text": "Okay, now I'm pumped up."
+     "text": "All right, I'm feeling pumped."
     },
     {
      "offset": "0xbf4",
      "original": "すごいわ！\n今日のＭＶＰよ！",
-     "text": "Amazing!\nYou're today's MVP!"
+     "text": "Amazing! You're today's MVP!"
     },
     {
      "offset": "0xc10",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0xc28",
@@ -489,12 +489,12 @@
     {
      "offset": "0xc6c",
      "original": "あ〜ん、惜しかったなぁ。\nサッカー部に\n来てくれてたら…",
-     "text": "Aww, what a waste.\nIf only you'd joined\nthe soccer club..."
+     "text": "Aww, what a shame. If only you'd joined the Soccer Club..."
     },
     {
      "offset": "0xca4",
      "original": "ははは。",
-     "text": "Hahaha."
+     "text": "Ha ha ha."
     },
     {
      "offset": "0xcc0",
@@ -509,117 +509,117 @@
     {
      "offset": "0xce0",
      "original": "あ〜ん、惜しかったなぁ。\n野球部に\n来てくれてたら…",
-     "text": "Aww, what a waste.\nIf only you'd joined\nthe baseball club..."
+     "text": "Aww, what a shame. If only you'd joined the Baseball Club..."
     },
     {
      "offset": "0xd14",
      "original": "ははは。",
-     "text": "Hahaha."
+     "text": "Ha ha ha."
     },
     {
      "offset": "0xd30",
      "original": "おつかれさま！\n頑張ったよね。\nうん、頑張ってた。",
-     "text": "Good game!\nYou tried hard.\nYeah, you really did."
+     "text": "Good game! You tried hard, didn't you? Yeah, you really did."
     },
     {
      "offset": "0xd64",
      "original": "ごめんね、せっかく\n応援してくれたのに…",
-     "text": "Sorry, after you\ncheered me on..."
+     "text": "Sorry, after you cheered me on and everything..."
     },
     {
      "offset": "0xd8c",
      "original": "いいの、そんなの。",
-     "text": "That's okay."
+     "text": "It's okay, don't worry about that."
     },
     {
      "offset": "0xdac",
      "original": "こんにちは、{P}。",
-     "text": "Good afternoon, {P}"
+     "text": "Good afternoon, {P}."
     },
     {
      "offset": "0xdc0",
      "original": "あっ、{G}。\n見に来てくれたんだ。",
-     "text": "Oh, {G}\nYou came to watch."
+     "text": "Oh, {G}. You came to watch!"
     },
     {
      "offset": "0xde0",
      "original": "頑張って下さいね。\n私も、\nあちらで見ておりますので。",
-     "text": "Please do your best.\nI'll be watching\nfrom over there."
+     "text": "Please do your best. I shall be watching from over there."
     },
     {
      "offset": "0xe18",
      "original": "うん、\nじゃあ後で。",
-     "text": "Okay,\nsee you later."
+     "text": "Okay, see you later."
     },
     {
      "offset": "0xe2c",
      "original": "よし、頑張るぞ",
-     "text": "All right, let's go."
+     "text": "All right, let's do this."
     },
     {
      "offset": "0xe4c",
      "original": "大変素晴らしい\nご活躍でしたね。\n私も嬉しいです。",
-     "text": "You were truly\nsplendid today.\nI'm happy too."
+     "text": "You were truly splendid out there. I am very happy as well."
     },
     {
      "offset": "0xe80",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0xe98",
      "original": "そうですか？\nそれでは、\nまた参りましょう。",
-     "text": "Is that so?\nThen I shall\ncome again."
+     "text": "Do you think so? Then I shall come again."
     },
     {
      "offset": "0xed0",
      "original": "もう、終ってしまったの\nですか？これから、\nというところでしたのに。",
-     "text": "Is it over\nalready? It was just\ngetting started."
+     "text": "Has it ended already? And just when it was about to begin."
     },
     {
      "offset": "0xf14",
      "original": "ごめんね、せっかく\n応援してくれたのに…",
-     "text": "Sorry, after you\ncheered me on..."
+     "text": "Sorry, after you cheered me on and everything..."
     },
     {
      "offset": "0xf3c",
      "original": "いいえ。\nつぎは頑張って下さいね。",
-     "text": "Not at all.\nDo your best next time."
+     "text": "Not at all. Please do your best next time."
     },
     {
      "offset": "0xf6c",
      "original": "あっ、{P}。",
-     "text": "Oh, {P}"
+     "text": "Oh, {P}."
     },
     {
      "offset": "0xf7c",
      "original": "あっ、{G}。\n来てくれたんだ。",
-     "text": "Oh, {G}\nYou came."
+     "text": "Oh, {G}. You came!"
     },
     {
      "offset": "0xf98",
      "original": "頑張ってね、\n期待してるから。",
-     "text": "Good luck,\nI'm counting on you."
+     "text": "Good luck. I'm expecting great things."
     },
     {
      "offset": "0xfb8",
      "original": "うん、\n期待されたよ。",
-     "text": "Okay,\ncount on me."
+     "text": "Yeah, I won't let you down."
     },
     {
      "offset": "0xfd0",
      "original": "よし、頑張るぞ。",
-     "text": "All right, let's go."
+     "text": "All right, let's do this."
     },
     {
      "offset": "0xff4",
      "original": "すごいタイムだったじゃない！\nやっぱり、練習してるもんね。",
-     "text": "What a great time!\nAll that practice shows."
+     "text": "What a great time! All that practice really shows."
     },
     {
      "offset": "0x1030",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0x1048",
@@ -629,172 +629,172 @@
     {
      "offset": "0x106c",
      "original": "ルールとか\nよくわからないけど、\nすごい活躍だったよね。",
-     "text": "I don't really\nget the rules, but\nyou were awesome."
+     "text": "I don't really know the rules, but you were amazing out there."
     },
     {
      "offset": "0x10a4",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0x10bc",
      "original": "そ、そう？\nじゃあ、また来るね。",
-     "text": "R-really?\nWell, I'll come again."
+     "text": "R-really? Then I'll come again."
     },
     {
      "offset": "0x10e8",
      "original": "残念だったね。\nでも、次に勝てばいいのよ。",
-     "text": "Too bad.\nBut just win next time."
+     "text": "Too bad. But you just have to win next time."
     },
     {
      "offset": "0x1114",
      "original": "ごめんね、せっかく\n応援してくれたのに。",
-     "text": "Sorry, after you\ncheered me on."
+     "text": "Sorry, after you cheered me on and everything."
     },
     {
      "offset": "0x113c",
      "original": "気にしないで。\n次は勝てるわよ。",
-     "text": "Don't worry.\nYou'll win next time."
+     "text": "Don't worry about it. You'll win next time."
     },
     {
      "offset": "0x116c",
      "original": "あっ、{G}、\n来てくれたんだ。",
-     "text": "Oh, {G}\nYou came."
+     "text": "Oh, {G}. You came!"
     },
     {
      "offset": "0x1188",
      "original": "べ、別に。\nただ、珍しく暇だったから…",
-     "text": "N-not really.\nI was free for once..."
+     "text": "N-not particularly. I simply happened to be free for once..."
     },
     {
      "offset": "0x11b0",
      "original": "その暇を、\n俺のために\n使ってくれたんでしょう？",
-     "text": "And you spent\nthat time\non me, right?"
+     "text": "And you spent that free time on me, right?"
     },
     {
      "offset": "0x11e0",
      "original": "よし、頑張るぞ。",
-     "text": "All right, let's go."
+     "text": "All right, let's do this."
     },
     {
      "offset": "0x1204",
      "original": "へぇ、\n結構目だってたじゃない？",
-     "text": "Well,\nyou really stood out."
+     "text": "Well, well. You stood out quite a bit, didn't you?"
     },
     {
      "offset": "0x1224",
      "original": "{G}の応援のおかげだよ。",
-     "text": "All thanks to {G}"
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0x123c",
      "original": "そう？\nじゃあ、また来ようかしら。",
-     "text": "Oh?\nPerhaps I'll come again."
+     "text": "Oh? Then perhaps I'll come again."
     },
     {
      "offset": "0x126c",
      "original": "あら、負けちゃったの？\nしょうがないわね。",
-     "text": "Oh, you lost?\nIt can't be helped."
+     "text": "Oh, you lost? Well, it can't be helped."
     },
     {
      "offset": "0x1298",
      "original": "{G}が来てたから、\n頑張ったんだけど…",
-     "text": "You came, {G}\nso I tried hard, but..."
+     "text": "I tried my best since you came to watch, {G}, but..."
     },
     {
      "offset": "0x12bc",
      "original": "そう？\nじゃあ、また来ようかしら。",
-     "text": "Oh?\nPerhaps I'll come again."
+     "text": "Oh? Then perhaps I'll come again."
     },
     {
      "offset": "0x12ec",
      "original": "あっ、{P}。",
-     "text": "Oh, {P}"
+     "text": "Oh, {P}."
     },
     {
      "offset": "0x12fc",
      "original": "あっ、{G}。\n来てくれたんだ。",
-     "text": "Oh, {G}\nYou came."
+     "text": "Oh, {G}. You came!"
     },
     {
      "offset": "0x1318",
      "original": "せっかく来たんだから、\nゼッタイ勝ってよー。",
-     "text": "I came all this way,\nso you totally gotta win!"
+     "text": "I came all the way here, so you totally gotta win!"
     },
     {
      "offset": "0x1344",
      "original": "よし、まかせとけ。",
-     "text": "Okay, leave it to me."
+     "text": "All right, leave it to me!"
     },
     {
      "offset": "0x1358",
      "original": "絶対勝つぞ。",
-     "text": "I'm going to win for sure."
+     "text": "I'm gonna win, no matter what."
     },
     {
      "offset": "0x1378",
      "original": "やったね！\n見に来てよかったぁ。",
-     "text": "You did it!\nSo glad I came!"
+     "text": "You did it! So glad I came!"
     },
     {
      "offset": "0x1398",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0x13b0",
      "original": "そう？\nじゃ、また来るね。",
-     "text": "Yeah?\nThen I'll come again."
+     "text": "Yeah? Then I'll come again!"
     },
     {
      "offset": "0x13d8",
      "original": "超ダサー。\nつまんないのー。",
-     "text": "Super lame.\nSo boring."
+     "text": "That was sooo lame. Bo-ring!"
     },
     {
      "offset": "0x13f4",
      "original": "{G}に\n勝ったところを\n見てほしかったんだけど…",
-     "text": "I wanted you, {G}\nto see me\nwin, but..."
+     "text": "I wanted you to see me win, {G}..."
     },
     {
      "offset": "0x1420",
      "original": "そう？\nじゃ、また来るね。",
-     "text": "Yeah?\nThen I'll come again."
+     "text": "Yeah? Then I'll come again!"
     },
     {
      "offset": "0x1448",
      "original": "あっ、{P}。",
-     "text": "Oh, {P}"
+     "text": "Oh, {P}."
     },
     {
      "offset": "0x1458",
      "original": "あっ、{G}。\n来てくれたんだ。",
-     "text": "Oh, {G}\nYou came."
+     "text": "Oh, {G}. You came!"
     },
     {
      "offset": "0x1474",
      "original": "あ、あの…頑張って下さい。",
-     "text": "U-um... please do your best."
+     "text": "Um... good luck."
     },
     {
      "offset": "0x1490",
      "original": "うん、\nありがとう。",
-     "text": "Okay,\nthanks."
+     "text": "Yeah, thanks."
     },
     {
      "offset": "0x14a4",
      "original": "よし、頑張るぞ。",
-     "text": "All right, let's go."
+     "text": "All right, let's do this."
     },
     {
      "offset": "0x14c8",
      "original": "す、すごく素敵でした…",
-     "text": "Y-you were wonderful..."
+     "text": "Y-you were really wonderful..."
     },
     {
      "offset": "0x14e0",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0x14f8",
@@ -809,12 +809,12 @@
     {
      "offset": "0x1524",
      "original": "あの…、\nまた来ますね。",
-     "text": "Um...\nI'll come again."
+     "text": "Um... I'll come again."
     },
     {
      "offset": "0x1550",
      "original": "ごめんね、せっかく\n応援に来てくれたのに。",
-     "text": "Sorry, after you came\nall this way to cheer."
+     "text": "Sorry, after you came all this way to cheer me on."
     },
     {
      "offset": "0x157c",
@@ -824,57 +824,57 @@
     {
      "offset": "0x1598",
      "original": "あっ、{P}。",
-     "text": "Oh, {P}"
+     "text": "Oh, {P}."
     },
     {
      "offset": "0x15a8",
      "original": "あっ、{G}。",
-     "text": "Oh, {G}"
+     "text": "Oh, {G}."
     },
     {
      "offset": "0x15b4",
      "original": "頑張って下さいね。\n優美、応援しちゃうから。",
-     "text": "Do your best!\nYumi will cheer for you."
+     "text": "Good luck! Yumi's gonna cheer for you!"
     },
     {
      "offset": "0x15e0",
      "original": "よし、\n頑張っちゃおう。",
-     "text": "All right,\nI'll go for it."
+     "text": "All right, I'll go all out!"
     },
     {
      "offset": "0x15f8",
      "original": "やる気が出るぜ。",
-     "text": "That gets me fired up."
+     "text": "Now I'm fired up."
     },
     {
      "offset": "0x161c",
      "original": "すっごーい。\n勝った！勝った！",
-     "text": "Awesome!\nYou won! You won!"
+     "text": "Wowww! You won! You won!"
     },
     {
      "offset": "0x163c",
      "original": "{G}の応援の\nおかげだよ。",
-     "text": "I owe it to {G}\nand your cheering."
+     "text": "It's all thanks to your cheering, {G}."
     },
     {
      "offset": "0x1654",
      "original": "じゃあ、\nまた応援してあげる。",
-     "text": "Then I'll\ncheer for you again!"
+     "text": "Then I'll cheer for you again!"
     },
     {
      "offset": "0x1680",
      "original": "優美の応援が\n足りなかったのかなぁ？",
-     "text": "Didn't Yumi\ncheer enough?"
+     "text": "Maybe Yumi didn't cheer hard enough?"
     },
     {
      "offset": "0x16a4",
      "original": "ごめんね。\n次はきっと勝つよ。",
-     "text": "Sorry.\nNext time I'll win."
+     "text": "Sorry. I'll win next time, for sure."
     },
     {
      "offset": "0x16c4",
      "original": "じゃあ、\nまた応援してあげる。",
-     "text": "Then I'll\ncheer for you again!"
+     "text": "Then I'll cheer for you again!"
     },
     {
      "offset": "0x16f0",
@@ -889,7 +889,7 @@
     {
      "offset": "0x1718",
      "original": "{-謎の女}あっ、ごめんなさい。",
-     "text": "{-Girl}Oh, I'm sorry."
+     "text": "{-Girl}Oh, I'm sorry!"
     },
     {
      "offset": "0x1734",
@@ -899,67 +899,67 @@
     {
      "offset": "0x1740",
      "original": "{-謎の女}試合、頑張ってね。\nそれじゃ…",
-     "text": "{-Girl}Good luck in the match.\nBye..."
+     "text": "{-Girl}Good luck in your match. Well, bye..."
     },
     {
      "offset": "0x1774",
      "original": "やあ、おはよう。",
-     "text": "Ah, good morning."
+     "text": "Ah, good morning to you."
     },
     {
      "offset": "0x178c",
      "original": "げ、{G}。\n何しに来たんだ？",
-     "text": "Ugh. It's {G}\nWhat are you doing here?"
+     "text": "Ugh, {G}. What are you doing here?"
     },
     {
      "offset": "0x17a8",
      "original": "せっかく来てあげたのに、\nそれはないんじゃないか？",
-     "text": "I come all this way,\nand that's your greeting?"
+     "text": "I graciously come all this way, and that's how you greet me?"
     },
     {
      "offset": "0x17dc",
      "original": "ま、頑張ってくれたまえ。",
-     "text": "Well, do try your best."
+     "text": "Well, do give it your all."
     },
     {
      "offset": "0x1814",
      "original": "ま、庶民にしては\n頑張ったほうだな。",
-     "text": "Well, for a commoner,\nyou did rather well."
+     "text": "Well, not bad, for a commoner."
     },
     {
      "offset": "0x1838",
      "original": "あぁ、そうかよ。\nじゃあな、{G}。",
-     "text": "Oh, is that so.\nSee ya, {G}"
+     "text": "Oh, yeah? See ya, {G}."
     },
     {
      "offset": "0x1858",
      "original": "あっ、待ちたまえ！",
-     "text": "Ah, wait!"
+     "text": "Ah, wait, I say!"
     },
     {
      "offset": "0x1878",
      "original": "所詮は庶民か…。",
-     "text": "A commoner after all..."
+     "text": "Merely a commoner, after all..."
     },
     {
      "offset": "0x188c",
      "original": "うるせぇぞ、{G}。",
-     "text": "Can it, {G}"
+     "text": "Shut up, {G}."
     },
     {
      "offset": "0x189c",
      "original": "もう少し努力したまえ。\nハッハッハッハッハッ。",
-     "text": "Try a little harder.\nHahahahaha."
+     "text": "Do try a little harder. Ha-ha-ha-ha-ha!"
     },
     {
      "offset": "0x18d8",
      "original": "お〜い。\n（一応、応援に\n来てくれたのかな？）",
-     "text": "Heeey.\n(Did she come\nto cheer me on?)"
+     "text": "Heeey.\n(I guess she sort of came to cheer me on?)"
     },
     {
      "offset": "0x3454",
      "original": "{P}。",
-     "text": "{P}"
+     "text": "{P}."
     }
    ]
   }

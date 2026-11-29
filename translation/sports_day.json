@@ -9,37 +9,37 @@
         {
           "offset": "0x0",
           "original": "今日は体育祭だ。\nどの競技に参加しようかな？",
-          "text": "Today's sports day.\nWhich event should I enter?"
+          "text": "It's sports day. What should I enter?"
         },
         {
           "offset": "0x30",
           "original": "スプーンリレー{q}借りもの競争{q}別の競技に参加する",
-          "text": "Spoon relay.{q}Borrowing race{q}Pick another event"
+          "text": "Spoon Relay{q}Borrowing Race{q}Something else"
         },
         {
           "offset": "0x64",
           "original": "二人三脚{q}玉転がし{q}別の競技に参加する",
-          "text": "Three-leg race{q}Ball rolling{q}Pick another event"
+          "text": "Three-Legged Race{q}Ball Rolling{q}Something else"
         },
         {
           "offset": "0x90",
           "original": "このミニゲームは、\nマウスではプレイできないの。",
-          "text": "This minigame can't\nbe played with a mouse."
+          "text": "You can't play this minigame with a mouse."
         },
         {
           "offset": "0xc4",
           "original": "コントローラを\nつないでください。",
-          "text": "Please plug in\na controller."
+          "text": "Please plug in a controller."
         },
         {
           "offset": "0xec",
           "original": "ありがとう。\n準備ができたら、\n何かボタンを押してね。",
-          "text": "Thanks.\nWhen you're ready,\npress any button."
+          "text": "Thanks! Press any button when you're ready."
         },
         {
           "offset": "0x128",
           "original": "今日は体育祭だ。\n病気なんかくそくらえだ。\n競技に参加するぞ。",
-          "text": "Today's sports day.\nForget being sick.\nI'm entering an event."
+          "text": "It's sports day. Forget being sick, I'm entering an event!"
         }
       ]
     }

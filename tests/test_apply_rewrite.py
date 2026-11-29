@@ -49,6 +49,16 @@ class ApplyRewriteTest(unittest.TestCase):
         new, n = apply_rewrite.apply(doc, {"0x10": "Go!", "0x80": "Let's go."}, "CDROM/S/A.BIN", exact=True)
         self.assertEqual(n, 2)
 
+    def test_single_block_skips_same_offset_strings_entry(self):
+        doc = DOC.replace('}, {\n    "file": "CDROM/S/B.BIN", "base": "0x80198000",\n'
+                          '    "lines": [{"offset": "0x10", "original": "J1", "text": "Well then, let\'s go."}]\n  ', '')
+        self.assertEqual(len(json.loads(doc)["dialogue"]), 1)
+        # the strings entry at 0x10 comes first in the file and must stay as it is
+        new, n = apply_rewrite.apply(doc, {"0x10": "Go!"})
+        d = json.loads(new)
+        self.assertEqual(d["strings"][0]["text"], "keep")
+        self.assertEqual(d["dialogue"][0]["lines"][0]["text"], "Go!")
+
     def test_ambiguous_offset_needs_block(self):
         with self.assertRaises(ValueError):
             apply_rewrite.apply(DOC, {"0x10": "Go."})

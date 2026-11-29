@@ -9,17 +9,17 @@
         {
           "offset": "0x0",
           "original": "こんにちは。\n{P}。",
-          "text": "Hello,\n{P}"
+          "text": "Hi, {P}!"
         },
         {
           "offset": "0x18",
           "original": "ねむくなりそう。",
-          "text": "I'm getting sleepy."
+          "text": "This is gonna put me to sleep."
         },
         {
           "offset": "0x30",
           "original": "眠かったね。",
-          "text": "That was a snooze."
+          "text": "Talk about a snooze."
         },
         {
           "offset": "0x44",
@@ -34,17 +34,17 @@
         {
           "offset": "0x6c",
           "original": "これ、乗りたかったんだ。",
-          "text": "I wanted to ride this!"
+          "text": "I've been dying to ride this!"
         },
         {
           "offset": "0x8c",
           "original": "もう最高に楽しかったね。",
-          "text": "That was the best fun ever!"
+          "text": "That was totally the best!"
         },
         {
           "offset": "0xac",
           "original": "さあ、早く入ろう。",
-          "text": "C'mon, let's go in!"
+          "text": "C'mon, hurry, let's go in!"
         },
         {
           "offset": "0xc4",
@@ -54,22 +54,22 @@
         {
           "offset": "0xd8",
           "original": "今日は楽しかったね。\nまたどこかに誘ってね。",
-          "text": "That was fun today.\nTake me out again, 'kay?"
+          "text": "Today was fun! Invite me out somewhere again, 'kay?"
         },
         {
           "offset": "0x108",
           "original": "こんにちは。\n{P}。",
-          "text": "Hello,\n{P}"
+          "text": "Hi, {P}!"
         },
         {
           "offset": "0x120",
           "original": "ねむくなりそう。",
-          "text": "I'm getting sleepy."
+          "text": "This is gonna put me to sleep."
         },
         {
           "offset": "0x138",
           "original": "眠かったね。",
-          "text": "That was a snooze."
+          "text": "Talk about a snooze."
         },
         {
           "offset": "0x14c",
@@ -84,17 +84,17 @@
         {
           "offset": "0x174",
           "original": "これ、乗りたかったんだ。",
-          "text": "I wanted to ride this!"
+          "text": "I've been dying to ride this!"
         },
         {
           "offset": "0x194",
           "original": "もう最高に楽しかったね。",
-          "text": "That was the best fun ever!"
+          "text": "That was totally the best!"
         },
         {
           "offset": "0x1b4",
           "original": "さあ、早く入ろう。",
-          "text": "C'mon, let's go in!"
+          "text": "C'mon, hurry, let's go in!"
         },
         {
           "offset": "0x1cc",
@@ -104,22 +104,22 @@
         {
           "offset": "0x1e0",
           "original": "今日は楽しかったね。",
-          "text": "That was fun today."
+          "text": "Today was fun!"
         },
         {
           "offset": "0x1fc",
           "original": "こんにちは。",
-          "text": "Hello."
+          "text": "Hi."
         },
         {
           "offset": "0x210",
           "original": "ねむくなりそう。",
-          "text": "I'm getting sleepy."
+          "text": "This is gonna put me to sleep."
         },
         {
           "offset": "0x228",
           "original": "眠かったね。",
-          "text": "That was a snooze."
+          "text": "Talk about a snooze."
         },
         {
           "offset": "0x23c",
@@ -134,17 +134,17 @@
         {
           "offset": "0x264",
           "original": "これ、乗りたかったんだ。",
-          "text": "I wanted to ride this!"
+          "text": "I've been dying to ride this!"
         },
         {
           "offset": "0x284",
           "original": "もう最高に楽しかったね。",
-          "text": "That was the best fun ever!"
+          "text": "That was totally the best!"
         },
         {
           "offset": "0x2a4",
           "original": "さあ、早く入ろう。",
-          "text": "C'mon, let's go in!"
+          "text": "C'mon, hurry, let's go in!"
         },
         {
           "offset": "0x2bc",
@@ -154,47 +154,47 @@
         {
           "offset": "0x2d0",
           "original": "今日は楽しかったね。",
-          "text": "That was fun today."
+          "text": "Today was fun!"
         },
         {
           "offset": "0x2fc",
           "original": "もうださださ。",
-          "text": "So totally lame."
+          "text": "Ugh, so totally lame."
         },
         {
           "offset": "0x310",
           "original": "一人の方がよかったな…。",
-          "text": "I'd rather be alone..."
+          "text": "I'd have been better off alone..."
         },
         {
           "offset": "0x330",
           "original": "好雄君との方が\nいいなぁ…。",
-          "text": "I'd rather be\nwith Yoshio..."
+          "text": "I'd rather go with Yoshio-kun..."
         },
         {
           "offset": "0x350",
           "original": "一人の方がよかったな…。",
-          "text": "I'd rather be alone..."
+          "text": "I'd have been better off alone..."
         },
         {
           "offset": "0x370",
           "original": "好雄君との方が\nいいなぁ…。",
-          "text": "I'd rather be\nwith Yoshio..."
+          "text": "I'd rather go with Yoshio-kun..."
         },
         {
           "offset": "0x390",
           "original": "一人の方がよかったな…。",
-          "text": "I'd rather be alone..."
+          "text": "I'd have been better off alone..."
         },
         {
           "offset": "0x3b0",
           "original": "好雄君との方が\nいいなぁ…。",
-          "text": "I'd rather be\nwith Yoshio..."
+          "text": "I'd rather go with Yoshio-kun..."
         },
         {
           "offset": "0x3d0",
           "original": "一人の方がよかったな…。",
-          "text": "I'd rather be alone..."
+          "text": "I'd have been better off alone..."
         },
         {
           "offset": "0x3f0",
@@ -209,7 +209,7 @@
         {
           "offset": "0xb1c",
           "original": "こ、こんにちは。\n{P}。",
-          "text": "H-hello,\n{P}"
+          "text": "H-hi, {P}."
         },
         {
           "offset": "0xb38",
@@ -219,47 +219,47 @@
         {
           "offset": "0xb54",
           "original": "いい眺めだったね。",
-          "text": "What a nice view."
+          "text": "What a nice view that was."
         },
         {
           "offset": "0xb6c",
           "original": "私大好きなの。\nさあ、乗りましょう。",
-          "text": "I love those.\nCome on, let's ride."
+          "text": "I love these. Come on, let's ride!"
         },
         {
           "offset": "0xb94",
           "original": "すごく楽しかったね。",
-          "text": "That was so much fun."
+          "text": "That was so much fun!"
         },
         {
           "offset": "0xbb0",
           "original": "ちょっと、怖そうだけど\n大丈夫かな。",
-          "text": "It looks a bit scary.\nWill I be okay?"
+          "text": "It looks a little scary. I hope I'll be okay."
         },
         {
           "offset": "0xbd8",
           "original": "す、すごかったね。",
-          "text": "Th-that was something."
+          "text": "Th-that was intense."
         },
         {
           "offset": "0xbf0",
           "original": "ちょっと怖いけど\n入りましょう。",
-          "text": "It's a bit scary,\nbut let's go in."
+          "text": "It's a little scary, but let's go in."
         },
         {
           "offset": "0xc14",
           "original": "ちょっと、怖かったね。",
-          "text": "That was a bit scary."
+          "text": "That was a little scary."
         },
         {
           "offset": "0xc30",
           "original": "{P}\n今日は楽しかったわ。\nそれじゃ、さようなら。",
-          "text": "{P}\nI had fun today.\nGoodbye, then."
+          "text": "{P}, I had fun today. Bye, then."
         },
         {
           "offset": "0xc64",
           "original": "こんにちは。\n{P}。",
-          "text": "Hello,\n{P}"
+          "text": "Hello, {P}."
         },
         {
           "offset": "0xc7c",
@@ -269,42 +269,42 @@
         {
           "offset": "0xc98",
           "original": "いい眺めだったね。",
-          "text": "What a nice view."
+          "text": "What a nice view that was."
         },
         {
           "offset": "0xcb0",
           "original": "私大好きなの。\nさあ、乗りましょう。",
-          "text": "I love those.\nCome on, let's ride."
+          "text": "I love these. Come on, let's ride!"
         },
         {
           "offset": "0xcd8",
           "original": "すごく楽しかったね。",
-          "text": "That was so much fun."
+          "text": "That was so much fun!"
         },
         {
           "offset": "0xcf4",
           "original": "ちょっと、怖そうだけど\n大丈夫かな。",
-          "text": "It looks a bit scary.\nWill I be okay?"
+          "text": "It looks a little scary. I hope I'll be okay."
         },
         {
           "offset": "0xd1c",
           "original": "す、すごかったね。",
-          "text": "Th-that was something."
+          "text": "Th-that was intense."
         },
         {
           "offset": "0xd34",
           "original": "ちょっと怖いけど\n入りましょう。",
-          "text": "It's a bit scary,\nbut let's go in."
+          "text": "It's a little scary, but let's go in."
         },
         {
           "offset": "0xd58",
           "original": "ちょっと、怖かったね。",
-          "text": "That was a bit scary."
+          "text": "That was a little scary."
         },
         {
           "offset": "0xd74",
           "original": "今日は、楽しかったわ。\nそれじゃ\n二人ともさよなら。",
-          "text": "I had fun today.\nGoodbye,\nboth of you."
+          "text": "I had fun today. Bye, you two."
         },
         {
           "offset": "0xdac",
@@ -319,277 +319,277 @@
         {
           "offset": "0xddc",
           "original": "いい眺めだったね。",
-          "text": "What a nice view."
+          "text": "What a nice view that was."
         },
         {
           "offset": "0xdf4",
           "original": "私大好きなの。\nさあ、乗りましょう。",
-          "text": "I love those.\nCome on, let's ride."
+          "text": "I love these. Come on, let's ride!"
         },
         {
           "offset": "0xe1c",
           "original": "すごく楽しかったね。",
-          "text": "That was so much fun."
+          "text": "That was so much fun!"
         },
         {
           "offset": "0xe38",
           "original": "ちょっと、怖そうだけど\n大丈夫かな。",
-          "text": "It looks a bit scary.\nWill I be okay?"
+          "text": "It looks a little scary. I hope I'll be okay."
         },
         {
           "offset": "0xe60",
           "original": "す、すごかったね。",
-          "text": "Th-that was something."
+          "text": "Th-that was intense."
         },
         {
           "offset": "0xe78",
           "original": "ちょっと怖いけど\n入りましょう。",
-          "text": "It's a bit scary,\nbut let's go in."
+          "text": "It's a little scary, but let's go in."
         },
         {
           "offset": "0xe9c",
           "original": "ちょっと、怖かったね。",
-          "text": "That was a bit scary."
+          "text": "That was a little scary."
         },
         {
           "offset": "0xeb8",
           "original": "今日は、楽しかったわ。\nそれじゃ\n二人ともさよなら。",
-          "text": "I had fun today.\nGoodbye,\nboth of you."
+          "text": "I had fun today. Bye, you two."
         },
         {
           "offset": "0xf00",
           "original": "あなたとなの？\nしょうがないなぁ…。",
-          "text": "With you?\nOh, well..."
+          "text": "With you? Oh, all right..."
         },
         {
           "offset": "0xf28",
           "original": "一人の方が\n良かったな…。",
-          "text": "I'd rather have\nbeen alone..."
+          "text": "I'd have been better off alone..."
         },
         {
           "offset": "0xf48",
           "original": "あなたとなの？\nしょうがないなぁ…。",
-          "text": "With you?\nOh, well..."
+          "text": "With you? Oh, all right..."
         },
         {
           "offset": "0xf70",
           "original": "一人の方が\n良かったな…。",
-          "text": "I'd rather have\nbeen alone..."
+          "text": "I'd have been better off alone..."
         },
         {
           "offset": "0xf90",
           "original": "あなたとなの？\nしょうがないなぁ…。",
-          "text": "With you?\nOh, well..."
+          "text": "With you? Oh, all right..."
         },
         {
           "offset": "0xfb8",
           "original": "まだ、一人の方が\n良かったな…。",
-          "text": "Even alone would\nhave been better..."
+          "text": "Even being alone would have been better..."
         },
         {
           "offset": "0xfdc",
           "original": "あなたとなの？\nしょうがないなぁ…。",
-          "text": "With you?\nOh, well..."
+          "text": "With you? Oh, all right..."
         },
         {
           "offset": "0x1004",
           "original": "まだ、一人の方が\n良かったな…。",
-          "text": "Even alone would\nhave been better..."
+          "text": "Even being alone would have been better..."
         },
         {
           "offset": "0x1028",
           "original": "今日は楽しかったわ。\n好雄君さよなら。",
-          "text": "I had fun today.\nGoodbye, Yoshio."
+          "text": "I had fun today. Bye, Yoshio-kun."
         },
         {
           "offset": "0x1054",
           "original": "それじゃ、さよなら。",
-          "text": "Goodbye, then."
+          "text": "Well, goodbye."
         },
         {
           "offset": "0x177c",
           "original": "来たの？\n{P}。",
-          "text": "So you came,\n{P}"
+          "text": "So you came, {P}."
         },
         {
           "offset": "0x1790",
           "original": "一番くだらないわね。",
-          "text": "The most foolish of all."
+          "text": "The most pointless ride of all."
         },
         {
           "offset": "0x17ac",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x17c8",
           "original": "私の作ったものの方が\nきっと怖いわよ。",
-          "text": "Anything I built\nwould be scarier."
+          "text": "Anything I built would be far scarier."
         },
         {
           "offset": "0x17f4",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x1810",
           "original": "つまらない、\n乗り物ね。",
-          "text": "What a dull\nride."
+          "text": "What a boring ride."
         },
         {
           "offset": "0x182c",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x1848",
           "original": "せっかくの科学を\nこんな非科学的なものに\n使うなんて。",
-          "text": "Wasting science\non something so\nunscientific."
+          "text": "Wasting good science on something so unscientific."
         },
         {
           "offset": "0x1884",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x18a0",
           "original": "{P}\nいい暇潰しができたわ。\nそれじゃ、失礼するわ。",
-          "text": "{P}\nThat passed the time.\nNow, excuse me."
+          "text": "{P}, that was a decent way to kill time. I'm leaving."
         },
         {
           "offset": "0x18d4",
           "original": "あなたも暇ね。\n{P}。",
-          "text": "You have nothing\nbetter to do, {P}"
+          "text": "You must have nothing better to do, {P}."
         },
         {
           "offset": "0x18ec",
           "original": "一番くだらないわね。",
-          "text": "The most foolish of all."
+          "text": "The most pointless ride of all."
         },
         {
           "offset": "0x1908",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x1924",
           "original": "私の作ったものの方が\nきっと怖いわよ。",
-          "text": "Anything I built\nwould be scarier."
+          "text": "Anything I built would be far scarier."
         },
         {
           "offset": "0x1950",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x196c",
           "original": "つまらない、\n乗り物ね。",
-          "text": "What a dull\nride."
+          "text": "What a boring ride."
         },
         {
           "offset": "0x1988",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x19a4",
           "original": "せっかくの科学を\nこんな非科学的なものに\n使うなんて。",
-          "text": "Wasting science\non something so\nunscientific."
+          "text": "Wasting good science on something so unscientific."
         },
         {
           "offset": "0x19e0",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x19fc",
           "original": "いい暇潰しができたわ。\nそれじゃ、失礼。",
-          "text": "That passed the time.\nNow, excuse me."
+          "text": "That was a decent way to kill time. I'm off."
         },
         {
           "offset": "0x1a28",
           "original": "あなたも暇ね。",
-          "text": "You must have time to kill."
+          "text": "You must have nothing better to do."
         },
         {
           "offset": "0x1a3c",
           "original": "一番くだらないわね。",
-          "text": "The most foolish of all."
+          "text": "The most pointless ride of all."
         },
         {
           "offset": "0x1a58",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x1a74",
           "original": "私の作ったものの方が\nきっと怖いわよ。",
-          "text": "Anything I built\nwould be scarier."
+          "text": "Anything I built would be far scarier."
         },
         {
           "offset": "0x1aa0",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x1abc",
           "original": "つまらない、\n乗り物ね。",
-          "text": "What a dull\nride."
+          "text": "What a boring ride."
         },
         {
           "offset": "0x1ad8",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x1af4",
           "original": "せっかくの科学を\nこんな非科学的なものに\n使うなんて。",
-          "text": "Wasting science\non something so\nunscientific."
+          "text": "Wasting good science on something so unscientific."
         },
         {
           "offset": "0x1b30",
           "original": "全然、つまらないわ。",
-          "text": "Utterly dull."
+          "text": "Utterly boring."
         },
         {
           "offset": "0x1b4c",
           "original": "いい暇潰しができたわ。\nそれじゃ、失礼。",
-          "text": "That passed the time.\nNow, excuse me."
+          "text": "That was a decent way to kill time. I'm off."
         },
         {
           "offset": "0x1b88",
           "original": "くだらない上に…。\n来なければよかったわ。",
-          "text": "Foolish, and on top...\nI shouldn't have come."
+          "text": "Pointless, and on top of that... I shouldn't have come."
         },
         {
           "offset": "0x1bc8",
           "original": "つまらない上に、\n更に追い討ちを\nかけるのね。",
-          "text": "It's dull, and now\nyou make it\neven worse."
+          "text": "It's boring enough already, and now you make it worse."
         },
         {
           "offset": "0x1c0c",
           "original": "しかたないわね…。",
-          "text": "Very well..."
+          "text": "If I must..."
         },
         {
           "offset": "0x1c34",
           "original": "しかたないわね…。",
-          "text": "Very well..."
+          "text": "If I must..."
         },
         {
           "offset": "0x1c5c",
           "original": "いい暇潰しができたわ。\n好雄君、失礼するわ。",
-          "text": "That passed the time.\nExcuse me, Yoshio."
+          "text": "That was a decent way to kill time. Goodbye, Yoshio-kun."
         },
         {
           "offset": "0x1c8c",
           "original": "いい暇潰しができたわ。\n好雄君、失礼するわ。",
-          "text": "That passed the time.\nExcuse me, Yoshio."
+          "text": "That was a decent way to kill time. Goodbye, Yoshio-kun."
         },
         {
           "offset": "0x23c8",
           "original": "こ、こんにちは。\n{P}。",
-          "text": "H-hello,\n{P}"
+          "text": "H-hello, {P}."
         },
         {
           "offset": "0x23e4",
@@ -599,32 +599,32 @@
         {
           "offset": "0x2400",
           "original": "素晴らしい、\n眺めだったわね。",
-          "text": "What a\nwonderful view."
+          "text": "What a wonderful view!"
         },
         {
           "offset": "0x2424",
           "original": "カモンレッツゴー。\nさあ、乗りましょう。",
-          "text": "Come on, let's go!\nLet's ride!"
+          "text": "Come on, let's go! All aboard!"
         },
         {
           "offset": "0x2450",
           "original": "あー、\nすっごい楽しかったわね。",
-          "text": "Ahh,\nthat was super fun!"
+          "text": "Ahh, that was super fun!"
         },
         {
           "offset": "0x2474",
           "original": "カモンレッツゴー。\nさあ、乗りましょう。",
-          "text": "Come on, let's go!\nLet's ride!"
+          "text": "Come on, let's go! All aboard!"
         },
         {
           "offset": "0x24a0",
           "original": "ンー、す、すごかったわね。",
-          "text": "Mm, th-that was wild."
+          "text": "Mmm, th-that was wild."
         },
         {
           "offset": "0x24c0",
           "original": "カモンレッツゴー。\nさあ、入りましょう。",
-          "text": "Come on, let's go!\nLet's go in!"
+          "text": "Come on, let's go! In we go!"
         },
         {
           "offset": "0x24ec",
@@ -634,12 +634,12 @@
         {
           "offset": "0x250c",
           "original": "{P}\n今日は\nとっても楽しかったわ。\nグッバイ、さよなら。",
-          "text": "{P}\ntoday was\nso much fun.\nGoodbye, bye."
+          "text": "{P}, today was so much fun. Goodbye, sayonara!"
         },
         {
           "offset": "0x2548",
           "original": "ハーイ。\nこんにちは。\n{P}。",
-          "text": "Hi!\nHello,\n{P}"
+          "text": "Hi there! Konnichiwa, {P}!"
         },
         {
           "offset": "0x2568",
@@ -649,32 +649,32 @@
         {
           "offset": "0x2584",
           "original": "素晴らしい、\n眺めだったわね。",
-          "text": "What a\nwonderful view."
+          "text": "What a wonderful view!"
         },
         {
           "offset": "0x25a8",
           "original": "カモンレッツゴー。\nさあ、乗りましょう。",
-          "text": "Come on, let's go!\nLet's ride!"
+          "text": "Come on, let's go! All aboard!"
         },
         {
           "offset": "0x25d4",
           "original": "あー、\nすっごい楽しかったわね。",
-          "text": "Ahh,\nthat was super fun!"
+          "text": "Ahh, that was super fun!"
         },
         {
           "offset": "0x25f8",
           "original": "カモンレッツゴー。\nさあ、乗りましょう。",
-          "text": "Come on, let's go!\nLet's ride!"
+          "text": "Come on, let's go! All aboard!"
         },
         {
           "offset": "0x2624",
           "original": "ンー、す、すごかったわね。",
-          "text": "Mm, th-that was wild."
+          "text": "Mmm, th-that was wild."
         },
         {
           "offset": "0x2644",
           "original": "カモンレッツゴー。\nさあ、入りましょう。",
-          "text": "Come on, let's go!\nLet's go in!"
+          "text": "Come on, let's go! In we go!"
         },
         {
           "offset": "0x2670",
@@ -684,7 +684,7 @@
         {
           "offset": "0x2690",
           "original": "今日は、楽しかったわ。\nグッバイエブリバディ、\nさよなら。",
-          "text": "Today was fun.\nGoodbye, everybody,\nbye."
+          "text": "Today was fun. Goodbye, everybody! Sayonara!"
         },
         {
           "offset": "0x26d0",
@@ -699,32 +699,32 @@
         {
           "offset": "0x2700",
           "original": "素晴らしい、\n眺めだったわね。",
-          "text": "What a\nwonderful view."
+          "text": "What a wonderful view!"
         },
         {
           "offset": "0x2724",
           "original": "カモンレッツゴー。\nさあ、乗りましょう。",
-          "text": "Come on, let's go!\nLet's ride!"
+          "text": "Come on, let's go! All aboard!"
         },
         {
           "offset": "0x2750",
           "original": "あー、\nすっごい楽しかったわね。",
-          "text": "Ahh,\nthat was super fun!"
+          "text": "Ahh, that was super fun!"
         },
         {
           "offset": "0x2774",
           "original": "カモンレッツゴー。\nさあ、乗りましょう。",
-          "text": "Come on, let's go!\nLet's ride!"
+          "text": "Come on, let's go! All aboard!"
         },
         {
           "offset": "0x27a0",
           "original": "ンー、す、すごかったわね。",
-          "text": "Mm, th-that was wild."
+          "text": "Mmm, th-that was wild."
         },
         {
           "offset": "0x27c0",
           "original": "カモンレッツゴー。\nさあ、入りましょう。",
-          "text": "Come on, let's go!\nLet's go in!"
+          "text": "Come on, let's go! In we go!"
         },
         {
           "offset": "0x27ec",
@@ -734,77 +734,77 @@
         {
           "offset": "0x280c",
           "original": "今日は、楽しかったわ。\nグッバイエブリバディ、\nさよなら。",
-          "text": "Today was fun.\nGoodbye, everybody,\nbye."
+          "text": "Today was fun. Goodbye, everybody! Sayonara!"
         },
         {
           "offset": "0x285c",
           "original": "あなたとなの？\nしょうがないわねぇ…。",
-          "text": "With you?\nOh, well..."
+          "text": "With you? Well, if I have to..."
         },
         {
           "offset": "0x2888",
           "original": "まだ一人の方が\n良かったわ…。",
-          "text": "Even alone would\nhave been better..."
+          "text": "Even being alone would have been better..."
         },
         {
           "offset": "0x28ac",
           "original": "あなたとなの？\nしょうがないわねぇ…。",
-          "text": "With you?\nOh, well..."
+          "text": "With you? Well, if I have to..."
         },
         {
           "offset": "0x28d8",
           "original": "一人の方が\nずっと良かったわ…。",
-          "text": "Alone would have\nbeen much better..."
+          "text": "I'd have been much better off alone..."
         },
         {
           "offset": "0x28fc",
           "original": "あなたとなの？\nしょうがないわねぇ…。",
-          "text": "With you?\nOh, well..."
+          "text": "With you? Well, if I have to..."
         },
         {
           "offset": "0x2928",
           "original": "まだ一人の方が\n良かったわ…。",
-          "text": "Even alone would\nhave been better..."
+          "text": "Even being alone would have been better..."
         },
         {
           "offset": "0x294c",
           "original": "あなたとなの？\nしょうがないわねぇ…。",
-          "text": "With you?\nOh, well..."
+          "text": "With you? Well, if I have to..."
         },
         {
           "offset": "0x2978",
           "original": "まだ一人の方が\n良かったわ…。",
-          "text": "Even alone would\nhave been better..."
+          "text": "Even being alone would have been better..."
         },
         {
           "offset": "0x299c",
           "original": "今日は楽しかったわ。\nグッバイ、好雄君。",
-          "text": "Today was fun.\nGoodbye, Yoshio."
+          "text": "Today was fun. Goodbye, Yoshio-kun."
         },
         {
           "offset": "0x29c8",
           "original": "グッバイ、さよなら。",
-          "text": "Goodbye, see you."
+          "text": "Goodbye. Sayonara."
         },
         {
           "offset": "0x30f0",
           "original": "あら、{P}。",
-          "text": "Oh, {P}"
+          "text": "Oh, {P}."
         },
         {
           "offset": "0x30fc",
           "original": "こんにちは。",
-          "text": "Hello."
+          "text": "Hello there."
         },
         {
           "offset": "0x3114",
           "original": "好きではないけど、\n乗ってあげるわ。",
-          "text": "I don't care for it,\nbut I'll ride."
+          "text": "I'm not fond of it, but I'll ride it for your sake."
         },
         {
           "offset": "0x313c",
           "original": "思ったより、\n楽しかったわ。",
-          "text": "More fun than\nI expected."
+          "text": "That was more fun than I expected."
         },
         {
           "offset": "0x315c",
@@ -814,7 +814,7 @@
         {
           "offset": "0x3178",
           "original": "こ、こんなの\n子供だましよ。",
-          "text": "Th-this is\nkid stuff."
+          "text": "Th-this sort of thing is for children."
         },
         {
           "offset": "0x3198",
@@ -824,42 +824,42 @@
         {
           "offset": "0x31b4",
           "original": "まあまあ、\n面白かったわ。",
-          "text": "That was\nfairly amusing."
+          "text": "That was moderately amusing."
         },
         {
           "offset": "0x31d4",
           "original": "もうそんな歳でもないし…。\n悪いけど、一人で\n乗って下さるかしら。",
-          "text": "I'm too old for this...\nSorry, but would you\nride it alone?"
+          "text": "I'm past the age for this sort of thing. Sorry, but would you mind going without me?"
         },
         {
           "offset": "0x321c",
           "original": "楽しかったかしら？",
-          "text": "Did you have fun?"
+          "text": "Did you enjoy yourself?"
         },
         {
           "offset": "0x3234",
           "original": "{P}。\n今日は、\nなかなか楽しかったわ。\nまた誘ってくれてもいいわよ。\nそれじゃあ。",
-          "text": "{P}\ntoday was\nrather fun.\nYou may invite me again.\nFarewell."
+          "text": "{P}, today was rather fun. You may invite me again. Farewell."
         },
         {
           "offset": "0x3288",
           "original": "あら、{P}。",
-          "text": "Oh, {P}"
+          "text": "Oh, {P}."
         },
         {
           "offset": "0x3294",
           "original": "こんにちは。",
-          "text": "Hello."
+          "text": "Hello there."
         },
         {
           "offset": "0x32ac",
           "original": "好きではないけど、\n乗ってあげるわ。",
-          "text": "I don't care for it,\nbut I'll ride."
+          "text": "I'm not fond of it, but I'll ride it for your sake."
         },
         {
           "offset": "0x32d4",
           "original": "思ったより、\n楽しかったわ。",
-          "text": "More fun than\nI expected."
+          "text": "That was more fun than I expected."
         },
         {
           "offset": "0x32f4",
@@ -869,7 +869,7 @@
         {
           "offset": "0x3310",
           "original": "こ、こんなの\n子供だましよ。",
-          "text": "Th-this is\nkid stuff."
+          "text": "Th-this sort of thing is for children."
         },
         {
           "offset": "0x3330",
@@ -879,37 +879,37 @@
         {
           "offset": "0x334c",
           "original": "まあまあ、\n面白かったわ。",
-          "text": "That was\nfairly amusing."
+          "text": "That was moderately amusing."
         },
         {
           "offset": "0x336c",
           "original": "もうそんな歳でもないし…。\n悪いけど、一人で\n乗って下さるかしら。",
-          "text": "I'm too old for this...\nSorry, but would you\nride it alone?"
+          "text": "I'm past the age for this sort of thing. Sorry, but would you mind going without me?"
         },
         {
           "offset": "0x33b4",
           "original": "楽しかったかしら？",
-          "text": "Did you have fun?"
+          "text": "Did you enjoy yourself?"
         },
         {
           "offset": "0x33cc",
           "original": "今日は\nなかなか楽しかったわ。\nまたね。",
-          "text": "Today was\nrather fun.\nUntil next time."
+          "text": "Today was rather fun. Until next time."
         },
         {
           "offset": "0x33f8",
           "original": "こんにちは。\n{P}。",
-          "text": "Hello,\n{P}"
+          "text": "Hello, {P}."
         },
         {
           "offset": "0x3410",
           "original": "好きではないけど、\n乗ってあげるわ。",
-          "text": "I don't care for it,\nbut I'll ride."
+          "text": "I'm not fond of it, but I'll ride it for your sake."
         },
         {
           "offset": "0x3438",
           "original": "思ったより、\n楽しかったわ。",
-          "text": "More fun than\nI expected."
+          "text": "That was more fun than I expected."
         },
         {
           "offset": "0x3458",
@@ -919,7 +919,7 @@
         {
           "offset": "0x3474",
           "original": "こ、こんなの\n子供だましよ。",
-          "text": "Th-this is\nkid stuff."
+          "text": "Th-this sort of thing is for children."
         },
         {
           "offset": "0x3494",
@@ -929,77 +929,77 @@
         {
           "offset": "0x34b0",
           "original": "まあまあ、\n面白かったわ。",
-          "text": "That was\nfairly amusing."
+          "text": "That was moderately amusing."
         },
         {
           "offset": "0x34d0",
           "original": "もうそんな歳でもないし…。\n悪いけど、一人で\n乗って下さるかしら。",
-          "text": "I'm too old for this...\nSorry, but would you\nride it alone?"
+          "text": "I'm past the age for this sort of thing. Sorry, but would you mind going without me?"
         },
         {
           "offset": "0x3518",
           "original": "楽しかったかしら？",
-          "text": "Did you have fun?"
+          "text": "Did you enjoy yourself?"
         },
         {
           "offset": "0x3530",
           "original": "今日は\nなかなか楽しかったわ。\nまたね。",
-          "text": "Today was\nrather fun.\nUntil next time."
+          "text": "Today was rather fun. Until next time."
         },
         {
           "offset": "0x356c",
           "original": "一人の方がましね。",
-          "text": "Alone would be better."
+          "text": "I'd be better off alone."
         },
         {
           "offset": "0x3584",
           "original": "‥‥‥‥。\nやっと終わったわ。",
-          "text": "......\nAt last, it's over."
+          "text": "...Finally, it's over."
         },
         {
           "offset": "0x35a8",
           "original": "‥‥‥‥。\nしかたないわね。",
-          "text": "......\nVery well."
+          "text": "...Very well."
         },
         {
           "offset": "0x35c8",
           "original": "セットが\n乱れちゃったじゃない。",
-          "text": "You've ruined\nmy hair."
+          "text": "Honestly, now my hair is ruined."
         },
         {
           "offset": "0x35ec",
           "original": "‥‥‥‥。\nしかたないわね。",
-          "text": "......\nVery well."
+          "text": "...Very well."
         },
         {
           "offset": "0x360c",
           "original": "何か、疲れたわね。",
-          "text": "How tiring."
+          "text": "That was rather tiring."
         },
         {
           "offset": "0x3624",
           "original": "‥‥‥。\n一人で乗って下さる。",
-          "text": "......\nRide it alone, please."
+          "text": "...Go by yourself, would you."
         },
         {
           "offset": "0x3648",
           "original": "‥‥‥‥。\n待ったわよ。",
-          "text": "......\nI've been waiting."
+          "text": "...You kept me waiting."
         },
         {
           "offset": "0x3664",
           "original": "今日は\nまあまあ面白かったわ。\nそれじゃ失礼するわ\n早乙女君。",
-          "text": "Today was\nfairly amusing.\nNow excuse me,\nSaotome."
+          "text": "Today was moderately amusing. I'll be going now, Saotome-kun."
         },
         {
           "offset": "0x36a4",
           "original": "それじゃ失礼するわね。",
-          "text": "Now, excuse me."
+          "text": "I'll be going now."
         },
         {
           "offset": "0x3e04",
           "original": "こ、こんにちは。\n{P}。",
-          "text": "H-hello,\n{P}"
+          "text": "H-hello, {P}."
         },
         {
           "offset": "0x3e20",
@@ -1009,27 +1009,27 @@
         {
           "offset": "0x3e3c",
           "original": "すごく\nいい眺めでしたね。",
-          "text": "What a\nlovely view."
+          "text": "What a lovely view that was."
         },
         {
           "offset": "0x3e5c",
           "original": "私、ちょっと\n苦手なんです…。",
-          "text": "I'm not very\ngood with this..."
+          "text": "I'm not very good with these..."
         },
         {
           "offset": "0x3e80",
           "original": "やっぱり怖かったです。",
-          "text": "It was scary, after all."
+          "text": "That was as scary as I feared."
         },
         {
           "offset": "0x3e9c",
           "original": "これだけは乗れないので、\nすみませんけれども、\n一人で乗ってください。",
-          "text": "I can't ride this one.\nI'm sorry, but\nplease ride alone."
+          "text": "This is the one ride I can't go on. I'm sorry, but please ride it without me."
         },
         {
           "offset": "0x3ee8",
           "original": "もう少し、\n身体が強かったら\n良かったんですけど…。",
-          "text": "If only I\nwere a little\nstronger..."
+          "text": "If only I were a little healthier..."
         },
         {
           "offset": "0x3f20",
@@ -1039,17 +1039,17 @@
         {
           "offset": "0x3f3c",
           "original": "やっぱり怖かったです。",
-          "text": "It was scary, after all."
+          "text": "That was as scary as I feared."
         },
         {
           "offset": "0x3f58",
           "original": "{P}\n今日は、楽しかったですね。\nそれでは、失礼します。",
-          "text": "{P}\ntoday was fun.\nGoodbye for now."
+          "text": "{P}, today was fun, wasn't it? Goodbye for now."
         },
         {
           "offset": "0x3f90",
           "original": "こんにちは。\n{P}。",
-          "text": "Hello,\n{P}"
+          "text": "Hello, {P}."
         },
         {
           "offset": "0x3fa8",
@@ -1059,27 +1059,27 @@
         {
           "offset": "0x3fc4",
           "original": "すごく\nいい眺めでしたね。",
-          "text": "What a\nlovely view."
+          "text": "What a lovely view that was."
         },
         {
           "offset": "0x3fe4",
           "original": "私、ちょっと\n苦手なんです…。",
-          "text": "I'm not very\ngood with this..."
+          "text": "I'm not very good with these..."
         },
         {
           "offset": "0x4008",
           "original": "やっぱり怖かったです。",
-          "text": "It was scary, after all."
+          "text": "That was as scary as I feared."
         },
         {
           "offset": "0x4024",
           "original": "これだけは乗れないので、\nすみませんけれども、\n一人で乗ってください。",
-          "text": "I can't ride this one.\nI'm sorry, but\nplease ride alone."
+          "text": "This is the one ride I can't go on. I'm sorry, but please ride it without me."
         },
         {
           "offset": "0x4070",
           "original": "もう少し、\n身体が強かったら\n良かったんですけど…。",
-          "text": "If only I\nwere a little\nstronger..."
+          "text": "If only I were a little healthier..."
         },
         {
           "offset": "0x40a8",
@@ -1089,12 +1089,12 @@
         {
           "offset": "0x40c4",
           "original": "やっぱり怖かったです。",
-          "text": "It was scary, after all."
+          "text": "That was as scary as I feared."
         },
         {
           "offset": "0x40e0",
           "original": "今日は、楽しかったですね。\nそれでは、失礼します。",
-          "text": "Today was fun.\nGoodbye for now."
+          "text": "Today was fun, wasn't it? Goodbye for now."
         },
         {
           "offset": "0x4118",
@@ -1109,27 +1109,27 @@
         {
           "offset": "0x4148",
           "original": "すごく\nいい眺めでしたね。",
-          "text": "What a\nlovely view."
+          "text": "What a lovely view that was."
         },
         {
           "offset": "0x4168",
           "original": "私、ちょっと\n苦手なんです…。",
-          "text": "I'm not very\ngood with this..."
+          "text": "I'm not very good with these..."
         },
         {
           "offset": "0x418c",
           "original": "やっぱり怖かったです。",
-          "text": "It was scary, after all."
+          "text": "That was as scary as I feared."
         },
         {
           "offset": "0x41a8",
           "original": "これだけは乗れないので、\nすみませんけれども、\n一人で乗ってください。",
-          "text": "I can't ride this one.\nI'm sorry, but\nplease ride alone."
+          "text": "This is the one ride I can't go on. I'm sorry, but please ride it without me."
         },
         {
           "offset": "0x41f4",
           "original": "もう少し、\n身体が強かったら\n良かったんですけど…。",
-          "text": "If only I\nwere a little\nstronger..."
+          "text": "If only I were a little healthier..."
         },
         {
           "offset": "0x422c",
@@ -1139,12 +1139,12 @@
         {
           "offset": "0x4248",
           "original": "やっぱり怖かったです。",
-          "text": "It was scary, after all."
+          "text": "That was as scary as I feared."
         },
         {
           "offset": "0x4264",
           "original": "今日は、楽しかったですね。\nそれでは、失礼します。",
-          "text": "Today was fun.\nGoodbye for now."
+          "text": "Today was fun, wasn't it? Goodbye for now."
         },
         {
           "offset": "0x42ac",
@@ -1154,252 +1154,252 @@
         {
           "offset": "0x42c8",
           "original": "一人の方が\n良かったですね。",
-          "text": "Alone would have\nbeen better."
+          "text": "I'd have been better off alone."
         },
         {
           "offset": "0x42e8",
           "original": "ただでさえ、\n苦手なのに…。",
-          "text": "And I don't like\nthis to begin with..."
+          "text": "And I'm not good with these to begin with..."
         },
         {
           "offset": "0x4308",
           "original": "早乙女君との方が\n良かったな…。",
-          "text": "I'd rather have\nbeen with Saotome..."
+          "text": "I'd rather have gone with Saotome-kun..."
         },
         {
           "offset": "0x432c",
           "original": "一人で乗ってください。",
-          "text": "Please ride alone."
+          "text": "Please ride it alone."
         },
         {
           "offset": "0x4348",
           "original": "私、\n乗れなくてよかった…。",
-          "text": "I'm glad\nI couldn't ride..."
+          "text": "I'm glad I couldn't ride it..."
         },
         {
           "offset": "0x4368",
           "original": "一人では、\n入れないけど…。",
-          "text": "I can't go in\nalone, but..."
+          "text": "I can't go in alone, but..."
         },
         {
           "offset": "0x4388",
           "original": "早乙女君との方が\n良かったな…。",
-          "text": "I'd rather have\nbeen with Saotome..."
+          "text": "I'd rather have gone with Saotome-kun..."
         },
         {
           "offset": "0x43ac",
           "original": "今日は楽しかったです。\nそれでは、好雄君、\n失礼します。",
-          "text": "Today was fun.\nGoodbye for now,\nYoshio."
+          "text": "Today was fun. Goodbye, Yoshio-kun."
         },
         {
           "offset": "0x43e8",
           "original": "それでは、失礼します。",
-          "text": "Well, please excuse me."
+          "text": "Goodbye, then."
         },
         {
           "offset": "0x4b10",
           "original": "{P}、\nこんにちは。",
-          "text": "{P}\ngood afternoon."
+          "text": "Good afternoon, {P}."
         },
         {
           "offset": "0x4b28",
           "original": "のんびりしてて、\nいいですねぇ。",
-          "text": "It's so relaxing.\nHow nice."
+          "text": "How nice and leisurely this is."
         },
         {
           "offset": "0x4b4c",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4b68",
           "original": "楽しそうですねぇ。",
-          "text": "This looks fun."
+          "text": "My, this looks like fun."
         },
         {
           "offset": "0x4b80",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4b9c",
           "original": "これは、楽しそうですね。",
-          "text": "This looks like fun."
+          "text": "Oh, this one looks fun."
         },
         {
           "offset": "0x4bbc",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4bd8",
           "original": "ちょっと怖いですね。",
-          "text": "It's a little scary."
+          "text": "It is a little frightening."
         },
         {
           "offset": "0x4bf4",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4c10",
           "original": "{P}\n本日はありがとう\nございました。\nでは、失礼いたします。",
-          "text": "{P}\nthank you for\ntoday.\nI'll take my leave."
+          "text": "{P}, thank you so much for today. I shall take my leave now."
         },
         {
           "offset": "0x4c50",
           "original": "{P}、\nこんにちは。",
-          "text": "{P}\ngood afternoon."
+          "text": "Good afternoon, {P}."
         },
         {
           "offset": "0x4c68",
           "original": "のんびりしてて、\nいいですねぇ。",
-          "text": "It's so relaxing.\nHow nice."
+          "text": "How nice and leisurely this is."
         },
         {
           "offset": "0x4c8c",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4ca8",
           "original": "楽しそうですねぇ。",
-          "text": "This looks fun."
+          "text": "My, this looks like fun."
         },
         {
           "offset": "0x4cc0",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4cdc",
           "original": "これは、楽しそうですね。",
-          "text": "This looks like fun."
+          "text": "Oh, this one looks fun."
         },
         {
           "offset": "0x4cfc",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4d18",
           "original": "ちょっと怖いですね。",
-          "text": "It's a little scary."
+          "text": "It is a little frightening."
         },
         {
           "offset": "0x4d34",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4d50",
           "original": "本日は、楽しかったですね。\nでは、失礼いたします。",
-          "text": "Today was such fun.\nI'll take my leave."
+          "text": "Today was such fun. I shall take my leave now."
         },
         {
           "offset": "0x4d88",
           "original": "こんにちは。",
-          "text": "Hello."
+          "text": "Good afternoon."
         },
         {
           "offset": "0x4d9c",
           "original": "のんびりしてて、\nいいですねぇ。",
-          "text": "It's so relaxing.\nHow nice."
+          "text": "How nice and leisurely this is."
         },
         {
           "offset": "0x4dc0",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4ddc",
           "original": "楽しそうですねぇ。",
-          "text": "This looks fun."
+          "text": "My, this looks like fun."
         },
         {
           "offset": "0x4df4",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4e10",
           "original": "これは、楽しそうですね。",
-          "text": "This looks like fun."
+          "text": "Oh, this one looks fun."
         },
         {
           "offset": "0x4e30",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4e4c",
           "original": "ちょっと怖いですね。",
-          "text": "It's a little scary."
+          "text": "It is a little frightening."
         },
         {
           "offset": "0x4e68",
           "original": "楽しかったですねぇ。",
-          "text": "That was such fun."
+          "text": "That was ever so much fun."
         },
         {
           "offset": "0x4e84",
           "original": "本日は、楽しかったですね。\nでは、失礼いたします。",
-          "text": "Today was such fun.\nI'll take my leave."
+          "text": "Today was such fun. I shall take my leave now."
         },
         {
           "offset": "0x4ecc",
           "original": "これに乗るのですね…。",
-          "text": "So we ride this..."
+          "text": "So we are riding this..."
         },
         {
           "offset": "0x4ee8",
           "original": "楽しく思いました…。",
-          "text": "I found it fun..."
+          "text": "That was... enjoyable, I thought."
         },
         {
           "offset": "0x4f04",
           "original": "これに乗るのですか…？",
-          "text": "We ride this...?"
+          "text": "We are riding this...?"
         },
         {
           "offset": "0x4f20",
           "original": "楽しく思いました…。",
-          "text": "I found it fun..."
+          "text": "That was... enjoyable, I thought."
         },
         {
           "offset": "0x4f3c",
           "original": "これに乗るのですか…？",
-          "text": "We ride this...?"
+          "text": "We are riding this...?"
         },
         {
           "offset": "0x4f58",
           "original": "楽しく思いました…。",
-          "text": "I found it fun..."
+          "text": "That was... enjoyable, I thought."
         },
         {
           "offset": "0x4f74",
           "original": "ここに入るのですか…？",
-          "text": "We go in here...?"
+          "text": "We are going in here...?"
         },
         {
           "offset": "0x4f90",
           "original": "楽しく思いました…。",
-          "text": "I found it fun..."
+          "text": "That was... enjoyable, I thought."
         },
         {
           "offset": "0x4fac",
           "original": "それでは、好雄さん。\n失礼いたします。",
-          "text": "Well then, Yoshio.\nI'll take my leave."
+          "text": "Then, Yoshio-san, I shall take my leave."
         },
         {
           "offset": "0x4fd8",
           "original": "それでは、\n失礼いたします。",
-          "text": "Well then,\nI'll take my leave."
+          "text": "Now, I shall take my leave."
         },
         {
           "offset": "0x5704",
           "original": "こんにちは、\n{P}。",
-          "text": "Hello,\n{P}!"
+          "text": "Hi, {P}!"
         },
         {
           "offset": "0x571c",
@@ -1409,12 +1409,12 @@
         {
           "offset": "0x5734",
           "original": "いい眺めだったな。",
-          "text": "Nice view, huh."
+          "text": "Nice view up there."
         },
         {
           "offset": "0x574c",
           "original": "ちょっと苦手なんだ。",
-          "text": "Not really my thing."
+          "text": "I'm kinda bad with these."
         },
         {
           "offset": "0x5768",
@@ -1424,7 +1424,7 @@
         {
           "offset": "0x5784",
           "original": "こういうの\n苦手なんだよな。",
-          "text": "I'm not great\nwith this stuff."
+          "text": "I'm no good with stuff like this."
         },
         {
           "offset": "0x57a4",
@@ -1449,7 +1449,7 @@
         {
           "offset": "0x5800",
           "original": "よお、\n{P}。",
-          "text": "Yo,\n{P}"
+          "text": "Yo, {P}."
         },
         {
           "offset": "0x5810",
@@ -1459,12 +1459,12 @@
         {
           "offset": "0x5828",
           "original": "いい眺めだったな。",
-          "text": "Nice view, huh."
+          "text": "Nice view up there."
         },
         {
           "offset": "0x5840",
           "original": "ちょっと苦手なんだ。",
-          "text": "Not really my thing."
+          "text": "I'm kinda bad with these."
         },
         {
           "offset": "0x585c",
@@ -1474,7 +1474,7 @@
         {
           "offset": "0x5878",
           "original": "こういうの\n苦手なんだよな。",
-          "text": "I'm not great\nwith this stuff."
+          "text": "I'm no good with stuff like this."
         },
         {
           "offset": "0x5898",
@@ -1504,12 +1504,12 @@
         {
           "offset": "0x5910",
           "original": "いい眺めだったな。",
-          "text": "Nice view, huh."
+          "text": "Nice view up there."
         },
         {
           "offset": "0x5928",
           "original": "ちょっと苦手なんだ。",
-          "text": "Not really my thing."
+          "text": "I'm kinda bad with these."
         },
         {
           "offset": "0x5944",
@@ -1519,7 +1519,7 @@
         {
           "offset": "0x5960",
           "original": "こういうの\n苦手なんだよな。",
-          "text": "I'm not great\nwith this stuff."
+          "text": "I'm no good with stuff like this."
         },
         {
           "offset": "0x5980",
@@ -1549,17 +1549,17 @@
         {
           "offset": "0x5a0c",
           "original": "一人だったら\n良かったのに。",
-          "text": "I'd rather have\nbeen alone."
+          "text": "Should've just come alone."
         },
         {
           "offset": "0x5a2c",
           "original": "ただでさえ苦手なのに…。",
-          "text": "And I hate these anyway..."
+          "text": "And I'm bad with these to begin with..."
         },
         {
           "offset": "0x5a5c",
           "original": "ただでさえ苦手なのに…。",
-          "text": "And I hate these anyway..."
+          "text": "And I'm bad with these to begin with..."
         },
         {
           "offset": "0x5a8c",
@@ -1569,7 +1569,7 @@
         {
           "offset": "0x5aac",
           "original": "一人だったら\n良かったのに。",
-          "text": "I'd rather have\nbeen alone."
+          "text": "Should've just come alone."
         },
         {
           "offset": "0x5acc",
@@ -1579,7 +1579,7 @@
         {
           "offset": "0x61bc",
           "original": "あの…。\nこ、こんにちは。\n{P}。",
-          "text": "Um...\nH-hello,\n{P}"
+          "text": "Um... H-hello, {P}."
         },
         {
           "offset": "0x61e0",
@@ -1589,17 +1589,17 @@
         {
           "offset": "0x61fc",
           "original": "二人きりで、ちょっと…。",
-          "text": "Just us two, um..."
+          "text": "Just the two of us... it's a little..."
         },
         {
           "offset": "0x621c",
           "original": "あの…。\n私、ちょっと…。",
-          "text": "Um...\nI'm not really..."
+          "text": "Um... I'm not really..."
         },
         {
           "offset": "0x623c",
           "original": "やっぱり、怖かったです。",
-          "text": "It was scary, after all."
+          "text": "It was scary, just like I thought."
         },
         {
           "offset": "0x625c",
@@ -1614,7 +1614,7 @@
         {
           "offset": "0x6294",
           "original": "ちょっと、楽しみです…。",
-          "text": "I'm kind of excited..."
+          "text": "I'm a little excited..."
         },
         {
           "offset": "0x62b4",
@@ -1624,12 +1624,12 @@
         {
           "offset": "0x62cc",
           "original": "今日は楽しかったです…。\nそれじゃ…。",
-          "text": "Today was fun...\nUm, bye..."
+          "text": "I had fun today... Bye..."
         },
         {
           "offset": "0x62fc",
           "original": "こんにちは。\n{P}。",
-          "text": "Hello,\n{P}"
+          "text": "Hello, {P}."
         },
         {
           "offset": "0x6314",
@@ -1639,17 +1639,17 @@
         {
           "offset": "0x6330",
           "original": "二人きりで、ちょっと…。",
-          "text": "Just us two, um..."
+          "text": "Just the two of us... it's a little..."
         },
         {
           "offset": "0x6350",
           "original": "あの…。\n私、ちょっと…。",
-          "text": "Um...\nI'm not really..."
+          "text": "Um... I'm not really..."
         },
         {
           "offset": "0x6370",
           "original": "やっぱり、怖かったです。",
-          "text": "It was scary, after all."
+          "text": "It was scary, just like I thought."
         },
         {
           "offset": "0x6390",
@@ -1664,7 +1664,7 @@
         {
           "offset": "0x63c8",
           "original": "ちょっと、楽しみです…。",
-          "text": "I'm kind of excited..."
+          "text": "I'm a little excited..."
         },
         {
           "offset": "0x63e8",
@@ -1674,7 +1674,7 @@
         {
           "offset": "0x6400",
           "original": "あの…。\n今日は、楽しかったです。\nそれじゃ…。",
-          "text": "Um...\nToday was fun.\nBye..."
+          "text": "Um... I had fun today. Bye..."
         },
         {
           "offset": "0x6434",
@@ -1689,17 +1689,17 @@
         {
           "offset": "0x6468",
           "original": "二人きりで、ちょっと…。",
-          "text": "Just us two, um..."
+          "text": "Just the two of us... it's a little..."
         },
         {
           "offset": "0x6488",
           "original": "あの…。\n私、ちょっと…。",
-          "text": "Um...\nI'm not really..."
+          "text": "Um... I'm not really..."
         },
         {
           "offset": "0x64a8",
           "original": "やっぱり、怖かったです。",
-          "text": "It was scary, after all."
+          "text": "It was scary, just like I thought."
         },
         {
           "offset": "0x64c8",
@@ -1714,7 +1714,7 @@
         {
           "offset": "0x6500",
           "original": "ちょっと、楽しみです…。",
-          "text": "I'm kind of excited..."
+          "text": "I'm a little excited..."
         },
         {
           "offset": "0x6520",
@@ -1724,32 +1724,32 @@
         {
           "offset": "0x6538",
           "original": "あの…。\n今日は、楽しかったです。\nそれじゃ…。",
-          "text": "Um...\nToday was fun.\nBye..."
+          "text": "Um... I had fun today. Bye..."
         },
         {
           "offset": "0x658c",
           "original": "ちょっと、苦痛でした…。",
-          "text": "That was a little painful..."
+          "text": "That was a bit of an ordeal..."
         },
         {
           "offset": "0x65bc",
           "original": "ちょっと、苦痛でした…。",
-          "text": "That was a little painful..."
+          "text": "That was a bit of an ordeal..."
         },
         {
           "offset": "0x65ec",
           "original": "ちょっと、苦痛でした…。",
-          "text": "That was a little painful..."
+          "text": "That was a bit of an ordeal..."
         },
         {
           "offset": "0x661c",
           "original": "ちょっと、苦痛でした…。",
-          "text": "That was a little painful..."
+          "text": "That was a bit of an ordeal..."
         },
         {
           "offset": "0x663c",
           "original": "あの…好雄さん。\n楽しかったです…。\nそれじゃ…。",
-          "text": "Um... Yoshio.\nIt was fun...\nBye..."
+          "text": "Um... Yoshio-san. It was fun... Bye..."
         },
         {
           "offset": "0x6674",
@@ -1759,102 +1759,102 @@
         {
           "offset": "0x6db0",
           "original": "こ、こんにちは。\n{P}。",
-          "text": "H-hello,\n{P}"
+          "text": "H-hi, {P}."
         },
         {
           "offset": "0x6dcc",
           "original": "さあ、乗りましょう。",
-          "text": "Come on, let's ride."
+          "text": "Come on, let's ride!"
         },
         {
           "offset": "0x6de8",
           "original": "すごく\nいい眺めだったね。",
-          "text": "What a\ngreat view."
+          "text": "That was such a great view!"
         },
         {
           "offset": "0x6e08",
           "original": "さあ、乗りましょう。",
-          "text": "Come on, let's ride."
+          "text": "Come on, let's ride!"
         },
         {
           "offset": "0x6e24",
           "original": "気持ち良かったね。",
-          "text": "That felt great."
+          "text": "That felt great!"
         },
         {
           "offset": "0x6e3c",
           "original": "これは、\n好きじゃないの…。",
-          "text": "I don't\nlike this one..."
+          "text": "I don't like this one..."
         },
         {
           "offset": "0x6e5c",
           "original": "ごめんね。\nこれだけは駄目なの…。",
-          "text": "Sorry.\nI can't do this one..."
+          "text": "Sorry. This is the one ride I just can't do."
         },
         {
           "offset": "0x6e84",
           "original": "さあ、入りましょう。",
-          "text": "Come on, let's go in."
+          "text": "Come on, let's go in!"
         },
         {
           "offset": "0x6ea0",
           "original": "ちょっと怖かったね。",
-          "text": "That was a bit scary."
+          "text": "That was a little scary."
         },
         {
           "offset": "0x6ebc",
           "original": "{P}。\n今日は楽しかったわ。\nそれじゃ、またね。",
-          "text": "{P}\nI had fun today.\nSee you."
+          "text": "{P}, I had fun today. See you!"
         },
         {
           "offset": "0x6eec",
           "original": "こんにちは。\n{P}。",
-          "text": "Hello,\n{P}"
+          "text": "Hello, {P}."
         },
         {
           "offset": "0x6f04",
           "original": "さあ、乗りましょう。",
-          "text": "Come on, let's ride."
+          "text": "Come on, let's ride!"
         },
         {
           "offset": "0x6f20",
           "original": "すごく\nいい眺めだったね。",
-          "text": "What a\ngreat view."
+          "text": "That was such a great view!"
         },
         {
           "offset": "0x6f40",
           "original": "さあ、乗りましょう。",
-          "text": "Come on, let's ride."
+          "text": "Come on, let's ride!"
         },
         {
           "offset": "0x6f5c",
           "original": "気持ち良かったね。",
-          "text": "That felt great."
+          "text": "That felt great!"
         },
         {
           "offset": "0x6f74",
           "original": "これは、\n好きじゃないの…。",
-          "text": "I don't\nlike this one..."
+          "text": "I don't like this one..."
         },
         {
           "offset": "0x6f94",
           "original": "ごめんね。\nこれだけは駄目なの…。",
-          "text": "Sorry.\nI can't do this one..."
+          "text": "Sorry. This is the one ride I just can't do."
         },
         {
           "offset": "0x6fbc",
           "original": "さあ、入りましょう。",
-          "text": "Come on, let's go in."
+          "text": "Come on, let's go in!"
         },
         {
           "offset": "0x6fd8",
           "original": "ちょっと怖かったね。",
-          "text": "That was a bit scary."
+          "text": "That was a little scary."
         },
         {
           "offset": "0x6ff4",
           "original": "今日は、楽しかったわ。\n二人ともありがとう。",
-          "text": "I had fun today.\nThanks, both of you."
+          "text": "I had fun today. Thanks, you two!"
         },
         {
           "offset": "0x7024",
@@ -1864,57 +1864,57 @@
         {
           "offset": "0x7038",
           "original": "さあ、乗りましょう。",
-          "text": "Come on, let's ride."
+          "text": "Come on, let's ride!"
         },
         {
           "offset": "0x7054",
           "original": "すごく\nいい眺めだったね。",
-          "text": "What a\ngreat view."
+          "text": "That was such a great view!"
         },
         {
           "offset": "0x7074",
           "original": "さあ、乗りましょう。",
-          "text": "Come on, let's ride."
+          "text": "Come on, let's ride!"
         },
         {
           "offset": "0x7090",
           "original": "気持ち良かったね。",
-          "text": "That felt great."
+          "text": "That felt great!"
         },
         {
           "offset": "0x70a8",
           "original": "これは、\n好きじゃないの…。",
-          "text": "I don't\nlike this one..."
+          "text": "I don't like this one..."
         },
         {
           "offset": "0x70c8",
           "original": "ごめんね。\nこれだけは駄目なの…。",
-          "text": "Sorry.\nI can't do this one..."
+          "text": "Sorry. This is the one ride I just can't do."
         },
         {
           "offset": "0x70f0",
           "original": "さあ、入りましょう。",
-          "text": "Come on, let's go in."
+          "text": "Come on, let's go in!"
         },
         {
           "offset": "0x710c",
           "original": "ちょっと怖かったね。",
-          "text": "That was a bit scary."
+          "text": "That was a little scary."
         },
         {
           "offset": "0x7128",
           "original": "今日は、楽しかったわ。\n二人ともありがとう。",
-          "text": "I had fun today.\nThanks, both of you."
+          "text": "I had fun today. Thanks, you two!"
         },
         {
           "offset": "0x7168",
           "original": "あんまり、\n気が進まないな…。",
-          "text": "I'm not\nreally into this..."
+          "text": "I'm not really in the mood..."
         },
         {
           "offset": "0x718c",
           "original": "面白かったですね…。",
-          "text": "That was fun..."
+          "text": "That was... fun."
         },
         {
           "offset": "0x71a8",
@@ -1924,17 +1924,17 @@
         {
           "offset": "0x71c4",
           "original": "面白かったですね…。",
-          "text": "That was fun..."
+          "text": "That was... fun."
         },
         {
           "offset": "0x71e0",
           "original": "一人で乗って\nくれませんか？",
-          "text": "Could you ride\nit alone?"
+          "text": "Could you ride it by yourself?"
         },
         {
           "offset": "0x7200",
           "original": "私、乗れなくて\nよかった…。",
-          "text": "I'm glad I\ncouldn't ride..."
+          "text": "I'm glad I couldn't ride it..."
         },
         {
           "offset": "0x7220",
@@ -1944,12 +1944,12 @@
         {
           "offset": "0x723c",
           "original": "面白かったですね…。",
-          "text": "That was fun..."
+          "text": "That was... fun."
         },
         {
           "offset": "0x7258",
           "original": "今日は楽しかったわ。\nそれじゃ好雄君。\nさよなら。",
-          "text": "I had fun today.\nWell then, Yoshio.\nGoodbye."
+          "text": "I had fun today. Bye, Yoshio-kun."
         },
         {
           "offset": "0x7290",
@@ -1959,57 +1959,57 @@
         {
           "offset": "0x79b8",
           "original": "ぷるるるるる",
-          "text": "Brrring brrring"
+          "text": "Ring, ring."
         },
         {
           "offset": "0x79c8",
           "original": "ぷるるるるる",
-          "text": "Brrring brrring"
+          "text": "Ring, ring."
         },
         {
           "offset": "0x79e0",
           "original": "あっ、電話だ。\n珍しいな…。",
-          "text": "Oh, the phone.\nThat's rare..."
+          "text": "Oh, the phone. That's unusual."
         },
         {
           "offset": "0x7a04",
           "original": "はい、{p}です。",
-          "text": "Hello, it's {p}"
+          "text": "Hello, {p} speaking."
         },
         {
           "offset": "0x7a14",
           "original": "あっ、好雄だけど。\n今暇か？",
-          "text": "Hey, it's Yoshio.\nYou free?"
+          "text": "Hey, it's Yoshio. You free right now?"
         },
         {
           "offset": "0x7a30",
           "original": "何だ、好雄か…。\nあぁ、暇だよ。",
-          "text": "Oh, Yoshio...\nYeah, I'm free."
+          "text": "Oh, it's just you, Yoshio. Yeah, I'm free."
         },
         {
           "offset": "0x7a50",
           "original": "それじゃあさ、\n今から遊園地に\n来てくれよ。",
-          "text": "Then come\nto the theme park\nright now."
+          "text": "Then get yourself over to the Theme Park, right now."
         },
         {
           "offset": "0x7a7c",
           "original": "何で俺がお前なんかと\n遊園地に行かなきゃ\nならないんだ？",
-          "text": "Why would I go\nto a theme park\nwith you?"
+          "text": "Why would I go to the Theme Park with a guy like you?"
         },
         {
           "offset": "0x7ab4",
           "original": "まあ、いいじゃないか。\n待ってるからな。",
-          "text": "Come on, just come.\nI'll be waiting."
+          "text": "Aw, c'mon, what's the harm? I'll be waiting."
         },
         {
           "offset": "0x7af8",
           "original": "何て、強引な奴だ。\nしょうがない、\n行ってやるか。",
-          "text": "What a pushy guy.\nOh well,\nI'll go."
+          "text": "What a pushy guy. Oh well, guess I'll go."
         },
         {
           "offset": "0x7b30",
           "original": "はぁ…。\nやっと着いたよ。\nさあ、中に入るか。",
-          "text": "Phew...\nFinally here.\nLet's head inside."
+          "text": "Phew... Finally made it. Okay, let's head in."
         },
         {
           "offset": "0x7b64",
@@ -2019,102 +2019,102 @@
         {
           "offset": "0x7b78",
           "original": "好雄、お前なぁ、\nこんな所まで呼んで…。\nあれ？\n詩織に{G}。",
-          "text": "Yoshio, dragging\nme all the way here...\nHuh?\nShiori, and {G}"
+          "text": "Yoshio, you dragged me all the way out here just to... Huh? Shiori, and {G}?"
         },
         {
           "offset": "0x7bbc",
           "original": "来て、良かっただろう？\n感謝しろよ。",
-          "text": "Glad you came, right?\nYou owe me."
+          "text": "Glad you came, right? You owe me one."
         },
         {
           "offset": "0x7be4",
           "original": "それじゃ、大観覧車に\n乗ろうぜ。",
-          "text": "Let's ride the\nbig Ferris wheel."
+          "text": "Okay, let's ride the giant Ferris wheel!"
         },
         {
           "offset": "0x7c08",
           "original": "お前、どっちの娘と乗る？",
-          "text": "Who are you riding with?"
+          "text": "So, which girl are you riding with?"
         },
         {
           "offset": "0x7c24",
           "original": "詩織と乗るぜ。{q}{G}と乗るぜ。",
-          "text": "Ride with Shiori{q}Ride with {G}"
+          "text": "I'll ride with Shiori.{q}I'll ride with {G}."
         },
         {
           "offset": "0x7c48",
           "original": "次は、\nジェットコースターに\n乗ろうぜ。",
-          "text": "Next,\nlet's ride the\nroller coaster."
+          "text": "Next, let's ride the roller coaster!"
         },
         {
           "offset": "0x7c74",
           "original": "お前、どっちの娘と乗る？",
-          "text": "Who are you riding with?"
+          "text": "So, which girl are you riding with?"
         },
         {
           "offset": "0x7c90",
           "original": "詩織と乗るぜ。{q}{G}と乗るぜ。",
-          "text": "Ride with Shiori{q}Ride with {G}"
+          "text": "I'll ride with Shiori.{q}I'll ride with {G}."
         },
         {
           "offset": "0x7cb4",
           "original": "次は、\n絶叫マシンビビールに\n乗ろうぜ。",
-          "text": "Next,\nlet's ride the\nBibeer Screamer."
+          "text": "Next, let's ride the Frightmare thrill ride!"
         },
         {
           "offset": "0x7ce0",
           "original": "お前、どっちの娘と乗る？",
-          "text": "Who are you riding with?"
+          "text": "So, which girl are you riding with?"
         },
         {
           "offset": "0x7cfc",
           "original": "詩織と乗るぜ。{q}{G}と乗るぜ。",
-          "text": "Ride with Shiori{q}Ride with {G}"
+          "text": "I'll ride with Shiori.{q}I'll ride with {G}."
         },
         {
           "offset": "0x7d20",
           "original": "次は、\nゴーストハウスに\n入ろうぜ。",
-          "text": "Next,\nlet's hit the\nGhost House."
+          "text": "Next, let's hit the Ghost House!"
         },
         {
           "offset": "0x7d48",
           "original": "お前、どっちの娘と入る？",
-          "text": "Who are you going in with?"
+          "text": "So, which girl are you going in with?"
         },
         {
           "offset": "0x7d64",
           "original": "詩織と入るぜ。{q}{G}と入るぜ。",
-          "text": "In with Shiori{q}In with {G}"
+          "text": "I'll go in with Shiori.{q}I'll go in with {G}."
         },
         {
           "offset": "0x7d88",
           "original": "もう、終わりか…？\nさて、帰るか。",
-          "text": "That's it...?\nWell, let's go home."
+          "text": "Over already...? Well, let's head home."
         },
         {
           "offset": "0x7db0",
           "original": "結構傷ついてたぜ。",
-          "text": "She was pretty hurt."
+          "text": "She was pretty hurt, you know."
         },
         {
           "offset": "0x7dc8",
           "original": "お前に気が\nあるかもしれないぜ。",
-          "text": "She might be\ninto you, man."
+          "text": "She might be into you, man."
         },
         {
           "offset": "0x7dec",
           "original": "お前嫌われてるぜ。",
-          "text": "She hates you, man."
+          "text": "Man, she can't stand you."
         },
         {
           "offset": "0x7e04",
           "original": "えっ！？\n{G}のことかな？",
-          "text": "Huh!?\nCould it be {G}"
+          "text": "Huh!? Does he mean {G}?"
         },
         {
           "offset": "0x7e1c",
           "original": "そ、そうかなぁ。\nそろそろ、俺達も帰ろうぜ。",
-          "text": "Y-you think?\nLet's head home too."
+          "text": "Y-you think so? Anyway, let's head home too."
         },
         {
           "offset": "0x7e50",
@@ -2124,7 +2124,7 @@
         {
           "offset": "0x7e70",
           "original": "それじゃ、帰るか。",
-          "text": "Well, let's go home."
+          "text": "Okay, let's go home."
         },
         {
           "offset": "0x83fc",

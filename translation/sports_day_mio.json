@@ -14,107 +14,107 @@
     {
      "offset": "0xc",
      "original": "あっ、如月さんだ。\nどうしたの？。",
-     "text": "Oh, Miss Kisaragi.\nWhat's up?"
+     "text": "Oh, it's Kisaragi-san. What's up?"
     },
     {
      "offset": "0x38",
      "original": "あの…、すみません。\n今、お時間空いていますか？",
-     "text": "Um... excuse me.\nDo you have a moment?"
+     "text": "Um, sorry to bother you. Do you have a moment?"
     },
     {
      "offset": "0x68",
      "original": "大丈夫だけど、何？\n",
-     "text": "Sure, what is it?\n"
+     "text": "Sure, what is it?"
     },
     {
      "offset": "0x7c",
      "original": "私の二人三脚の相手の人が\nお休みで、代わりに出て\nもらえないでしょうか？",
-     "text": "My three-legged partner\nis absent. Could you\nrun in their place?"
+     "text": "My three-legged race partner is absent. Could you run in their place?"
     },
     {
      "offset": "0xc4",
      "original": "えっ。俺が？\n",
-     "text": "Huh. Me?\n"
+     "text": "Huh? Me?"
     },
     {
      "offset": "0xd4",
      "original": "それで、もしよかったら、\n少しの間練習に付き合って\n欲しいのですけど…。",
-     "text": "And if you don't mind,\nI'd like to practice\nwith you a little..."
+     "text": "And if you don't mind, I'd like to practice with you a little..."
     },
     {
      "offset": "0x11c",
      "original": "いいよ。喜んで。{q}わるいけど、ごめん。",
-     "text": "Sure, I'd love to.{q}Sorry, but no."
+     "text": "Sure, I'd love to.{q}Sorry, I can't."
     },
     {
      "offset": "0x15c",
      "original": "よかった、嬉しいです。",
-     "text": "Oh good, I'm so glad."
+     "text": "Oh, good. I'm so glad."
     },
     {
      "offset": "0x174",
      "original": "じゃ、練習しようか？\n",
-     "text": "Then shall we practice?\n"
+     "text": "So, shall we practice?"
     },
     {
      "offset": "0x18c",
      "original": "転んだりするところを\n見られると恥ずかしいので、\n向うに行きたいのですが…。",
-     "text": "I'd be embarrassed if\nanyone saw me fall, so\ncould we go over there...?"
+     "text": "I'd be embarrassed if anyone saw me fall, so could we go over there...?"
     },
     {
      "offset": "0x1e4",
      "original": "それじゃ、いくよ。\n",
-     "text": "Okay, here we go.\n"
+     "text": "Okay, here we go."
     },
     {
      "offset": "0x200",
      "original": "大丈夫？\n",
-     "text": "You okay?\n"
+     "text": "You okay?"
     },
     {
      "offset": "0x210",
      "original": "ごめんなさい。\n急にお願いしても、やっぱり\n息が合いませんよね？",
-     "text": "I'm sorry.\nAsking so suddenly, we\ncan't be in step, can we?"
+     "text": "I'm sorry. Of course we're out of step, when I asked so suddenly."
     },
     {
      "offset": "0x254",
      "original": "そんなことないよ、\nきっとできるって。\n",
-     "text": "That's not true,\nwe can do it.\n"
+     "text": "Not at all. I'm sure we can do it."
     },
     {
      "offset": "0x280",
      "original": "そうでしょうか？\n頑張ります。",
-     "text": "You think so?\nI'll do my best."
+     "text": "You think so? I'll do my best."
     },
     {
      "offset": "0x2a4",
      "original": "じゃ、もう一度。\n",
-     "text": "Okay, once more.\n"
+     "text": "Okay, once more."
     },
     {
      "offset": "0x2f8",
      "original": "なんだか\n二人一緒にならなんとか\n走れそうな気がしてきました。",
-     "text": "Somehow,\nI feel like together\nwe can manage to run."
+     "text": "Somehow, I feel like together, we might manage to run it."
     },
     {
      "offset": "0x374",
      "original": "よーし本番だ",
-     "text": "All right, showtime!"
+     "text": "This is it!"
     },
     {
      "offset": "0x394",
      "original": "そうですか…。",
-     "text": "I see..."
+     "text": "Oh... all right."
     },
     {
      "offset": "0x3a4",
      "original": "それでは、失礼します。",
-     "text": "Well, please excuse me."
+     "text": "I'll be going, then."
     },
     {
      "offset": "0x3c4",
      "original": "やっぱり、\n付き合ってあげれば\nよかったかな…",
-     "text": "Maybe I\nshould have helped\nher after all..."
+     "text": "Maybe I should've helped her after all..."
     },
     {
      "offset": "0x77c",

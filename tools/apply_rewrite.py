@@ -38,6 +38,10 @@ def apply(raw: str, table: dict, block_file: str | None = None, exact: bool = Fa
     """Return (new raw text, number of lines set) or raise ValueError."""
     t = {int(k, 16): v for k, v in table.items()}
     d = json.loads(raw)
+    if block_file is None and len(d.get("dialogue", [])) == 1:
+        # One dialogue block: scope to it, so a `strings` entry that happens to
+        # share an offset with a dialogue line is never touched.
+        block_file = d["dialogue"][0]["file"]
     blocks = [b for b in d.get("dialogue", [])
               if block_file is None or b["file"].upper() == block_file.upper()]
     if block_file and len(blocks) != 1:

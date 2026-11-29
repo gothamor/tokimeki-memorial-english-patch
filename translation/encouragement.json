@@ -9,32 +9,32 @@
         {
           "offset": "0x0",
           "original": "最近\n面白い事あった？",
-          "text": "Anything fun\nhappen lately?"
+          "text": "Anything fun happen lately?"
         },
         {
           "offset": "0x18",
           "original": "ぼちぼちかな…。",
-          "text": "Sort of..."
+          "text": "So-so, I guess."
         },
         {
           "offset": "0x2c",
           "original": "何か情報あったら、\n教えてね。",
-          "text": "If you hear any news,\ntell me, 'kay?"
+          "text": "If you hear about anything cool, fill me in, 'kay?"
         },
         {
           "offset": "0x58",
           "original": "今度\nどこか連れてってよ。",
-          "text": "Next time,\ntake me somewhere."
+          "text": "Take me somewhere next time, okay?"
         },
         {
           "offset": "0x74",
           "original": "そうだね。\nそのうち連絡するよ。",
-          "text": "Sure.\nI'll call you sometime."
+          "text": "Sure. I'll call you sometime."
         },
         {
           "offset": "0x148",
           "original": "勉強頑張ってね。",
-          "text": "Good luck studying."
+          "text": "Good luck with your studying."
         },
         {
           "offset": "0x15c",
@@ -44,17 +44,17 @@
         {
           "offset": "0x174",
           "original": "最近、知性が顔に\nにじみ出てきてるね。",
-          "text": "Lately you've started\nto look so smart."
+          "text": "You've really started to look smart lately."
         },
         {
           "offset": "0x19c",
           "original": "そ、そう？\nありがとう。",
-          "text": "R-really?\nThanks."
+          "text": "R-really? Thanks."
         },
         {
           "offset": "0x1bc",
           "original": "素敵な絵ね。\nでき上がったら\n見せてね。",
-          "text": "What a lovely picture.\nShow me when\nit's finished."
+          "text": "What a lovely picture. Show me when it's finished, okay?"
         },
         {
           "offset": "0x1e4",
@@ -64,7 +64,7 @@
         {
           "offset": "0x1fc",
           "original": "あら？\n絵を描いてるのね。\n頑張ってね。",
-          "text": "Oh?\nYou're painting.\nGood luck."
+          "text": "Oh? You're painting? Good luck with it."
         },
         {
           "offset": "0x224",
@@ -74,7 +74,7 @@
         {
           "offset": "0x23c",
           "original": "頑張ってるね。\nでも、あまり無理は\nしないでね。",
-          "text": "You're working hard.\nBut don't push\nyourself too much."
+          "text": "You're really working hard. Just don't overdo it, okay?"
         },
         {
           "offset": "0x26c",
@@ -84,27 +84,27 @@
         {
           "offset": "0x284",
           "original": "最近、\nたくましくなってきたね。",
-          "text": "Lately you've\ngotten so strong."
+          "text": "You've been getting so strong lately."
         },
         {
           "offset": "0x2a4",
           "original": "そ、そう？\nありがとう。",
-          "text": "R-really?\nThanks."
+          "text": "R-really? Thanks."
         },
         {
           "offset": "0x2c4",
           "original": "今日見せてもらった詩、\n素敵だったよ。",
-          "text": "The poem you showed me\ntoday was lovely."
+          "text": "That poem you showed me today was lovely."
         },
         {
           "offset": "0x2ec",
           "original": "ありがとう。\n嬉しいよ。",
-          "text": "Thank you.\nI'm happy."
+          "text": "Thanks. That makes me happy."
         },
         {
           "offset": "0x30c",
           "original": "本を読んでる姿が、\n素敵よ。",
-          "text": "You look nice\nwhen you read."
+          "text": "You look really nice when you're reading."
         },
         {
           "offset": "0x328",
@@ -114,7 +114,7 @@
         {
           "offset": "0x344",
           "original": "今日の演技、\nすごく良かったよ。",
-          "text": "Your acting today\nwas really good."
+          "text": "Your acting today was really good."
         },
         {
           "offset": "0x364",
@@ -124,7 +124,7 @@
         {
           "offset": "0x37c",
           "original": "今日も練習頑張ろうね。",
-          "text": "Let's practice hard today."
+          "text": "Let's work hard at practice today, too."
         },
         {
           "offset": "0x394",
@@ -134,7 +134,7 @@
         {
           "offset": "0x3b0",
           "original": "今日も、実験頑張ろうね。",
-          "text": "Let's do our best today."
+          "text": "Let's work hard on our experiments today, too."
         },
         {
           "offset": "0x3cc",
@@ -144,27 +144,27 @@
         {
           "offset": "0x3e8",
           "original": "あの実験うまくいったの？\nすごいね。\n次も頑張ってね。",
-          "text": "That experiment worked?\nAmazing.\nGood luck next time."
+          "text": "That experiment worked? That's amazing. Good luck with the next one!"
         },
         {
           "offset": "0x420",
           "original": "ありがとう。\n次も頑張るよ。",
-          "text": "Thanks.\nI'll keep it up."
+          "text": "Thanks. I'll keep at it."
         },
         {
           "offset": "0x444",
           "original": "新しいプログラム\n組んでるの？\n完成したら、見せてね。",
-          "text": "Writing a\nnew program?\nShow me when it's done."
+          "text": "Are you writing a new program? Show me when it's done, okay?"
         },
         {
           "offset": "0x47c",
           "original": "うん、いいよ。",
-          "text": "Sure, okay."
+          "text": "Sure, I will."
         },
         {
           "offset": "0x494",
           "original": "プログラム、\n頑張ってね。",
-          "text": "Good luck with\nyour program."
+          "text": "Good luck with your program."
         },
         {
           "offset": "0x4b0",
@@ -174,7 +174,7 @@
         {
           "offset": "0x4c8",
           "original": "素敵な絵ね。\n次も、描いたら\nまた見せてね。",
-          "text": "What a lovely picture.\nWhen you paint another,\nshow me again."
+          "text": "What a lovely picture. When you paint the next one, show me that too, okay?"
         },
         {
           "offset": "0x4f4",
@@ -184,7 +184,7 @@
         {
           "offset": "0x50c",
           "original": "今日も、頑張って\n絵を描きましょう。",
-          "text": "Let's paint\nhard again today."
+          "text": "Let's work hard on our paintings today, too."
         },
         {
           "offset": "0x530",
@@ -194,7 +194,7 @@
         {
           "offset": "0x54c",
           "original": "今日の演奏、\nすごく良かったよ。",
-          "text": "Your playing today\nwas really good."
+          "text": "Your playing today was really good."
         },
         {
           "offset": "0x56c",
@@ -204,7 +204,7 @@
         {
           "offset": "0x584",
           "original": "今日も練習、頑張ろうね。",
-          "text": "Let's practice hard today."
+          "text": "Let's work hard at practice today, too."
         },
         {
           "offset": "0x5a0",
@@ -224,7 +224,7 @@
         {
           "offset": "0x5e8",
           "original": "甲子園目指して\n頑張ってね。",
-          "text": "Aim for Koshien\nand do your best."
+          "text": "Go for Koshien! Good luck!"
         },
         {
           "offset": "0x604",
@@ -244,7 +244,7 @@
         {
           "offset": "0x648",
           "original": "国立競技場目指して、\n頑張ってね。",
-          "text": "Aim for the National\nStadium. Good luck."
+          "text": "Go all the way to the National Stadium! Good luck!"
         },
         {
           "offset": "0x66c",
@@ -254,17 +254,17 @@
         {
           "offset": "0x684",
           "original": "すごい\nプレイだったね。",
-          "text": "That was\nan amazing play."
+          "text": "That was an amazing play!"
         },
         {
           "offset": "0x69c",
           "original": "ありがとう。\n嬉しいよ。",
-          "text": "Thank you.\nI'm happy."
+          "text": "Thanks. That makes me happy."
         },
         {
           "offset": "0x6bc",
           "original": "今日も練習頑張ろうね。",
-          "text": "Let's practice hard today."
+          "text": "Let's work hard at practice today, too."
         },
         {
           "offset": "0x6d4",
@@ -274,17 +274,17 @@
         {
           "offset": "0x6f0",
           "original": "すごい\n泳ぎだったね。",
-          "text": "That was\namazing swimming."
+          "text": "That was some amazing swimming!"
         },
         {
           "offset": "0x708",
           "original": "ありがとう。\n嬉しいよ。",
-          "text": "Thank you.\nI'm happy."
+          "text": "Thanks. That makes me happy."
         },
         {
           "offset": "0x728",
           "original": "今日も練習頑張ろうね。",
-          "text": "Let's practice hard today."
+          "text": "Let's work hard at practice today, too."
         },
         {
           "offset": "0x740",
@@ -294,7 +294,7 @@
         {
           "offset": "0x75c",
           "original": "最近かっこ良く\nなってきたね。",
-          "text": "Lately you've\ngotten so cool."
+          "text": "You've been getting really good-looking lately."
         },
         {
           "offset": "0x77c",
@@ -304,7 +304,7 @@
         {
           "offset": "0x794",
           "original": "最近、センス\n良くなってきたね。",
-          "text": "Lately your style\nhas gotten better."
+          "text": "Your sense of style has gotten better lately."
         },
         {
           "offset": "0x7b4",
@@ -314,7 +314,7 @@
         {
           "offset": "0xfac",
           "original": "なかなか、\n頑張ってるじゃない。",
-          "text": "You're working\nrather hard."
+          "text": "Not bad. You're actually putting in some effort."
         },
         {
           "offset": "0xfcc",
@@ -324,27 +324,27 @@
         {
           "offset": "0xfe4",
           "original": "最近、馬鹿面じゃ\n無くなってきたわね。",
-          "text": "You've stopped looking\nlike an idiot lately."
+          "text": "Lately you've stopped looking quite so stupid."
         },
         {
           "offset": "0x100c",
           "original": "そ、そう？\nありがとう。",
-          "text": "R-really?\nThanks."
+          "text": "R-really? Thanks."
         },
         {
           "offset": "0x102c",
           "original": "くだらない実験ね。\nま、頑張りなさい。",
-          "text": "A foolish experiment.\nWell, do your best."
+          "text": "What a pointless experiment. Well, keep at it."
         },
         {
           "offset": "0x1054",
           "original": "あ、ありがとう。\n頑張るよ。",
-          "text": "Th-thanks.\nI'll do my best."
+          "text": "Th-thanks. I'll do my best."
         },
         {
           "offset": "0x1078",
           "original": "とりあえず。\nできてるじゃない。\n当然だけど。",
-          "text": "Well.\nIt works.\nNaturally."
+          "text": "Hmph. So it works, at least. As it should."
         },
         {
           "offset": "0x10a8",
@@ -354,17 +354,17 @@
         {
           "offset": "0x10c4",
           "original": "つまらないプログラム\n組んでるわね。\nま、頑張りなさい。",
-          "text": "What a dull program\nyou're writing.\nWell, do your best."
+          "text": "What a boring program you're writing. Well, keep at it."
         },
         {
           "offset": "0x10fc",
           "original": "あ、ありがとう。\n頑張るよ。",
-          "text": "Th-thanks.\nI'll do my best."
+          "text": "Th-thanks. I'll do my best."
         },
         {
           "offset": "0x1120",
           "original": "今回は、こんなものね。\n次も、頑張りなさいよ。",
-          "text": "That's about it this time.\nDo your best next time."
+          "text": "That will do, for this time. Keep working at it next time, too."
         },
         {
           "offset": "0x1150",
@@ -374,47 +374,47 @@
         {
           "offset": "0x131c",
           "original": "君がそんな事をしても\nまったくの無意味だ。\n無駄な努力はやめたまえ。",
-          "text": "Your doing that is\ncompletely pointless.\nGive up the vain effort."
+          "text": "It's utterly pointless for you to do that. Do give up this futile effort."
         },
         {
           "offset": "0x1364",
           "original": "そんな事をしても、\n女の子の気をひくことなど、\nできるはずもない。",
-          "text": "Doing that will never\ncatch a girl's eye,\nI assure you."
+          "text": "That sort of thing could never catch a girl's eye, I assure you."
         },
         {
           "offset": "0x13ac",
           "original": "庶民は無駄な努力を\nしたがるものだな。",
-          "text": "Commoners do love\ntheir futile efforts."
+          "text": "How commoners do love their futile efforts."
         },
         {
           "offset": "0x13d8",
           "original": "無駄なことを…。\nせいぜい頑張りたまえ。",
-          "text": "How futile...\nDo try your best."
+          "text": "How futile. Well, do try your best, for all the good it'll do."
         },
         {
           "offset": "0x1404",
           "original": "頑張ってるつもりだろうが、\nまったく無駄だ。\nこれだから庶民は…。",
-          "text": "You think you're trying,\nbut it's all in vain.\nSuch is the commoner..."
+          "text": "You may think you're trying, but it's all in vain. Commoners, honestly..."
         },
         {
           "offset": "0x144c",
           "original": "報われぬ努力を…。",
-          "text": "Such futile effort..."
+          "text": "Effort that will never be rewarded..."
         },
         {
           "offset": "0x1464",
           "original": "庶民とは悲しいものよ。\nそんな努力をしなければ\nならないとはね。",
-          "text": "How sad to be a commoner.\nTo have to make\nsuch an effort."
+          "text": "How sad it is to be a commoner, having to make such efforts."
         },
         {
           "offset": "0x14a8",
           "original": "いくら努力しても、\n一生僕にかなうことは\nないのさ。",
-          "text": "However hard you try,\nyou'll never in your\nlife match me."
+          "text": "However hard you try, you'll never match me as long as you live."
         },
         {
           "offset": "0x1640",
           "original": "ビューティフル。\n素敵な絵ね。\n完成したら見せてね。",
-          "text": "Beautiful.\nLovely picture.\nShow me when it's done."
+          "text": "Beautiful! Such a lovely picture. Show me when it's finished!"
         },
         {
           "offset": "0x1674",
@@ -424,7 +424,7 @@
         {
           "offset": "0x168c",
           "original": "あら？\nなかなかいい絵ね。",
-          "text": "Oh?\nRather a good picture."
+          "text": "Oh? That's a pretty good picture."
         },
         {
           "offset": "0x16a8",
@@ -434,7 +434,7 @@
         {
           "offset": "0x16c0",
           "original": "ビューティフル。\n素敵な絵ね。",
-          "text": "Beautiful.\nLovely picture."
+          "text": "Beautiful! Such a lovely picture."
         },
         {
           "offset": "0x16e0",
@@ -444,7 +444,7 @@
         {
           "offset": "0x16f8",
           "original": "今日も頑張って、\nワンダフルな\n絵を描きましょう。",
-          "text": "Let's work hard\ntoday and paint\nsomething wonderful."
+          "text": "Let's work hard today, too, and paint something wonderful!"
         },
         {
           "offset": "0x172c",
@@ -454,7 +454,7 @@
         {
           "offset": "0x1748",
           "original": "今日の演奏、\nグッドだったわよ。",
-          "text": "Your playing today\nwas good, very good."
+          "text": "Your playing today was good. Really, really good!"
         },
         {
           "offset": "0x1768",
@@ -464,7 +464,7 @@
         {
           "offset": "0x1780",
           "original": "今日も練習\n頑張りましょう。",
-          "text": "Let's practice\nhard today."
+          "text": "Let's practice hard today, too."
         },
         {
           "offset": "0x179c",
@@ -474,7 +474,7 @@
         {
           "offset": "0x1968",
           "original": "最近、\nわりと見られるように\nなってきたわね。",
-          "text": "Lately you've become\nrather presentable,\nI must say."
+          "text": "You've become rather presentable lately, I must say."
         },
         {
           "offset": "0x1998",
@@ -484,7 +484,7 @@
         {
           "offset": "0x19fc",
           "original": "勉強頑張ってくださいね。",
-          "text": "Please study hard."
+          "text": "Good luck with your studies."
         },
         {
           "offset": "0x1a18",
@@ -494,7 +494,7 @@
         {
           "offset": "0x1a30",
           "original": "あまり無理は\nしないでくださいね。",
-          "text": "Please don't push\nyourself too hard."
+          "text": "Please don't push yourself too hard."
         },
         {
           "offset": "0x1a54",
@@ -504,17 +504,17 @@
         {
           "offset": "0x1a6c",
           "original": "今日見せてもらった詩、\n素敵でしたね。",
-          "text": "The poem you showed me\ntoday was lovely."
+          "text": "The poem you showed me today was lovely."
         },
         {
           "offset": "0x1a94",
           "original": "ありがとう。\n嬉しいよ。",
-          "text": "Thank you.\nI'm happy."
+          "text": "Thanks. That makes me happy."
         },
         {
           "offset": "0x1ab4",
           "original": "本を読んでる姿が、\nさまになってて、\n素敵ですね。",
-          "text": "You look so\nnatural reading.\nIt's lovely."
+          "text": "You look so natural with a book in your hands. It's lovely."
         },
         {
           "offset": "0x1ae8",
@@ -524,7 +524,7 @@
         {
           "offset": "0x1b04",
           "original": "今日の演技、\nとてもよかったと\n思います。",
-          "text": "I thought your\nacting today was\nvery good."
+          "text": "I thought your acting today was very good."
         },
         {
           "offset": "0x1b30",
@@ -534,7 +534,7 @@
         {
           "offset": "0x1b48",
           "original": "今日の練習も\n頑張りましょう。",
-          "text": "Let's practice\nhard today, too."
+          "text": "Let's work hard at practice today, too."
         },
         {
           "offset": "0x1b68",
@@ -544,37 +544,37 @@
         {
           "offset": "0x1d34",
           "original": "こんにちは。\n怪我をしないように、\n頑張ってくださいね。",
-          "text": "Good afternoon.\nPlease do your best,\nand don't get hurt."
+          "text": "Good afternoon. Please do your best, and take care not to get hurt."
         },
         {
           "offset": "0x1d6c",
           "original": "ありがとう。\n頑張るよ。",
-          "text": "Thanks.\nI'll do my best."
+          "text": "Thanks. I'll do my best."
         },
         {
           "offset": "0x1d8c",
           "original": "すごい汗ですね。\nあまり無理は、\nしないでくださいね。",
-          "text": "You're sweating so.\nPlease don't push\nyourself too hard."
+          "text": "My, you are sweating so. Please do not push yourself too hard."
         },
         {
           "offset": "0x1dc4",
           "original": "うん。ありがとう。",
-          "text": "Yeah. Thank you."
+          "text": "Yeah. Thanks."
         },
         {
           "offset": "0x1de0",
           "original": "本日は素晴らしい\n御活躍でしたね。",
-          "text": "You were splendid\ntoday."
+          "text": "You were simply splendid today."
         },
         {
           "offset": "0x1e04",
           "original": "ありがとう。\n嬉しいよ。",
-          "text": "Thank you.\nI'm happy."
+          "text": "Thanks. That makes me happy."
         },
         {
           "offset": "0x1e24",
           "original": "こんにちは。\n今日も、\n練習、頑張りましょうね。",
-          "text": "Good afternoon.\nToday, too,\nlet's practice hard."
+          "text": "Good afternoon. Let us practice hard today as well."
         },
         {
           "offset": "0x1e54",
@@ -584,77 +584,77 @@
         {
           "offset": "0x1f90",
           "original": "おはよう。\n頑張ってるね。",
-          "text": "Morning.\nWorking hard, huh."
+          "text": "Morning. Look at you, working hard."
         },
         {
           "offset": "0x1fac",
           "original": "{G}ほどじゃ\nないけどね。",
-          "text": "{G} more than me,\nthough."
+          "text": "Not as hard as you, {G}."
         },
         {
           "offset": "0x1fcc",
           "original": "最近、\n男らしい体つきに\nなってきたな。",
-          "text": "Lately you've\ngot a pretty manly\nbuild going."
+          "text": "You're getting a pretty manly build lately."
         },
         {
           "offset": "0x1ff4",
           "original": "そ、そう？\nありがとう。",
-          "text": "R-really?\nThanks."
+          "text": "R-really? Thanks."
         },
         {
           "offset": "0x2014",
           "original": "お、おはよう。\n頑張ってるね。",
-          "text": "M-morning.\nWorking hard, huh."
+          "text": "M-morning. Look at you, working hard."
         },
         {
           "offset": "0x2034",
           "original": "{G}ほどじゃ\nないけどね。",
-          "text": "{G} more than me,\nthough."
+          "text": "Not as hard as you, {G}."
         },
         {
           "offset": "0x2054",
           "original": "最近、\nたくましくなってきたね。",
-          "text": "Lately you've\ngotten so strong."
+          "text": "You've been getting stronger lately."
         },
         {
           "offset": "0x2074",
           "original": "そ、そう？\nありがとう。",
-          "text": "R-really?\nThanks."
+          "text": "R-really? Thanks."
         },
         {
           "offset": "0x2094",
           "original": "いい泳ぎだったぜ。",
-          "text": "Nice swimming, man."
+          "text": "Nice swimming out there!"
         },
         {
           "offset": "0x20a8",
           "original": "ありがとう。\n嬉しいよ。",
-          "text": "Thank you.\nI'm happy."
+          "text": "Thanks. That makes me happy."
         },
         {
           "offset": "0x20c8",
           "original": "今日も練習頑張ろうぜ。",
-          "text": "Let's crush practice today."
+          "text": "Let's crush practice again today!"
         },
         {
           "offset": "0x20e0",
           "original": "よし、頑張ろう。",
-          "text": "Okay, let's do it."
+          "text": "Right, let's do it."
         },
         {
           "offset": "0x20fc",
           "original": "いい泳ぎだったね。",
-          "text": "Nice swimming."
+          "text": "That was nice swimming."
         },
         {
           "offset": "0x2110",
           "original": "ありがとう。\n嬉しいよ。",
-          "text": "Thank you.\nI'm happy."
+          "text": "Thanks. That makes me happy."
         },
         {
           "offset": "0x2130",
           "original": "今日も、\n練習頑張ろうね。",
-          "text": "Let's practice\nhard today, too."
+          "text": "Let's work hard at practice today, too."
         },
         {
           "offset": "0x214c",
@@ -664,37 +664,37 @@
         {
           "offset": "0x23a8",
           "original": "あの…。\n頑張ってください。",
-          "text": "Um...\nPlease do your best."
+          "text": "Um... please do your best."
         },
         {
           "offset": "0x23c4",
           "original": "ありがとう。\n頑張るよ。",
-          "text": "Thanks.\nI'll do my best."
+          "text": "Thanks. I'll do my best."
         },
         {
           "offset": "0x23e4",
           "original": "あの…。\nいえ、いいです…。",
-          "text": "Um...\nNo, never mind..."
+          "text": "Um... No, never mind..."
         },
         {
           "offset": "0x2404",
           "original": "{G}、\n何の用だったんだ？",
-          "text": "{G}\nwhat was that about?"
+          "text": "{G}? What was that about?"
         },
         {
           "offset": "0x24c0",
           "original": "辛くても、\n根性で頑張ってね。",
-          "text": "Even when it's hard,\nkeep going with guts!"
+          "text": "Even when it's tough, hang in there with guts!"
         },
         {
           "offset": "0x24e0",
           "original": "うん。\n頑張るよ。",
-          "text": "Yeah.\nI'll do my best."
+          "text": "Yeah, I'll do my best."
         },
         {
           "offset": "0x24fc",
           "original": "お疲れ様。\n最近、\nよく頑張ってるね。",
-          "text": "Good work.\nLately you've\nbeen trying so hard."
+          "text": "Nice work today. You've been trying really hard lately."
         },
         {
           "offset": "0x2524",
@@ -704,7 +704,7 @@
         {
           "offset": "0x253c",
           "original": "甲子園目指して、\n頑張ってね。",
-          "text": "Aim for Koshien!\nGood luck."
+          "text": "Go for Koshien! Good luck!"
         },
         {
           "offset": "0x255c",
@@ -714,7 +714,7 @@
         {
           "offset": "0x2574",
           "original": "国立競技場目指して、\n頑張ってね。",
-          "text": "Aim for the National\nStadium. Good luck."
+          "text": "Go all the way to the National Stadium! Good luck!"
         },
         {
           "offset": "0x2598",
@@ -724,7 +724,7 @@
         {
           "offset": "0x25b0",
           "original": "はい、これ差し入れ。",
-          "text": "Here, a treat for you."
+          "text": "Here, I brought you a little something."
         },
         {
           "offset": "0x25c8",
@@ -734,7 +734,7 @@
         {
           "offset": "0x25d8",
           "original": "でもみんなには\n内緒にしててね。",
-          "text": "But keep it\na secret, okay?"
+          "text": "But keep it a secret from everyone else, okay?"
         },
         {
           "offset": "0x25f8",
@@ -744,12 +744,12 @@
         {
           "offset": "0x2604",
           "original": "あなたのだけ、特別なの…。\nそ、それじゃ、\n練習頑張ってね。",
-          "text": "Yours is extra special...\nW-well then,\ngood luck at practice."
+          "text": "Yours is the only special one... W-well, good luck at practice!"
         },
         {
           "offset": "0x2654",
           "original": "はい、これ皆さんに\n差し入れです。",
-          "text": "Here, treats for\neveryone."
+          "text": "Here, I brought treats for everyone."
         },
         {
           "offset": "0x2678",
@@ -764,67 +764,67 @@
         {
           "offset": "0x2698",
           "original": "それじゃ、\n練習頑張ってね。",
-          "text": "Well then,\ngood luck in practice."
+          "text": "Okay, good luck at practice!"
         },
         {
           "offset": "0x2908",
           "original": "今週は、\nバッチリ、予定どおりだぜ。",
-          "text": "This week went\njust as I planned."
+          "text": "This week went exactly according to plan."
         },
         {
           "offset": "0x2930",
           "original": "よし、ますます\nやる気が出てきたぞ。",
-          "text": "All right, I'm\nmore fired up than ever."
+          "text": "All right, I'm more fired up than ever."
         },
         {
           "offset": "0x2958",
           "original": "よし。\n何か、やる気が出てきたぞ。",
-          "text": "All right.\nI'm really fired up."
+          "text": "All right. I'm getting kind of fired up."
         },
         {
           "offset": "0x2980",
           "original": "鍛えてる甲斐があるぜ",
-          "text": "The training pays off."
+          "text": "All that training is paying off."
         },
         {
           "offset": "0x299c",
           "original": "頑張ってる甲斐があるぜ。",
-          "text": "All that work is paying off."
+          "text": "All that hard work is paying off."
         },
         {
           "offset": "0x29bc",
           "original": "この次こそ、紐緒さんを\nびっくりさせてやるぜ。",
-          "text": "Next time for sure,\nI'll amaze Miss Himoo."
+          "text": "Next time for sure, I'll blow Himoo-san away."
         },
         {
           "offset": "0x29f0",
           "original": "みんな、これで\n元気出るんだよなぁ…。",
-          "text": "This perks everyone\nup, huh..."
+          "text": "So this is what perks everyone up..."
         },
         {
           "offset": "0x2a1c",
           "original": "俺だけ、特別かぁ。\n嬉しいな。",
-          "text": "Special, just for me.\nThat's so great."
+          "text": "Mine's the only special one. That makes me happy."
         },
         {
           "offset": "0x2a40",
           "original": "はぁ…。\n今日は、調子が悪いな…。",
-          "text": "Sigh...\nI'm off my game today..."
+          "text": "Sigh... I'm off my game today."
         },
         {
           "offset": "0x2a74",
           "original": "もう、やる気\n無くなっちゃうよ。",
-          "text": "That kills all\nmy motivation."
+          "text": "That really kills my motivation."
         },
         {
           "offset": "0x2aa8",
           "original": "そんなことを言うために\nわざわざ来るなよなぁ…。",
-          "text": "Don't come all this way\nto say that..."
+          "text": "Don't come all this way just to say that..."
         },
         {
           "offset": "0x2cfc",
           "original": "頑張ってくださいね。",
-          "text": "Please do your best."
+          "text": "Do your best, okay?"
         },
         {
           "offset": "0x2d14",
@@ -834,17 +834,17 @@
         {
           "offset": "0x2d2c",
           "original": "お兄ちゃんに\n見習わせたいな。",
-          "text": "My brother should\nlearn from you."
+          "text": "I wish big bro would learn from you."
         },
         {
           "offset": "0x2d4c",
           "original": "はは…。\nそうだね。",
-          "text": "Haha...\nI guess."
+          "text": "Ha-ha... Yeah, maybe."
         },
         {
           "offset": "0x2d68",
           "original": "練習、\n頑張ってくださいね。",
-          "text": "Good luck\nat practice!"
+          "text": "Good luck at practice!"
         },
         {
           "offset": "0x2d84",
@@ -854,7 +854,7 @@
         {
           "offset": "0x2d9c",
           "original": "今日のプレー\nかっこ良かったですよ。",
-          "text": "Your play today\nwas so cool!"
+          "text": "You looked so cool out there today!"
         },
         {
           "offset": "0x2dc0",

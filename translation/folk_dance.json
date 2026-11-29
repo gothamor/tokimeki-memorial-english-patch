@@ -9,92 +9,92 @@
     {
      "offset": "0x0",
      "original": "よし、フォークダンスだ。\nバッチリ、きめてやるぞ。",
-     "text": "All right, folk dance.\nI'll nail it."
+     "text": "All right, folk dance time. I'm gonna nail this."
     },
     {
      "offset": "0x78",
      "original": "よし、次は、{G}とだ。",
-     "text": "Okay, next it's {G}"
+     "text": "Okay, {G} is next."
     },
     {
      "offset": "0x90",
      "original": "フォークダンスも\n捨てたもんじゃないな。",
-     "text": "Folk dancing isn't\nso bad after all."
+     "text": "Folk dancing's not so bad after all."
     },
     {
      "offset": "0xbc",
      "original": "ああ、ついてない",
-     "text": "Ugh, no luck"
+     "text": "Ugh, just my luck."
     },
     {
      "offset": "0xd4",
      "original": "あっ…。あなたとなの…？",
-     "text": "Oh... it's you...?"
+     "text": "Oh... it's you?"
     },
     {
      "offset": "0xf4",
      "original": "よろしくね。",
-     "text": "Nice to dance with you."
+     "text": "Shall we?"
     },
     {
      "offset": "0x10c",
      "original": "あの、よろしくお願いします。",
-     "text": "Um, I'm in your hands."
+     "text": "Um, shall we dance?"
     },
     {
      "offset": "0x130",
      "original": "よろしくお願いします。",
-     "text": "I'm in your hands."
+     "text": "Shall we, then?"
     },
     {
      "offset": "0x150",
      "original": "私に触れられるなんて\n滅多にないことよ。",
-     "text": "Touching me is\na rare privilege."
+     "text": "Few are ever allowed to touch me."
     },
     {
      "offset": "0x17c",
      "original": "あなた、こんなこと好きなの？",
-     "text": "You like this sort of thing?"
+     "text": "You enjoy this sort of thing?"
     },
     {
      "offset": "0x1a0",
      "original": "ちょうどいいわ、\nここで終りにしましょう。",
-     "text": "Perfect timing.\nLet's end it here."
+     "text": "How convenient. Let's end this here."
     },
     {
      "offset": "0x1cc",
      "original": "ああ、途中で帰っちゃったよ。",
-     "text": "Aw, she left midway."
+     "text": "Aw, she left halfway through."
     },
     {
      "offset": "0x1f4",
      "original": "レッツダンス。\nさあ、踊りましょう。",
-     "text": "Let's dance!\nCome on, let's go."
+     "text": "Let's dance! Come on, let's boogie!"
     },
     {
      "offset": "0x21c",
      "original": "ハ〜イ。\nこんどは、あなたとね。",
-     "text": "Hiii!\nNow it's you."
+     "text": "Hiya! This time it's you."
     },
     {
      "offset": "0x240",
      "original": "オーマイガー！\nついてないわ。",
-     "text": "Oh my god!\nWhat bad luck."
+     "text": "Oh my God! Just my luck."
     },
     {
      "offset": "0x264",
      "original": "うれしい…。",
-     "text": "I'm so happy..."
+     "text": "I'm so glad..."
     },
     {
      "offset": "0x274",
      "original": "さぁ、踊りましょう。",
-     "text": "Come, let's dance."
+     "text": "Come on, let's dance."
     },
     {
      "offset": "0x294",
      "original": "あっ、よろしくね。",
-     "text": "Oh, nice to dance with you."
+     "text": "Oh, hi! Shall we?"
     },
     {
      "offset": "0x2ac",
@@ -104,62 +104,62 @@
     {
      "offset": "0x2bc",
      "original": "大変お上手だと\nお聞きしましたが…。",
-     "text": "I hear you're\nquite the dancer..."
+     "text": "I have heard that you dance very well..."
     },
     {
      "offset": "0x2e4",
      "original": "よ〜ろ〜し〜く〜…",
-     "text": "Hel-lo-o..."
+     "text": "Sha-all we-e..."
     },
     {
      "offset": "0x2f8",
      "original": "ああ、もう次の人との番だ。",
-     "text": "On to the next girl."
+     "text": "Aw, next girl already."
     },
     {
      "offset": "0x31c",
      "original": "よろしくお願いします。",
-     "text": "I'm in your hands."
+     "text": "Shall we begin?"
     },
     {
      "offset": "0x338",
      "original": "失敗しても、笑わないでよ。",
-     "text": "Don't laugh if I mess up."
+     "text": "No laughing if I mess up!"
     },
     {
      "offset": "0x358",
      "original": "こういうのは、苦手だな。",
-     "text": "I'm bad at this stuff."
+     "text": "I'm lousy at this stuff."
     },
     {
      "offset": "0x37c",
      "original": "あなたとの番を待ってたのよ。",
-     "text": "I've been waiting for you."
+     "text": "I've been waiting for my turn with you."
     },
     {
      "offset": "0x3a0",
      "original": "{P}。ついているわね。",
-     "text": "{P} you're in luck."
+     "text": "{P}. Lucky you."
     },
     {
      "offset": "0x3b8",
      "original": "あまり、\nさわらないでもらえるかしら！",
-     "text": "Would you\nmind not touching me!"
+     "text": "Kindly don't touch me so much!"
     },
     {
      "offset": "0x3e4",
      "original": "ねぇ、二人で\nブッチしちゃおうか？",
-     "text": "Hey, wanna\nditch with me?"
+     "text": "Hey, wanna ditch this together?"
     },
     {
      "offset": "0x40c",
      "original": "もっと、\n面白いことすればいいのに。",
-     "text": "They should do\nsomething more fun."
+     "text": "They should do something more fun."
     },
     {
      "offset": "0x434",
      "original": "ぶ〜、…。",
-     "text": "Boo..."
+     "text": "Boooo."
     },
     {
      "offset": "0x444",
@@ -169,32 +169,32 @@
     {
      "offset": "0x460",
      "original": "あの、よろしくお願いします。",
-     "text": "Um, I'm in your hands."
+     "text": "Um... sh-shall we?"
     },
     {
      "offset": "0x488",
      "original": "{P}、\nいっしょに踊りたいので、\nこっちの輪に来ちゃいました。",
-     "text": "{P}\nI wanted to dance with you\nso I came to this circle."
+     "text": "{P}, I wanted to dance with you, so I came over to this circle!"
     },
     {
      "offset": "0x4c8",
      "original": "{P}。\nあれぇ、どうして\nこっちにいるんですか？",
-     "text": "{P}\nHuh, why are\nyou over here?"
+     "text": "{P}? Wait, why are you over here?"
     },
     {
      "offset": "0x4f4",
      "original": "{G}、\n列を間違えてるみたい。",
-     "text": "{G}\nis in the wrong row."
+     "text": "Looks like {G} is in the wrong line."
     },
     {
      "offset": "0x518",
      "original": "あっ、優美、列間違えちゃった。",
-     "text": "Yumi's in the wrong row!"
+     "text": "Oh! Yumi got in the wrong line!"
     },
     {
      "offset": "0x538",
      "original": "踊ってから、\n戻ってもいいのに…。",
-     "text": "She could have\ndanced with me at least."
+     "text": "She could've at least danced before going back..."
     }
    ]
   }

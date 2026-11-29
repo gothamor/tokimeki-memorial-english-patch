@@ -2757,6 +2757,20 @@ Practice matches (RENSYU.EXN, state 0x73, `SHIAI/SIAI_TX.BIN`): forcing
 the state alone returns to the title; their record isn't found yet, so
 `practice_matches.json` was promoted unverified.
 
+**Which girl speaks which part (found 2026-11-30 for the rewrite, from
+the code).** These files have no per-girl section tables, so
+`scene_script.py` can't name the speaker:
+- `SIAI_TX.BIN`: RENSYU.EXN reads each girl's first part from a table
+  on its stack (sp+0x30, indexed by the girl at `0x801342D0`), in game
+  girl order: parts 41–44 Shiori, 45–48 Mio, 49–52 Yuina, 53–56 Ayako,
+  57–62 Saki, 63–66 Yukari, 67–71 Nozomi, 72–75 Mira, 76–79 Yuko, 80–83
+  Megumi, 84–87 Yumi, 88–89 Miharu, 90–93 Ijuin. Part 94 (the player
+  calling after a girl as she leaves) is set only for girl 11, Miharu
+  (`0x80132BE4`–`0x80132C0C`).
+- `TAIIKU/F_DANCE.BIN` (folk dance): TAIIKU.EXN `0x8013268C`–`0x80132708`
+  computes the part as `girl * 3 + 5/6/7`, the 5/6/7 from a 5-level rank
+  (`0x8008667C`): parts 5–37 are girls 0–10, three moods each.
+
 ## 7. Graphics
 
 ### General

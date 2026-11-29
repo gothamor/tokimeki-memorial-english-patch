@@ -1577,6 +1577,13 @@ python tools/emu/scene.py run --all          # the baseline, about 1.5 h
 python tools/emu/scene.py report             # coverage of every scene trace
 ```
 
+**Use a state made on the same build.** A DuckStation save state reopens
+the disc it was saved with, whatever `--build` says: a batch-4 run with the
+batch-3 state played the batch-3 disc and drew the old text (2026-11-30).
+After any change to the translation, boot the new build once and save its
+own Sunday state (`F2`, as in "Names as in Japanese" step 2), then pass it
+with `--state`.
+
 `tools/emu/scenes.json` names each scene: the forcer and its arguments,
 the keys that start it (default: the first weekly command), the presses
 that follow (key, wait, a per-press key list) and the translation files it
@@ -1751,6 +1758,32 @@ scene 1, Yuko's and Shiori's festival tours, the PC fortune. Every line
 inside its box, no Japanese drawn (the player's kana name aside). New
 catalog scenes: `date_ayako_museum`, `date_yukari_planetarium`,
 `date_megumi_park`, `festival_yuko`.
+
+**Batches 4 and 5, seasonal scenes, ending and the rest (2026-11-30).**
+Batch 4: `new_year`, `training_camp` (both blocks), `school_trip`,
+`girl_birthdays`, `birthday`, the rest of `christmas`, `valentine`,
+`white_day`, `encouragement`, `sickbed`, `group_dates`. Batch 5: `ending`,
+`epilogue` (line counts kept: both stay in `timing.FIXED_FILES`), the
+eight `contest_*`, `festival_player`, `practice_matches`, the three
+`sports_day*`, `folk_dance`, `karaoke`, `thugs`; `group_date_words`'s
+ride name now "Frightmare" as on the date banner. Every file read
+against the Japanese by a second reader (about 40 fixes); the folk dance's
+and practice matches' speakers confirmed from the code (game-internals,
+after "Practice matches"). `draft.py --check` 0 problems everywhere; the
+string bank went down to 12 strings (1,129 bytes; TAI_TX now packs
+alone). A first scene run reused the batch-3 state and so played the
+batch-3 disc ("Use a state made on the same build" above); re-run on a
+fresh state of the batch 4+5 build (`b5_sunday_0423.sav`, real boot of
+`.emu/b5/`, visible): `new_year`, `christmas`, `valentine`, `white_day`,
+`birthday_player`, `birthday_shiori`, `sickbed`, `encouragement`,
+`group_date`, `camp_yuina` and `camp_shiori` (new), `sports_day`,
+`festival_pc`, `ending_shiori` (the classroom, the letter, Shiori's
+confession and her epilogue): every forcer fired and drew the new text,
+every line inside its box. The epilogue's "Still, I'm not worried." (about
+meeting less) collided with the next string's "I worry a little" (about
+her popularity) when joined; it now reads "Still, that doesn't worry
+me." `trip_okinawa` (new): its forcer didn't fire on this state; the
+school trip is checked only statically in this batch.
 
 ## Finding graphics (VRAM dumps)
 
