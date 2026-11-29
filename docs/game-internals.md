@@ -3322,3 +3322,83 @@ went on; the read trace shows `lba=37898 sectors=5 buf=80198000`
 (`trace_reads.py` names it EVENT.EXN, whose record still covers those
 sectors). SHOUGATU.EXN's and SHUGAKU.EXN's loads were rewritten the same
 way but not played.
+
+## 13. The code as a whole: functions, libraries, hardware use (native port P0, 2026-11-30)
+
+For the native port (docs/native-port.md). `tools/native/survey.py` (on
+the original disc's `extracted/` files) finds the functions by recursive
+descent and propagates register constants through each one;
+`tools/native/mipsinfo.py` is its R3000 decoder. Output names functions
+by address only; `--json` goes under `extracted/native/`.
+
+**Functions.** From the EXE entry `0x800420D0`, each overlay's first word
+(`0x80132000`, an init routine), every `jal` target, GCC jump tables
+(`sltiu`/`lui`/`addu`/`lw`/`jr`, 1,206 resolved), then data words
+pointing at code not yet reached (scene step machines and other function
+pointer tables). Data seeds are explored in ascending address order so a
+switch's dispatcher claims its case labels first. Result, original disc:
+
+| | Functions | Code | Jump tables | `jalr` sites |
+|---|---|---|---|---|
+| `SLPM_86.053` | 1,330 | 402 KB of 650 | 80 | 57 |
+| 24 loaded overlays | 6,070 | 1,616 KB of 4,608 | 1,126 | 219 |
+
+About 2.0 MB of code, ~517,000 instructions (gta-recomp's EE code is
+~920,000). Big overlays are mostly code: BUNKASAI 166 KB, TACO 170 KB,
+RPG_BAT 159 KB, DATE 148 KB, BUNKAKEN 132 KB. Unresolved `jr`: the BIOS
+stubs (below) and one computed jump in libgs, `0x8009B4D4`, into
+8-byte-spaced blocks from `0x8009B4DC` (GPU primitive code dispatch,
+"GPU CODE %02xH not assigned."), plus one in BUNKA_SD.EXN (`0x8013A378`).
+
+**Hardware access.** No instruction in the EXE or any overlay accesses a
+hardware register (`1F801000`-`1F802FFF`) at a constant address, and the
+overlays never touch hardware at all. Every access goes through pointer
+words in the EXE's library data, read by these functions:
+
+| Library (by its registers and strings) | Functions reading hardware pointers | Data |
+|---|---|---|
+| libpress (MDEC, DMA0/1): "MDEC_rest:bad option", "MDEC_in_sync", "MDEC_out_sync" | `0x800869EC`-`0x80086D40` | `0x800CA488`- |
+| libcd (CD, DMA3): "CdInit: Init failed" `0x80087730`, CdRead2 `0x800880C0` ("old type streaming mode in CdRead2"), CdSearchFile `0x80088E34`, CD_sync `0x80089CC4`, CD_cw `0x8008A1E0`, CD_read `0x8008AF18`, CD_datasync `0x8008B1B4`, the CD interrupt handler `0x800897B0` | `0x80088070`-`0x8008B1B4` | `0x800DC570`-, `0x800DC8E4`-, `0x800DC93C`- |
+| libspu/libsnd (SPU, DMA4): "Can't Open Sequence data any more" `0x800900A0`, "This is not SEQ Data." `0x80090E60`, "SPU:T/O" waits | `0x8008D1DC`-`0x800976AC` | `0x800DC9C0`, `0x800DCBD0`- |
+| libgs (no hardware; GsSetWorkBase `0x800985E0`, §9) | | |
+| libgpu (GPU, DMA2, DMA6 OTC): ResetGraph `0x8009C210`, SetDispMask `0x8009C5E0`, DrawSync `0x8009C674`, ClearImage `0x8009C7F8`, LoadImage `0x8009C884`, StoreImage `0x8009C8E0`, MoveImage `0x8009C93C`, PutDrawEnv `0x8009CC04`, PutDispEnv `0x8009CCF4`, "GPU timeout" queue `0x8009EA48` (names from each function's own debug string) | `0x8009D908`-`0x8009EBA8` | `0x800DD658`- |
+| libgte (COP2, no hardware) | 76 EXE functions use COP2, `0x8009F680`-`0x800AB170` and libgs; no overlay does | |
+| libetc/libapi (IRQ, timers, DMA control): the interrupt dispatcher `0x800AD410`-`0x800AD8A8` ("intr timeout", "unexpected interrupt"), VSync `0x800AD950` (reads GP1 and timer 1, the hblank counter), root counters `0x800AF030`- | `0x800AD3F8`-`0x800AF168` | `0x800E358C`-, `0x800E3660`- |
+
+So the game's own code runs from `0x80041000` to about `0x800869C8`, the
+libraries from about `0x800869EC` to `0x800AF340`. The game reaches the
+hardware only through them. Kernel memory (below `0x80010000`) is never
+accessed at a constant address, and `GetB0Table`/`GetC0Table` aren't
+called: nothing patches the BIOS's tables.
+
+**BIOS calls.** 57 stubs (`li t2,0xA0|B0|C0; jr t2; li t1,N`), at
+`0x800ADFC0`-`0x800AE120` and `0x800AEEB0`-`0x800AF330`. Called:
+- A0: the C library (strcpy 334 callers, rand 171, printf 104, strcat 58,
+  memcpy 50, srand 50, strlen, strncpy, bzero, abs, strncat, bcopy,
+  strcmp, strncmp, memchr, setjmp 1), InitHeap, FlushCache, GPU_cw,
+  LoadAndExecute, CdInit/CdRemove (libcd's start-up), `_bu_init`,
+  `_card_info`, `_card_async_load_directory`, `set_card_auto_format`.
+- B0: events (Open/Close/Wait/Test/Enable/DisableEvent), the BIOS pad
+  (InitPad, StartPad, StopPad, ChangeClearPad: the BIOS fills the
+  game's pad buffers each vblank), exceptions (ReturnFromException,
+  SetDefault/SetCustomExitFromException: libetc's interrupt hook), card
+  files (FileOpen/Read/Write/Close/Delete, FormatDevice, InitCard,
+  StartCard, write_card_sector, allow_new_card, get_card_status), exit,
+  puts.
+- C0: ChangeClearRCnt.
+The patched strcat stub `0x800AE100` jumps to `strcat_hook` (§11).
+
+**The game's CD layer.** `read` (`0x80046318`, §4) doesn't read: it
+calls `0x80044750(6)`, fills a request with `0x800462BC(count, buf,
+sp+0x28)`, queues it with `0x80045414(6, lba, sp+0x28)` and sets
+`0x800B3D60` = 1. The game's own CD state machine `0x800455C4` (polls
+libcd: `0x800879D0`, `0x80087C64`, `0x800880C0` CdRead2,
+`0x80087E6C`) performs it and updates the status byte `0x8012512A` that
+`0x800460CC` returns. `0x80046478` sets CD mode 0x84 with `0x80087C64(0x0E,
+...)` (0x0E is CdlSetmode), retrying until it succeeds, then waits 512
+VSyncs.
+
+**Poll loops** (`survey.py --section polls`): the game waits on its CD
+wrappers and on VSync; libcd, libspu ("wait (reset)", "wait (dmaf
+clear/W)") and libgpu (`0x8009D920` on DMA6) wait on hardware. Each is
+answered by replacing the function that waits (native-port.md).

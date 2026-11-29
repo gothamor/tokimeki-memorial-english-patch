@@ -119,6 +119,32 @@ apply_runs :: (b: *Bundle, s: Bundle_Sector, user_data: *u8) {
     }
 }
 
+// Patch one raw 2352-byte sector in place: check it, start from the source
+// sector's user data for a grown file's copy, set the subheader, apply the
+// runs, regenerate EDC/ECC. `source_sector` is the raw source sector for an
+// entry with SECTOR_COPY (null otherwise). Shared by the patcher
+// (engine.jai) and the native port's virtual disc (docs/native-port.md), so
+// the two can't apply a bundle differently. Returns "" or an error naming
+// the sector whose bytes don't match the bundle.
+patch_one_sector :: (b: *Bundle, s: Bundle_Sector, sector: *u8, source_sector: *u8 = null) -> string {
+    if !is_form1(sector)  return tprint("Sector % isn't a Mode 2 Form 1 sector.", s.lba);
+    if crc32_update(0, sector + DATA_OFFSET, DATA_SIZE) != s.original_crc
+        return tprint("Sector % changed since the disc was checked.", s.lba);
+    if s.flags & SECTOR_COPY {
+        // A grown file's new sector starts as its old one (never patched itself).
+        if !source_sector || crc32_update(0, source_sector + DATA_OFFSET, DATA_SIZE) != s.source_crc
+            return tprint("Sector % changed since the disc was checked.", s.source);
+        memcpy(sector + DATA_OFFSET, source_sector + DATA_OFFSET, DATA_SIZE);
+    }
+    if s.flags & SECTOR_SUBHEADER {
+        memcpy(sector + 0x10, s.subheader.data, 4);
+        memcpy(sector + 0x14, s.subheader.data, 4);
+    }
+    apply_runs(b, s, sector + DATA_OFFSET);
+    regenerate_form1(sector);
+    return "";
+}
+
 translation_id_short :: (b: *Bundle) -> string {
     hex :: "0123456789abcdef";
     s := talloc_string(12);

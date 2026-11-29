@@ -10,6 +10,7 @@ the patcher or the translation. The detailed knowledge lives in `docs/`:
 | [docs/style-guide.md](docs/style-guide.md) | How the English should read: principles, punctuation, set phrases, honorifics, choices, character voices, glossary |
 | [docs/testing.md](docs/testing.md) | How to verify a patch in an emulator: isolated DuckStation, input driver, GDB tracing, VRAM dumps |
 | [docs/native-app.md](docs/native-app.md) | The native Windows app (`app/`, Jai + D3D11): the `.tkp` patch bundle, build, engine, renderer, design |
+| [docs/native-port.md](docs/native-port.md) | The native PC port in progress (`native/`, Jai runtime + game code recompiled to C on the player's PC, no emulation): decisions, architecture, phases, status |
 
 **When you learn something new about the game, write it into `docs/` in the same
 change.** Record addresses, offsets, and how you found them. That's the only
@@ -28,6 +29,17 @@ way the next person doesn't have to redo the work.
   `app/data/english.tkp`, a sector-level bundle that `python -m
   tokipatch.bundle <cue>` computes from `patcher.plan()`, and its output is
   byte-identical to the Python patcher's ([docs/native-app.md](docs/native-app.md)).
+- `native/` (in progress) is a native PC port of the English game
+  ([docs/native-port.md](docs/native-port.md)). Its rules:
+  - Never commit or ship generated C, objects, `game.dll`, disassembly
+    listings, RAM, VRAM or save states. Committed metadata is addresses,
+    names and hook bindings only. Survey output goes under `extracted/`.
+  - No hardware register emulation: a stray hardware access is fixed by
+    hooking the function that makes it. Every hook names its evidence and
+    is checked against DuckStation before it becomes the default.
+  - The disc is opened read-only. The patcher stays the source of truth
+    for the translation; the port reads `english.tkp`, through
+    `patch_one_sector` (shared with the patcher, `app/src/patch/bundle.jai`).
 
 ## Rules that keep the output bootable
 

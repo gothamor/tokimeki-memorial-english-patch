@@ -22,3 +22,6 @@ __pycache__/
 /app/tests/*.exe
 /app/tests/*.pdb
 /app/tests/.build/
+
+# Native port build output (generated C, objects, game.dll: game code, never commit)
+/native/.build/

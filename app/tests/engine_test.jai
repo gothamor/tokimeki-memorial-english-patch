@@ -98,6 +98,56 @@ END
         expect(guard_ok, "runs stay inside the sector");
     }
 
+    // patch_one_sector (shared by the patcher and the native port's virtual disc).
+    {
+        make_sector :: (fill: u8) -> [SECTOR_SIZE] u8 {
+            s: [SECTOR_SIZE] u8;
+            for 1..10  s[it] = 0xFF;
+            s[15] = 0x02; s[18] = 8; s[22] = 8;
+            for i: 0..DATA_SIZE - 1  s[DATA_OFFSET + i] = cast(u8) ((fill + i) & 0xFF);
+            regenerate_form1(s.data);
+            return s;
+        }
+        new_bytes := "English";
+        run := Bundle_Run.{offset = 100, length = cast(u16) new_bytes.count, data_off = 0};
+        b: Bundle;
+        b.runs.data = *run; b.runs.count = 1;
+        b.data = new_bytes.data;
+
+        target := make_sector(3);
+        source := make_sector(40);
+        entry := Bundle_Sector.{lba = 7, source = 7, first_run = 0, run_count = 1};
+        entry.original_crc = crc32_update(0, target.data + DATA_OFFSET, DATA_SIZE);
+
+        // Plain sector: runs applied, EDC/ECC regenerated.
+        plain := target;
+        expect(patch_one_sector(*b, entry, plain.data) == "", "plain sector patches");
+        expect(memcmp(plain.data + DATA_OFFSET + 100, new_bytes.data, new_bytes.count) == 0, "run applied");
+        expect(plain[DATA_OFFSET + 99] == target[DATA_OFFSET + 99], "bytes outside the run kept");
+        check := plain;
+        regenerate_form1(check.data);
+        expect(memcmp(check.data, plain.data, SECTOR_SIZE) == 0, "EDC/ECC regenerated");
+
+        // A sector that doesn't match the bundle is refused and left alone.
+        other := make_sector(9);
+        before := other;
+        expect(patch_one_sector(*b, entry, other.data) != "", "mismatch refused");
+        expect(memcmp(before.data, other.data, SECTOR_SIZE) == 0, "refused sector untouched");
+
+        // A grown file's copy starts from its source, gets the subheader, then the runs.
+        copy_entry := entry;
+        copy_entry.source = 3;
+        copy_entry.flags = SECTOR_COPY | SECTOR_SUBHEADER;
+        copy_entry.source_crc = crc32_update(0, source.data + DATA_OFFSET, DATA_SIZE);
+        copy_entry.subheader = .[0, 0, 0x89, 0];
+        copied := target;
+        expect(patch_one_sector(*b, copy_entry, copied.data, source.data) == "", "copy sector patches");
+        expect(copied[DATA_OFFSET + 5] == source[DATA_OFFSET + 5], "copy starts from the source");
+        expect(memcmp(copied.data + DATA_OFFSET + 100, new_bytes.data, new_bytes.count) == 0, "copy gets the runs");
+        expect(copied[0x12] == 0x89 && copied[0x16] == 0x89, "subheader set in both copies");
+        expect(patch_one_sector(*b, copy_entry, target.data, null) != "", "copy without its source refused");
+    }
+
     if failures { print("% test(s) failed\n", failures); exit(1); }
     print("All engine tests passed.\n");
 }
