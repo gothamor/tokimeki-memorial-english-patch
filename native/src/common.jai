@@ -37,10 +37,15 @@
 #load "hle/memcard.jai";
 #load "hle/libgpu.jai";
 #load "hle/mdec.jai";
+#load "hle/sound.jai";
 #load "hle/gte.jai";
 #load "render/soft.jai";
 #load "render/display.jai";
 #load "input/input.jai";
+#load "audio/gauss.jai";
+#load "audio/wasapi.jai";
+#load "audio/spu.jai";
+#load "audio/cd.jai";
 #load "render/present_d3d11.jai";
 #load "platform/game_window.jai";
 #load "../../app/src/render/png.jai";

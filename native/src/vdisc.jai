@@ -9,7 +9,12 @@ Virtual_Disc :: struct {
     bundle:    *Bundle;
     patch:     bool;     // false for an already-English track
     sectors:   s64;
+    audio:     OS_File;  // Track 2 (CD-DA), when the cue names it
+    has_audio: bool;
+    audio_sectors: s64;
 }
+
+AUDIO_TRACK_LBA :: 298500;   // Track 2's file starts here (its INDEX 01 two seconds later; game-internals §1)
 
 vdisc_open :: (check: *Disc_Check, bundle: *Bundle) -> Virtual_Disc, ok: bool, error: string {
     vd: Virtual_Disc;
@@ -23,7 +28,21 @@ vdisc_open :: (check: *Disc_Check, bundle: *Bundle) -> Virtual_Disc, ok: bool, e
     vd.bundle = bundle;
     vd.patch = check.status == .OK;
     vd.sectors = os_file_size(f) / SECTOR_SIZE;
+    // The cue's second FILE is Track 2's audio (disc.files: the cue, then each FILE).
+    for check.disc.files {
+        if it_index == 0 || it == check.disc.track1_path  continue;
+        a, a_ok := os_open_read(it);
+        if a_ok { vd.audio = a; vd.has_audio = true; vd.audio_sectors = os_file_size(a) / SECTOR_SIZE; }
+        break;
+    }
     return vd, true, "";
+}
+
+// One 2352-byte CD-DA sector of Track 2 (588 stereo 16-bit frames), or false.
+vdisc_read_audio :: (vd: *Virtual_Disc, lba: s64, out: *u8) -> bool {
+    k := lba - AUDIO_TRACK_LBA;
+    if !vd.has_audio || k < 0 || k >= vd.audio_sectors  return false;
+    return os_read_at(vd.audio, k * SECTOR_SIZE, out, SECTOR_SIZE) == SECTOR_SIZE;
 }
 
 vdisc_close :: (vd: *Virtual_Disc) { os_close(*vd.file); }

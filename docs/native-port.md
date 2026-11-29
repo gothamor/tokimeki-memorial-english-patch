@@ -14,8 +14,9 @@ Switch Pro or other HID gamepads. Memory cards are `.mcd` files; a
 DuckStation card imports and its save loads into the main game; a new game
 goes from album creation through name entry and the English prologue into
 the main game; an in-game save, quitting and loading it back work. Not
-done yet: checking each controller's buttons by hand, remapping, the
-mouse; movies and sound (P5). BS stills (the main screen's scenes, name
+done yet: other controllers than the DualSense tried on hardware,
+remapping, the mouse; movies (P5). Music, sound effects and the XA voices play since
+2026-11-30. BS stills (the main screen's scenes, name
 entry, the prologue) are decoded natively since 2026-11-30.
 
 ## Decisions (with the user, 2026-11-29/30)
@@ -122,7 +123,7 @@ and how they were identified):
 | P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | **Done** 2026-11-30 (below). Not yet compared read-for-read with a fresh `trace_reads.py` run |
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
-| P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | Not started |
+| P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **In progress** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); movies not yet |
 | P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | Not started |
 | P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | Not started |
 | P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | Not started |
@@ -454,9 +455,11 @@ position (right face button = ○ confirm, bottom = × back, left = □, top
   the handshake 80 02 and 80 04), and any other gamepad through hid.dll's
   parser (buttons 1-10, X/Y, hat). XInput pads (`IG_` in the device path)
   are skipped in Raw Input.
-- A DualSense on this PC was recognised at start (`Controller: DUALSENSE
-  (054c:0ce6)`); its buttons haven't been checked yet: `tkn play
-  --log-input` prints the combined buttons whenever they change.
+- A DualSense (054c:0ce6, USB) checked by the user on 2026-11-30 with
+  `tkn play --log-input` (prints the combined buttons whenever they
+  change): every button, the D-pad and the left stick report the right
+  PlayStation button. DualShock 4, Switch Pro, Xbox and generic pads are
+  written but not yet tried on hardware.
 
 **Threads and temporary storage.** The game thread has its own
 `Temporary_Storage` (in `runtime.ctx`) and resets it every frame; the
@@ -518,6 +521,70 @@ above it unscaled; the screens compared in P3 were all drawn at 0x80, so
 they matched. Name entry's fade put a black frame into that copy. Fixed
 in soft.jai; the native sources have no other multiply or add mixed with
 an unparenthesized shift. The album stays pixel-exact with DuckStation.
+
+## P5: sound (2026-11-30)
+
+**What runs where.** libsnd's sequencer and voice allocator stay
+recompiled: they keep per-voice register shadows in RAM, and once a tick
+`_SsVmFlush` pushes the changed ones to the sound chip. The 20 library
+functions that touched the chip (hooks.txt "Sound") are native in
+`hle/sound.jai`: each does the original's RAM bookkeeping (translated from
+its MIPS) and drives the native voices by meaning. `audio/spu.jai` is the
+sampler they drive, `audio/cd.jai` the CD audio, `audio/wasapi.jai` the
+output.
+
+- **Voices** (audio/spu.jai): 512 KB of sound RAM, 24 voices: ADPCM with
+  the loop flags (filters 0/0, 60/0, 115/-52, 98/-55, 122/-60), 4-point
+  Gaussian interpolation with the hardware table (`audio/gauss.jai`: found
+  in the DuckStation executable by its property that each index's four
+  taps sum to about 0x8000, 512 values consistent across their two
+  appearances), pitch and pitch modulation, ADSR as a rate counter
+  (DuckStation's model), volume sweeps, noise, the reverb (psx-spx's
+  formula at 22,050 Hz, work area from mBase to the end of sound RAM), the
+  CD input with its volume and the capture buffers at sound RAM
+  0x000/0x400 (the game reads their peak for the speakers' mouth,
+  `0x8007C030`), main volume. 737.1 stereo frames per video frame, at the
+  frame hook.
+- **CD audio** (audio/cd.jai): libcd's streaming read moves the head at
+  the drive's speed; each frame the real-time audio sectors it passed that
+  match the game's file/channel filter are decoded (XA ADPCM, 4/8-bit,
+  mono/stereo, 37.8/18.9 kHz) and resampled linearly to 44.1 kHz; CdlPlay
+  reads Track 2 (CD-DA, `vdisc_read_audio`: the cue's second FILE starts
+  at LBA 298500). `--trace-reads` logs each stream's start.
+- **Output** (audio/wasapi.jai): the default endpoint in shared mode,
+  44.1 kHz 16-bit stereo with Windows' converter (AUTOCONVERTPCM), an
+  event-driven thread reading a ring the game thread fills; reopened when
+  the device goes away. `tkn play --wav FILE` records the mix (dev).
+
+**Three bugs found on the way** (all would have kept it silent):
+- `0x800AD310` is `VSyncCallback(func)` (libetc's table +0x14 with slot
+  0), not a (slot, func) setter: libsnd's tick `0x80090F40` was never
+  registered.
+- `ResetCallback` cleared every callback on each call; the real
+  `startIntr` `0x800AD410` returns at once while its flag `0x800E2500` is
+  set, so _SsInit's ResetCallback after the game's own set-up must not
+  clear anything. Now only the first call (until StopCallback) does.
+- Uploads: SpuIsTransferCompleted must set the idle flag `0x800DCBF0` back
+  to 1 (SsVabOpenHeadSticky refuses while it is 0), and `_spu_FsetRXXa`
+  `0x800976AC` (the address arithmetic of SpuSetTransferStartAddr) must
+  return the address in 8-byte units, not 0.
+
+**Checked** (in the window, 2026-11-30): the title music plays (the user
+heard it on their speakers: "sounds good"); a recording of the title
+shows steady levels from the first second (RMS 600-3,000, peaks to
+14,000, no clipping), the tick runs 60 times a second and notes key on.
+The attract sequence's narrated opening plays two XA streams (file 17
+then 18, from LBA 93788); a new game logs XA streams for the album's and
+name entry's music and for each voiced prologue line (LBA 275,900 to
+281,500), each with sound (RMS 3,600-5,800). The title still goes to the
+attract sequence at the same frame as without sound, so the music was not
+what it waits for (P3's guess was wrong); the skipped Konami movie is the
+likelier difference.
+
+**Not done:** movies (the player `0x80056BA8` still returns at once); the
+drive's 7-tap XA resampling filter (linear here) and reverb's resampling
+FIR; noise generator rate detail; a sample-level comparison with
+DuckStation (it has no audio dump).
 
 ## Testing
 

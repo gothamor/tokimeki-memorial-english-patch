@@ -1,0 +1,194 @@
+// Sound output through WASAPI (Windows audio sessions), written against
+// the COM interfaces directly: the default render endpoint in shared mode,
+// 44.1 kHz 16-bit stereo, Windows' own converter to the device's mix
+// format (AUTOCONVERTPCM). A render thread waits on the buffer event and
+// copies from a ring buffer that the game thread fills once a frame
+// (audio/spu.jai). When the device goes away (unplugged, default device
+// changed) the stream is opened again on the new default.
+
+AUDIO_RATE :: 44100;
+RING_FRAMES :: 16384;   // stereo frames, about 0.37 s
+
+Audio_Out :: struct {
+    ring:       [RING_FRAMES * 2] s16;
+    write_pos:  u64;          // frames written by the game thread
+    read_pos:   u64;          // frames consumed by the render thread
+    running:    bool;
+    thread:     HANDLE;
+    underruns:  s64;
+}
+
+audio_out: Audio_Out;
+
+// The game thread: queue stereo frames (interleaved L, R). Drops what
+// doesn't fit (the render thread fell behind or there's no device).
+audio_out_queue :: (frames: [] s16) {
+    a := *audio_out;
+    count := frames.count / 2;
+    free := RING_FRAMES - cast(s64) (a.write_pos - a.read_pos);
+    if count > free  count = free;
+    for k: 0..count - 1 {
+        slot := cast(s64) ((a.write_pos + cast(u64) k) % RING_FRAMES);
+        a.ring[slot * 2] = frames[k * 2];
+        a.ring[slot * 2 + 1] = frames[k * 2 + 1];
+    }
+    atomic_add(*a.write_pos, cast(u64) count);
+}
+
+// Frames waiting in the ring (the game thread paces sound generation by it).
+audio_out_queued :: () -> s64 { return cast(s64) (audio_out.write_pos - audio_out.read_pos); }
+
+audio_out_start :: () {
+    a := *audio_out;
+    if a.running  return;
+    a.running = true;
+    proc :: (param: *void) -> u32 #c_call {
+        push_context runtime.main_ctx {
+            audio_thread();
+        }
+        return 0;
+    }
+    a.thread = CreateThread(null, 0, cast(*void) proc, null, 0, null);
+}
+
+#scope_file
+
+kernel32_audio :: #system_library "kernel32";
+ole32_audio    :: #system_library "ole32";
+CoInitializeEx_  :: (reserved: *void, flags: u32) -> HRESULT #foreign ole32_audio "CoInitializeEx";
+CoCreateInstance_ :: (clsid: *GUID, outer: *void, cls_context: u32, iid: *GUID, out: **void) -> HRESULT #foreign ole32_audio "CoCreateInstance";
+CoTaskMemFree_   :: (p: *void) #foreign ole32_audio "CoTaskMemFree";
+CreateEventW_    :: (attributes: *void, manual_reset: s32, initial: s32, name: *u16) -> HANDLE #foreign kernel32_audio "CreateEventW";
+Sleep_           :: (ms: u32) #foreign kernel32_audio "Sleep";
+
+CLSCTX_ALL_ :: 0x17;
+AUDCLNT_SHAREMODE_SHARED :: 0;
+AUDCLNT_STREAMFLAGS_EVENTCALLBACK :: 0x0004_0000;
+AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM :: 0x8000_0000;
+AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY :: 0x0800_0000;
+
+WAVEFORMATEX_ :: struct {
+    format_tag:      u16;
+    channels:        u16;
+    samples_per_sec: u32;
+    avg_bytes_per_sec: u32;
+    block_align:     u16;
+    bits_per_sample: u16;
+    size:            u16;
+}
+
+// A COM object: a pointer to its vtable. Methods are called by slot.
+Com :: struct { vtable: *[32] *void; }
+
+method :: (o: *Com, slot: s64, $T: Type) -> T { return cast(T) o.vtable.*[slot]; }
+com_release :: (o: **Com) {
+    if o.* {
+        release := method(o.*, 2, #type (this: *Com) -> u32 #c_call);
+        release(o.*);
+        o.* = null;
+    }
+}
+
+// IMMDeviceEnumerator: 4 GetDefaultAudioEndpoint. IMMDevice: 3 Activate.
+// IAudioClient: 3 Initialize, 4 GetBufferSize, 6 GetCurrentPadding,
+// 10 Start, 11 Stop, 13 SetEventHandle, 14 GetService.
+// IAudioRenderClient: 3 GetBuffer, 4 ReleaseBuffer.
+
+Stream :: struct {
+    enumerator: *Com;
+    device:     *Com;
+    client:     *Com;
+    render:     *Com;
+    event:      HANDLE;
+    buffer_frames: u32;
+}
+
+open_stream :: (s: *Stream) -> bool {
+    clsid := uid("BCDE0395-E52F-467C-8E3D-C4579291692E");   // MMDeviceEnumerator
+    iid_enum := uid("A95664D2-9614-4F35-A746-DE8DB63617E6");
+    iid_client := uid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
+    iid_render := uid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
+    if FAILED(CoCreateInstance_(*clsid, null, CLSCTX_ALL_, *iid_enum, xx *s.enumerator))  return false;
+    get_default := method(s.enumerator, 4, #type (this: *Com, flow: s32, role: s32, device: **Com) -> HRESULT #c_call);
+    if FAILED(get_default(s.enumerator, 0 /* eRender */, 1 /* eMultimedia */, *s.device))  return false;
+    activate := method(s.device, 3, #type (this: *Com, iid: *GUID, cls_context: u32, params: *void, out: **Com) -> HRESULT #c_call);
+    if FAILED(activate(s.device, *iid_client, CLSCTX_ALL_, null, *s.client))  return false;
+
+    format: WAVEFORMATEX_;
+    format.format_tag = 1;   // PCM
+    format.channels = 2;
+    format.samples_per_sec = AUDIO_RATE;
+    format.bits_per_sample = 16;
+    format.block_align = 4;
+    format.avg_bytes_per_sec = AUDIO_RATE * 4;
+    initialize := method(s.client, 3, #type (this: *Com, mode: s32, flags: u32, duration: s64, period: s64, format: *WAVEFORMATEX_, session: *GUID) -> HRESULT #c_call);
+    flags: u32 = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+    if FAILED(initialize(s.client, AUDCLNT_SHAREMODE_SHARED, flags, 400_000 /* 40 ms in 100 ns */, 0, *format, null))  return false;
+    get_size := method(s.client, 4, #type (this: *Com, frames: *u32) -> HRESULT #c_call);
+    if FAILED(get_size(s.client, *s.buffer_frames))  return false;
+    if !s.event  s.event = CreateEventW_(null, 0, 0, null);
+    set_event := method(s.client, 13, #type (this: *Com, event: HANDLE) -> HRESULT #c_call);
+    if FAILED(set_event(s.client, s.event))  return false;
+    get_service := method(s.client, 14, #type (this: *Com, iid: *GUID, out: **Com) -> HRESULT #c_call);
+    if FAILED(get_service(s.client, *iid_render, *s.render))  return false;
+    start := method(s.client, 10, #type (this: *Com) -> HRESULT #c_call);
+    return SUCCEEDED(start(s.client));
+}
+
+close_stream :: (s: *Stream) {
+    if s.client {
+        stop := method(s.client, 11, #type (this: *Com) -> HRESULT #c_call);
+        stop(s.client);
+    }
+    com_release(*s.render);
+    com_release(*s.client);
+    com_release(*s.device);
+    com_release(*s.enumerator);
+}
+
+// Fill what the device can take; false when the device is gone.
+feed :: (s: *Stream) -> bool {
+    a := *audio_out;
+    padding: u32;
+    get_padding := method(s.client, 6, #type (this: *Com, frames: *u32) -> HRESULT #c_call);
+    if FAILED(get_padding(s.client, *padding))  return false;
+    want := s.buffer_frames - padding;
+    if !want  return true;
+    data: *s16;
+    get_buffer := method(s.render, 3, #type (this: *Com, frames: u32, data: **s16) -> HRESULT #c_call);
+    if FAILED(get_buffer(s.render, want, *data))  return false;
+    have := cast(s64) (a.write_pos - a.read_pos);
+    n := min(have, cast(s64) want);
+    for k: 0..n - 1 {
+        slot := cast(s64) ((a.read_pos + cast(u64) k) % RING_FRAMES);
+        data[k * 2] = a.ring[slot * 2];
+        data[k * 2 + 1] = a.ring[slot * 2 + 1];
+    }
+    if n < cast(s64) want {
+        memset(data + n * 2, 0, (cast(s64) want - n) * 4);
+        if a.write_pos > 0  a.underruns += 1;
+    }
+    atomic_add(*a.read_pos, cast(u64) n);
+    release_buffer := method(s.render, 4, #type (this: *Com, frames: u32, flags: u32) -> HRESULT #c_call);
+    release_buffer(s.render, want, 0);
+    return true;
+}
+
+audio_thread :: () {
+    CoInitializeEx_(null, 0 /* COINIT_MULTITHREADED */);
+    s: Stream;
+    while audio_out.running {
+        if !open_stream(*s) {
+            close_stream(*s);
+            // No device (or none usable): drop what the game queues, try again later.
+            audio_out.read_pos = audio_out.write_pos;
+            Sleep_(1000);
+            continue;
+        }
+        while audio_out.running {
+            WaitForSingleObject(s.event, 200);
+            if !feed(*s)  break;   // device lost: reopen on the current default
+        }
+        close_stream(*s);
+    }
+}

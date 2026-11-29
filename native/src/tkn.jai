@@ -84,6 +84,7 @@ main :: () {
         else if a == "--trace-reads" { runtime.trace_reads = true; i += 1; }
         else if a == "--log-stray"   { runtime.log_stray = true; i += 1; }
         else if a == "--log-input" { runtime.screen.log_input = true; i += 1; }
+        else if a == "--wav" && i + 1 < args.count { spu.wav_path = copy_string(args[i + 1]); i += 2; }
         else if a == "--fast-until" && i + 1 < args.count { runtime.screen.fast_until = cast(u32) string_to_int(args[i + 1]); i += 2; }
         else if a == "--saves" && i + 1 < args.count { runtime.memcards.saves_dir = copy_string(path_absolute(args[i + 1])); i += 2; }
         else if a == "--screenshot" && i + 1 < args.count { runtime.screenshot_path = copy_string(args[i + 1]); i += 2; }

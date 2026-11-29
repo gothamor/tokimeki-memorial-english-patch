@@ -11,7 +11,7 @@ NATIVE_HOOKS :: Native_Hook.[
     .{"ResetCallback",     hle_reset_callback},
     .{"InterruptCallback", hle_interrupt_callback},
     .{"DMACallback",       hle_dma_callback},
-    .{"VSyncCallbacks",    hle_vsync_callbacks},
+    .{"VSyncCallback",     hle_vsync_callback},
     .{"StopCallback",      hle_stop_callback},
     .{"CheckCallback",     hle_check_callback},
     .{"SetIntrMask",       hle_set_intr_mask},
@@ -57,7 +57,26 @@ NATIVE_HOOKS :: Native_Hook.[
 
     .{"PatchGte",          hle_silent},
     .{"PlayMovie",         hle_play_movie},
-    .{"SpuIsTransferCompleted", hle_true},
+    .{"SpuIsTransferCompleted", hle_spu_is_transfer_completed},
+
+    .{"SsInitInternal",    hle_ss_init},
+    .{"SsVmInit",          hle_ss_vm_init},
+    .{"SsVmFlush",         hle_ss_vm_flush},
+    .{"SsVmNoiseOn",       hle_vm_noise_on},
+    .{"SsVmNoiseOff",      hle_vm_noise_off},
+    .{"SsUtAllKeyOff",     hle_ss_ut_all_key_off},
+    .{"SpuControl",        hle_spu_control},
+    .{"SpuSetCommonAttr",  hle_spu_set_common_attr},
+    .{"SpuGetCommonAttr",  hle_spu_get_common_attr},
+    .{"SpuSetReverb",      hle_spu_set_reverb},
+    .{"SpuSetReverbModeParam", hle_spu_set_reverb_mode_param},
+    .{"SpuSetReverbAttr",  hle_spu_set_reverb_attr},
+    .{"SpuInitHardware",   hle_spu_init},
+    .{"SpuSetVoiceAttrInternal", hle_spu_set_voice_attr},
+    .{"SpuWriteByIO",      hle_spu_write_by_io},
+    .{"SpuTransfer",       hle_spu_t},
+    .{"SpuFsetRXX",        hle_spu_fset_rxx},
+    .{"SpuFsetRXXa",       hle_spu_fset_rxxa},
 ];
 
 // Bind the DLL's hook names to native procedures (null: not written yet).

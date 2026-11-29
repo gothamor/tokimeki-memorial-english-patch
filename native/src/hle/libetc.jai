@@ -6,6 +6,7 @@ Libetc :: struct {
     irq_callbacks:   [11] u32;   // InterruptCallback, per IRQ (0 = vblank, 2 = CD, 3 = DMA, ...)
     dma_callbacks:   [7] u32;    // DMACallback, per channel
     vsync_callbacks: [8] u32;    // VSyncCallbacks
+    inited:          bool;       // ResetCallback has run (startIntr's 0x800E2500)
     intr_mask:       u32;
     in_callback:     bool;
     vblanks:         u32;        // since start
@@ -28,11 +29,18 @@ frame_tick :: () {
     e.in_callback = false;
 }
 
+// ResetCallback: as startIntr 0x800AD410, only the first call (until
+// StopCallback) clears the handlers; later calls return at once (it tests
+// its "initialized" halfword 0x800E2500). libsnd's _SsInit and libpress call
+// it again after the game has set its callbacks.
 hle_reset_callback :: (t: *Tk) {
     e := *runtime.libetc;
-    for * e.irq_callbacks    it.* = 0;
-    for * e.dma_callbacks    it.* = 0;
-    for * e.vsync_callbacks  it.* = 0;
+    if !e.inited {
+        for * e.irq_callbacks    it.* = 0;
+        for * e.dma_callbacks    it.* = 0;
+        for * e.vsync_callbacks  it.* = 0;
+        e.inited = true;
+    }
     hle_ret(t, 0);
 }
 
@@ -52,15 +60,16 @@ hle_dma_callback :: (t: *Tk) {
     hle_ret(t, old);
 }
 
-hle_vsync_callbacks :: (t: *Tk) {
+// VSyncCallback(func) 0x800AD310: libetc's table +0x14 with slot 0 (the
+// setter behind it, 0x800ADCC8, takes (slot, func)). libsnd's tick.
+hle_vsync_callback :: (t: *Tk) {
     e := *runtime.libetc;
-    k := hle_arg(t, 0);
-    old: u32 = 0;
-    if k < e.vsync_callbacks.count { old = e.vsync_callbacks[k]; e.vsync_callbacks[k] = hle_arg(t, 1); }
+    old := e.vsync_callbacks[0];
+    e.vsync_callbacks[0] = hle_arg(t, 0);
     hle_ret(t, old);
 }
 
-hle_stop_callback :: (t: *Tk) { hle_ret(t, 0); }
+hle_stop_callback :: (t: *Tk) { runtime.libetc.inited = false; hle_ret(t, 0); }   // stopIntr: the next ResetCallback starts afresh
 
 hle_check_callback :: (t: *Tk) { hle_ret(t, cast(u32) runtime.libetc.in_callback); }
 

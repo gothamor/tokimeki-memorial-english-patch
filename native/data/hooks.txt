@@ -14,7 +14,7 @@
 0x800AD280 ResetCallback       # wrapper of table +0xC; called first by the game's start-up 0x80042134, by libcd and libpress
 0x800AD2B0 InterruptCallback   # wrapper of table +8; libcd (CD irq), the VSync and DMA set-up
 0x800AD2E0 DMACallback         # wrapper of table +4; libpress (MDEC), libcd (DMA3), libspu (DMA4), libgpu (DMA2)
-0x800AD310 VSyncCallbacks      # wrapper of table +0x14; called once, by 0x8008BB70 (libsnd's tick set-up)
+0x800AD310 VSyncCallback       # VSyncCallback(func): wrapper of table +0x14 with (0, func), slot 0; called once, by _SsStart 0x8008BB70 with libsnd's tick 0x80090F40
 0x800AD370 StopCallback        # wrapper of table +0x10; called by the game's reset path 0x80056300
 0x800AD3D0 CheckCallback       # returns the in-callback flag (lhu 0x800E2502); polled by libcd's CD_sync/CD_cw/CD_read
 0x800AD3F8 SetIntrMask         # swaps I_MASK through *0x800E3590 and returns the old mask
@@ -64,32 +64,35 @@
 0x8009CC04 PutDrawEnv          # "PutDrawEnv(%08x)..."
 0x8009CCF4 PutDispEnv          # "PutDispEnv(%08x)..."
 
-# --- Sound: P2 scaffolding, replaced in P5. The game's sound layer
-# (0x80079D28-0x8007C030) drives libsnd/libspu; these are the 19 sound
-# library functions that touch SPU, DMA4 or the SPU memory-control
-# registers (survey: readers of the pointer words 0x800DC9C0 and
-# 0x800DCBD0-0x800DCC10). Until the native sequencer exists they do nothing
-# and return 0 ("Silent_" hooks), so the boot can run without sound.
-0x8008D1DC Silent_8008D1DC     # libsnd, SPU voice registers via *0x800DC9C0
-0x8008D690 Silent_8008D690     # libsnd, SPU registers
-0x8008DAD4 Silent_8008DAD4     # libsnd, SPU registers
-0x8008E1D0 Silent_8008E1D0     # libsnd, SPU registers
-0x8008FD68 Silent_8008FD68     # libsnd, SPU registers; called by the game's sound layer 0x8007AD6C, 0x8007B7E0
-0x80094CE0 Silent_80094CE0     # libspu, SPU registers via *0x800DCBD0
-0x80094FF0 Silent_80094FF0     # libspu
-0x80095410 Silent_80095410     # libspu
-0x80095C20 Silent_80095C20     # libspu
-0x80095D60 Silent_80095D60     # libspu (sets voice attributes)
-0x800962E4 Silent_800962E4     # libspu
-0x8009694C Silent_8009694C     # libspu init: "SPU:T/O [%s] wait (reset)", reads DPCR
-0x80096C60 Silent_80096C60     # libspu
-0x80096E88 Silent_80096E88     # libspu, SPU delay (0x1F801014)
-0x80096EB0 Silent_80096EB0     # libspu, SPU delay (0x1F801014)
-0x80096ED8 Silent_80096ED8     # libspu transfer wait: "wait (dmaf clear/W)", "wait (wrdy H -> L)"
-0x800972B0 Silent_800972B0     # libspu DMA4 transfer to SPU RAM
-0x80097660 Silent_80097660     # libspu
-0x800976AC Silent_800976AC     # libspu
-0x8008B7B0 Silent_8008B7B0     # libsnd, writes SPU voice and main-volume registers through a base in a register (found by --log-stray)
+# --- Sound (P5, hle/sound.jai). The game's sound layer (0x80079D28-
+# 0x8007C030) drives libsnd/libspu; libsnd's sequencer and voice allocator
+# stay recompiled and keep register shadows in RAM. These 20 functions are
+# the ones that touch the SPU, DMA4 or the SPU memory-control registers
+# (survey: readers of the pointer words 0x800DC9C0 and 0x800DCBD0-
+# 0x800DCC10, plus --log-stray). Identified from their MIPS (2026-11-30;
+# names from behaviour and later libsnd sources, this libspu is older than
+# the PsyQ 3.x headers); each native version does the same RAM bookkeeping
+# and drives the native voices by meaning.
+0x8008B7B0 SsInitInternal      # _SsInit(hot): ResetCallback, SpuInit/SpuInitHot, voice and main defaults from the tables 0x800DC990 (8 halfwords) and 0x800DC9A0 (16), _SsVmInit(24), clears 0x80128AF0[512], *0x801292F0 = 60, *0x801292F8 = *0x80129300 = 0; called by SsInit 0x8008B8C4
+0x8008DAD4 SsVmInit            # _SsVmInit(n): idle flag (0x80095730), SpuInitMalloc(32, 0x800E6070), clears shadows 0x800E5E98 and dirty bytes 0x800E6018, voice count 0x80129580, per voice record 0x800E5B50+v*0x18 reset + vol 0 / ADSR 0x80FF,0x4000 / start 0x200 / pitch 0x1000 + vm key-off 0x8008CE50, seq volume table 0x800E5D90[33] = 7F 7F 7F 40, KON/KOFF/EON shadows, rev attr 0x80129600, then _SsVmFlush
+0x8008E1D0 SsVmFlush           # _SsVmFlush(): ENVX of each voice into 0x800E5B56+v*0x18 (the allocator 0x8008C810 chooses voices by it), silent history 0x800E6030[16], KON &= ~KOFF, dirty shadows to the voices, KON/KOFF (cleared) and EON (kept) to the chip; first thing in the 60 Hz tick 0x80090F40
+0x8008D1DC SsVmNoiseOn         # vmNoiseOn(voice): volumes from seq/prog/tone volume and three pan steps, noise clock = (note - center) & 0x3F into SPUCNT, shadows + dirty 3, keyed, KON/KOFF/EON shadows, NON = this voice only; called by _SsVmKeyOn 0x8008E4B8 for a noise tone (VAG index 0xFF)
+0x8008D690 SsVmNoiseOff        # vmNoiseOff(voice): keyed 0, record +4 = 0, NON = 0; called by _SsVmKeyOff 0x8008E8A8
+0x8008FD68 SsUtAllKeyOff       # SsUtAllKeyOff(mode, ignored): per voice the _SsVmInit reset (record +0xA = 0xFF here) and vm key-off; game calls 0x8007AD90, 0x8007B814, 0x8007BE28, 0x8007BF84, overlay 0x8013EE2C
+0x80094CE0 SpuControl          # libspu's dispatcher (unused, id, pointer): 0x13/0x14 IRQ address, 0x2B/0x2D transfer address shadow 0x800DCBD4, 0x2E/0x2F transfer mode, 0x61/0x68/0x69 reverb work area, 0x100 SpuSetCommonAttr, 0x101 SpuGetCommonAttr; the game passes only 0x100 (SsSetMVol, SsSetSerialAttr, SsSetSerialVol)
+0x80094FF0 SpuSetCommonAttr    # old layout: mask, main vol L/R (+4/+6), reverb depth L/R (+8/+A), CD vol L/R (+C/+E), CD reverb (+10, mask 0x100), CD mix (+14, 0x400), ext vol (+18/+1A), ext reverb/mix (+1C/+20), noise clock (+24, 0x1000), reverb enable (+26, 0x2000)
+0x80095410 SpuGetCommonAttr    # the same fields back, + ENDX (+2C); only reachable through SpuControl 0x101, unused
+0x80095C20 SpuSetReverb        # SpuSetReverb(on): flag 0x800DCFA4 and SPUCNT bit 7; on only if reserved (0x800DCFA8) or the work area 0x800DCFC4 is free (0x80097948); called by SsUtReverbOn/Off
+0x80095D60 SpuSetReverbModeParam # (attr: mask, mode, depth L/R, delay, feedback): mode -> work area table 0x800DCCA0, preset 0x800DCCF0+mode*0x44, delay/feedback for modes 7/8, depth, optional work-area clear, mBase; reverb off while it changes
+0x800962E4 SpuSetReverbAttr    # _spu_setReverbAttr(block): the 32 reverb parameters (0x1DC0-0x1DFE) from a masked block; only SpuSetReverbModeParam calls it
+0x8009694C SpuInitHardware     # _spu_init(hot): libspu's globals (unit 8, shift 3, mask 7, round 2), SPU reset, volumes 0, KOFF all; cold: PMON/NON/CD/ext 0, a silent block at sound RAM 0x1000, every voice pitch 0x3FFF start 0x200, key on then off all; SPUCNT 0xC000, idle 1; called by _SpuInit 0x800977A0
+0x80096C60 SpuSetVoiceAttrInternal # _spu_setVoiceAttr(attr): voice mask, attr mask, vol L/R, pitch, start, ADSR, repeat; only _spu_init calls it
+0x80096E88 Silent_80096E88     # SPU bus delay for DMA writes (*0x1F801014): memory-control setup, nothing to do natively
+0x80096EB0 Silent_80096EB0     # SPU bus delay for DMA reads (*0x1F801014)
+0x80096ED8 SpuWriteByIO        # _spu_writeByIO(buf, bytes): RAM to sound RAM at the transfer address, through the FIFO ("wait (wrdy H -> L)"); _spu_init's 16-byte block, and SpuWrite in I/O mode (the game uses DMA)
+0x800972B0 SpuTransfer         # _spu_t(mode, ...): 2 set the address, 1/0 prepare write/read, 3 DMA (buf, bytes in 64-byte blocks); completion as the DMA4 handler 0x800970F8: the callback *0x800DCBF4, else DeliverEvent(0xF0000009, 0x20)
+0x80097660 SpuFsetRXX          # _spu_FsetRXX(index, value, is_addr): a register by index; only 0xD1 (reverb mBase) is used
+0x800976AC SpuFsetRXXa         # _spu_FsetRXXa(index, addr): rounded address; -2 returns it, -1 returns it in 8-byte units (SpuSetTransferStartAddr 0x80094C60)
 
 # --- libgte
 0x800AA110 PatchGte            # _patch_gte: GetC0Table (inline jalr to 0xB0, t1 = 0x56), copies 14 words into the kernel's exception handler, FlushCache; called only by InitGeom 0x8009F680. No kernel here: nothing to patch
@@ -106,4 +109,4 @@
 0x80086C00 MdecInSync          # "MDEC_in_sync": polls DMA0 CHCR bit 24, 0 when done, -1 on timeout
 0x80086C94 MdecOutSync         # "MDEC_out_sync": polls DMA1 CHCR bit 24 (0x80086C94-0x80086D24), 0 when done, -1 on timeout
 0x80086D40 Silent_80086D40     # MDEC status print ("DMA=(%d,%d), ADDR=...")
-0x80094B80 SpuIsTransferCompleted  # returns 1 in I/O mode (*0x800DCFC0) or when the done flag 0x800DCBF0 is set, else polls TestEvent(*0x800DCFFC); called by the game's sound start-up via 0x80095B70. Native transfers finish at once: 1 (P2 scaffolding with the silent sound)
+0x80094B80 SpuIsTransferCompleted  # returns 1 in I/O mode (*0x800DCFC0) or when the done flag 0x800DCBF0 is set, else polls TestEvent(*0x800DCFFC); called by SsVabTransCompleted. Native transfers finish at once: sets the idle flag 0x800DCBF0 back to 1 (SsVabOpenHeadSticky refuses while it is 0) and returns 1

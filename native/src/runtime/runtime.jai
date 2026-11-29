@@ -205,11 +205,13 @@ runtime_frame_hook :: () {
         save_screenshot(tprint("%_%.png", stem, formatInt(it, minimum_digits = 5)));
     }
     memcards_flush();
+    spu_frame();
     pace_frame();
     update_pads();
-    if r.screen.quit { memcards_flush(now = true); ExitProcess(0); }
+    if r.screen.quit { memcards_flush(now = true); spu_write_wav(); ExitProcess(0); }
     if r.max_frames && r.libetc.vblanks >= r.max_frames {
         memcards_flush(now = true);
+        spu_write_wav();
         print("\n== Ran % frames\n", r.libetc.vblanks);
         if r.screenshot_path  save_screenshot(r.screenshot_path);
         ExitProcess(0);
@@ -263,6 +265,7 @@ runtime_play :: () {
     if !game_window_create("Tokimeki Memorial (English, native)") { print("Couldn't create the window\n"); exit(1); }
     if !present_init(game_window.hwnd) { print("Couldn't start Direct3D 11\n"); exit(1); }
     input_init(game_window.hwnd);
+    audio_out_start();
     thread := runtime_start();
     while game_window_pump() {
         present_frame();
