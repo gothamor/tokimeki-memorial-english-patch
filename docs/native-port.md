@@ -6,7 +6,7 @@ asks of the PlayStation's libraries and BIOS is answered by native code
 written in Jai. Direct3D 11 on Windows now; Vulkan (Linux) and Metal
 (macOS) later, behind the same split as `app/`.
 
-Status: **P0-P2 done, P3 mostly done** (2026-11-30). The game plays in a
+Status: **P0-P3 done** (2026-11-30). The game plays in a
 window (`tkn play`), drawn by the native Authentic renderer or the D3D11
 high-resolution renderer (F2), with the keyboard as the controller. It
 boots to the title, shows the English menus and the album screen, and runs
@@ -115,7 +115,7 @@ and how they were identified):
 | P0 Research | Survey tools; libraries and hook points (§13); `patch_one_sector` shared | §13 written; HLE scope decided; patcher byte-identical | **Done** 2026-11-30. Per-function naming of the library APIs continues with each hook (P2 on) |
 | P1 Pipeline | Recompiler, toolchain, build driver, `game.dll` loading | All modules compile and link with only the downloaded clang; headless start to the first unhooked call; build time measured | **Done** 2026-11-30 (below) |
 | P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | **Done** 2026-11-30 (below). Not yet compared read-for-read with a fresh `trace_reads.py` run |
-| P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Mostly done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; the pixel comparison needs frame-synchronized captures (open). The Konami logo is a movie (P5) |
+| P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | Not started |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | Not started |
 | P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | Not started |
@@ -308,7 +308,8 @@ shader does the CLUT lookups, the texture window, transparent texels and
 modulation; semi-transparency draws the primitive twice (opaque texels,
 then the semi-transparent ones with the mode's blend state). The display
 area is shown with smooth scaling. Movies' 24-bit display uses the
-Authentic frame. Lines aren't drawn yet in this renderer.
+Authentic frame. Lines are drawn as one-pixel-wide quads (not yet seen on
+screen: no screen reached so far draws lines).
 
 **What the screens showed** (native, compared with DuckStation where the
 same moment could be caught): the title logo, the English GAME START /
@@ -334,6 +335,28 @@ written by the CLI from the same `english.tkp` the native build embeds.
 `tools/native/compare_png.py A B [--region] [--tolerance] [--diff]` compares
 two screenshots; `tools/native/capture_window.ps1` captures the native
 window (and can send it keys).
+
+DuckStation's screenshots must be taken with `ScreenshotMode =
+UncorrectedInternalResolution`, `CropMode = Borders`, `Scaling = Nearest`
+and `DitheringMode = Unscaled` (set in `.emu/duckstation_native/settings.ini`,
+2026-11-30). `InternalResolution` still corrects the aspect ratio (240
+lines become 263, rows repeated), `Overscan` crops to about 224 lines and
+stretches them bilinearly, and `TrueColor` turns dithering off, so no frame
+could match. `[Debug] ShowVRAM = true` makes the screenshots show all of
+VRAM (1024x512), which settles whether a difference is drawn or displayed.
+`tkn run --shots` saves every frame asked for, so the native frame equal
+to a DuckStation shot can be searched for; where something animates,
+compare only the pixels that stay the same across several DuckStation
+shots.
+
+**Result:** the Authentic renderer is pixel-exact with DuckStation on the
+title screen (three shots) and the album screen (three shots, the moving
+hand included): 0 differing pixels in each. The last difference found was
+column 0: this libgpu's `get_cs` `0x8009D5E4` and `get_ce` `0x8009D6B0`
+turn a drawing-area coordinate <= 0 into 1 (game-internals §13a), so the
+game never draws column 0 or row 0, and the HLE PutDrawEnv does the same
+now. The card check differs in timing only: DuckStation shows "Checking
+the memory card..." for a while, the native card answers at once.
 
 **Bugs found on the way:** Jai's `cast` binds looser than `<<`, so
 `cast(u32) x << n` shifts the narrow value first. It had broken the GTE's

@@ -298,8 +298,12 @@ hle_put_draw_env :: (t: *Tk) {
     tpage := cast(u32) (cast(*u16) (p + 20)).*;
     dtd := cast(u32) p[22];
     dfe := cast(u32) p[23];
-    g.area_tl = 0xE300_0000 | (cast,no_check(u32) clip.x & 0x3FF) | ((cast,no_check(u32) clip.y & 0x1FF) << 10);
-    g.area_br = 0xE400_0000 | (cast,no_check(u32) (clip.x + clip.w - 1) & 0x3FF) | ((cast,no_check(u32) (clip.y + clip.h - 1) & 0x1FF) << 10);
+    // As this libgpu's get_cs 0x8009D5E4 / get_ce 0x8009D6B0: a coordinate
+    // <= 0 becomes 1 (so an area at x 0 or y 0 starts at 1; DuckStation
+    // shows the same undrawn column 0), others are clamped to VRAM.
+    area :: (v: s64, limit: s64) -> u32 { return cast(u32) ifx v <= 0 then 1 else min(v, limit - 1); }
+    g.area_tl = 0xE300_0000 | area(clip.x, VRAM_W) | (area(clip.y, VRAM_H) << 10);
+    g.area_br = 0xE400_0000 | area(clip.x + clip.w - 1, VRAM_W) | (area(clip.y + clip.h - 1, VRAM_H) << 10);
     g.offset  = 0xE500_0000 | (cast,no_check(u32) ofs_x & 0x7FF) | ((cast,no_check(u32) ofs_y & 0x7FF) << 11);
     g.texpage = 0xE100_0000 | (tpage & 0x1FF) | (dtd << 9) | (dfe << 10);
     if p[24] {   // isbg

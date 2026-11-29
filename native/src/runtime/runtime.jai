@@ -165,6 +165,12 @@ runtime_frame_hook :: () {
     if r.dump_prims_frame && r.libetc.vblanks == r.dump_prims_frame {
         print("== frame %: % primitives (display % %, % x %)\n", r.libetc.vblanks, r.gpu.prims.count, r.gpu.disp.x, r.gpu.disp.y, r.gpu.disp.w, r.gpu.disp.h);
         for p: r.gpu.prims {
+            if p.op != .PRIM {
+                print("  %", p.op);
+                for k: 0..5  print(" %", p.words[k]);
+                print("\n");
+                continue;
+            }
             print("  [%]", formatInt(p.words[0] >> 24, base = 16, minimum_digits = 2));
             for k: 0..p.count - 1  print(" %", formatInt(p.words[k], base = 16, minimum_digits = 8));
             print("  tp % ofs % area % %\n", formatInt(p.texpage & 0xFFFF, base = 16), formatInt(p.offset & 0x3F_FFFF, base = 16),

@@ -238,7 +238,54 @@ decode_prim :: (p: *Gpu_Prim, out: *[..] Hw_Vertex) -> semi: bool, semi_mode: s6
         array_add(out, a, b, cc, b, cc, d);
         return semi, semi_mode;
     }
-    return false, 0;   // lines: Authentic only for now
+    if op >= 0x40 && op < 0x60 {
+        // Lines: each segment as a one-pixel-wide parallelogram (wide along
+        // the minor axis), end point included, gouraud colors per end.
+        gouraud := (op & 0x10) != 0; poly := (op & 0x08) != 0; semi := (op & 0x02) != 0;
+        xs, ys: [16] s64;
+        cs: [16] u32;
+        count := 0;
+        k := 1;
+        c := cmd;
+        while k < p.count && count < 16 {
+            if poly && count >= 2 && (w[k] & 0xF000_F000) == 0x5000_5000  break;
+            if count > 0 && gouraud { c = w[k]; k += 1; if k >= p.count  break; }
+            cs[count] = c;
+            xs[count] = sx11(w[k]) + off_x; ys[count] = sx11(w[k] >> 16) + off_y;
+            k += 1;
+            count += 1;
+            if !poly && count == 2  break;
+        }
+        info := u32.[0, 0, (cast(u32) semi) << 4, 0];
+        for i: 0..count - 2 {
+            x0, y0, x1, y1 := xs[i], ys[i], xs[i + 1], ys[i + 1];
+            dx := x1 - x0; dy := y1 - y0;
+            if (ifx dx < 0 then -dx else dx) >= 1024 || (ifx dy < 0 then -dy else dy) >= 512  continue;
+            // Pixel corners: from the start pixel to the far side of the end pixel.
+            ax, ay, bx, by := cast(float32) x0, cast(float32) y0, cast(float32) x1, cast(float32) y1;
+            ex, ey: float32;   // the one-pixel width
+            if (ifx dx < 0 then -dx else dx) >= (ifx dy < 0 then -dy else dy) {
+                if dx >= 0 bx += 1; else ax += 1;
+                ey = 1;
+            } else {
+                if dy >= 0 by += 1; else ay += 1;
+                ex = 1;
+            }
+            lv :: (x: float32, y: float32, c: u32, info: [4] u32) -> Hw_Vertex {
+                h: Hw_Vertex;
+                h.pos = .[x, y];
+                h.color = .[cast(float32) (c & 0xFF), cast(float32) ((c >> 8) & 0xFF), cast(float32) ((c >> 16) & 0xFF), 1];
+                h.info = info;
+                return h;
+            }
+            c0 := cs[i]; c1 := ifx gouraud then cs[i + 1] else cs[i];
+            a := lv(ax, ay, c0, info); b := lv(bx, by, c1, info);
+            a2 := lv(ax + ex, ay + ey, c0, info); b2 := lv(bx + ex, by + ey, c1, info);
+            array_add(out, a, b, a2, b, a2, b2);
+        }
+        return semi, semi_mode;
+    }
+    return false, 0;
 }
 
 quad_verts :: (out: *[..] Hw_Vertex, x: s64, y: s64, w: s64, h: s64, color: u32, flags: u32, uv: bool) {

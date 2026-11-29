@@ -3451,7 +3451,16 @@ GetDrawEnv `0x8009CCBC` and GetDispEnv `0x8009D10C` copy the stored
 environments at `0x800DD598` (92 bytes) and `0x800DD5F4` (20 bytes);
 SetDrawMode `0x8009D294` only builds a packet. libgpu's RECT check
 `0x8009C6D8` only prints; the GPU wraps coordinates and transfer sizes
-(1-1024 by 1-512).
+(1-1024 by 1-512). The drawing area's corners come from `get_cs`
+`0x8009D5E4` (E3) and `get_ce` `0x8009D6B0` (E4): a coordinate <= 0
+becomes **1**, a larger one is clamped to `*(s16*)0x800DD58C - 1` (x) and
+`*(s16*)0x800DD58E - 1` (y); the GPU type byte `0x800DD588` (1 or 2)
+selects the 12-bit field layout instead of 10-bit. So the game's
+`clip (0, 0, 320, 240)` becomes `E3 x 1 y 1` and `clip (0, 240, …)`
+`E3 x 1 y 240` (read from DuckStation's RAM at `0x800DD5B8`, the packet
+after the DRAWENV copy): column 0 of both buffers and row 0 of the top one
+are never drawn and keep the clear color (seen in DuckStation's VRAM
+view, 2026-11-30).
 
 **libgte.** InitGeom `0x8009F680` calls `_patch_gte` `0x800AA110`: an
 inline `jalr` to 0xB0 with t1 = 0x56 (GetC0Table), then 14 words copied
