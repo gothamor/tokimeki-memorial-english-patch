@@ -72,14 +72,14 @@ def main(argv=None) -> int:
     translations = args.translation or sorted(TRANSLATION_DIR.glob("*.json"))
     progress = Progress()
     try:
-        strings, images, byte_patches, dialogue = patcher.load_translations(translations)
+        strings, images, byte_patches, dialogue, grows = patcher.load_translations(translations)
         print(f"Loaded {len(strings)} string(s), "
               f"{sum(len(d.lines) for d in dialogue)} dialogue line(s), {len(images)} image(s) "
               f"and {len(byte_patches)} byte patch(es) from {len(translations)} translation file(s).")
         print("Step 1/3: checking the translation against your disc (nothing is written yet)")
         data_src = next(f for f in to_copy if f.name == data_name)
         with Track(data_src) as track:
-            edits = patcher.plan(track, strings, images, byte_patches, dialogue,
+            edits = patcher.plan(track, strings, images, byte_patches, dialogue, grows,
                                  log=progress.line, progress=progress.status)
     except (ValueError, OSError) as e:
         progress.clear()

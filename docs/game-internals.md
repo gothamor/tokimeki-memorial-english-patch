@@ -46,7 +46,8 @@ are Form 1, all zero, subheader 0. Nothing is known to read either range.
 The never-loaded `EVENT.EXN`, `GYOZI.EXN` and `O.BIN` (§3) are another 288
 sectors. Moving or growing a file into any of these needs the
 file-relocation support that rule 4 of AGENTS.md asks for, and Form 2
-sectors would have to be rewritten as Form 1. **LBA 298350 onwards now holds
+sectors would have to be rewritten as Form 1. Grown files (§12) go to the
+three dead files' extents, or after the segment. **LBA 298350 onwards now holds
 the extension segment** (§10, up to 20 of the 150 sectors): not a file, so
 no directory record changes; the sectors stay Form 1 with their zero
 subheader, only the user data is written (and EDC/ECC regenerated).
@@ -115,7 +116,8 @@ Not in this switch: `EVENT.EXN`, `GYOZI.EXN`, `O.BIN`. Checked 2026-10-11: no
 instruction in the EXE or any overlay builds their LBA (37898, 38090,
 38474), no data word holds it and no code names them, so they're **never
 loaded**: old copies (a gift table, date banners, the help menu header).
-They're left untranslated and `tools/progress.py` skips them.
+They're left untranslated and `tools/progress.py` skips them. Their
+extents are where grown files go (§12).
 
 **Consequence:** files can't be moved or resized without patching these
 constants (and any other LBA tables for data files) as well as the ISO 9660
@@ -2873,8 +2875,10 @@ command's month pages, which are already in English (MON TUE …).
    `add_text`/`layout_string` (§6e).
 3. **Pointer tables:** systematically map them in the EXE and overlays, so strings
    can be relocated into free space instead of only fitting in place.
-4. **Data-file LBA tables:** how non-overlay files (e.g. `TITLE.NBN`, `SERIFU/*`) are
-   located (hard-coded constants like the overlays?). Needed before files can grow.
+4. **Data-file LBA tables:** *Mapped (§12, 2026-11-29): 825 of the 841
+   read calls take a constant LBA; the picture and sound libraries go
+   through tables.* Still open: the tables' layouts (BS, BUSTUP, VAB_*),
+   needed before one of those files can grow.
 5. Where `GYOZI.EXN` and `O.BIN` are loaded from. `EVENT.EXN` looks like a
    stale build that is never loaded (§6j).
 6. Which title-menu graphics remain: the logo (ときめきメモリアル) is Japanese art
@@ -3130,3 +3134,78 @@ conversions (`%s`, `%d`, ...) must keep the same conversions in the same
 order; they are written as raw ASCII (pair-encoded they would no longer be
 seen by `sprintf`) and only the text around them is encoded. The New
 Year fortunes (§6w) were done the same way by hand as `bytes` patches.
+
+## 12. Where files are loaded from, and growing them (2026-11-29)
+
+**Every load is a `read` call with constants** (§4). `tokipatch/loadmap.py`
+scans the EXE and the 24 loaded overlays for calls to `read` (0x80046318)
+and follows a0 (sectors), a1 (buffer) and a2 (LBA) back to the
+instructions that set them, within the call's own run of code: it stops at
+an earlier call, jump or branch, at an instruction in a delay slot (an
+earlier call's delay slot sets *that* call's arguments), and where another
+path joins (a jump target). `tools/lba_map.py` prints the result:
+
+- 841 read calls; 825 with a constant LBA (756 with a constant count, 809
+  with a constant buffer). The pattern is nearly always
+  `lui a1 / ori a1` (buffer), `addiu a0, zero, N`, `jal read`,
+  `ori a2, zero, LBA` in the delay slot. LBAs below 65536 are a single
+  `ori`.
+- The 16 calls whose LBA isn't a constant (`--unresolved`): the overlay
+  loader (`0x80078FBC`, LBA from `0x800B6D40`, set by the switch in §3);
+  the EXE's `0x80062CE0` (45 sectors to `0x80180000`) and the three pairs
+  at `0x80074270`–`0x80077640` (41 sectors to `0x801E0000`; at runtime
+  MAIN_SD/HOLI_SD pictures, from tables); BUNKAKEN's two (`0x8013B5F8`,
+  `0x801440E0`; the LBA table at `0x80155F0C`); six in ETC.EXN.
+- Per directory, files whose LBA reaches a read call as a constant:
+  SERIFU 45/46, EVENT 78/79, BUNKA 34/47, END_OBJ 33/35, BATTLE 32/35,
+  FUKUTEST 22/28. The picture and sound libraries (BS, BUSTUP, VAB_SE,
+  VAB_SEQ, CLUB_SD, MAIN_SD, LASTPHOT, XA_G) are found only through
+  tables: their LBAs sit in data words.
+- `--buffers CODE` lists each code file's read buffers. The script files
+  load at `0x80197000` (the scene's main file: GEKO.BIN 36 sectors,
+  SHOGATU.BIN 52, SHUGAKU.BIN 45) and `0x80198000` (DATE_xx 20–23 sectors,
+  EVENT_xx 3–6), event pictures at `0x801B0000`.
+
+**Growing a file** (`tokipatch/relocate.py`, a `"grow"` entry in a
+translation file, translation-guide "Growing a file"). The file moves to
+free sectors; every read call that loads it (from its first sector or a
+later one) gets the new LBA, and those that load all of it the new count;
+its ISO 9660 record gets the new extent and size (the game never reads it,
+our tools do); the checksum trailer moves to the new end. The old sectors
+are left as they were. Where it goes:
+- the extents of `EVENT.EXN` (37898), `GYOZI.EXN` (38090) and `O.BIN`
+  (38474), 96 sectors each, never loaded (§3). The scan confirms that no
+  read call or constant reaches any of their 288 sectors, apart from two
+  data words in BUNKAKEN (`0x80155E08`) and BUNKASAI (`0x80160468`) that
+  equal 38529 but are text (`81 96 00 00`, a full-width `＊` and its NUL;
+  `relocate.NOT_LBAS`). Below 65536, so the existing `ori` still reaches
+  them. Their directory records are left alone; whatever reads those
+  files now reads part of a grown file;
+- LBA 298370 to the end of track 1 (after the segment's 20 sectors), only
+  for a file every reference to which holds 32 bits.
+The new sectors get the subheaders a file's sectors carry: `00 00 08 00`,
+and `00 00 89 00` (end of record and file) on the last one; the extents
+above already carry them, the end of track 1 has zero subheaders.
+
+**RAM.** The loaded file grows too, so the memory after it must be free
+while it is in use. The patcher's static rule: in every code file that
+loads it, another read must already load at least the new size at the same
+buffer (that memory is the mode's file buffer). Otherwise the entry has to
+give the evidence (`"room"`). For the event files at `0x80198000` the
+covering reads are the DATE files (DATE.EXN), GEKO.BIN (GEKO.EXN),
+SHOGATU.BIN (SHOUGATU.EXN) and SHUGAKU.BIN (SHUGAKU.EXN). A subtlety the
+static rule can't see: in a date, the event file loads **over the date's
+own script** at `0x80198000`. A read trace of Yuko's library event
+(`trace_reads.py`, 2026-11-29) shows the date **reloads `DATE_AS.BIN`**
+(20 sectors, same buffer) once the event ends, so a bigger event file
+can't damage the date's later lines.
+
+**Tested** (`.emu/grow1/`, 2026-11-29, visible emulator): `EVENT_AS.BIN`
+grown from 4 to 5 sectors and moved to LBA 37898; its two bank lines went
+back into the file, five of the library scene's lines into the new
+sector. Yuko's staff room (GEKO.EXN) and library scene (DATE.EXN) played
+in full with every line in English, the date ended normally and the week
+went on; the read trace shows `lba=37898 sectors=5 buf=80198000`
+(`trace_reads.py` names it EVENT.EXN, whose record still covers those
+sectors). SHOUGATU.EXN's and SHUGAKU.EXN's loads were rewritten the same
+way but not played.

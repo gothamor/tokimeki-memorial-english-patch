@@ -458,6 +458,36 @@ Only UI strings with a numeric budget go through `strings`. Pair encoding
 halves the bytes English needs, which makes many more UI strings fit in place
 than full-width did.
 
+## Growing a file (`grow`)
+
+When a script file's English doesn't fit even with the string bank, or you'd
+rather keep a file's text in the file, give the file more sectors:
+
+```json
+{"grow": [{"file": "CDROM/SERIFU/EVENT_AS.BIN", "sectors": 5}]}
+```
+
+The patcher (`tokipatch/relocate.py`, game-internals §12) moves the file to
+free sectors, rewrites the LBA and sector count at every read call that
+loads it, updates its directory record and moves the checksum trailer to the
+new end. A `dialogue` block in the same file then packs into the new room
+before anything goes to the bank. It refuses when:
+- the file's LBA also appears outside read calls (a table, or an unrelated
+  equal number). Check each one with `python tools/lba_map.py FILE`; list
+  the real references as `"refs": ["CODE:0xADDR", ...]`;
+- a read call loading it has no constant count or buffer;
+- the RAM after the file isn't already a file buffer in every overlay that
+  loads it (another read there loads at least the new size at the same
+  address). Otherwise give the evidence as `"room": "..."` and write it into
+  game-internals §12;
+- there are no free sectors left (288 below LBA 65536, 130 above).
+
+A grow changes where the game reads the file from, so test it like code:
+play a scene from **every overlay** that loads the file (`lba_map.py` lists
+them) and run `tools/emu/trace_reads.py` once to see the new LBA and count.
+Then regenerate `app/data/english.tkp`; grown files are bundle copies
+(native-app.md, format v2).
+
 ## Graphics (`images`)
 
 ```json

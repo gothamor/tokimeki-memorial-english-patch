@@ -136,6 +136,21 @@ class Track:
                 touched += self.write_file_bytes(file_lba, pos, new[pos:pos + DATA_SIZE])
         return touched
 
+    def write_sectors(self, lba: int, data: bytes, subheaders) -> int:
+        """Write whole Form 1 sectors (user data and subheader), fixing
+        EDC/ECC: a moved file's new home. Every target must already be a
+        Form 1 sector."""
+        assert len(data) == len(subheaders) * DATA_SIZE
+        for i, sub in enumerate(subheaders):
+            sector = bytearray(self.read_sector(lba + i))
+            if not is_form1(sector):
+                raise ValueError(f"LBA {lba + i} is not a Mode 2 Form 1 sector")
+            sector[0x10:0x18] = bytes(sub) * 2
+            sector[DATA_OFFSET:DATA_OFFSET + DATA_SIZE] = data[i * DATA_SIZE:(i + 1) * DATA_SIZE]
+            regenerate_form1(sector)
+            self.write_sector(lba + i, bytes(sector))
+        return len(subheaders)
+
     def write_file_bytes(self, file_lba: int, offset: int, data: bytes) -> int:
         """Overwrite bytes inside a file, fixing EDC/ECC. Returns sectors touched."""
         touched = 0

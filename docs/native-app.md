@@ -36,7 +36,8 @@ EDC/ECC isn't stored; the app regenerates it.
 `__main__.py`), with CRLF→LF, so it is the same on every OS. A newer
 `english.tkp` placed next to the exe overrides the built-in one.
 
-Current bundle: 1,384 sectors, 80,225 runs, 1,354,038 new bytes, 2.0 MB.
+Current bundle: 1,388 sectors, 80,263 runs, 1,355,448 new bytes, 2.0 MB
+(format v2, 2026-11-29).
 
 The extension segment (game-internals §10) is just more sectors in the
 bundle: LBA 298350 onwards, unused Form 1 sectors at the end of track 1
@@ -44,18 +45,32 @@ whose user data the patch fills, so the format didn't change. Checked
 2026-11-28: the CLI (rebuilt with that bundle) wrote all three files
 byte-identical to `python -m tokipatch`, segment sector included.
 
-### Bundle format v1 (little-endian)
+**Grown files (format v2, 2026-11-29).** A file given more sectors
+(`"grow"`, `tokipatch/relocate.py`, game-internals §12) is written to new
+sectors. Storing its bytes as runs would put game data in the bundle, so a
+v2 sector entry can name a **source** sector: the app copies that sector's
+original user data first, then applies the runs (only the bytes the
+translation changed), and can set the sector's **subheader** (`08` for a
+file's data, `89` on its last sector). A source is never itself patched,
+and both readers reject a bundle where it is. Checked 2026-11-29 with a
+scratch bundle that grows Yuko's `EVENT_AS.BIN`: the CLI's output was
+byte-identical to the Python build of the same translation, and the normal
+bundle's to the normal build.
+
+### Bundle format v2 (little-endian)
 
 | Part | Layout |
 |---|---|
-| Header (68 bytes) | `"TKPB"`, u16 version = 1, u16 flags, u64 Track 1 size, u32 CRC32 of the original Track 1, u32 CRC32 of the patched Track 1, 32-byte translation_id, u32 sector count, u32 run count, u32 data size |
-| Sector table, sorted by LBA (20 bytes each) | u32 lba, u32 original CRC32, u32 patched CRC32, u32 first run, u16 run count, u16 reserved |
+| Header (68 bytes) | `"TKPB"`, u16 version = 2, u16 flags, u64 Track 1 size, u32 CRC32 of the original Track 1, u32 CRC32 of the patched Track 1, 32-byte translation_id, u32 sector count, u32 run count, u32 data size |
+| Sector table, sorted by LBA (32 bytes each) | u32 lba, u32 source lba (= lba unless a copy), u32 original CRC32 (this sector's user data), u32 source CRC32 (the source's), u32 patched CRC32, u32 first run, u16 run count, u16 flags (bit 0 copy, bit 1 set subheader), 4-byte subheader |
 | Run table (8 bytes each) | u16 offset in user data, u16 length, u32 offset in the data blob |
 | Data blob | The new bytes |
 | Trailer | u32 CRC32 of everything above |
 
 CRC32 is zlib's. Both readers (`tokipatch/bundle.py` `decode`,
-`app/src/patch/bundle.jai` `parse_bundle`) validate every table before use.
+`app/src/patch/bundle.jai` `parse_bundle`) validate every table before use:
+flags, a copy's source in range and not itself a patched sector. Version 1
+bundles (no copies) are no longer read; the app only ever carries its own.
 
 ## Building
 
@@ -146,7 +161,7 @@ leads to its `.cue`. The results:
 | `NOT_FOUND`, `NO_CUE_IN_FOLDER`, `NOT_A_CUE`, `MISSING_FILE` | The path is missing, has no game `.cue`, or the `.cue` names a missing file |
 | `UNSUPPORTED_FORMAT` | `.chd`, `.pbp`, `.iso`, `.ecm`, `.ccd`, `.mds`, archives …, with a conversion hint |
 | `WRONG_GAME` | `SYSTEM.CNF`'s BOOT line, found via the ISO 9660 root, isn't `cdrom:SLPM_86.053`. The same check as `patcher.check_disc` |
-| `DIFFERENT_DUMP` | Right game, but the track size or some patched sectors differ (another release, or a modified copy) |
+| `DIFFERENT_DUMP` | Right game, but the track size or some patched sectors differ (another release, or a modified copy), or a grown file's source sectors do |
 
 `describe()` turns each status into the title and text the GUI and the CLI
 show.
@@ -158,6 +173,8 @@ show.
    - read them;
    - check the original CRC again (the source might have changed since the
      check);
+   - for a grown file's sector, read its source sector, check that CRC too,
+     and start from its user data; set the subheader if the entry has one;
    - apply the runs and regenerate EDC/ECC;
    - write them back.
 3. Read every patched sector back and check its patched CRC.

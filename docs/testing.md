@@ -1499,6 +1499,29 @@ The first segment had no file trailer: the read never finished (the CD task
 re-reads data that doesn't end in `12 10`, game-internals §4) and Options
 stayed white. The ring at `0x80125130` showed the read stuck at the tail.
 
+### Growing a file (2026-11-29)
+
+A grow (game-internals §12) changes where the game reads a file from, so
+each overlay that loads it needs a scene played. Recipe used for
+`EVENT_AS.BIN` (4 → 5 sectors):
+1. `python tools/lba_map.py SERIFU/EVENT_AS.BIN`: the read calls (DATE,
+   GEKO, SHOUGATU, SHUGAKU), nothing else.
+2. A scratch translation `{"grow": [{"file": "CDROM/SERIFU/EVENT_AS.BIN",
+   "sectors": 5}]}`, built with every `translation/*.json` (`-t` each) into
+   `.emu/grow1/`. The log shows the move, every rewritten load, and which
+   strings went into the new sector (offsets from 0x1FFC on).
+3. A real boot of that build, the 4/23 card save, `F2` on the Sunday screen:
+   `.emu/savestates_backup/grow1_sunday_0423.sav`.
+4. `scene.py run yuko_staffroom` and `scene.py run yuko_library` (the
+   latter added to the catalog for this) with `--state` that state and
+   `--build grow1`: both scenes complete with every line in English.
+5. The library scene again with `trace_reads.py` attached once the forcer
+   has let go: `lba=37898 sectors=5 buf=80198000`, then `DATE_AS.BIN`
+   reloaded after the event.
+6. `python -m tokipatch.bundle` on the same translation set, then
+   `tokipatch-cli.exe --bundle` that file: the output equals the Python
+   build byte for byte.
+
 ## Text trace: what was drawn, and coverage (2026-11-29)
 
 Screenshots miss boxes that scroll away and can't say which translated

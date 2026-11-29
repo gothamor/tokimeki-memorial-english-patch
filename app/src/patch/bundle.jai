@@ -1,8 +1,11 @@
 // Reader for the .tkp patch bundle written by tokipatch/bundle.py.
-// Format v1 is documented there and in docs/native-app.md.
+// Format v2 is documented there and in docs/native-app.md.
 
 BUNDLE_MAGIC   :: "TKPB";
-BUNDLE_VERSION :: 1;
+BUNDLE_VERSION :: 2;
+
+SECTOR_COPY      :: 1;   // start from the source sector's user data
+SECTOR_SUBHEADER :: 2;   // write `subheader` (both copies)
 
 Bundle_Header :: struct {
     magic:          [4] u8;
@@ -21,13 +24,16 @@ BUNDLE_HEADER_SIZE :: 68;   // on disk; the struct has 4 bytes of tail padding
 
 Bundle_Sector :: struct {
     lba:          u32;
-    original_crc: u32;
+    source:       u32;   // == lba unless flags has SECTOR_COPY (a grown file's new sector)
+    original_crc: u32;   // this sector's user data before patching
+    source_crc:   u32;   // the source's user data
     patched_crc:  u32;
     first_run:    u32;
     run_count:    u16;
-    reserved:     u16;
+    flags:        u16;
+    subheader:    [4] u8;
 }
-#assert size_of(Bundle_Sector) == 20;
+#assert size_of(Bundle_Sector) == 32;
 
 Bundle_Run :: struct {
     offset:   u16;   // in the sector's 2048 user bytes
@@ -76,12 +82,33 @@ parse_bundle :: (raw: string) -> Bundle, ok: bool, error: string {
         if s.lba <= previous || s.lba >= max_lba  return b, false, "the patch file's sector table is invalid";
         previous = s.lba;
         if cast(s64) s.first_run + s.run_count > h.run_count  return b, false, "the patch file's run table is invalid";
+        copy := (s.flags & SECTOR_COPY) != 0;
+        if (s.flags & ~cast(u16) (SECTOR_COPY | SECTOR_SUBHEADER)) || copy != (s.source != s.lba) || s.source >= max_lba
+            return b, false, "the patch file's sector table is invalid";
+    }
+    // A copy's source must be an untouched sector, so it's read as on the original disc.
+    for s: b.sectors {
+        if !(s.flags & SECTOR_COPY)  continue;
+        if find_sector(*b, s.source) >= 0  return b, false, "the patch file's sector table is invalid";
     }
     for r: b.runs {
         if cast(s64) r.offset + r.length > DATA_SIZE || cast(s64) r.data_off + r.length > h.data_size
             return b, false, "the patch file's run table is invalid";
     }
     return b, true, "";
+}
+
+// Index of the sector entry for `lba`, or -1 (the table is sorted).
+find_sector :: (b: *Bundle, lba: u32) -> s64 {
+    lo, hi := 0, b.sectors.count - 1;
+    while lo <= hi {
+        mid := (lo + hi) / 2;
+        v := b.sectors[mid].lba;
+        if v == lba  return mid;
+        if v < lba  lo = mid + 1;
+        else        hi = mid - 1;
+    }
+    return -1;
 }
 
 // Apply one sector's runs to its 2048 user bytes.

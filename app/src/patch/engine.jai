@@ -197,6 +197,7 @@ patch_sectors :: (job: *Patch_Job, track: OS_File) -> string {
     MAX_SPAN :: 256;
     buffer := cast(*u8) alloc(MAX_SPAN * SECTOR_SIZE);
     defer free(buffer);
+    source: [SECTOR_SIZE] u8;
     i := 0;
     while i < bundle.sectors.count {
         if job.cancel  return "Cancelled.";
@@ -213,6 +214,18 @@ patch_sectors :: (job: *Patch_Job, track: OS_File) -> string {
             if !is_form1(sector)  return tprint("Sector % isn't a Mode 2 Form 1 sector.", s.lba);
             if crc32_update(0, sector + DATA_OFFSET, DATA_SIZE) != s.original_crc
                 return tprint("Sector % changed since the disc was checked. Nothing was kept.", s.lba);
+            if s.flags & SECTOR_COPY {
+                // A grown file's new sector starts as its old one (never patched itself).
+                if os_read_at(track, cast(s64) s.source * SECTOR_SIZE, source.data, SECTOR_SIZE) != SECTOR_SIZE
+                    return tprint("Couldn't read the copy: %", os_error_string());
+                if crc32_update(0, source.data + DATA_OFFSET, DATA_SIZE) != s.source_crc
+                    return tprint("Sector % changed since the disc was checked. Nothing was kept.", s.source);
+                memcpy(sector + DATA_OFFSET, source.data + DATA_OFFSET, DATA_SIZE);
+            }
+            if s.flags & SECTOR_SUBHEADER {
+                memcpy(sector + 0x10, s.subheader.data, 4);
+                memcpy(sector + 0x14, s.subheader.data, 4);
+            }
             apply_runs(bundle, s, sector + DATA_OFFSET);
             regenerate_form1(sector);
         }

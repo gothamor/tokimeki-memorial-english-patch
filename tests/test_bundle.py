@@ -40,6 +40,9 @@ def synthetic() -> bundle.Bundle:
     sectors = [
         bundle.SectorPatch(30, zlib.crc32(old), zlib.crc32(new), bundle.diff_runs(old, bytes(new))),
         bundle.SectorPatch(31, 1, 2, [bundle.Run(0, b"\x01"), bundle.Run(2047, b"\x02")]),
+        # A grown file's sector: user data copied from LBA 30, then a run.
+        bundle.SectorPatch(35, 3, zlib.crc32(b"Z" + old[1:]), [bundle.Run(0, b"Z")],
+                           source=30, source_crc=zlib.crc32(old), subheader=b"\0\0\x89\0"),
     ]
     return bundle.Bundle(2352 * 40, 0x12345678, 0x9ABCDEF0, bytes(range(32)), sectors)
 
@@ -64,14 +67,36 @@ class FormatTest(unittest.TestCase):
         back = bundle.decode(raw)
         self.assertEqual(back, b)
         self.assertEqual(raw[:4], b"TKPB")
-        self.assertEqual(len(raw), bundle.HEADER.size + 2 * bundle.SECTOR.size
-                         + 4 * bundle.RUN.size + 7 + 4)
+        self.assertEqual(len(raw), bundle.HEADER.size + 3 * bundle.SECTOR.size
+                         + 5 * bundle.RUN.size + 8 + 4)
 
     def test_apply_matches_new_data(self):
         b = synthetic()
         old = bytes(range(256)) * 8
         patched = b.apply_to_data(30, old)
         self.assertEqual(zlib.crc32(patched), b.sectors[0].patched_crc)
+
+    def test_copy_starts_from_the_source(self):
+        b = synthetic()
+        old = bytes(range(256)) * 8
+        patched = b.apply_to_data(35, bytes(2048), source=old)
+        self.assertEqual(zlib.crc32(patched), b.sectors[2].patched_crc)
+        sector = bytearray(2352)
+        sector[0x0F] = 2
+        source = bytearray(sector)
+        source[DATA_OFFSET:DATA_OFFSET + DATA_SIZE] = old
+        out = bundle.patched_sector(bytes(sector), b.sectors[2], bytes(source))
+        self.assertEqual(out[DATA_OFFSET:DATA_OFFSET + DATA_SIZE], patched)
+        self.assertEqual(out[0x10:0x18], b"\0\0\x89\0" * 2)
+
+    def test_bad_flags_are_rejected(self):
+        raw = bytearray(bundle.encode(synthetic()))
+        at = bundle.HEADER.size + bundle.SECTOR.size + 26      # sector 1's flags
+        raw[at] = 1                                              # copy, but source == lba
+        body = bytes(raw[:-4])
+        raw[-4:] = zlib.crc32(body).to_bytes(4, "little")
+        with self.assertRaisesRegex(ValueError, "flags"):
+            bundle.decode(bytes(raw))
 
     def test_corruption_is_detected(self):
         raw = bytearray(bundle.encode(synthetic()))
@@ -118,7 +143,12 @@ class DiscTest(unittest.TestCase):
             for s in b.sectors:
                 user = track.read_sector(s.lba)[DATA_OFFSET:DATA_OFFSET + DATA_SIZE]
                 self.assertEqual(zlib.crc32(user), s.original_crc, f"LBA {s.lba}")
-                self.assertEqual(zlib.crc32(b.apply_to_data(s.lba, user)), s.patched_crc, f"LBA {s.lba}")
+                source = None
+                if s.source is not None:
+                    source = track.read_sector(s.source)[DATA_OFFSET:DATA_OFFSET + DATA_SIZE]
+                    self.assertEqual(zlib.crc32(source), s.source_crc, f"LBA {s.lba} <- {s.source}")
+                self.assertEqual(zlib.crc32(b.apply_to_data(s.lba, user, source)), s.patched_crc,
+                                 f"LBA {s.lba}")
 
 
 if __name__ == "__main__":

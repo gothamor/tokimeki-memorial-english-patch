@@ -287,6 +287,18 @@ count_sector_matches :: (f: OS_File, bundle: *Bundle) -> original: s64, english:
         }
         i = j;
     }
+    // A grown file's new sectors start from its old ones (still original in
+    // an English copy too): a different dump counts as not original.
+    for s: bundle.sectors {
+        if !(s.flags & SECTOR_COPY)  continue;
+        if os_read_at(f, cast(s64) s.source * SECTOR_SIZE, buffer, SECTOR_SIZE) != SECTOR_SIZE  return 0, 0, -1;
+        if crc32_update(0, buffer + DATA_OFFSET, DATA_SIZE) != s.source_crc {
+            if original == bundle.sectors.count  original -= 1;
+            if english == bundle.sectors.count   english -= 1;
+            other += 1;
+            break;
+        }
+    }
     return original, english, other;
 }
 

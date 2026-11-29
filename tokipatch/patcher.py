@@ -54,6 +54,14 @@ A translation file can contain:
       bank in the extension segment (segment.py), longest first. A string
       the code addresses that doesn't fit its own slot goes there by the
       same rules as `strings` (a line may carry "bank" and "copy_limit").
+
+  "grow":    give a file more sectors (relocate.py)
+      {"file", "sectors", "refs"?, "room"?}
+      The file moves to free sectors and every read call that loads it gets
+      the new LBA and count. A dialogue block in the same file may then use
+      the new room. `refs` lists other constants holding its LBA ("CODE:0xADDR",
+      each checked by hand); `room` is the evidence that the RAM after the
+      file is free, when no other read in the same code already fills it.
 """
 
 from __future__ import annotations
@@ -62,10 +70,10 @@ import json
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
-from . import coderefs, font, grammar, png, renderer, script, segment, text, timing
-from .cd import Track
+from . import coderefs, font, grammar, png, relocate, renderer, script, segment, text, timing
+from .cd import DATA_SIZE, Track
 from .iso9660 import Entry, list_files
 
 EXPECTED_BOOT = b"cdrom:SLPM_86.053"
@@ -135,11 +143,16 @@ class FileEdit:
     original: bytes
     data: bytearray
     log: List[str] = field(default_factory=list)
+    moved_to: Optional[int] = None              # a grown file's new LBA (relocate.py)
+    free_tail: Optional[Tuple[int, int]] = None  # the room a grow added, for dialogue
+
+
+GrowPatch = relocate.GrowPatch
 
 
 def load_translations(paths: List[Path]):
-    """Return (strings, images, byte_patches, dialogue) from the given JSON files."""
-    strings, images, byte_patches, dialogue = [], [], [], []
+    """Return (strings, images, byte_patches, dialogue, grows) from the given JSON files."""
+    strings, images, byte_patches, dialogue, grows = [], [], [], [], []
     for path in paths:
         path = Path(path)
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -200,7 +213,15 @@ def load_translations(paths: List[Path]):
                 max_cells=item.get("max_cells", script.MAX_CELLS),
                 share_identical=bool(item.get("share_identical", False)),
             ))
-    return strings, images, byte_patches, dialogue
+        for item in doc.get("grow", []):
+            grows.append(GrowPatch(
+                file=item["file"].upper().lstrip("/"),
+                sectors=int(item["sectors"]),
+                source=path.name,
+                refs=list(item.get("refs", [])),
+                room=item.get("room", ""),
+            ))
+    return strings, images, byte_patches, dialogue, grows
 
 
 def check_disc(files: Dict[str, Entry], track: Track) -> None:
@@ -551,6 +572,14 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
                 raise ValueError(f"{block.source}: {block.file}: word at {pos:#x} points into "
                                  f"translated text at {target:#x}, not at a string start")
         data[start:stop] = bytes(stop - start)
+    tail = getattr(edit, "free_tail", None)
+    if tail and not getattr(edit, "tail_used", False):
+        # The room a grow added (relocate.py), once per file.
+        start, stop = tail
+        if any(data[start:stop]):
+            raise AssertionError(f"{block.file}: the grown tail isn't empty")
+        spans.append([start, stop])
+        edit.tail_used = True
 
     def take(free: List[List[int]], start: int, size: int) -> None:
         for span in free:
@@ -742,6 +771,7 @@ def _quiet(message: str) -> None:
 def plan(track: Track, strings: List[StringPatch], images: List[ImagePatch],
          byte_patches: List[BytePatch] = (),
          dialogue: List[DialogueBlock] = (),
+         grows: List[GrowPatch] = (),
          log: Callable[[str], None] = _quiet,
          progress: Callable[[str], None] = _quiet) -> List[FileEdit]:
     """Validate and apply every patch in memory, against the unmodified disc.
@@ -774,6 +804,19 @@ def plan(track: Track, strings: List[StringPatch], images: List[ImagePatch],
         return track.read_file(files[path].lba, files[path].size)
 
     code_bank = CodeBank(seg, files, original, edit_for)
+    if grows:
+        log(f"  Growing {len(grows)} file(s)")
+        mover = relocate.Mover(files, original, edit_for, track.sector_count)
+        dirs: Dict[str, FileEdit] = {}
+        for g in grows:
+            mv = mover.grow(g)
+            parent, at = relocate.find_record(original, files, g.file)
+            if parent not in dirs:
+                d = files[parent]
+                raw = original(parent)
+                dirs[parent] = edits[parent] = FileEdit(d, raw, bytearray(raw))
+            relocate.set_record(dirs[parent].data, at, mv.new_lba, mv.sectors * DATA_SIZE)
+            dirs[parent].log.append(f"{at:#x}: {g.file} -> LBA {mv.new_lba}, {mv.sectors} sector(s)")
     if strings:
         log(f"  Checking {len(strings)} menu and screen string(s)")
     for s in strings:
@@ -823,7 +866,11 @@ def apply(track: Track, edits: List[FileEdit], log=print, verbose: bool = True) 
     """Write the planned edits. Without `verbose`, each file's per-string
     lines (those starting with an offset) are summed up as a count."""
     for n, edit in enumerate(edits, 1):
-        sectors = track.write_file(edit.entry.lba, edit.original, bytes(edit.data))
+        if edit.moved_to is not None:
+            count = len(edit.data) // DATA_SIZE
+            sectors = track.write_sectors(edit.moved_to, bytes(edit.data), relocate.subheaders(count))
+        else:
+            sectors = track.write_file(edit.entry.lba, edit.original, bytes(edit.data))
         if verbose:
             log(f"  {edit.entry.path} ({sectors} sector(s))")
             for line in edit.log:

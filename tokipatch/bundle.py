@@ -10,11 +10,15 @@ differ. Runs are never merged across unchanged bytes, so the bundle holds
 only new bytes (English text, the renderer hook, redrawn pixels), never the
 game's own data. EDC/ECC isn't stored: the applier regenerates it.
 
-Format v1, all little-endian:
+A grown file (relocate.py) is written to new sectors: their entries name
+the original sector to start from (`source`), so the moved bytes are copied
+from the user's own disc, and the subheader a file's sectors carry.
+
+Format v2, all little-endian:
 
     header (68 bytes)
       0  4  magic b"TKPB"
-      4  2  version (1)
+      4  2  version (2)
       6  2  flags (0)
       8  8  Track 1 size in bytes
      16  4  CRC32 of the whole original Track 1
@@ -24,9 +28,16 @@ Format v1, all little-endian:
      56  4  sector count
      60  4  run count
      64  4  data size
-    sector table, sorted by LBA (20 bytes each)
-      lba u32, original CRC32 u32, patched CRC32 u32, first run u32,
-      run count u16, reserved u16
+    sector table, sorted by LBA (32 bytes each)
+      lba u32, source lba u32, original CRC32 u32, source CRC32 u32,
+      patched CRC32 u32, first run u32, run count u16, flags u16,
+      subheader 4 bytes
+        The patched user data is the source sector's original user data
+        (the sector's own when source == lba) with the runs applied.
+        original CRC32 is of the sector's own user data before patching,
+        source CRC32 of the source's. flags bit 0: source != lba (a copy);
+        bit 1: write `subheader` (both copies). A source sector is never
+        itself patched.
     run table (8 bytes each)
       offset in user data u16, length u16, offset in data blob u32
     data blob
@@ -43,9 +54,9 @@ import time
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
-from . import patcher
+from . import patcher, relocate
 from .cd import DATA_OFFSET, DATA_SIZE, SECTOR_SIZE, Track, is_form1, regenerate_form1
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,9 +65,10 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 DEFAULT_OUTPUT = ROOT / "app" / "data" / "english.tkp"
 
 MAGIC = b"TKPB"
-VERSION = 1
+VERSION = 2
 HEADER = struct.Struct("<4sHHQII32sIII")
-SECTOR = struct.Struct("<IIIIHH")
+SECTOR = struct.Struct("<IIIIIIHH4s")
+FLAG_COPY, FLAG_SUBHEADER = 1, 2
 RUN = struct.Struct("<HHI")
 TEXT_SUFFIXES = {".json", ".py", ".txt", ".md"}
 
@@ -73,6 +85,9 @@ class SectorPatch:
     original_crc: int
     patched_crc: int
     runs: List[Run] = field(default_factory=list)
+    source: Optional[int] = None         # copy this original sector's user data first
+    source_crc: int = 0
+    subheader: Optional[bytes] = None    # 4 bytes to write (both copies)
 
 
 @dataclass
@@ -83,11 +98,12 @@ class Bundle:
     translation_id: bytes
     sectors: List[SectorPatch]
 
-    def apply_to_data(self, lba: int, data: bytes) -> bytes:
-        """Patched user data of one sector (for tests and cross-checks)."""
+    def apply_to_data(self, lba: int, data: bytes, source: Optional[bytes] = None) -> bytes:
+        """Patched user data of one sector (for tests and cross-checks);
+        `source`: the source sector's original user data, for a copy."""
         for s in self.sectors:
             if s.lba == lba:
-                out = bytearray(data)
+                out = bytearray(source if s.source is not None else data)
                 for r in s.runs:
                     out[r.offset:r.offset + len(r.data)] = r.data
                 return bytes(out)
@@ -133,8 +149,29 @@ def diff_runs(old: bytes, new: bytes) -> List[Run]:
 def sector_patches(track: Track, edits: Iterable[patcher.FileEdit]) -> List[SectorPatch]:
     """Turn planned file edits into per-sector byte runs."""
     by_lba: Dict[int, SectorPatch] = {}
+    sources = set()
     for edit in edits:
         new = bytes(edit.data)
+        if edit.moved_to is not None:
+            subs = relocate.subheaders(len(new) // DATA_SIZE)
+            for i, sub in enumerate(subs):
+                lba = edit.moved_to + i
+                if lba in by_lba:
+                    raise ValueError(f"LBA {lba} is patched by two files")
+                sector = track.read_sector(lba)
+                if not is_form1(sector):
+                    raise ValueError(f"LBA {lba} (new home of {edit.entry.path}) is not Form 1")
+                own = sector[DATA_OFFSET:DATA_OFFSET + DATA_SIZE]
+                part = new[i * DATA_SIZE:(i + 1) * DATA_SIZE]
+                src = edit.entry.lba + i if i * DATA_SIZE < len(edit.original) else None
+                start = own
+                if src is not None:
+                    start = track.read_sector(src)[DATA_OFFSET:DATA_OFFSET + DATA_SIZE]
+                    sources.add(src)
+                by_lba[lba] = SectorPatch(lba, zlib.crc32(own), zlib.crc32(part),
+                                          diff_runs(start, part), src,
+                                          zlib.crc32(start) if src is not None else 0, sub)
+            continue
         for pos in range(0, len(new), DATA_SIZE):
             old_part = edit.original[pos:pos + DATA_SIZE]
             new_part = new[pos:pos + DATA_SIZE]
@@ -151,11 +188,19 @@ def sector_patches(track: Track, edits: Iterable[patcher.FileEdit]) -> List[Sect
             user_new = new_part + user_old[len(new_part):]
             by_lba[lba] = SectorPatch(lba, zlib.crc32(user_old), zlib.crc32(user_new),
                                       diff_runs(user_old, user_new))
+    clash = sources & set(by_lba)
+    if clash:
+        raise ValueError(f"LBA {min(clash)} is both copied and patched")
     return [by_lba[k] for k in sorted(by_lba)]
 
 
-def patched_sector(sector: bytes, patch: SectorPatch) -> bytes:
+def patched_sector(sector: bytes, patch: SectorPatch, source: Optional[bytes] = None) -> bytes:
+    """`source`: the raw source sector as on the original disc, for a copy."""
     out = bytearray(sector)
+    if patch.source is not None:
+        out[DATA_OFFSET:DATA_OFFSET + DATA_SIZE] = source[DATA_OFFSET:DATA_OFFSET + DATA_SIZE]
+    if patch.subheader is not None:
+        out[0x10:0x18] = patch.subheader * 2
     for r in patch.runs:
         start = DATA_OFFSET + r.offset
         out[start:start + len(r.data)] = r.data
@@ -167,6 +212,12 @@ def track_crcs(path: Path, sectors: List[SectorPatch], chunk_sectors: int = 4096
     """CRC32 of the whole track as it is, and as it will be once patched."""
     todo = {s.lba: s for s in sectors}
     original = patched = 0
+    copies = {}
+    with open(path, "rb") as src:
+        for s in sectors:
+            if s.source is not None:
+                src.seek(s.source * SECTOR_SIZE)
+                copies[s.lba] = src.read(SECTOR_SIZE)
     with open(path, "rb") as f:
         lba = 0
         while True:
@@ -179,7 +230,8 @@ def track_crcs(path: Path, sectors: List[SectorPatch], chunk_sectors: int = 4096
                 buf = bytearray(chunk)
                 for x in hits:
                     at = (x - lba) * SECTOR_SIZE
-                    buf[at:at + SECTOR_SIZE] = patched_sector(buf[at:at + SECTOR_SIZE], todo[x])
+                    buf[at:at + SECTOR_SIZE] = patched_sector(buf[at:at + SECTOR_SIZE], todo[x],
+                                                              copies.get(x))
                 chunk = bytes(buf)
             patched = zlib.crc32(chunk, patched)
             lba += chunk_sectors
@@ -194,7 +246,11 @@ def encode(bundle: Bundle) -> bytes:
     for s in bundle.sectors:
         if len(s.runs) > 0xFFFF:
             raise ValueError(f"LBA {s.lba}: too many runs")
-        sector_table += SECTOR.pack(s.lba, s.original_crc, s.patched_crc, run_index, len(s.runs), 0)
+        copy = s.source is not None
+        flags = (FLAG_COPY if copy else 0) | (FLAG_SUBHEADER if s.subheader is not None else 0)
+        sector_table += SECTOR.pack(s.lba, s.source if copy else s.lba, s.original_crc,
+                                    s.source_crc if copy else s.original_crc, s.patched_crc,
+                                    run_index, len(s.runs), flags, s.subheader or bytes(4))
         for r in s.runs:
             run_table += RUN.pack(r.offset, len(r.data), len(blob))
             blob += r.data
@@ -231,10 +287,15 @@ def decode(raw: bytes) -> Bundle:
         runs.append(Run(offset, body[blob_at + data_off:blob_at + data_off + length]))
     sectors = []
     for i in range(sector_count):
-        lba, ocrc, pcrc, first, count, _ = SECTOR.unpack_from(body, at + i * SECTOR.size)
+        lba, src, ocrc, scrc, pcrc, first, count, flags, sub = SECTOR.unpack_from(body, at + i * SECTOR.size)
         if first + count > run_count:
             raise ValueError(f"sector {i} refers past the run table")
-        sectors.append(SectorPatch(lba, ocrc, pcrc, runs[first:first + count]))
+        copy = bool(flags & FLAG_COPY)
+        if flags & ~(FLAG_COPY | FLAG_SUBHEADER) or copy != (src != lba):
+            raise ValueError(f"sector {i} has invalid flags")
+        sectors.append(SectorPatch(lba, ocrc, pcrc, runs[first:first + count],
+                                   src if copy else None, scrc if copy else 0,
+                                   sub if flags & FLAG_SUBHEADER else None))
     return Bundle(track_size, original_crc, patched_crc, tid, sectors)
 
 
@@ -249,9 +310,9 @@ def build(cue_or_bin: Path, translations: List[Path], log=print) -> Bundle:
         data_path = src.parent / data_name
     else:
         data_path = src
-    strings, images, byte_patches, dialogue = patcher.load_translations(translations)
+    strings, images, byte_patches, dialogue, grows = patcher.load_translations(translations)
     with Track(data_path) as track:
-        edits = patcher.plan(track, strings, images, byte_patches, dialogue, log=log)
+        edits = patcher.plan(track, strings, images, byte_patches, dialogue, grows, log=log)
         sectors = sector_patches(track, edits)
     log(f"  {len(sectors)} sector(s) change; computing whole-track CRCs")
     original_crc, patched_crc = track_crcs(data_path, sectors)
