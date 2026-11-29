@@ -48,6 +48,18 @@ Program :: struct {
     modules:   [..] *Code_Module;
     functions: [..] *Function;                 // every module, in discovery order
     by_module: [..] Table(u32, *Function);     // per module index: start -> function
+    hooks:     [..] Hook;                      // native/data/hooks.txt, in file order (the hook index)
+}
+
+Hook :: struct {
+    module: *Code_Module;
+    addr:   u32;
+    name:   string;
+}
+
+find_hook :: (p: *Program, f: *Function) -> s64 {
+    for p.hooks  if it.module == f.module && it.addr == f.start  return it_index;
+    return -1;
 }
 
 module_for :: (p: *Program, from: *Code_Module, addr: u32) -> *Code_Module {
@@ -90,7 +102,18 @@ explore :: (p: *Program, m: *Code_Module, start: u32, seed: Seed, scratch: *Bits
         a := pop(*work);
         while true {
             if !module_has(m, a) { f.bad = sprint("runs out of the module at %", hex32(a)); break; }
-            if seen(a)  break;
+            if seen(a) {
+                // A branch into another branch's delay slot (libgte's
+                // hand-written square root at 0x800A1168 does it): entered
+                // that way, the slot runs as an ordinary instruction and
+                // execution goes on after it, which nothing else may reach.
+                if module_has(m, a - 4) && seen(a - 4) && is_cti(module_insn(m, a - 4)) && !is_cti(module_insn(m, a))
+                    && module_has(m, a + 4) && !seen(a + 4) {
+                    a += 4;
+                    continue;
+                }
+                break;
+            }
             if visited.count > LIMIT { f.bad = "too large"; break; }
             i := decode(module_word(m, a), a);
             if i.kind == .INVALID { f.bad = sprint("invalid instruction at %", hex32(a)); break; }
@@ -151,21 +174,36 @@ resolve_jump_table :: (p: *Program, m: *Code_Module, jr_addr: u32) -> Jump_Table
     }
     if !lw_addr  return jt, false;
     lw := module_insn(m, lw_addr);
+    // Follow the base register back: lui + addiu/ori give the table, addu
+    // joins the index (its chain ends at the sll that scales it). The base
+    // may be set up before a loop, as libgs's 0x8009B4D4 (s6 = 0x800B2D10,
+    // 20 instructions back), so look up to 40 instructions.
     tracked: u64 = reg_bit(lw.rs);
-    hi: s64 = -1;
+    constant: s64 = lw.imm;
+    hi_found := false;
     bound: s64 = -1;
     a = lw_addr - 4;
-    for 1..16 {
-        if !module_has(m, a)  break;
+    for 1..40 {
+        if !module_has(m, a) || (!tracked && bound >= 0)  break;
         i := module_insn(m, a);
-        if i.op == .LUI && (tracked & reg_bit(i.rt)) && hi < 0  hi = cast(s64) cast,no_check(u32) i.imm;
-        else if i.op == .ADDU && (tracked & reg_bit(i.rd))  tracked |= reg_bit(i.rs) | reg_bit(i.rt);
-        else if i.op == .SLTIU && bound < 0  bound = i.imm;
+        if i.op == .SLTIU && bound < 0  bound = i.imm;
+        hit := i.writes & tracked;
+        if hit {
+            tracked &= ~hit;
+            if i.op == {
+              case .LUI;   constant += cast(s64) cast,no_check(u32) i.imm; hi_found = true;
+              case .ADDIU; constant += i.imm; tracked |= reg_bit(i.rs);
+              case .ORI;   constant += i.imm; tracked |= reg_bit(i.rs);
+              case .ADDU;  tracked |= reg_bit(i.rs) | reg_bit(i.rt);
+              case .SLL;   // the index, scaled: not part of the base
+              case;        // something else: the index side
+            }
+        }
         if i.op == .JR || i.kind == .CALL  break;
         a -= 4;
     }
-    if hi < 0  return jt, false;
-    table := cast(u32) (hi + lw.imm);
+    if !hi_found  return jt, false;
+    table := cast(u32) (constant & 0xFFFF_FFFF);
     tm := module_for(p, m, table);
     if !tm  return jt, false;
     entries: [..] u32;
@@ -193,7 +231,7 @@ plausible :: (m: *Code_Module, addr: u32) -> bool {
         if !module_has(m, a)  return false;
         i := module_insn(m, a);
         if i.kind == .INVALID  return false;
-        if (i.kind == .JUMPR && i.rs == REG_RA) || i.kind == .JUMP  return true;
+        if i.kind == .JUMPR || i.kind == .JUMP  return true;
         a += 4;
     }
     return true;
@@ -235,20 +273,57 @@ discover :: (p: *Program) {
         covered := NewArray(p.modules.count, Bitset);
         for p.modules  covered[it_index].bits = NewArray((it.words.count + 63) / 64, u64);
         defer { for covered  array_free(it.bits); array_free(covered); }
+        // "Covered" means a jump table's case label: those belong to their
+        // switch. Any other referenced address becomes an entry, even inside
+        // code another function reaches: the EXE calls NAME_ENT.EXN's
+        // 0x80144AD0 through a pointer, and that code is also reached from
+        // 0x80144908.
         cover :: (covered: [] Bitset, f: *Function) {
-            for f.insns  bit_set(*covered[f.module.index], cast(s64) ((it - f.module.base) >> 2));
+            for jt: f.jump_tables  for jt.entries  bit_set(*covered[f.module.index], cast(s64) ((it - f.module.base) >> 2));
         }
         for p.functions  cover(covered, it);
 
         Cand :: struct { m: *Code_Module; addr: u32; }
         cands: [..] Cand;
         cands.allocator = temp;
+        consider :: (p: *Program, covered: [] Bitset, cands: *[..] Cand, m: *Code_Module, v: u32) {
+            tm := module_for(p, m, v);
+            if !tm && m.index == 0 && v >= OVERLAY_BASE && v < OVERLAY_BASE + OVERLAY_SIZE && (v & 3) == 0 {
+                // The EXE refers into the overlay window (its per-mode entry
+                // switch 0x800790EC-0x80079498 stores 0x80144AD0 etc. at
+                // 0x80123110) without saying which overlay: a candidate in
+                // each, kept where it is plausible code.
+                for o: p.modules {
+                    if o.index == 0 || find_function(p, o, v)  continue;
+                    if bit_test(*covered[o.index], cast(s64) ((v - o.base) >> 2))  continue;
+                    array_add(cands, .{o, v});
+                }
+                return;
+            }
+            if !tm || find_function(p, tm, v)  return;
+            if bit_test(*covered[tm.index], cast(s64) ((v - tm.base) >> 2))  return;
+            array_add(cands, .{tm, v});
+        }
         for m: p.modules {
-            for v: m.words {
-                tm := module_for(p, m, v);
-                if !tm || find_function(p, tm, v)  continue;
-                if bit_test(*covered[tm.index], cast(s64) ((v - tm.base) >> 2))  continue;
-                array_add(*cands, .{tm, v});
+            // Data words (pointer tables, step machines) ...
+            for v: m.words  consider(p, covered, *cands, m, v);
+            // ... and addresses the code builds with lui + addiu/ori and
+            // passes in a register, such as an event handler (the game's
+            // root-counter handler 0x800423D4, set up at 0x80042498).
+            for w, k: m.words {
+                if (w >> 26) != 0x0F  continue;   // lui
+                rt := (w >> 16) & 31;
+                hi := (w & 0xFFFF) << 16;
+                for n: 1..8 {
+                    if k + n >= m.words.count  break;
+                    i := decode(m.words[k + n], m.base + cast(u32) ((k + n) * 4));
+                    if (i.op == .ADDIU || i.op == .ORI) && i.rs == rt {
+                        v := ifx i.op == .ADDIU then hi + cast,no_check(u32) i.imm else hi | cast(u32) i.imm;
+                        consider(p, covered, *cands, m, v);
+                        break;
+                    }
+                    if i.writes & reg_bit(cast(u8) rt)  break;
+                }
             }
         }
         if !cands.count  break;
@@ -273,10 +348,11 @@ discover :: (p: *Program) {
     }
 }
 
-// The BIOS call stub pattern: li t2,0xA0|0xB0|0xC0 just before `jr t2`.
+// The BIOS call pattern: li t2,0xA0|0xB0|0xC0 just before `jr t2` (the
+// stubs) or `jalr t2` (inline, as libgte's _patch_gte 0x800AA110 does).
 bios_vector_at :: (m: *Code_Module, jr_addr: u32) -> u32 {
     jr := module_insn(m, jr_addr);
-    if jr.op != .JR || jr.rs != 10  return 0;
+    if (jr.op != .JR && jr.op != .JALR) || jr.rs != 10  return 0;
     a := jr_addr - 4;
     for 1..2 {
         if !module_has(m, a)  return 0;

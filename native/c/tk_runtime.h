@@ -19,7 +19,7 @@ typedef signed int         s32;
 typedef unsigned long long u64;
 typedef signed long long   s64;
 
-#define TK_ABI_VERSION 1
+#define TK_ABI_VERSION 2
 
 typedef struct Tk Tk;
 
@@ -40,7 +40,7 @@ typedef struct Tk_Api {
     void (*bad_call)(Tk *t, u32 target, u32 pc);                  /* indirect call to an unknown address */
     void (*bad_jump)(Tk *t, u32 target, u32 pc);                  /* jump table index out of range */
     void (*unsupported)(Tk *t, u32 what, u32 pc);
-    void (**hook)(Tk *t);                                         /* native replacements, by hook index */
+    void (*hook)(Tk *t, u32 index);                               /* a native replacement (native/data/hooks.txt order) */
 } Tk_Api;
 
 /* The guest machine state the recompiled code works on. */

@@ -12,6 +12,7 @@ Game_Dll :: struct {
     module_count: u32;
     module_names: [..] string;
     module_lbas:  [..] u32;
+    hook_names:   [..] string;
 }
 
 load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
@@ -25,9 +26,11 @@ load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
     count    := cast(#type () -> u32 #c_call) get(*g, "tk_module_count");
     name     := cast(#type (i: u32) -> *u8 #c_call) get(*g, "tk_module_name");
     lba      := cast(#type (i: u32) -> u32 #c_call) get(*g, "tk_module_lba");
+    hook_count := cast(#type () -> u32 #c_call) get(*g, "tk_hook_count");
+    hook_name  := cast(#type (i: u32) -> *u8 #c_call) get(*g, "tk_hook_name");
     g.run    = cast(type_of(g.run)) get(*g, "tk_run");
     g.call   = cast(type_of(g.call)) get(*g, "tk_call");
-    if !abi || !size_tk || !size_api || !count || !name || !lba || !g.run || !g.call
+    if !abi || !size_tk || !size_api || !count || !name || !lba || !g.run || !g.call || !hook_count || !hook_name
         return g, false, tprint("% isn't a game build of this version (missing exports)", path);
     if abi() != TK_ABI_VERSION || size_tk() != size_of(Tk) || size_api() != size_of(Tk_Api)
         return g, false, tprint("% was built for another runtime version; rebuild it", path);
@@ -36,6 +39,7 @@ load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
         array_add(*g.module_names, copy_string(to_string(name(i))));
         array_add(*g.module_lbas, lba(i));
     }
+    for i: 0..cast(s64) hook_count() - 1  array_add(*g.hook_names, copy_string(to_string(hook_name(cast(u32) i))));
     return g, true, "";
 }
 
@@ -44,11 +48,27 @@ load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
 Runtime :: struct {
     tk:       Tk;
     api:      Tk_Api;
-    hooks:    [..] #type (t: *Tk) #c_call;
+    hook_procs: [..] (t: *Tk);
     ram:      [] u8;
     scratch:  [] u8;
     game:     *Game_Dll;
     ctx:      #Context;
+    bios:     Bios;
+    libetc:   Libetc;
+    libcd:    Libcd;
+    rcnt:     Root_Counters;
+    memcards: Memcards;
+    gpu:      Gpu;
+    frame_prims: s64;     // primitives drawn in the last frame
+    cop0:       [32] u32;
+    gte:        Gte;
+    log_stray:  bool;
+    stack_top:  u64;     // --log-stray: list stray hardware accesses and go on
+    stray_seen: Table(u32, bool);
+    vd:       *Virtual_Disc;
+    iso:      [..] Iso_Entry;
+    trace_reads: bool;    // print every CdRead (the boot trace)
+    max_frames: u32;      // headless runs stop after this many frames (0: no limit)
 }
 
 runtime: Runtime;   // the one machine; the services below are C callbacks and reach it through here
@@ -80,6 +100,8 @@ runtime_init :: (vd: *Virtual_Disc, game: *Game_Dll) -> ok: bool, error: string 
 
     entries, problem := iso_list(vd);
     if problem  return false, problem;
+    r.vd = vd;
+    r.iso = entries;
     exe := iso_find(entries, "SLPM_86.053");
     if !exe  return false, "SLPM_86.053 isn't on the disc";
     data, read_problem := vdisc_read_file(vd, exe.lba, exe.size);
@@ -115,8 +137,22 @@ runtime_init :: (vd: *Virtual_Disc, game: *Game_Dll) -> ok: bool, error: string 
     a.bad_call    = svc_bad_call;
     a.bad_jump    = svc_bad_jump;
     a.unsupported = svc_unsupported;
-    a.hook        = r.hooks.data;
+    a.hook        = svc_hook;
+    memcards_init();
+    gpu_init();
+    bind_hooks(game);
     return true, "";
+}
+
+// Called at every frame boundary (each vertical blank).
+runtime_frame_hook :: () {
+    r := *runtime;
+    r.frame_prims = r.gpu.prims.count;
+    array_reset_keeping_memory(*r.gpu.prims);
+    if r.max_frames && r.libetc.vblanks >= r.max_frames {
+        print("\n== Ran % frames\n", r.libetc.vblanks);
+        ExitProcess(0);
+    }
 }
 
 // Run the game on a thread with a large stack (guest calls are C calls).
@@ -124,16 +160,90 @@ GAME_STACK :: 256 * 1024 * 1024;
 
 runtime_run :: () {
     proc :: (param: *void) -> u32 #c_call {
+        guarantee: u32 = 256 * 1024;   // stack left for the crash report after an overflow
+        SetThreadStackGuarantee(*guarantee);
+        marker: u64;
+        runtime.stack_top = cast(u64) *marker;
         runtime.game.run(*runtime.tk);
         push_context runtime.ctx { report_and_stop("The game's entry function returned", 0); }
         return 0;
     }
+    install_crash_report();
     thread := CreateThread(null, GAME_STACK, cast(*void) proc, null, STACK_SIZE_PARAM_IS_A_RESERVATION, null);
     if !thread { print("Couldn't start the game thread: %\n", os_error_string()); exit(1); }
-    WaitForSingleObject(thread, INFINITE);
+    // Watchdog (development): if no frame passes for 5 seconds, show where
+    // the game thread is, as offsets into game.dll; `llvm-symbolizer
+    // --obj=game.dll 0xOFFSET` turns them into function names.
+    last := runtime.libetc.vblanks;
+    still := 0;
+    while WaitForSingleObject(thread, 1000) == WAIT_TIMEOUT {
+        if runtime.libetc.vblanks != last { last = runtime.libetc.vblanks; still = 0; continue; }
+        still += 1;
+        if still < 5  continue;
+        SuspendThread(thread);
+        storage: [size_of(CONTEXT) + 16] u8;   // CONTEXT must be 16-byte aligned
+        cp := cast(*CONTEXT) ((cast(u64) storage.data + 15) & ~cast(u64) 15);
+        c := cp;
+        c.ContextFlags = CONTEXT_CONTROL;
+        if !GetThreadContext(thread, c) { print("GetThreadContext failed: %\n", os_error_string()); ExitProcess(4); }
+        base := cast(u64) runtime.game.handle;
+        print("\n== No frame for 5 s (frame %). Game thread in game.dll at +0x%; return addresses on its stack:\n",
+              runtime.libetc.vblanks, formatInt(c.Rip - base, base = 16));
+        sp := cast(*u64) c.Rsp;
+        found := 0;
+        for 0..511 {
+            v := sp[it];
+            if v > base && v < base + 64 * 1024 * 1024 && found < 24 { print("  +0x%\n", formatInt(v - base, base = 16)); found += 1; }
+        }
+        // In the runtime itself: offsets into tkn.exe (llvm-symbolizer
+        // --obj=tkn.exe with the image base 0x140000000 added).
+        own := cast(u64) GetModuleHandleW(null);
+        if c.Rip > own && c.Rip < own + 64 * 1024 * 1024 {
+            print("   in tkn.exe at +0x%; tkn.exe return addresses:\n", formatInt(c.Rip - own, base = 16));
+            found = 0;
+            for 0..63 {
+                v := sp[it];
+                if v > own && v < own + 64 * 1024 * 1024 && found < 12 { print("  tkn +0x%\n", formatInt(v - own, base = 16)); found += 1; }
+            }
+        }
+        print("   overlay %, v0 % a0 % ra %\n", runtime.tk.overlay, hex32(runtime.tk.r[2]), hex32(runtime.tk.r[4]), hex32(runtime.tk.r[31]));
+        e := *runtime.libetc;
+        print("   VSync calls by mode (<0, 0, 1, >1): % % % %; CdReads %; OT entries %\n", e.vsync_calls[0], e.vsync_calls[1], e.vsync_calls[2], e.vsync_calls[3], runtime.libcd.reads, runtime.gpu.packets);
+        ExitProcess(4);
+    }
 }
 
 STACK_SIZE_PARAM_IS_A_RESERVATION :: 0x0001_0000;
+
+// A crash in the game's code (development): where, as offsets into
+// game.dll for llvm-symbolizer (add the image base 0x180000000).
+kernel32_crash :: #system_library "kernel32";
+SetThreadStackGuarantee :: (size: *u32) -> s32 #foreign kernel32_crash;
+AddVectoredExceptionHandler :: (first: u32, handler: LPTOP_LEVEL_EXCEPTION_FILTER) -> *void #foreign kernel32_crash;
+
+install_crash_report :: () {
+    handler :: (info: *EXCEPTION_POINTERS) -> s32 #c_call {
+        code := info.ExceptionRecord.ExceptionCode;
+        if code != 0xC000_0005 && code != 0xC000_001D && code != 0xC000_0094 && code != 0xC000_00FD  return EXCEPTION_CONTINUE_SEARCH;
+        push_context runtime.ctx {
+            base := cast(u64) runtime.game.handle;
+            c := info.ContextRecord;
+            print("\n== Crash 0x% at game.dll +0x% (frame %, stack depth % KB), reading/writing 0x%\n", formatInt(code, base = 16),
+                  formatInt(c.Rip - base, base = 16), runtime.libetc.vblanks, (runtime.stack_top - c.Rsp) / 1024, formatInt(info.ExceptionRecord.ExceptionInformation[1], base = 16));
+            sp := cast(*u64) c.Rsp;
+            found := 0;
+            for 0..255 {
+                v := sp[it];
+                if v > base && v < base + 64 * 1024 * 1024 && found < 16 { print("  +0x%\n", formatInt(v - base, base = 16)); found += 1; }
+            }
+            t := *runtime.tk;
+            print("   v0 % a0 % a1 % sp % ra %\n", hex32(t.r[2]), hex32(t.r[4]), hex32(t.r[5]), hex32(t.r[29]), hex32(t.r[31]));
+        }
+        ExitProcess(5);
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    AddVectoredExceptionHandler(1, handler);
+}
 
 // --- P1 services: report and stop ---
 
@@ -151,45 +261,60 @@ report_and_stop :: (what: string, pc: u32) {
     ExitProcess(3);
 }
 
+// A stray hardware access: a bug to fix by hooking the function that makes
+// it. --log-stray (development only) lists each site once and goes on, reads
+// giving 0, so one run finds them all.
+stray_access :: (what: string, pc: u32) {
+    if !runtime.log_stray { report_and_stop(what, pc); return; }
+    if table_contains(*runtime.stray_seen, pc)  return;
+    table_set(*runtime.stray_seen, pc, true);
+    print("[stray] frame % pc %: %\n", runtime.libetc.vblanks, hex32(pc), what);
+}
+
 svc_read :: (t: *Tk, addr: u32, size: u32, pc: u32) -> u32 #c_call {
-    push_context runtime.ctx { report_and_stop(tprint("read% from %", size * 8, hex32(addr)), pc); }
+    push_context runtime.ctx { stray_access(tprint("read% from %", size * 8, hex32(addr)), pc); }
     return 0;
 }
 svc_write :: (t: *Tk, addr: u32, value: u32, size: u32, pc: u32) #c_call {
-    push_context runtime.ctx { report_and_stop(tprint("write% of % to %", size * 8, hex32(value), hex32(addr)), pc); }
+    push_context runtime.ctx { stray_access(tprint("write% of % to %", size * 8, hex32(value), hex32(addr)), pc); }
 }
-svc_bios :: (t: *Tk, vector: u32, pc: u32) #c_call {
-    push_context runtime.ctx {
-        n := t.r[9];
-        report_and_stop(tprint("BIOS call %(%) %, called from %", formatInt(vector, base = 16), formatInt(n, base = 16, minimum_digits = 2),
-                               bios_function_name(vector, n), hex32(t.r[31] - 8)), pc);
-    }
-}
+// syscall(a0): 1 EnterCriticalSection, 2 ExitCriticalSection. There are no
+// interrupts to mask, so entering reports that they were enabled (1), as
+// the kernel does when it disables them.
 svc_syscall :: (t: *Tk, code: u32, pc: u32) #c_call {
-    push_context runtime.ctx { report_and_stop(tprint("syscall (a0 = %)", t.r[4]), pc); }
+    push_context runtime.ctx {
+        if t.r[4] == {
+          case 1; t.r[2] = 1;
+          case 2; // nothing to restore
+          case; report_and_stop(tprint("syscall (a0 = %)", t.r[4]), pc);
+        }
+    }
 }
 svc_break :: (t: *Tk, code: u32, pc: u32) #c_call {
     push_context runtime.ctx { report_and_stop(tprint("break %", code), pc); }
 }
-svc_mfc0 :: (t: *Tk, reg: u32, pc: u32) -> u32 #c_call {
-    push_context runtime.ctx { report_and_stop(tprint("mfc0 $%", reg), pc); }
-    return 0;
-}
-svc_mtc0 :: (t: *Tk, reg: u32, value: u32, pc: u32) #c_call {
-    push_context runtime.ctx { report_and_stop(tprint("mtc0 $% = %", reg, hex32(value)), pc); }
-}
+// COP0 is CPU state: its registers are kept as written (InitGeom sets SR's
+// COP2-enable bit). Nothing else reads them back meaningfully.
+svc_mfc0 :: (t: *Tk, reg: u32, pc: u32) -> u32 #c_call { return runtime.cop0[reg & 31]; }
+svc_mtc0 :: (t: *Tk, reg: u32, value: u32, pc: u32) #c_call { runtime.cop0[reg & 31] = value; }
 svc_rfe :: (t: *Tk, pc: u32) #c_call {
     push_context runtime.ctx { report_and_stop("rfe", pc); }
 }
+// GTE registers: 0-31 data, 32-63 control. Kept as written for now; the
+// GTE's commands (and the registers whose reads are computed) come with the
+// native GTE.
 svc_gte_read :: (t: *Tk, reg: u32, pc: u32) -> u32 #c_call {
-    push_context runtime.ctx { report_and_stop(tprint("GTE read of register %", reg), pc); }
-    return 0;
+    v: u32;
+    push_context runtime.ctx { v = gte_read(*runtime.gte, reg & 63); }
+    return v;
 }
 svc_gte_write :: (t: *Tk, reg: u32, value: u32, pc: u32) #c_call {
-    push_context runtime.ctx { report_and_stop(tprint("GTE write of register %", reg), pc); }
+    push_context runtime.ctx { gte_write(*runtime.gte, reg & 63, value); }
 }
 svc_gte_cmd :: (t: *Tk, cmd: u32, pc: u32) #c_call {
-    push_context runtime.ctx { report_and_stop(tprint("GTE command %", hex32(cmd)), pc); }
+    push_context runtime.ctx {
+        if !gte_command(*runtime.gte, cmd)  report_and_stop(tprint("GTE command % isn't a GTE operation", hex32(cmd)), pc);
+    }
 }
 svc_bad_call :: (t: *Tk, target: u32, pc: u32) #c_call {
     push_context runtime.ctx { report_and_stop(tprint("indirect call to %, which isn't a known function", hex32(target)), pc); }

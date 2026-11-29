@@ -1,0 +1,109 @@
+# Native replacements for game functions (docs/native-port.md "Hooks").
+#
+# One per line: [MODULE:]ADDRESS NAME  # how the function was identified
+# MODULE defaults to the EXE (SLPM_86.053). The recompiler replaces the
+# function's body with a call to the native function NAME (registered in
+# native/src/hle/); every caller, direct or indirect, then gets it.
+# Addresses and names only: no game code.
+
+# --- libetc (intr.c 1.71). The API wrappers call through the table at
+# 0x800E3568 (*0x800E3588): +4 DMACallback, +8 InterruptCallback (setIntr
+# 0x800AD6B8), +0xC ResetCallback (startIntr 0x800AD410), +0x10
+# StopCallback (0x800AD808), +0x14 the VSync callback setter (set by
+# startIntr), +0x18 RestartCallback (0x800AD8A8). game-internals §13.
+0x800AD280 ResetCallback       # wrapper of table +0xC; called first by the game's start-up 0x80042134, by libcd and libpress
+0x800AD2B0 InterruptCallback   # wrapper of table +8; libcd (CD irq), the VSync and DMA set-up
+0x800AD2E0 DMACallback         # wrapper of table +4; libpress (MDEC), libcd (DMA3), libspu (DMA4), libgpu (DMA2)
+0x800AD310 VSyncCallbacks      # wrapper of table +0x14; called once, by 0x8008BB70 (libsnd's tick set-up)
+0x800AD370 StopCallback        # wrapper of table +0x10; called by the game's reset path 0x80056300
+0x800AD3D0 CheckCallback       # returns the in-callback flag (lhu 0x800E2502); polled by libcd's CD_sync/CD_cw/CD_read
+0x800AD3F8 SetIntrMask         # swaps I_MASK through *0x800E3590 and returns the old mask
+0x800AD950 VSync               # reads GP1 status and timer 1 (hblank count); 19 callers incl. every wait loop
+0x800ADBE4 GetVideoMode        # 4 instructions, read by PutDispEnv, libgs and libgte set-up
+
+# --- libcd. The game's CD request queue 0x800455C4 drives it with CdlXXX
+# command codes (its jump table at 0x800AF880 is indexed by them: 2 Setloc,
+# 3 Play, 6 ReadN, 9 Pause, 10 Init, 13 Setfilter, 14 Setmode, 21 SeekL,
+# 27 ReadS). game-internals §13.
+0x80087730 CdInit              # "CdInit: Init failed" string; called once from start-up 0x80042134
+0x80087954 CdSync              # wraps CD_sync 0x80089CC4; the queue polls CdSync(1, result) after every command
+0x800879A8 CdReadyCallback     # swaps the word at 0x800DC624; cleared with CdDataCallback by StUnSetRing
+0x800879D0 CdControl           # (com, param, result) via CD_cw 0x8008A1E0: Pause, Play, Setfilter, ReadN from the queue
+0x80087B1C CdControlF          # (com, param), no result: the queue's SeekL
+0x80087C64 CdControlB          # blocking: CdControlB(Setmode 0x0E, &0x84) retried by 0x80046478, Setloc before reads
+0x80087DC8 CdFlush             # calls CD_flush 0x8008A600 and returns 1
+0x80087E4C CdReadSync          # wraps 0x8008AF18 ("CD_read" timeout name); the queue waits while it returns > 0
+0x80087E6C CdRead              # (sectors, buf, mode 0x80): retries the internal read 0x8008AE34 three times
+0x80088070 StUnSetRing         # CdDataCallback(0), CdReadyCallback(0) and two CD register writes in a critical section
+0x800880C0 CdRead2             # "old type streaming mode in CdRead2"; CdRead2(0xC8) after Setloc starts XA voice
+0x80088E34 CdSearchFile        # "CdSearchFile: searching %s..." strings
+
+# --- Root counters (libapi). SetRCnt programs only counters 0-2 (returns 0
+# for 3, the vblank); the game's start-up 0x80042488 opens event
+# (0xF2000003, EvSpINT, EvMdINTR, handler 0x800423D4) and starts counter 3.
+0x800AF030 SetRCnt             # (spec, target, mode): writes the timer's target and mode through *0x800E3664
+0x800AF0CC GetRCnt             # reads the timer's count through *0x800E3664; called by libgs 0x80098650
+0x800AF104 StartRCnt           # sets the counter's bit in I_MASK
+0x800AF134 StopRCnt            # clears it
+0x800AF168 ResetRCnt           # zeroes the count
+
+# --- libgpu. Each function names itself in its debug print; the driver
+# table they call through is at 0x800DD540 (ResetGraph prints "jtb").
+# GetDrawEnv 0x8009CCBC / GetDispEnv 0x8009D10C stay recompiled: they copy
+# libgpu's stored environments (0x800DD598, 0x800DD5F4), which the native
+# PutDrawEnv/PutDispEnv keep up to date.
+0x8009C210 ResetGraph          # "ResetGraph(%d)...", "ResetGraph:jtb=%08x,env=%08x"
+0x8009C5E0 SetDispMask         # "SetDispMask(%d)..."
+0x8009C674 DrawSync            # "DrawSync(%d)..."
+0x8009C7F8 ClearImage          # "ClearImage" (checked by the bad-RECT helper 0x8009C6D8)
+0x8009C884 LoadImage           # "LoadImage"; the game's wrapper is 0x8004435C (game-internals §7)
+0x8009C8E0 StoreImage          # "StoreImage"
+0x8009C93C MoveImage           # "MoveImage"
+0x8009CAAC ClearOTagR          # "ClearOTagR(%08x,%d)..."; called by libgs 0x800985F0
+0x8009CB9C DrawOTag            # "DrawOTag(%08x)..."; called by libgs 0x8009AD00
+0x8009CC04 PutDrawEnv          # "PutDrawEnv(%08x)..."
+0x8009CCF4 PutDispEnv          # "PutDispEnv(%08x)..."
+
+# --- Sound: P2 scaffolding, replaced in P5. The game's sound layer
+# (0x80079D28-0x8007C030) drives libsnd/libspu; these are the 19 sound
+# library functions that touch SPU, DMA4 or the SPU memory-control
+# registers (survey: readers of the pointer words 0x800DC9C0 and
+# 0x800DCBD0-0x800DCC10). Until the native sequencer exists they do nothing
+# and return 0 ("Silent_" hooks), so the boot can run without sound.
+0x8008D1DC Silent_8008D1DC     # libsnd, SPU voice registers via *0x800DC9C0
+0x8008D690 Silent_8008D690     # libsnd, SPU registers
+0x8008DAD4 Silent_8008DAD4     # libsnd, SPU registers
+0x8008E1D0 Silent_8008E1D0     # libsnd, SPU registers
+0x8008FD68 Silent_8008FD68     # libsnd, SPU registers; called by the game's sound layer 0x8007AD6C, 0x8007B7E0
+0x80094CE0 Silent_80094CE0     # libspu, SPU registers via *0x800DCBD0
+0x80094FF0 Silent_80094FF0     # libspu
+0x80095410 Silent_80095410     # libspu
+0x80095C20 Silent_80095C20     # libspu
+0x80095D60 Silent_80095D60     # libspu (sets voice attributes)
+0x800962E4 Silent_800962E4     # libspu
+0x8009694C Silent_8009694C     # libspu init: "SPU:T/O [%s] wait (reset)", reads DPCR
+0x80096C60 Silent_80096C60     # libspu
+0x80096E88 Silent_80096E88     # libspu, SPU delay (0x1F801014)
+0x80096EB0 Silent_80096EB0     # libspu, SPU delay (0x1F801014)
+0x80096ED8 Silent_80096ED8     # libspu transfer wait: "wait (dmaf clear/W)", "wait (wrdy H -> L)"
+0x800972B0 Silent_800972B0     # libspu DMA4 transfer to SPU RAM
+0x80097660 Silent_80097660     # libspu
+0x800976AC Silent_800976AC     # libspu
+0x8008B7B0 Silent_8008B7B0     # libsnd, writes SPU voice and main-volume registers through a base in a register (found by --log-stray)
+
+# --- libgte
+0x800AA110 PatchGte            # _patch_gte: GetC0Table (inline jalr to 0xB0, t1 = 0x56), copies 14 words into the kernel's exception handler, FlushCache; called only by InitGeom 0x8009F680. No kernel here: nothing to patch
+
+# --- The game's own movie player (P2: returns at once; P5: the native STR player)
+0x80056BA8 PlayMovie           # (movie, 0xA7, 0x190) from 0x80062C28 only: DecDCTReset, StSetRing 0x80056414, CdSearchFile, frame loop 0x8005680C, SetDispMask(1) at the end; 0 when the file isn't found
+
+# --- libpress (MDEC). P2 scaffolding: the six functions that touch the MDEC
+# and DMA0/1 do nothing; P5 replaces the decoding API with a native MDEC
+# decoder (BS stills, movies).
+0x800869EC Silent_800869EC     # "MDEC_rest:bad option(%d)": MDEC reset, DMA0/1 CHCR
+0x80086AE0 Silent_80086AE0     # MDEC_in: DMA0 to the MDEC
+0x80086B74 Silent_80086B74     # MDEC_out: DMA1 from the MDEC
+0x80086C00 Silent_80086C00     # "MDEC_in_sync"
+0x80086C94 Silent_80086C94     # "MDEC_out_sync"
+0x80086D40 Silent_80086D40     # MDEC status print ("DMA=(%d,%d), ADDR=...")
+0x80094B80 SpuIsTransferCompleted  # returns 1 in I/O mode (*0x800DCFC0) or when the done flag 0x800DCBF0 is set, else polls TestEvent(*0x800DCFFC); called by the game's sound start-up via 0x80095B70. Native transfers finish at once: 1 (P2 scaffolding with the silent sound)

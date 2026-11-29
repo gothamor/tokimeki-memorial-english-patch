@@ -13,6 +13,7 @@ Emit_Stats :: struct {
     cti_in_delay_slot:    s64;
     indirect_jumps:       s64;   // jr that isn't ra, a table or a BIOS stub
     bios_stubs:           s64;
+    hooked:               s64;
 }
 
 func_name :: (f: *Function) -> string { return tprint("%_%", f.module.prefix, formatInt(f.start, base = 16, minimum_digits = 8)); }
@@ -215,10 +216,18 @@ cti_stmt :: (e: *Emitter, i: Insn) -> string, falls: bool {
             return builder_to_string(*b), false;
         }
         e.stats.indirect_jumps += 1;
-        return tprint("{ u32 tg = %; % tk_icall(t, tg, %); return; }", R(i.rs), ds, hexs(pc)), false;
+        // A jump to the address the function was called from is a return
+        // (hand-written code keeps ra in another register: the patch's
+        // `expand` does `move a0, ra` ... `jr a0`).
+        return tprint("{ u32 tg = %; % if (tg == entry_ra) return; tk_icall(t, tg, %); return; }", R(i.rs), ds, hexs(pc)), false;
 
       case .CALLR;
         link := ifx i.rd then tprint("t->r[%] = %;", i.rd, hexs(pc + 8)) else "";
+        vector := bios_vector_at(e.f.module, pc);
+        if vector {
+            e.stats.bios_stubs += 1;
+            return tprint("% % t->api->bios(t, %, %);", link, ds, hexs(vector), hexs(pc)), true;
+        }
         return tprint("{ u32 tg = %; % % tk_icall(t, tg, %); }", R(i.rs), link, ds, hexs(pc)), true;
     }
     return "", false;
@@ -233,6 +242,14 @@ Unit :: struct {
 #scope_export
 
 emit_function :: (p: *Program, f: *Function, b: *String_Builder, stats: *Emit_Stats) {
+    hook := find_hook(p, f);
+    if hook >= 0 {
+        // Replaced by native code (native/data/hooks.txt).
+        print_to_builder(b, "void %(Tk *t) { t->api->hook(t, %); } /* % */\n\n", func_name(f), hook, p.hooks[hook].name);
+        stats.functions += 1;
+        stats.hooked += 1;
+        return;
+    }
     e: Emitter;
     e.p = p; e.f = f; e.b = b; e.stats = stats;
     e.labels.allocator = temp;
@@ -283,6 +300,17 @@ emit_function :: (p: *Program, f: *Function, b: *String_Builder, stats: *Emit_St
 
     print_to_builder(b, "void %(Tk *t) {\n", func_name(f));
     if f.bad  print_to_builder(b, "    /* discovery stopped: % */\n", f.bad);
+    // The return address on entry, for computed jumps that return.
+    for a: f.insns {
+        i := module_insn(m, a);
+        if i.op == .JR && i.rs != REG_RA {
+            print_to_builder(b, "    const u32 entry_ra = t->r[31];\n");
+            break;
+        }
+    }
+    // Code is laid out in address order; a function can reach code below its
+    // entry (seg_check 0x8004B834 jumps back to 0x80042458), so start at the entry.
+    if units.count && units[0].addr != f.start  print_to_builder(b, "    goto %;\n", label(*e, f.start));
     k := 0;
     while k < units.count {
         u := units[k];

@@ -3402,3 +3402,86 @@ VSyncs.
 wrappers and on VSync; libcd, libspu ("wait (reset)", "wait (dmaf
 clear/W)") and libgpu (`0x8009D920` on DMA6) wait on hardware. Each is
 answered by replacing the function that waits (native-port.md).
+
+
+### 13a. What the native port learned booting the game (P2, 2026-11-30)
+
+Found by running the recompiled game headless (`tkn run --trace-reads
+--log-stray`, docs/native-port.md) until each stop, on the English disc.
+The hooks are listed with their evidence in `native/data/hooks.txt`.
+
+**libetc** calls through a table at `0x800E3568` (`*0x800E3588`): +4
+DMACallback (wrapper `0x800AD2E0`), +8 InterruptCallback (`0x800AD2B0`,
+setIntr `0x800AD6B8`), +0xC ResetCallback (`0x800AD280`, startIntr
+`0x800AD410`: setjmp, CdRemove, HookEntryInt), +0x10 StopCallback
+(`0x800AD370`), +0x14 VSyncCallbacks (`0x800AD310`; the setter
+`0x800ADCC8` stores into `0x800E35C0[8]`), +0x18 RestartCallback.
+CheckCallback `0x800AD3D0` returns the in-callback flag (`0x800E2502`),
+SetIntrMask `0x800AD3F8`, VSync `0x800AD950`, GetVideoMode `0x800ADBE4`.
+Root counters (libapi): SetRCnt `0x800AF030` (programs only counters
+0-2), GetRCnt `0x800AF0CC`, StartRCnt `0x800AF104`, StopRCnt
+`0x800AF134`, ResetRCnt `0x800AF168`.
+
+**Frame timing.** Start-up `0x80042488` opens event `(0xF2000003
+RCntCNT3, EvSpINT, EvMdINTR, 0x800423D4)` and starts counter 3, the
+vblank: the handler increments the frame counter `0x800E7374` (read by
+the helpers `0x80085ED0`/`0x80085EEC`) and adds 0x377 to `0x800E7D10`.
+The frame function `0x80043510` reads the hblank count with GsGetVcount
+`0x80098650` (= GetRCnt(RCntCNT1)) and calls `VSync(0)` only when it is
+below the threshold `*0x800E7370`: a frame that ran long doesn't wait.
+
+**CD.** The game's request queue `0x800455C4` keeps 12-byte requests at
+`0x80125130`, indexed by CdlXXX code through the jump table `0x800AF880`
+(2 Setloc, 3 Play, 6 ReadN, 9 Pause, 10 Init, 13 Setfilter, 14 Setmode,
+21 SeekL, 27 ReadS). A data read: CdControlB(Setmode, 0x84),
+CdIntToPos, CdControlB(Setloc), StUnSetRing `0x80088070`, then CdRead
+`0x80087E6C(sectors, buf, 0x80)` until accepted, CdReadSync
+`0x80087E4C(1, result)` until it returns 0. XA voice: CdRead2
+`0x800880C0(0xC8)` after Setloc (double speed, real-time ADPCM, subheader
+filter). libcd API: CdInit `0x80087730`, CdSync `0x80087954`,
+CdReadyCallback `0x800879A8` (`0x800DC624`), CdControl `0x800879D0`,
+CdControlF `0x80087B1C`, CdControlB `0x80087C64`, CdFlush `0x80087DC8`,
+CdDataCallback `0x80087E08` (DMACallback(3, f)), CdIntToPos
+`0x80087EE8`, CdPosToInt `0x80087FF0`, CdSearchFile `0x80088E34`;
+streaming: StSetRing `0x80088150` (`0x80128A9C`/`0x80128AB0`),
+StSetStream `0x80088180`, ring helpers `0x80088CB0`/`0x80088D70`.
+
+**libgpu**: each function names itself (game-internals §13 table).
+GetDrawEnv `0x8009CCBC` and GetDispEnv `0x8009D10C` copy the stored
+environments at `0x800DD598` (92 bytes) and `0x800DD5F4` (20 bytes);
+SetDrawMode `0x8009D294` only builds a packet. libgpu's RECT check
+`0x8009C6D8` only prints; the GPU wraps coordinates and transfer sizes
+(1-1024 by 1-512).
+
+**libgte.** InitGeom `0x8009F680` calls `_patch_gte` `0x800AA110`: an
+inline `jalr` to 0xB0 with t1 = 0x56 (GetC0Table), then 14 words copied
+into the kernel's exception handler and FlushCache. Its square root
+(`0x800A1168`) branches into another branch's delay slot.
+
+**Sound.** The game's sound layer is `0x80079D28`-`0x8007C030`. libspu's
+SpuIsTransferCompleted `0x80094B80` returns 1 in I/O mode
+(`*0x800DCFC0`) or when `0x800DCBF0` is set, else polls
+TestEvent(`*0x800DCFFC`). The game's card code opens SwCARD
+(`0xF4000001`) events for IOE, ERROR, TIMEOUT and NEW in polled mode at
+`0x80053838`.
+
+**Movies.** The movie player is `0x80056BA8(movie, 0xA7, 0x190)`, called
+only from `0x80062C28`: DecDCTReset, StSetRing via `0x80056414`,
+CdSearchFile, frame loop `0x8005680C`, SetDispMask(1) at the end; it
+returns 0 when the file isn't found. `0x80062C28` then re-initializes
+libpress (`0x80053650`) for the BS stills.
+
+**Overlays.** The EXE's per-mode entry switch `0x800790EC`-`0x80079498`
+stores each overlay's entry function (e.g. NAME_ENT.EXN's `0x80144AD0`)
+at `0x80123110`; `0x80042760` calls it. Overlay entry points are built
+with `lui`/`addiu` in the EXE, not stored as words.
+
+**The patch's own MIPS**, as recompiled: `seg_check` `0x8004B834`
+tail-jumps back to the flush `0x80042458`; the renderer's `expand`
+returns with `move a0, ra` ... `jr a0`. In the native boot the segment is
+read at frame 2003, right after NAME_ENT.EXN, as §10 describes.
+
+**Attract cycle timing** (native, 59.94 frames a second, no input): title
+from frame 27, NAME_ENT.EXN and the opening images from frame 2000,
+OPEN.NBN at 4564, the title again at 5329. Not yet compared with
+DuckStation.

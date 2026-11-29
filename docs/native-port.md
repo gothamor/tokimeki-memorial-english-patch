@@ -6,11 +6,13 @@ asks of the PlayStation's libraries and BIOS is answered by native code
 written in Jai. Direct3D 11 on Windows now; Vulkan (Linux) and Metal
 (macOS) later, behind the same split as `app/`.
 
-Status: **P0 and P1 done** (2026-11-30): the whole game recompiles from the
-player's disc into `game.dll` with downloaded build tools, starts and runs
-its own start-up code natively until its first library call (BIOS
-`InitHeap`), where P2 begins. The phases are below; update the status
-table as they move.
+Status: **P0, P1 and P2 done** (2026-11-30). The recompiled game boots
+headless with native system libraries: the boot reads come in the order
+DuckStation's trace shows (MAINROM, DUM.TMD, TITLE.NBN, NAME_ENT.EXN, then
+the extension segment), it sits at the title and runs the attract cycle,
+6000 frames without a single stray hardware access. Nothing is drawn or
+heard yet (P3, P5). The phases are below; update the status table as they
+move.
 
 ## Decisions (with the user, 2026-11-29/30)
 
@@ -113,7 +115,7 @@ and how they were identified):
 |---|---|---|---|
 | P0 Research | Survey tools; libraries and hook points (§13); `patch_one_sector` shared | §13 written; HLE scope decided; patcher byte-identical | **Done** 2026-11-30. Per-function naming of the library APIs continues with each hook (P2 on) |
 | P1 Pipeline | Recompiler, toolchain, build driver, `game.dll` loading | All modules compile and link with only the downloaded clang; headless start to the first unhooked call; build time measured | **Done** 2026-11-30 (below) |
-| P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | Not started |
+| P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | **Done** 2026-11-30 (below). Not yet compared read-for-read with a fresh `trace_reads.py` run |
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | Not started |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | Not started |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | Not started |
@@ -211,6 +213,57 @@ work through the redirect.
   to `0x80000020` or `0x842404B4`: data decoded as code, never called. They
   report if they ever are.
 - 52 BIOS stubs reached by the code.
+
+## P2: the system layer
+
+`tkn run <cue> [--frames N] [--trace-reads] [--log-stray]` runs headless:
+`--frames` stops after N frames, `--trace-reads` prints every CdRead
+(frame, LBA, sectors, buffer, file, caller) and the active overlay,
+`--log-stray` lists each stray hardware access once and goes on (reads
+give 0) instead of stopping. Two development aids are always on: a
+watchdog that, after 5 s without a frame, prints where the game thread
+is (offsets into `game.dll` and `tkn.exe`; `llvm-symbolizer --obj=game.dll
+0x180000000+OFFSET` names the function) and a crash report for access
+violations and stack overflows in the game's code.
+
+**Hooks** (`native/data/hooks.txt`, 66 functions; the generator replaces
+each body with `t->api->hook(t, index)`, the runtime binds names in
+`native/src/hle/hooks.jai`):
+
+| Library | Native (`native/src/hle/`) |
+|---|---|
+| BIOS (`bios.jai`) | The C library (strcpy, strcat, memcpy forward like the BIOS, rand with the BIOS's generator, printf to the log), InitHeap, FlushCache, events (Open/Close/Wait/Test/Enable/DisableEvent; handler-mode events call their function on delivery), the pad buffers (InitPad/StartPad), the card calls, exception hooks as no-ops. syscall 1/2 (Enter/ExitCriticalSection). COP0 and GTE registers kept as written |
+| libetc (`libetc.jai`) | ResetCallback, InterruptCallback, DMACallback, VSyncCallbacks, StopCallback, CheckCallback, SetIntrMask, GetVideoMode, VSync (each wait is a frame boundary: the vblank event, InterruptCallback(0) and the VSync callbacks run there), root counters (counter 1 reads 0: a frame takes no hblank time, so the frame function always waits for the next vblank) |
+| libcd (`libcd.jai`) | The commands on a native drive model over the virtual disc: Setloc, Setmode, Setfilter, ReadN/ReadS (a stream whose position advances at 75 or 150 sectors a second), Play, Pause, Stop, GetlocL/P, GetTN/TD, Seek; CdSync and CdReadSync report done; CdRead copies the sectors at once and sets the active overlay when it reads one to `0x80132000`; CdSearchFile from the ISO directory |
+| libgpu (`libgpu.jai`) | VRAM as a native 1024x512 array; Load/Store/Move/ClearImage, ClearOTagR, DrawOTag (walks the ordering table: environment commands, fills, VRAM transfers; drawing primitives are collected per frame for P3), PutDrawEnv/PutDispEnv (also keeping libgpu's own copies for GetDrawEnv/GetDispEnv), ResetGraph, SetDispMask, DrawSync |
+| GTE (`gte.jai`) | All 22 commands, the register read/write rules and flags, the UNR division (psx-spx) |
+| Memory card (`memcard.jai`) | 128 KB cards in the standard format: slot 1 formatted and empty, slot 2 empty; SwCARD events |
+| libgte `_patch_gte` | Nothing to patch (no kernel) |
+
+**P2 scaffolding, replaced later:** 26 `Silent_` hooks on the sound and
+MDEC functions that touch the SPU, MDEC or their DMA (nothing plays),
+SpuIsTransferCompleted (always done), and `PlayMovie`, the game's movie
+player `0x80056BA8`, which returns at once. P5 replaces them with the
+native sequencer, XA and STR players.
+
+**Recompiler fixes found by booting** (each has a test in
+`native/tests/recomp_test.jai`):
+- a function whose code reaches below its entry must start at the entry
+  (`seg_check` jumped back to `0x80042458` and the generated code ran the
+  flush first, so the segment was never loaded);
+- a `jr` through a copy of `ra` is a return (the patch's `expand`);
+- jump tables whose base is built before a loop (`lui`+`addiu`, up to 40
+  instructions back; libgs `0x8009B4D4`), with the `sltiu` bound still
+  found: unresolved, every iteration became a nested call and overflowed
+  the stack;
+- entries: addresses built with `lui`+`addiu`/`ori` (event handlers),
+  addresses inside code another function reaches, and EXE references into
+  the overlay window (tried in every overlay); inline BIOS calls (`jalr
+  t2` after `li t2, 0xB0`); a branch into another branch's delay slot.
+
+Build after these: 7,917 functions, 481,900 instructions, 32 C files,
+compile 32 s. Headless speed: 6000 frames in 3.8 s (about 1,580 frames a
+second, debug runtime, no pacing).
 
 ## Testing
 

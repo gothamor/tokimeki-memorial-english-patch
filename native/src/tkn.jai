@@ -39,6 +39,7 @@ main :: () {
     clang_dir: string;
     opt := "-O2";
     emit_only := false;
+    frames: u32 = 0;
     i := 3;
     while i < args.count {
         a := args[i];
@@ -47,6 +48,9 @@ main :: () {
         else if a == "--clang-dir" && i + 1 < args.count { clang_dir = args[i + 1]; i += 2; }
         else if a == "--O1"        { opt = "-O1"; i += 1; }
         else if a == "--emit-only" { emit_only = true; i += 1; }
+        else if a == "--frames" && i + 1 < args.count { frames = cast(u32) string_to_int(args[i + 1]); i += 2; }
+        else if a == "--trace-reads" { runtime.trace_reads = true; i += 1; }
+        else if a == "--log-stray"   { runtime.log_stray = true; i += 1; }
         else usage();
     }
 
@@ -70,11 +74,12 @@ main :: () {
             }
             print("Toolchain: %\n", tc.clang);
         }
-        r := recompile(*vd, .{build_dir = out, toolchain = tc, jobs = jobs, opt = opt, emit_only = emit_only});
+        r := recompile(*vd, .{build_dir = out, toolchain = tc, jobs = jobs, opt = opt, emit_only = emit_only, hooks_text = HOOKS_TXT});
         s := r.stats;
         print("Modules %, functions %, instructions %, C files %\n", r.modules, s.functions, s.instructions, r.c_files);
         print("Load delays emitted exactly %, into a branch %; branches in delay slots %; computed jumps %; BIOS stubs %\n",
               s.load_delay_fixed, s.load_delay_cti, s.cti_in_delay_slot, s.indirect_jumps, s.bios_stubs);
+        print("Functions replaced by native code: %\n", s.hooked);
         print("Analysis %s, C %s", formatFloat(r.seconds_analysis, trailing_width = 2), formatFloat(r.seconds_emit, trailing_width = 2));
         if !emit_only  print(", compile %s (% files), link %s", formatFloat(r.seconds_compile, trailing_width = 1), r.compiled,
                              formatFloat(r.seconds_link, trailing_width = 2));
@@ -88,7 +93,8 @@ main :: () {
         dll := tprint("%/game.dll", out);
         game, ok, error := load_game_dll(dll);
         if !ok { print("%\n", error); exit(1); }
-        print("game.dll: % modules\n", game.module_count);
+        print("game.dll: % modules, % hooks\n", game.module_count, game.hook_names.count);
+        runtime.max_frames = frames;
         init_ok, init_error := runtime_init(*vd, *game);
         if !init_ok { print("%\n", init_error); exit(1); }
         runtime_run();

@@ -185,11 +185,29 @@ assemble :: () -> Asm {
     jr(*a, RA);
     addiu(*a, SP, SP, 8);
 
+    // 12. A function whose entry jumps back to code placed before it (as the
+    // patch's seg_check 0x8004B834 does into 0x80042458): it must still
+    // start at its entry.
+    mark(*a, "back_code");
+    jr(*a, RA);
+    addiu(*a, V0, V0, 5);
+    mark(*a, "back");
+    j_to(*a, "back_code");
+    addiu(*a, V0, ZERO, 1);
+
+    // 13. A return through a copy of ra (the patch's `expand`: move a0, ra
+    // ... jr a0).
+    mark(*a, "manual_return");
+    addu(*a, A0, RA, ZERO);
+    addiu(*a, V0, ZERO, 9);
+    jr(*a, A0);
+    nop(*a);
+
     // Data: the jump table and the test functions' addresses (a pointer
     // table, as the game's step machines are).
     mark(*a, "table");
     word(*a, "case0"); word(*a, "case1"); word(*a, "case2");
-    for string.["call", "switch", "unaligned", "div", "divu", "mult", "slt", "shifts", "load_delay", "tail", "bios", "indirect"]
+    for string.["call", "switch", "unaligned", "div", "divu", "mult", "slt", "shifts", "load_delay", "tail", "bios", "indirect", "back", "manual_return"]
         word(*a, it);
     link(*a);
     return a;
@@ -301,6 +319,12 @@ main :: () {
 
     call("indirect");
     expect(t.r[V0] == 3 && t.r[RA] == 0xDEAD_BEE8, "jalr with its argument in the delay slot");
+
+    call("manual_return");
+    expect(t.r[V0] == 9, tprint("jr through a copy of ra returns: v0 = %", t.r[V0]));
+
+    call("back");
+    expect(t.r[V0] == 6, tprint("a function that jumps back before its entry starts at its entry: v0 = % (want 6)", t.r[V0]));
 
     if failures { print("% test(s) failed\n", failures); exit(1); }
     print("All recompiler tests passed.\n");

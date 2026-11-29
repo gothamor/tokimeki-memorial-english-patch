@@ -11,6 +11,46 @@ TK_RUNTIME_H :: #run -> string {
     return data;
 };
 
+HOOKS_TXT :: #run -> string {
+    data, ok := read_entire_file(tprint("%/../../data/hooks.txt", #filepath));
+    assert(ok, "native/data/hooks.txt is missing");
+    return data;
+};
+
+// Read hooks.txt into p.hooks; every address must be a function start.
+load_hooks :: (p: *Program, text: string) -> error: string {
+    line_number := 0;
+    for raw_line: split(text, "\n",, temp) {
+        line := trim_right(raw_line, "\r");
+        line_number += 1;
+        hash := find_index_from_left(line, #char "#");
+        if hash >= 0  line = slice(line, 0, hash);
+        line = trim(line);
+        if !line.count  continue;
+        parts := split(line, " ",, temp);
+        words: [..] string;
+        words.allocator = temp;
+        for parts  if it.count  array_add(*words, it);
+        if words.count != 2  return tprint("hooks.txt line %: expected ADDRESS NAME", line_number);
+        target := words[0];
+        m := p.modules[0];
+        colon := find_index_from_left(target, #char ":");
+        if colon >= 0 {
+            name := slice(target, 0, colon);
+            m = null;
+            for p.modules  if it.name == name  m = it;
+            if !m  return tprint("hooks.txt line %: no module %", line_number, name);
+            target = slice(target, colon + 1, target.count - colon - 1);
+        }
+        if begins_with(target, "0x") || begins_with(target, "0X")  target = slice(target, 2, target.count - 2);
+        value, ok := string_to_int(target, 16, u32);
+        if !ok  return tprint("hooks.txt line %: bad address", line_number);
+        if !find_function(p, m, value)  return tprint("hooks.txt line %: % isn't the start of a function in %", line_number, hex32(value), m.name);
+        array_add(*p.hooks, .{m, value, copy_string(words[1])});
+    }
+    return "";
+}
+
 Toolchain :: struct {
     clang:    string;
     lld_link: string;
@@ -23,6 +63,7 @@ Recompile_Options :: struct {
     jobs:       s32;
     opt:        string = "-O2";
     emit_only:  bool;
+    hooks_text: string;    // native/data/hooks.txt (HOOKS_TXT for the game)
 }
 
 Recompile_Result :: struct {
@@ -145,6 +186,10 @@ recompile_program :: (p: *Program, opts: Recompile_Options) -> Recompile_Result 
 
     t0 := current_time_monotonic();
     discover(p);
+    if opts.hooks_text.count {
+        problem := load_hooks(p, opts.hooks_text);
+        if problem  fail(problem);
+    }
     r.modules = p.modules.count;
     t1 := current_time_monotonic();
     r.seconds_analysis = to_float64_seconds(t1 - t0);
@@ -214,6 +259,10 @@ recompile_program :: (p: *Program, opts: Recompile_Options) -> Recompile_Result 
         print_to_builder(*b, "static const char *const module_names[TK_MODULES] = {");
         for p.modules  print_to_builder(*b, " \"%\",", it.name);
         print_to_builder(*b, " };\n");
+        print_to_builder(*b, "#define TK_HOOKS %\n", p.hooks.count);
+        print_to_builder(*b, "static const char *const hook_names[TK_HOOKS + 1] = {");
+        for p.hooks  print_to_builder(*b, " \"%\",", it.name);
+        print_to_builder(*b, " 0 };\n");
         print_to_builder(*b, "static const u32 module_lbas[TK_MODULES] = {");
         for p.modules  print_to_builder(*b, " %,", it.lba);
         print_to_builder(*b, " };\n\n");
@@ -233,6 +282,8 @@ __declspec(dllexport) u32 tk_module_count(void) { return TK_MODULES; }
 __declspec(dllexport) const char *tk_module_name(u32 i) { return i < TK_MODULES ? module_names[i] : 0; }
 __declspec(dllexport) u32 tk_module_lba(u32 i) { return i < TK_MODULES ? module_lbas[i] : 0; }
 __declspec(dllexport) void tk_call(Tk *t, u32 a) { tk_icall(t, a, 0); }
+__declspec(dllexport) u32 tk_hook_count(void) { return TK_HOOKS; }
+__declspec(dllexport) const char *tk_hook_name(u32 i) { return i < TK_HOOKS ? hook_names[i] : 0; }
 C);
         entry := find_function(p, p.modules[0], p.entry);
         if !entry  fail("The entry point isn't a function");

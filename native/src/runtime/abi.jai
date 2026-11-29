@@ -1,7 +1,7 @@
 // The Jai side of native/c/tk_runtime.h. The layouts must match; the
 // generated game.dll reports sizeof(Tk) and sizeof(Tk_Api), checked at load.
 
-TK_ABI_VERSION :: 1;
+TK_ABI_VERSION :: 2;
 
 Tk :: struct {
     r:        [32] u32;
@@ -29,7 +29,7 @@ Tk_Api :: struct {
     bad_call:    #type (t: *Tk, target: u32, pc: u32) #c_call;
     bad_jump:    #type (t: *Tk, target: u32, pc: u32) #c_call;
     unsupported: #type (t: *Tk, what: u32, pc: u32) #c_call;
-    hook:        *#type (t: *Tk) #c_call;
+    hook:        #type (t: *Tk, index: u32) #c_call;
 }
 #assert size_of(Tk_Api) == 15 * 8;
 

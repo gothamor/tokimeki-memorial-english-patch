@@ -28,6 +28,13 @@
 #load "runtime/abi.jai";
 #load "runtime/runtime.jai";
 #load "hle/bios_names.jai";
+#load "hle/bios.jai";
+#load "hle/hooks.jai";
+#load "hle/libetc.jai";
+#load "hle/libcd.jai";
+#load "hle/memcard.jai";
+#load "hle/libgpu.jai";
+#load "hle/gte.jai";
 
 // An environment variable, in temporary storage ("" if unset).
 env :: (name: string) -> string {
