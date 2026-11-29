@@ -26,6 +26,7 @@ frame_tick :: () {
     if runtime.rcnt.started[3]  deliver_event(RCNT_SPEC_BASE + 3, EVSP_INT);
     if e.irq_callbacks[0]  call_guest(e.irq_callbacks[0]);
     for e.vsync_callbacks  if it  call_guest(it);
+    cd_deliver_sectors();
     e.in_callback = false;
 }
 
@@ -50,6 +51,17 @@ hle_interrupt_callback :: (t: *Tk) {
     old: u32 = 0;
     if irq < e.irq_callbacks.count { old = e.irq_callbacks[irq]; e.irq_callbacks[irq] = hle_arg(t, 1); }
     hle_ret(t, old);
+}
+
+// A DMA transfer on `channel` has finished: run the game's callback for it,
+// as libetc's interrupt dispatcher would (in callback mode).
+dma_complete :: (channel: s64) {
+    e := *runtime.libetc;
+    if channel < 0 || channel >= e.dma_callbacks.count || !e.dma_callbacks[channel]  return;
+    was := e.in_callback;
+    e.in_callback = true;
+    call_guest(e.dma_callbacks[channel]);
+    e.in_callback = was;
 }
 
 hle_dma_callback :: (t: *Tk) {

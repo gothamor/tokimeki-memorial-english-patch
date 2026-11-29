@@ -206,6 +206,7 @@ hle_mdec_reset :: (t: *Tk) {
 
 hle_mdec_in :: (t: *Tk) {
     mdec_in(hle_arg(t, 0), cast(s64) hle_arg(t, 1));
+    dma_complete(0);   // DMA0 (to the MDEC) done: DecDCTinCallback
 }
 
 hle_mdec_out :: (t: *Tk) {
@@ -217,6 +218,7 @@ hle_mdec_out :: (t: *Tk) {
     if available > 0  memcpy(dest, m.out.data + m.out_pos, available);
     if available < words * 4  memset(dest + max(available, 0), 0, words * 4 - max(available, 0));
     m.out_pos += max(available, 0);
+    dma_complete(1);   // DMA1 (from the MDEC) done: DecDCToutCallback
 }
 
 hle_mdec_sync :: (t: *Tk) { hle_ret(t, 0); }

@@ -44,9 +44,14 @@ screen_init :: () {
 capture_display :: () {
     g := gpu();
     s := *runtime.screen;
-    w := cast(s64) g.disp.w; h := cast(s64) g.disp.h;
-    if w <= 0 || w > FRAME_MAX_W  w = 320;
-    if h <= 0 || h > FRAME_MAX_H  h = 240;
+    // The TV shows the video mode's width and height, which libgpu's
+    // PutDispEnv picks from the display rectangle (widths up to 280: 256,
+    // 352: 320, 400: 368, 560: 512, else 640; heights over 256: 480), not
+    // the rectangle itself: the opening movie's 288x192 is shown as 320x240
+    // with the picture inside it.
+    dw := cast(s64) g.disp.w; dh := cast(s64) g.disp.h;
+    w: s64 = ifx dw <= 0 then 320 else ifx dw <= 280 then 256 else ifx dw <= 352 then 320 else ifx dw <= 400 then 368 else ifx dw <= 560 then 512 else 640;
+    h: s64 = ifx dh > 256 then 480 else 240;
     lock(*s.lock);
     defer unlock(*s.lock);
     f := *s.latest;

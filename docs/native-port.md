@@ -15,7 +15,7 @@ DuckStation card imports and its save loads into the main game; a new game
 goes from album creation through name entry and the English prologue into
 the main game; an in-game save, quitting and loading it back work. Not
 done yet: other controllers than the DualSense tried on hardware,
-remapping, the mouse; movies (P5). Music, sound effects and the XA voices play since
+remapping, the mouse. Music, sound effects, the XA voices and the two movies play since
 2026-11-30. BS stills (the main screen's scenes, name
 entry, the prologue) are decoded natively since 2026-11-30.
 
@@ -123,7 +123,7 @@ and how they were identified):
 | P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | **Done** 2026-11-30 (below). Not yet compared read-for-read with a fresh `trace_reads.py` run |
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
-| P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **In progress** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); movies not yet |
+| P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **Done** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); the Konami logo and the opening movie play with their sound, framed as in DuckStation. Refinements open: XA/reverb resampling filters, CD-DA not yet heard |
 | P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | Not started |
 | P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | Not started |
 | P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | Not started |
@@ -434,10 +434,11 @@ the new bundle) and the code (compiled from the old one) disagreed by
 0x54 bytes, about ten 8-byte glyphs, and the main screen's prompt came
 out as other letters. game.dll now carries a SHA-256 of everything it was
 generated from (`tk_code_hash`: each module's name, base and bytes after
-the English patch, plus `hooks.txt`), and `tkn run`/`play` refuse a
-game.dll whose hash isn't the one the disc and bundle give, asking for a
-rebuild (incremental: 2 C files, seconds). The launcher (P8) will rebuild
-by itself.
+the English patch, plus `hooks.txt`). `tkn run`/`play` compare it with
+the hash the disc and bundle give and rebuild game.dll first when it is
+missing, from another runtime version, or stale (incremental: a few C
+files, seconds), so a regenerated `english.tkp` never runs against old
+code.
 
 **Controllers** (input/input.jai), all mapped onto the first pad and by
 position (right face button = ○ confirm, bottom = × back, left = □, top
@@ -581,10 +582,56 @@ attract sequence at the same frame as without sound, so the music was not
 what it waits for (P3's guess was wrong); the skipped Konami movie is the
 likelier difference.
 
-**Not done:** movies (the player `0x80056BA8` still returns at once); the
-drive's 7-tap XA resampling filter (linear here) and reverb's resampling
-FIR; noise generator rate detail; a sample-level comparison with
-DuckStation (it has no audio dump).
+**Not done:** the drive's 7-tap XA resampling filter (linear here) and
+reverb's resampling FIR; noise generator rate detail; a sample-level
+comparison with DuckStation (it has no audio dump); CD-DA (Track 2) is
+wired but no scene reached so far plays it.
+
+## Movies (2026-11-30)
+
+The game's own player `0x80056BA8 (frames, lba)` now runs recompiled:
+KONAMIC3.STR (from the EXE `0x80062C28`, LBA 400, 320x240, 168 frames, 15
+fps) at boot and OPENXA.STR (from NAME_ENT.EXN `0x80142D48`, LBA 2080,
+288x192, 829 frames, 10 fps) in the attract sequence. Both are 24-bit
+(`*0x800B5900` = 1, never written). Per frame: StGetNext, DecDCTvlc
+(recompiled), `DecDCTin(vlc, 3)`, `DecDCTout(img, 2880)`; the DMA1
+callback `0x8005658C` loads each 16-pixel strip and asks for the next.
+It ends at the last frames, on the stream's end, or on a button
+(`*0x800E7208 & 0x860`; Start skips it, checked).
+
+Sectors reach it through libcd's streaming library: CdRead2(0x1C0)
+installs StCdInterrupt `0x80088210` as the ready callback and `0x8008B630`
+as the DMA3 callback; StCdInterrupt files each STR sector into the ring
+StSetRing set up (`0x80180044`, 32 slots: a 32-byte header copy whose
+first halfword is the status, 0 free / 1 wrap / 2 frame ready / 3 filled
+/ 4 held, and 2016 data bytes), and the frame's last sector's DMA3
+completion marks the frame ready. Natively:
+- **StCdInterrupt and StGetNext are native** (hooks.txt): they wrote CD,
+  DMA3 and DMA1 registers inline. Same RAM bookkeeping as the originals;
+  the DMA3 completion runs after StCdInterrupt returns, as the interrupt
+  would. StGetNext lets a vblank pass when no frame is ready: the player
+  polls it in a tight loop with no VSync (up to 0x800000 tries), and the
+  drive head only moves at vblanks here.
+- **libcd delivers data sectors:** each vblank, every sector the head
+  passed in a streaming read goes to the ready callback (real-time audio
+  sectors excepted, the drive plays those). CdRead2's stream mode (0x100)
+  installs the two callbacks and the "old type" flag `0x80128AE8`;
+  CdControl/F/B do libcd's implicit Setloc for Play, ReadN, SeekL, SeekP
+  and ReadS with a parameter (table `0x800DC4F0`): the player seeks with
+  `CdControl(SeekL, pos)`.
+- **MDEC completion:** MDEC_in/MDEC_out run the DMA0/DMA1 callbacks
+  (DecDCTin/outCallback) when they finish (`dma_complete`).
+- **The display** is captured at the video mode's size, which libgpu's
+  PutDispEnv picks from the display rectangle (up to 280 wide: 256, 352:
+  320, 400: 368, 560: 512, else 640; over 256 high: 480): the opening's
+  288x192 shows as 320x240 with the picture at (16,16)-(303,207), exactly
+  where DuckStation shows it.
+
+**Checked** in the window against DuckStation: the Konami logo (the same
+dark top in its first frames, the finished logo, then the intro with
+Shiori and the flying photos, which the old stub had skipped), and the
+opening movie's frames in the same place. Start during the logo skips
+it. The XA sound of both plays (`--trace-reads` logs the streams).
 
 ## Testing
 

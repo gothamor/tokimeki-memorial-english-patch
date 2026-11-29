@@ -56,7 +56,8 @@ NATIVE_HOOKS :: Native_Hook.[
     .{"MdecOutSync",       hle_mdec_sync},
 
     .{"PatchGte",          hle_silent},
-    .{"PlayMovie",         hle_play_movie},
+    .{"StCdInterrupt",     hle_st_cd_interrupt},
+    .{"StGetNext",         hle_st_get_next},
     .{"SpuIsTransferCompleted", hle_spu_is_transfer_completed},
 
     .{"SsInitInternal",    hle_ss_init},
@@ -122,13 +123,6 @@ call_guest :: (addr: u32, a0: u32 = 0, a1: u32 = 0, a2: u32 = 0, a3: u32 = 0) ->
 
 hle_silent :: (t: *Tk) { hle_ret(t, 0); }
 hle_true :: (t: *Tk) { hle_ret(t, 1); }
-
-// P2: movies end at once (as if skipped), leaving the display on as the
-// player does. P5 replaces this with the native STR player.
-hle_play_movie :: (t: *Tk) {
-    gpu().display_on = true;
-    hle_ret(t, 0);
-}
 
 hle_arg :: (t: *Tk, n: s64) -> u32 #expand { return guest_arg(t, n); }
 hle_ret :: (t: *Tk, v: u32) #expand { t.r[2] = v; }

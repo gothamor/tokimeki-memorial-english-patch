@@ -97,8 +97,13 @@
 # --- libgte
 0x800AA110 PatchGte            # _patch_gte: GetC0Table (inline jalr to 0xB0, t1 = 0x56), copies 14 words into the kernel's exception handler, FlushCache; called only by InitGeom 0x8009F680. No kernel here: nothing to patch
 
-# --- The game's own movie player (P2: returns at once; P5: the native STR player)
-0x80056BA8 PlayMovie           # (movie, 0xA7, 0x190) from 0x80062C28 only: DecDCTReset, StSetRing 0x80056414, CdSearchFile, frame loop 0x8005680C, SetDispMask(1) at the end; 0 when the file isn't found
+# --- libcd's streaming library (movies; docs/native-port.md "Movies"). The
+# game's own player 0x80056BA8 runs recompiled (KONAMIC3.STR from the EXE
+# 0x80062C28, OPENXA.STR from NAME_ENT.EXN 0x80142D48); these two write the
+# CD, DMA3 and DMA1 registers inline (through the pointer words
+# 0x800DC570-0x800DC5D0) and so are native:
+0x80088210 StCdInterrupt       # the ready callback CdRead2(0x100 stream) installs: per sector, DMA3 of the 8-word STR header into the ring's header slot (0x80128A9C + write*32), checks 0x0160 magic, type, sector and frame numbers, start mask, room before the ring's end (wrap marker), then DMA3 of 504 words to the data slot; the frame's last sector requests the DMA3 completion (0x8008B630 marks the frame ready); survey misplaced its entry at 0x80088400
+0x80088D70 StGetNext           # StGetNext(&addr, &hdr): the read slot (wrap marker -> slot 0), status 2 -> 4 and the frame, 0; else 1. The player polls it with no VSync (0x800000 tries), so the native one lets a vblank pass per empty poll
 
 # --- libpress (MDEC): the six functions that touch the MDEC and DMA0/1.
 # DecDCTvlc stays recompiled; hle/mdec.jai decodes its run-length output

@@ -114,7 +114,7 @@ main :: () {
     if !vd_ok { print("%\n", vd_error); exit(1); }
     print("Disc: % (%)\n", check.disc.track1_path, ifx vd.patch then "original, English applied in memory" else "already English");
 
-    if command == "build" {
+    build :: (vd: *Virtual_Disc, out: string, jobs: s32, opt: string, clang_dir: string, emit_only: bool) -> bool {
         tc: Toolchain;
         if !emit_only {
             found: bool;
@@ -123,11 +123,11 @@ main :: () {
                 print("No build tools found; downloading them.\n");
                 error: string;
                 tc, found, error = install_toolchain((message: string) { print("  %\n", message); });
-                if !found { print("%\n", error); exit(1); }
+                if !found { print("%\n", error); return false; }
             }
             print("Toolchain: %\n", tc.clang);
         }
-        r := recompile(*vd, .{build_dir = out, toolchain = tc, jobs = jobs, opt = opt, emit_only = emit_only, hooks_text = HOOKS_TXT});
+        r := recompile(vd, .{build_dir = out, toolchain = tc, jobs = jobs, opt = opt, emit_only = emit_only, hooks_text = HOOKS_TXT});
         s := r.stats;
         print("Modules %, functions %, instructions %, C files %\n", r.modules, s.functions, s.instructions, r.c_files);
         print("Load delays emitted exactly %, into a branch %; branches in delay slots %; computed jumps %; BIOS stubs %\n",
@@ -137,23 +137,33 @@ main :: () {
         if !emit_only  print(", compile %s (% files), link %s", formatFloat(r.seconds_compile, trailing_width = 1), r.compiled,
                              formatFloat(r.seconds_link, trailing_width = 2));
         print("\n");
-        if !r.ok { print("Build failed:\n%\n", r.error); exit(1); }
+        if !r.ok { print("Build failed:\n%\n", r.error); return false; }
         print("Built % in %\n", ifx emit_only then "C sources" else "game.dll", out);
+        return true;
+    }
+
+    if command == "build" {
+        if !build(*vd, out, jobs, opt, clang_dir, emit_only)  exit(1);
         return;
     }
 
     if command == "run" || command == "play" {
         dll := tprint("%/game.dll", out);
-        game, ok, error := load_game_dll(dll);
-        if !ok { print("%\n", error); exit(1); }
-        print("game.dll: % modules, % hooks\n", game.module_count, game.hook_names.count);
         expected, hash_problem := expected_code_hash(*vd, HOOKS_TXT);
         if hash_problem { print("%\n", hash_problem); exit(1); }
-        if game.code_hash != expected {
-            print("% was built from other code than this disc and English patch give\n(an older translation, or other hooks). Rebuild it: tkn build <disc>%\n",
-                  dll, ifx out != default_build_dir() then tprint(" --out %", out) else "");
-            exit(1);
+        // A game.dll that is missing, from another runtime version, or made
+        // from other code (a newer translation, other hooks) is rebuilt
+        // first: incremental, seconds when little changed.
+        game, ok, error := load_game_dll(dll);
+        if !ok || game.code_hash != expected {
+            if ok  FreeLibrary(game.handle);
+            print("% %; building it.\n", dll, ifx !ok then error else "is out of date (the English patch or the hooks changed)");
+            if !build(*vd, out, jobs, opt, clang_dir, false)  exit(1);
+            game, ok, error = load_game_dll(dll);
+            if !ok { print("%\n", error); exit(1); }
+            if game.code_hash != expected { print("% still doesn't match this disc and patch\n", dll); exit(1); }
         }
+        print("game.dll: % modules, % hooks\n", game.module_count, game.hook_names.count);
         runtime.max_frames = frames;
         if command == "play" && !runtime.memcards.saves_dir  runtime.memcards.saves_dir = default_saves_dir();
         if runtime.memcards.saves_dir  print("Memory cards: %\n", runtime.memcards.saves_dir);
