@@ -5,8 +5,7 @@
 // Keys (Japanese convention, as the test harness: C = Circle confirms,
 // X = Cross goes back): arrows D-pad, C Circle, X Cross, S Square,
 // D Triangle, Enter Start, Backspace Select, Q L1, W R1, E L2, R R2.
-// F11 or Alt+Enter: fullscreen. F2: Authentic / D3D11 high resolution.
-// F3: the high-resolution renderer's scale. F4: the CRT display's presets
+// F11 or Alt+Enter: fullscreen. F4: the CRT display's presets
 // (off, Trinitron, Japanese TV, PVM); Shift+F4 its curvature. Esc: quit.
 
 #scope_file
@@ -129,8 +128,6 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             alt := (lparam & (1 << 29)) != 0;
             if vk == 0x7A /* F11 */ || (alt && vk == 0x0D) { if !(lparam & (1 << 30))  toggle_fullscreen(); return 0; }
             if vk == 0x1B /* Esc */ { runtime.screen.quit = true; return 0; }
-            if vk == 0x71 /* F2 */ { if !(lparam & (1 << 30))  present_toggle_renderer(); return 0; }
-            if vk == 0x72 /* F3 */ { if !(lparam & (1 << 30))  present_next_scale(); return 0; }
             if vk == 0x73 /* F4 */ && !alt {   // Alt+F4 still closes the window
                 if !(lparam & (1 << 30)) {
                     if GetKeyState_(0x10 /* Shift */) < 0  present_toggle_curvature();

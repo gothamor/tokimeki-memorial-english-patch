@@ -8,8 +8,7 @@ written in Jai. Direct3D 11 on Windows now; Vulkan (Linux) and Metal
 
 Status: **P0-P3 done, P4 in progress** (2026-11-30). The game plays in a
 window (`tkn play`), drawn by the native Authentic renderer (pixel-exact
-with DuckStation on the screens compared) or the D3D11 high-resolution
-renderer (F2), with the keyboard, Xbox pads, DualShock 4, DualSense,
+with DuckStation on the screens compared), with the keyboard, Xbox pads, DualShock 4, DualSense,
 Switch Pro or other HID gamepads. Memory cards are `.mcd` files; a
 DuckStation card imports and its save loads into the main game; a new game
 goes from album creation through name entry and the English prologue into
@@ -36,8 +35,11 @@ entry, the prologue) are decoded natively since 2026-11-30.
   block and its values in MIPS-named registers: that is its data layout
   (its pointers are PS1 addresses), as in every recompilation. Any game
   function can later be replaced by hand-written native code.
-- **Two renderers, chosen by the player:** *Authentic* (CPU, pixel-exact
-  320×240, also the test reference) and *D3D11 high resolution*.
+- **One renderer: Authentic** (CPU, pixel-exact 320×240, also the test
+  reference), shown 4:3 and optionally through the CRT display. A D3D11
+  high-resolution renderer (P3) and native text in a real font (P7) were
+  built and then removed on 2026-11-30, the user's call: the port shows
+  the original's picture ("P7: removed" below).
 - **From scratch:** controllers (XInput, Raw Input HID for DualShock 4,
   DualSense, Switch Pro, generic HID), WASAPI audio, the SEQ/VAB
   sequencer, XA and STR/MDEC decoding, the download and unzip. No SDL,
@@ -107,10 +109,8 @@ and how they were identified):
 | BIOS card files (`bu00:`), libcard | Save files in `%APPDATA%\TokimekiNative\saves\`, import/export of DuckStation `.mcd` |
 
 ### Rendering, audio, input
-- Both renderers draw the same native draw list. Native game layers later
-  replace the game's text (`add_text` `0x8004E788`, pair-encoded English
-  decoded to Unicode, a real font), sprite (`0x80047804`) and tile
-  (`0x8004D1C8`) drawers: sharp text, widescreen, HD art replacement.
+- The Authentic renderer draws the native draw list into the native VRAM
+  as DrawOTag walks it; the presenter shows the display area.
 - WASAPI by hand; controllers from scratch; window after
   `app/src/platform/window_windows.jai`.
 
@@ -121,11 +121,11 @@ and how they were identified):
 | P0 Research | Survey tools; libraries and hook points (§13); `patch_one_sector` shared | §13 written; HLE scope decided; patcher byte-identical | **Done** 2026-11-30. Per-function naming of the library APIs continues with each hook (P2 on) |
 | P1 Pipeline | Recompiler, toolchain, build driver, `game.dll` loading | All modules compile and link with only the downloaded clang; headless start to the first unhooked call; build time measured | **Done** 2026-11-30 (below) |
 | P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | **Done** 2026-11-30 (below). Not yet compared read-for-read with a fresh `trace_reads.py` run |
-| P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
+| P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers (the high-resolution one since removed, P7); Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **Done** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); the Konami logo and the opening movie play with their sound, framed as in DuckStation. Refinements open: XA/reverb resampling filters, CD-DA not yet heard |
-| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | In progress: GDB stub done; 40 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix; the ending plays through the credits to ETC.EXN's save prompt; the shooter plays (see "The scene runner on the native build"). Left: `walk_nozomi`'s and `trip_okinawa`'s forcers hold the stub (on DuckStation too), the other minigames, DuckStation baselines of the current build |
-| P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | Not started |
+| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | **Paused** 2026-11-30 for P7 (the user's call): GDB stub done; 40 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix; the ending plays through the credits to ETC.EXN's save prompt; the shooter plays (its exit freeze fixed). Leftover work: "P6: left for later" below |
+| P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | **Dropped** 2026-11-30 (the user's call): native text worked in the high-resolution renderer, then both were removed; the port shows only the original's picture ("P7: removed" below). Mouse and saved settings are left for P8 |
 | P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | Not started |
 
 ## P0 findings so far
@@ -279,8 +279,7 @@ tkn run <cue> --frames N --press 1400:start --shots 1410,1500 --screenshot out.p
 ```
 
 Keys: arrows, C Circle (confirm), X Cross (back), S Square, D Triangle,
-Enter Start, Backspace Select, Q/W L1/R1, E/R L2/R2; F2 Authentic / D3D11
-high resolution, F3 its scale (2-8x), F4 the CRT display (off, Trinitron,
+Enter Start, Backspace Select, Q/W L1/R1, E/R L2/R2; F4 the CRT display (off, Trinitron,
 Japanese TV, PVM; `tkn play --crt NAME` starts with one), Shift+F4 its
 curvature, F11 or Alt+Enter fullscreen, Esc quits. `--press FRAME:BUTTON[+BUTTON],...` holds buttons for 6 frames in a
 headless run (circle cross square triangle start select up down left
@@ -306,20 +305,8 @@ semi-transparency modes (textured: only texels with bit 15), dithering
 limits; a texel of 0 is transparent. VRAM stays exact for the game's own
 reads.
 
-**D3D11 high-resolution renderer** (render/present_d3d11.jai, hw.hlsl):
-the game thread records each frame's operations in order (libgpu.jai
-`Gpu_Prim`: primitives, fills, copies, and loads with their pixels); the
-main thread replays them into a VRAM-sized render target at N times the
-resolution (default 4x), with the frame's VRAM as an R16_UINT texture: the
-shader does the CLUT lookups, the texture window, transparent texels and
-modulation; semi-transparency draws the primitive twice (opaque texels,
-then the semi-transparent ones with the mode's blend state). The display
-area is shown with smooth scaling. Movies' 24-bit display uses the
-Authentic frame. Lines are drawn as one-pixel-wide quads (not yet seen on
-screen: no screen reached so far draws lines).
-
 **CRT display** (render/crt.hlsl, `crt_present` in present_d3d11.jai,
-2026-11-30): an optional presentation filter over either renderer, as a
+2026-11-30): an optional presentation filter over the picture, as a
 1995 Japanese TV showed the picture. It only reads the shown frame: the
 Authentic frame, `tkn run` screenshots, F10 shots and VRAM are unchanged,
 and with the preset off the presenter takes its old path. It's our own
@@ -328,8 +315,7 @@ CRT-Royale and CRT-Lottes are the references; the first two are GPL, so
 no code is taken from them). Passes, each a full-target triangle:
 
 1. *Source*: the picture on the console's grid (the video mode's width ×
-   240 or 480). From the high-resolution target each N×N block is
-   averaged, so the CRT shows an anti-aliased picture.
+   240 or 480).
 2. *Signal*. RGB and S-Video: Y and I/Q low-passed separately, with sigmas
    given in microseconds and turned into pixels by the GPU's dot clock
    (53.693175 MHz / 10, 8, 7, 5, 4 for the 256, 320, 368, 512, 640 modes).
@@ -379,14 +365,14 @@ window thread crashed at random, from 30 s to several minutes in, with or
 without the CRT:
 - a corrupted local (a garbage `Crt_Target` pointer in `crt_present`);
 - a return into free memory;
-- a fault in `hw_render`.
+- a fault in `hw_render` (the high-resolution renderer, since removed).
 
 It happened more often with a DualSense, whose reports run the window
 procedure hundreds of times a second. The audio thread now has its own
 context and temporary storage, like the GDB server thread (wasapi.jai
 `audio_out_start`). **Rule: a context is never pushed by two threads;
 every thread gets its own copy and temporary storage.** Afterwards, a
-visible run went 9+ minutes, through F2, F3 and the F4 presets, without a
+visible run went 9+ minutes, through the renderer keys and the F4 presets, without a
 fault. Before the fix every run had died within 5 minutes. The crash
 report was also stopping the game on access violations inside other
 modules (the NVIDIA driver's, which may handle their own), and printing
@@ -396,7 +382,7 @@ outside the game thread without a context, names the module or memory
 handlers, listing the first five as `[exception] passed on`.
 
 **Seen in visible runs** (`tkn play`, release build, 2026-11-30): all four presets on the title and the attract images, F4
-cycling, CRT over the high-resolution renderer at 4× and 6×; scanlines
+cycling; scanlines
 even at 1005 px (2-pixel grille), PVM snapped to 960 lines.
 **Not checked:** Shift+F4 (a posted key can't hold Shift), 4K and the
 3-pixel masks, fullscreen, the opening movie (24-bit), dialogue text
@@ -939,6 +925,59 @@ also pairs with an addiu at the branch target; ETC.EXN gains its 0xC2
 entry and about 40 functions it reaches. The code hash now includes the
 generator's `RECOMP_VERSION` (2), so a generator change rebuilds
 `game.dll` by itself.
+
+### P6: left for later
+
+Paused on 2026-11-30 to start P7. What's left, smallest first:
+
+1. **The other minigames**, one short forced run each (as the shooter:
+   play a minute, screenshots and the log): TwinBee, the goldfish game,
+   the sports day races (the borrowing race, the three-legged race), a
+   school-trip battle (RPG_BAT.EXN).
+2. **DuckStation baselines of the current build** for the comparison:
+   `--build b6 --state .emu/savestates_backup/b6_sunday_0423.sav` is
+   byte-identical to it (old traces in `.emu/trace/pre_b6/`). Start with
+   the scenes that diverged mid-scene before the runner's Load fix:
+   `yuina_walk7`, `miharu_2`, `date_mira_zoo`, `festival_yuko`,
+   `stage_romeo`. Re-run the native side of a scene after its baseline
+   (the native runner was one press behind until `4e81b0f`).
+3. **Forcers that hold the stub**: `walk_nozomi` (`force_walk.py
+   --rank`) and `trip_okinawa` (`force_trip.py --girl/--mood`) act on
+   every hit until their timeout, so the tracer never attaches (on
+   DuckStation too). Their catalog entries (`tools/emu/scenes.json`, the
+   other session's) need rules that let go.
+4. Not compared with DuckStation: the four empty album frames after the
+   ending's credits (probably "nothing collected" on the test save).
+5. The P6 exit criteria then: the catalog's strings matching DuckStation,
+   0 stray accesses over the catalog (none seen so far).
+
+## P7: removed (2026-11-30)
+
+P7 began with native text: in the D3D11 high-resolution renderer the
+game's 12x12 bitmap glyphs were replaced by a real font (an SDF atlas of
+Kosugi Maru, with the game's kanji), sharp at any scale. It worked on
+screen (weekly thoughts, Yuko's staff room, the album values). The user
+then asked for everything that makes the game high resolution to be
+removed, so the native text, the high-resolution renderer (P3's
+`hw.hlsl` replay of each frame's drawing record at N times the
+resolution, F2/F3) and their options are gone; the CRT display stays, over
+the Authentic picture. The native-text code was never committed; the
+renderer is in the history up to `2e9bdc4`.
+
+What it showed about the game, for anyone who returns to it:
+- add_text `0x8004E788` can be observed without changing it: its string
+  (a3), the first glyph slot (`u16 0x800B3F62`), the advance
+  (`0x800B3F6A`) and the entry count (`u8 0x800B3F60`, 0 = the list
+  starts again). Dialogue callers are the patch hook's ranges
+  (`tokipatch/renderer.py` DIALOGUE).
+- The glyph sprites are `SPRT_16` (0x7C/0x7D), 4-bit, texture page x
+  0x300/0x340/0x380 at y 256 (the glyph cache's three columns), u =
+  0x80 + 16·(slot & 7), v = 2·(slot & 0x78); CLUT x 0x110 is the shadow
+  (+1,+1), the ink is the text CLUT's entry 1.
+- Kosugi Maru, DotGothic16 and M PLUS Rounded 1c all run wider than the
+  patch's proportional letters, so a dialogue line in any of them had to
+  be squeezed to the game's own line width (its slots up to the last
+  inked column of the last glyph) to stay inside the box.
 
 ## Testing
 

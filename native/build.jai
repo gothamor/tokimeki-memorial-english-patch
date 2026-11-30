@@ -27,9 +27,6 @@ build :: () {
     hlsl := tprint("%src/render/present.hlsl", root);
     ok := compile_shader(hlsl, "vs_main", "vs_4_0", tprint("%/present_vs.cso", gen_dir));
     ok &&= compile_shader(hlsl, "ps_main", "ps_4_0", tprint("%/present_ps.cso", gen_dir));
-    hw_hlsl := tprint("%src/render/hw.hlsl", root);
-    ok &&= compile_shader(hw_hlsl, "vs_main", "vs_4_0", tprint("%/hw_vs.cso", gen_dir));
-    ok &&= compile_shader(hw_hlsl, "ps_main", "ps_4_0", tprint("%/hw_ps.cso", gen_dir));
     crt_hlsl := tprint("%src/render/crt.hlsl", root);
     ok &&= compile_shader(crt_hlsl, "vs_main", "vs_4_0", tprint("%/crt_vs.cso", gen_dir));
     for string.["source", "signal", "encode", "decode", "phosphor", "blur_h", "blur_v", "hline", "screen"]

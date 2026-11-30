@@ -2,8 +2,8 @@
 // native 1024x512 array of 15-bit pixels: the space the game's draw data
 // addresses (texture pages, CLUTs, display area), not an emulated chip.
 // DrawOTag walks the game's ordering table; environment and VRAM transfer
-// commands take effect here, and the drawing primitives are collected for
-// the renderers (P3: the Authentic CPU renderer and D3D11).
+// commands take effect here, and the drawing primitives are drawn by the
+// Authentic CPU renderer (soft.jai).
 
 VRAM_W :: 1024;
 VRAM_H :: 512;
@@ -13,16 +13,14 @@ LIBGPU_DISPENV_COPY :: 0x800D_D5F4;   // what GetDispEnv 0x8009D10C copies (20 b
 
 Rect16 :: struct { x, y, w, h: s16; }
 
-// One entry of a frame's ordered drawing record (for the D3D11 renderer,
-// which replays it at a higher resolution): a primitive, or a VRAM fill,
-// copy or load (whose pixels are kept in Gpu.load_data).
+// One entry of a frame's ordered drawing record (tkn run --dump-prims): a
+// primitive, or a VRAM fill, copy or load.
 Gpu_Op :: enum u8 { PRIM; FILL; COPY; LOAD; }
 
 Gpu_Prim :: struct {
     op:    Gpu_Op;
     words: [16] u32;      // PRIM: the command and its parameters; FILL x y w h color; COPY sx sy dx dy w h; LOAD x y w h
     count: u8;
-    data_offset: s64;     // LOAD: where its pixels start in Gpu.load_data
     // The drawing state it's drawn with (E1-E6 at the time).
     texpage:   u32;
     texwindow: u32;
@@ -43,7 +41,6 @@ Gpu :: struct {
     rgb24:       bool;
     // This frame's primitives, in drawing order.
     prims:       [..] Gpu_Prim;
-    load_data:   [..] u16;
     packets:     s64;    // OT entries walked since start
     reported_loop: bool;
 }
@@ -187,13 +184,10 @@ vram_copy :: (sx: u32, sy: u32, dx: u32, dy: u32, w: u32, h: u32) {
 }
 
 vram_load :: (x: u32, y: u32, w: s64, h: s64, src: u32) {
-    g := gpu();
     record_op(.LOAD, x, y, cast(u32) w, cast(u32) h);
-    g.prims[g.prims.count - 1].data_offset = g.load_data.count;
     for j: 0..h - 1  for i: 0..w - 1 {
         p := guest_ptr(src + cast(u32) (2 * (j * w + i)), 2);
         if p  vram_at(x + i, y + j).* = (cast(*u16) p).*;
-        array_add(*g.load_data, vram_at(x + i, y + j).*);
     }
 }
 

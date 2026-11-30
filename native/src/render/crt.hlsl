@@ -3,8 +3,7 @@
 // Authentic frame, screenshots and VRAM are never changed.
 //
 // Passes, each a full-target triangle (vs_main):
-//   ps_source    console grid (w x h): the shown picture, area-averaged
-//                from the high-resolution target when that is the source.
+//   ps_source    console grid (w x h): the shown picture.
 //   ps_signal    RGB / S-Video: the video signal's bandwidth, Y and I/Q
 //                low-passed separately (sigmas from the GPU's dot clock).
 //   ps_encode,   composite (4x horizontal oversampling): Y + C on the NTSC
@@ -26,7 +25,7 @@ Texture2D<float4> tex1 : register(t1);
 SamplerState border_sampler : register(s0);   // linear, black outside
 
 cbuffer Crt : register(b0) {
-    float4 src;      // x, y: source origin (texels); z: source texels per console pixel; w: frame parity
+    float4 src;      // w: frame parity
     float4 grid;     // x, y: console w, h; z: signal width; w: signal texels per console pixel
     float4 signal;   // x: subcarrier period (console pixels); y: luma sigma (px); z: chroma sigma (px)
     float4 beam;     // x, y: beam sigma dark, bright (lines); z: spot sigma (console px); w: energy
@@ -69,13 +68,7 @@ float3 yiq_to_rgb(float3 c) {
 
 // Out-of-range Loads return 0: outside the picture the signal is black.
 float4 ps_source(VS_Out i) : SV_Target {
-    int2 p = int2(i.pos.xy);
-    int n = int(src.z);
-    float3 sum = 0;
-    [loop] for (int y = 0; y < n; y++)
-        [loop] for (int x = 0; x < n; x++)
-            sum += tex0.Load(int3(int2(src.xy) + p * n + int2(x, y), 0)).rgb;
-    return float4(sum / (n * n), 1);
+    return float4(tex0.Load(int3(int2(i.pos.xy), 0)).rgb, 1);
 }
 
 float4 ps_signal(VS_Out i) : SV_Target {

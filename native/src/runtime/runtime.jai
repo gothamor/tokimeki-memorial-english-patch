@@ -178,7 +178,7 @@ runtime_init :: (vd: *Virtual_Disc, game: *Game_Dll) -> ok: bool, error: string 
 // Called at every frame boundary (each vertical blank).
 runtime_frame_hook :: () {
     r := *runtime;
-    capture_display();   // before the record is cleared: the high-resolution renderer takes it
+    capture_display();
     r.frame_prims = r.gpu.prims.count;
     for r.dump_ram_frames  if it == r.libetc.vblanks && r.screenshot_path {
         stem := r.screenshot_path;
@@ -206,7 +206,6 @@ runtime_frame_hook :: () {
         }
     }
     array_reset_keeping_memory(*r.gpu.prims);
-    array_reset_keeping_memory(*r.gpu.load_data);
     push_context r.ctx { reset_temporary_storage(); }
     for r.shots  if it == r.libetc.vblanks && r.screenshot_path {
         stem := r.screenshot_path;

@@ -23,8 +23,6 @@ Screen :: struct {
     next_tick:  s64;             // QueryPerformanceCounter time of the next frame
     timer:      HANDLE;
     quit:       bool;
-    hw_requested: bool;          // the D3D11 high-resolution renderer is shown (main thread sets it)
-    hw:         Hw_Frame;        // the frame's drawing record for it (under the lock)
 }
 
 // Digital pad buttons, as the pad reports them (active low in the buffer).
@@ -37,7 +35,6 @@ screen_init :: () {
     s := *runtime.screen;
     init(*s.lock);
     s.latest.pixels = NewArray(FRAME_MAX_W * FRAME_MAX_H, u32);
-    s.hw.vram = NewArray(VRAM_W * VRAM_H, u16);
 }
 
 // The display area as BGRA (15-bit pixels, or 24-bit for movies).
@@ -81,18 +78,6 @@ capture_display :: () {
         }
     }
     f.serial += 1;
-
-    // The drawing record for the high-resolution renderer.
-    if s.hw_requested {
-        h := *s.hw;
-        array_reset_keeping_memory(*h.prims);
-        array_add(*h.prims, ..g.prims);
-        array_reset_keeping_memory(*h.load_data);
-        array_add(*h.load_data, ..g.load_data);
-        memcpy(h.vram.data, g.vram.data, VRAM_W * VRAM_H * 2);
-        h.disp = g.disp; h.display_on = g.display_on; h.rgb24 = g.rgb24;
-        h.serial += 1;
-    }
 }
 
 // Wait for the next frame time (when a window shows the game).
