@@ -6,7 +6,8 @@
 // X = Cross goes back): arrows D-pad, C Circle, X Cross, S Square,
 // D Triangle, Enter Start, Backspace Select, Q L1, W R1, E L2, R R2.
 // F11 or Alt+Enter: fullscreen. F2: Authentic / D3D11 high resolution.
-// F3: the high-resolution renderer's scale. Esc: quit.
+// F3: the high-resolution renderer's scale. F4: the CRT display's presets
+// (off, Trinitron, Japanese TV, PVM); Shift+F4 its curvature. Esc: quit.
 
 #scope_file
 user32_game :: #system_library "user32";
@@ -14,6 +15,7 @@ GetDpiForWindow_ :: (hwnd: HWND) -> u32 #foreign user32_game "GetDpiForWindow";
 SetProcessDpiAwarenessContext_ :: (value: *void) -> BOOL #foreign user32_game "SetProcessDpiAwarenessContext";
 GetWindowLongPtrW :: (hwnd: HWND, index: s32) -> s64 #foreign user32_game;
 SetForegroundWindow :: (hwnd: HWND) -> BOOL #foreign user32_game;
+GetKeyState_ :: (vk: s32) -> s16 #foreign user32_game "GetKeyState";
 #scope_export
 
 Game_Window :: struct {
@@ -129,6 +131,13 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             if vk == 0x1B /* Esc */ { runtime.screen.quit = true; return 0; }
             if vk == 0x71 /* F2 */ { if !(lparam & (1 << 30))  present_toggle_renderer(); return 0; }
             if vk == 0x72 /* F3 */ { if !(lparam & (1 << 30))  present_next_scale(); return 0; }
+            if vk == 0x73 /* F4 */ && !alt {   // Alt+F4 still closes the window
+                if !(lparam & (1 << 30)) {
+                    if GetKeyState_(0x10 /* Shift */) < 0  present_toggle_curvature();
+                    else present_next_crt();
+                }
+                return 0;
+            }
             if vk == 0x79 /* F10 */ {   // a screenshot into --screenshots DIR (the harness's drive.ps1 "shot:")
                 if !(lparam & (1 << 30)) && runtime.screenshot_dir {
                     runtime.screenshot_count += 1;

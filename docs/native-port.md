@@ -280,8 +280,9 @@ tkn run <cue> --frames N --press 1400:start --shots 1410,1500 --screenshot out.p
 
 Keys: arrows, C Circle (confirm), X Cross (back), S Square, D Triangle,
 Enter Start, Backspace Select, Q/W L1/R1, E/R L2/R2; F2 Authentic / D3D11
-high resolution, F3 its scale (2-8x), F11 or Alt+Enter fullscreen, Esc
-quits. `--press FRAME:BUTTON[+BUTTON],...` holds buttons for 6 frames in a
+high resolution, F3 its scale (2-8x), F4 the CRT display (off, Trinitron,
+Japanese TV, PVM; `tkn play --crt NAME` starts with one), Shift+F4 its
+curvature, F11 or Alt+Enter fullscreen, Esc quits. `--press FRAME:BUTTON[+BUTTON],...` holds buttons for 6 frames in a
 headless run (circle cross square triangle start select up down left
 right l1 r1 l2 r2); `--shots` saves the given frames next to
 `--screenshot`; `--dump-prims` prints a frame's primitives, `--dump-vram`
@@ -316,6 +317,95 @@ then the semi-transparent ones with the mode's blend state). The display
 area is shown with smooth scaling. Movies' 24-bit display uses the
 Authentic frame. Lines are drawn as one-pixel-wide quads (not yet seen on
 screen: no screen reached so far draws lines).
+
+**CRT display** (render/crt.hlsl, `crt_present` in present_d3d11.jai,
+2026-11-30): an optional presentation filter over either renderer, as a
+1995 Japanese TV showed the picture. It only reads the shown frame: the
+Authentic frame, `tkn run` screenshots, F10 shots and VRAM are unchanged,
+and with the preset off the presenter takes its old path. It's our own
+implementation of the published techniques (Guest's crt-guest-advanced,
+CRT-Royale and CRT-Lottes are the references; the first two are GPL, so
+no code is taken from them). Passes, each a full-target triangle:
+
+1. *Source*: the picture on the console's grid (the video mode's width ×
+   240 or 480). From the high-resolution target each N×N block is
+   averaged, so the CRT shows an anti-aliased picture.
+2. *Signal*. RGB and S-Video: Y and I/Q low-passed separately, with sigmas
+   given in microseconds and turned into pixels by the GPU's dot clock
+   (53.693175 MHz / 10, 8, 7, 5, 4 for the 256, 320, 368, 512, 640 modes).
+   Composite: 4× oversampled. Y + C go on the NTSC subcarrier, which is
+   that clock / 15, so it lasts 1.875 pixels in the 320 mode. Its phase
+   flips each line and each frame (227.5 cycles a line), which gives the dot
+   crawl. The TV demodulates I/Q (a box over two periods) and subtracts the
+   re-modulated chroma from the luma, so colour edges fringe as on a
+   real set.
+3. *Phosphor*: the CRT's gamma (2.4) into linear light, and the afterglow
+   (`max(this, last × decay)`, once per game frame).
+4. *Glow*: a separable Gaussian on the console grid. Halation mixes it in
+   before the mask (it moves light, it doesn't add any); bloom adds its
+   square after the mask.
+5. *Scanline reconstruction*: each line resampled to the output width
+   with the beam spot's Gaussian.
+6. *Screen*, at the window's resolution:
+   - curvature, overscan and the tube's rounded edge;
+   - the four nearest lines as Gaussian beams of constant energy, wider
+     when brighter, averaged at three points per output pixel so
+     non-integer scales (1080 / 240 = 4.5) show no beat pattern;
+   - the phosphor mask, aligned to output pixels: aperture grille or slot
+     mask, 3-pixel triads from 1700 px high, 2-pixel magenta/green below
+     that, none under 900 px (it would alias), its darkening partly made
+     up;
+   - vignette;
+   - the tube's SMPTE C / P22 phosphors with a **9300K white** (NTSC-J),
+     not adapted to 6500K, so white looks bluish as on a Japanese set;
+   - sRGB encoding, with ±½ LSB noise against banding.
+   480-line modes are interlaced fields, so their beams are twice as wide
+   in line units.
+
+| Preset | Signal | Mask | Curvature | Overscan |
+|---|---|---|---|---|
+| `trinitron` (Sony Trinitron, S-Video, the S端子 most Japanese sets had) | S-Video | aperture grille | top/bottom only | 4% |
+| `tv` (living-room set, composite) | composite | slot | both axes | 5% |
+| `pvm` (Sony PVM, RGB) | RGB | fine aperture grille, strongest scanlines | flat; height a whole multiple of the lines | none |
+
+The signal passes run once per game frame (keyed on the frame's serial),
+and the scanline and screen passes once per presented frame.
+**Shared contexts crash threads** (found 2026-11-30 while testing the
+CRT). The audio render thread ran under `push_context runtime.main_ctx`,
+the context the window procedure pushes too. `push_context` makes that
+one struct the current context, not a copy, so both threads linked Jai's
+stack-trace nodes through it and each wrote into the other's stack. The
+window thread crashed at random, from 30 s to several minutes in, with or
+without the CRT:
+- a corrupted local (a garbage `Crt_Target` pointer in `crt_present`);
+- a return into free memory;
+- a fault in `hw_render`.
+
+It happened more often with a DualSense, whose reports run the window
+procedure hundreds of times a second. The audio thread now has its own
+context and temporary storage, like the GDB server thread (wasapi.jai
+`audio_out_start`). **Rule: a context is never pushed by two threads;
+every thread gets its own copy and temporary storage.** Afterwards, a
+visible run went 9+ minutes, through F2, F3 and the F4 presets, without a
+fault. Before the fix every run had died within 5 minutes. The crash
+report was also stopping the game on access violations inside other
+modules (the NVIDIA driver's, which may handle their own), and printing
+through the game thread's context from other threads. Now it reports
+outside the game thread without a context, names the module or memory
+(`crash_where`), and passes faults inside other modules on to their
+handlers, listing the first five as `[exception] passed on`.
+
+**Seen in visible runs** (`tkn play`, release build, 2026-11-30): all four presets on the title and the attract images, F4
+cycling, CRT over the high-resolution renderer at 4× and 6×; scanlines
+even at 1005 px (2-pixel grille), PVM snapped to 960 lines.
+**Not checked:** Shift+F4 (a posted key can't hold Shift), 4K and the
+3-pixel masks, fullscreen, the opening movie (24-bit), dialogue text
+legibility.
+
+Later phases: the Blur Busters CRT beam simulator (Rejhon and Lottes,
+MIT) for CRT motion clarity on ≥120 Hz displays, a rolling scan over
+subframes; and HDR output (scRGB), so the mask can run at full strength
+without dimming the picture.
 
 **What the screens showed** (native, compared with DuckStation where the
 same moment could be caught): the title logo, the English GAME START /

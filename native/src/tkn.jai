@@ -5,7 +5,8 @@
 //   tkn run   <disc> [--out DIR] [--frames N] [--screenshot out.png] [--trace-reads] [--log-stray]
 //   tkn play  <disc> [--out DIR] [--saves DIR]     the game in a window
 //             (also takes --press, --shots, --screenshot, --frames, and
-//             --fast-until FRAME: no pacing before that frame)
+//             --fast-until FRAME: no pacing before that frame, and
+//             --crt off|trinitron|tv|pvm: the CRT display, F4 in the window)
 //   tkn import-card <card file> [--slot 1|2] [--saves DIR]
 //   --gdb PORT (run/play): a GDB remote stub for tools/emu's scripts, with the
 //             debug build (instruction checks) in DIR/debug; --debug builds it.
@@ -22,7 +23,7 @@
 #load "common.jai";
 
 usage :: () {
-    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
+    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR] [--crt off|trinitron|tv|pvm]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
     exit(2);
 }
 
@@ -90,6 +91,12 @@ main :: () {
         else if a == "--screenshots" && i + 1 < args.count {
             runtime.screenshot_dir = copy_string(path_absolute(args[i + 1]));
             make_directory_if_it_does_not_exist(runtime.screenshot_dir, recursive = true);
+            i += 2;
+        }
+        else if a == "--crt" && i + 1 < args.count {
+            found: bool;
+            crt_preset, found = crt_preset_from_name(args[i + 1]);
+            if !found { print("--crt: one of %\n", join(..CRT_PRESET_NAMES, ", ")); exit(2); }
             i += 2;
         }
         else if a == "--trace-reads" { runtime.trace_reads = true; i += 1; }

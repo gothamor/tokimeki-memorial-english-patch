@@ -16,6 +16,8 @@ Audio_Out :: struct {
     running:    bool;
     thread:     HANDLE;
     underruns:  s64;
+    ctx:        #Context;           // the render thread's own (see audio_out_start)
+    temp:       Temporary_Storage;
 }
 
 audio_out: Audio_Out;
@@ -42,8 +44,20 @@ audio_out_start :: () {
     a := *audio_out;
     if a.running  return;
     a.running = true;
+    // The render thread's own context and temporary storage. It used to push
+    // runtime.main_ctx, the context the window procedure pushes too:
+    // push_context makes that one struct the current context, so both
+    // threads linked Jai's stack-trace nodes through it and each wrote into
+    // the other's stack. The window thread then crashed at random (a
+    // corrupted local, a return to a garbage address; more often with a
+    // DualSense, whose reports run the window procedure hundreds of times a
+    // second). Found 2026-11-30.
+    a.ctx = runtime.main_ctx;
+    a.temp.data = alloc(64 * 1024);
+    a.temp.size = 64 * 1024;
+    a.ctx.temporary_storage = *a.temp;
     proc :: (param: *void) -> u32 #c_call {
-        push_context runtime.main_ctx {
+        push_context audio_out.ctx {
             audio_thread();
         }
         return 0;

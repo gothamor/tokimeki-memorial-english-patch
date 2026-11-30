@@ -30,6 +30,10 @@ build :: () {
     hw_hlsl := tprint("%src/render/hw.hlsl", root);
     ok &&= compile_shader(hw_hlsl, "vs_main", "vs_4_0", tprint("%/hw_vs.cso", gen_dir));
     ok &&= compile_shader(hw_hlsl, "ps_main", "ps_4_0", tprint("%/hw_ps.cso", gen_dir));
+    crt_hlsl := tprint("%src/render/crt.hlsl", root);
+    ok &&= compile_shader(crt_hlsl, "vs_main", "vs_4_0", tprint("%/crt_vs.cso", gen_dir));
+    for string.["source", "signal", "encode", "decode", "phosphor", "blur_h", "blur_v", "hline", "screen"]
+        ok &&= compile_shader(crt_hlsl, tprint("ps_%", it), "ps_4_0", tprint("%/crt_%_ps.cso", gen_dir, it));
     if !ok { compiler_report("Compiling the presenter's shaders failed."); return; }
 
     w := compiler_create_workspace("tkn");
