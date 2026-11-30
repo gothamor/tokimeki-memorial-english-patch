@@ -7,6 +7,8 @@
 //             (also takes --press, --shots, --screenshot, --frames, and
 //             --fast-until FRAME: no pacing before that frame)
 //   tkn import-card <card file> [--slot 1|2] [--saves DIR]
+//   --gdb PORT (run/play): a GDB remote stub for tools/emu's scripts, with the
+//             debug build (instruction checks) in DIR/debug; --debug builds it.
 //   tkn install-tools        download clang and lld (pinned llvm-mingw files)
 //
 // Memory cards are DIR/card1.mcd and card2.mcd (raw 128 KB images, as
@@ -72,6 +74,8 @@ main :: () {
     opt := "-O2";
     emit_only := false;
     frames: u32 = 0;
+    gdb_port: u16 = 0;
+    debug := false;
     i := 3;
     while i < args.count {
         a := args[i];
@@ -81,6 +85,13 @@ main :: () {
         else if a == "--O1"        { opt = "-O1"; i += 1; }
         else if a == "--emit-only" { emit_only = true; i += 1; }
         else if a == "--frames" && i + 1 < args.count { frames = cast(u32) string_to_int(args[i + 1]); i += 2; }
+        else if a == "--gdb" && i + 1 < args.count { gdb_port = cast(u16) string_to_int(args[i + 1]); debug = true; i += 2; }
+        else if a == "--debug" { debug = true; i += 1; }
+        else if a == "--screenshots" && i + 1 < args.count {
+            runtime.screenshot_dir = copy_string(path_absolute(args[i + 1]));
+            make_directory_if_it_does_not_exist(runtime.screenshot_dir, recursive = true);
+            i += 2;
+        }
         else if a == "--trace-reads" { runtime.trace_reads = true; i += 1; }
         else if a == "--log-stray"   { runtime.log_stray = true; i += 1; }
         else if a == "--log-input" { runtime.screen.log_input = true; i += 1; }
@@ -114,7 +125,7 @@ main :: () {
     if !vd_ok { print("%\n", vd_error); exit(1); }
     print("Disc: % (%)\n", check.disc.track1_path, ifx vd.patch then "original, English applied in memory" else "already English");
 
-    build :: (vd: *Virtual_Disc, out: string, jobs: s32, opt: string, clang_dir: string, emit_only: bool) -> bool {
+    build :: (vd: *Virtual_Disc, out: string, jobs: s32, opt: string, clang_dir: string, emit_only: bool, debug: bool) -> bool {
         tc: Toolchain;
         if !emit_only {
             found: bool;
@@ -127,7 +138,7 @@ main :: () {
             }
             print("Toolchain: %\n", tc.clang);
         }
-        r := recompile(vd, .{build_dir = out, toolchain = tc, jobs = jobs, opt = opt, emit_only = emit_only, hooks_text = HOOKS_TXT});
+        r := recompile(vd, .{build_dir = out, toolchain = tc, jobs = jobs, opt = opt, emit_only = emit_only, hooks_text = HOOKS_TXT, debug = debug});
         s := r.stats;
         print("Modules %, functions %, instructions %, C files %\n", r.modules, s.functions, s.instructions, r.c_files);
         print("Load delays emitted exactly %, into a branch %; branches in delay slots %; computed jumps %; BIOS stubs %\n",
@@ -143,13 +154,15 @@ main :: () {
     }
 
     if command == "build" {
-        if !build(*vd, out, jobs, opt, clang_dir, emit_only)  exit(1);
+        if !build(*vd, ifx debug then copy_string(tprint("%/debug", out)) else out, jobs, opt, clang_dir, emit_only, debug)  exit(1);
         return;
     }
 
     if command == "run" || command == "play" {
-        dll := tprint("%/game.dll", out);
-        expected, hash_problem := expected_code_hash(*vd, HOOKS_TXT);
+        // A debugger needs the debug build (instruction checks), kept in its own folder.
+        if debug  out = copy_string(tprint("%/debug", out));   // heap: the build resets temporary storage
+        dll := copy_string(tprint("%/game.dll", out));
+        expected, hash_problem := expected_code_hash(*vd, HOOKS_TXT, debug);
         if hash_problem { print("%\n", hash_problem); exit(1); }
         // A game.dll that is missing, from another runtime version, or made
         // from other code (a newer translation, other hooks) is rebuilt
@@ -158,7 +171,7 @@ main :: () {
         if !ok || game.code_hash != expected {
             if ok  FreeLibrary(game.handle);
             print("% %; building it.\n", dll, ifx !ok then error else "is out of date (the English patch or the hooks changed)");
-            if !build(*vd, out, jobs, opt, clang_dir, false)  exit(1);
+            if !build(*vd, out, jobs, opt, clang_dir, false, debug)  exit(1);
             game, ok, error = load_game_dll(dll);
             if !ok { print("%\n", error); exit(1); }
             if game.code_hash != expected { print("% still doesn't match this disc and patch\n", dll); exit(1); }
@@ -169,6 +182,7 @@ main :: () {
         if runtime.memcards.saves_dir  print("Memory cards: %\n", runtime.memcards.saves_dir);
         init_ok, init_error := runtime_init(*vd, *game);
         if !init_ok { print("%\n", init_error); exit(1); }
+        if gdb_port  debugger_start(gdb_port);
         if command == "play"  runtime_play();
         else runtime_run();
         return;

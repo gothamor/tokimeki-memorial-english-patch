@@ -93,6 +93,8 @@ Hid_Pad :: struct {
 
 Input :: struct {
     keyboard:  u16;                     // set by the window procedure
+    keyboard_tapped: u16;               // pressed since the game last read the pad: a tap shorter
+                                        // than a frame (or made while a debugger holds the game) still counts
     pads:      [..] Hid_Pad;
     xinput_get: XInputGetState_Type;
     xinput_connected: [4] bool;
@@ -366,6 +368,7 @@ input_device_change :: (wparam: WPARAM, lparam: LPARAM) {
 // The window lost focus: nothing stays held.
 input_release_all :: () {
     input.keyboard = 0;
+    input.keyboard_tapped = 0;
     lock(*input.lock);
     for * input.pads  it.buttons = 0;
     unlock(*input.lock);
@@ -373,7 +376,8 @@ input_release_all :: () {
 
 // All controllers' buttons (game thread, once a frame).
 input_buttons :: () -> u16 {
-    b := input.keyboard;
+    b := input.keyboard | input.keyboard_tapped;
+    input.keyboard_tapped = 0;
     if input.xinput_get {
         frame := runtime.libetc.vblanks;
         input.xinput_buttons = 0;

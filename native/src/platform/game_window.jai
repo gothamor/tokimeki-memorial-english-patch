@@ -129,7 +129,16 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             if vk == 0x1B /* Esc */ { runtime.screen.quit = true; return 0; }
             if vk == 0x71 /* F2 */ { if !(lparam & (1 << 30))  present_toggle_renderer(); return 0; }
             if vk == 0x72 /* F3 */ { if !(lparam & (1 << 30))  present_next_scale(); return 0; }
-            for KEYS  if it.vk == vk  input.keyboard |= it.button;
+            if vk == 0x79 /* F10 */ {   // a screenshot into --screenshots DIR (the harness's drive.ps1 "shot:")
+                if !(lparam & (1 << 30)) && runtime.screenshot_dir {
+                    runtime.screenshot_count += 1;
+                    lock(*runtime.screen.lock);
+                    save_screenshot(tprint("%/shot_%.png", runtime.screenshot_dir, formatInt(runtime.screenshot_count, minimum_digits = 4)));
+                    unlock(*runtime.screen.lock);
+                }
+                return 0;
+            }
+            for KEYS  if it.vk == vk { input.keyboard |= it.button; input.keyboard_tapped |= it.button; }
             if msg == WM_KEYDOWN  return 0;
           case WM_KEYUP; #through;
           case WM_SYSKEYUP;

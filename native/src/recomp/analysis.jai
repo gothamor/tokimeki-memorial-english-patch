@@ -49,6 +49,7 @@ Program :: struct {
     functions: [..] *Function;                 // every module, in discovery order
     by_module: [..] Table(u32, *Function);     // per module index: start -> function
     hooks:     [..] Hook;                      // native/data/hooks.txt, in file order (the hook index)
+    debug:     bool;                           // emit debugger checks (tkn --gdb builds)
 }
 
 Hook :: struct {
@@ -310,19 +311,31 @@ discover :: (p: *Program) {
             // ... and addresses the code builds with lui + addiu/ori and
             // passes in a register, such as an event handler (the game's
             // root-counter handler 0x800423D4, set up at 0x80042498).
+            pair_from :: (p: *Program, covered: [] Bitset, cands: *[..] Cand, m: *Code_Module, start: s64, rt: u32, hi: u32) {
+                for n: 0..7 {
+                    if start + n >= m.words.count  break;
+                    i := decode(m.words[start + n], m.base + cast(u32) ((start + n) * 4));
+                    if (i.op == .ADDIU || i.op == .ORI) && i.rs == rt {
+                        v := ifx i.op == .ADDIU then hi + cast,no_check(u32) i.imm else hi | cast(u32) i.imm;
+                        consider(p, covered, cands, m, v);
+                        return;
+                    }
+                    if i.writes & reg_bit(cast(u8) rt)  return;
+                }
+            }
             for w, k: m.words {
                 if (w >> 26) != 0x0F  continue;   // lui
                 rt := (w >> 16) & 31;
                 hi := (w & 0xFFFF) << 16;
-                for n: 1..8 {
-                    if k + n >= m.words.count  break;
-                    i := decode(m.words[k + n], m.base + cast(u32) ((k + n) * 4));
-                    if (i.op == .ADDIU || i.op == .ORI) && i.rs == rt {
-                        v := ifx i.op == .ADDIU then hi + cast,no_check(u32) i.imm else hi | cast(u32) i.imm;
-                        consider(p, covered, *cands, m, v);
-                        break;
-                    }
-                    if i.writes & reg_bit(cast(u8) rt)  break;
+                pair_from(p, covered, *cands, m, k + 1, rt, hi);
+                // A lui in a branch's delay slot pairs with an addiu at the
+                // branch target too: the EXE's per-mode switch does
+                // `beq v1, 0xC2, case; lui t0, 0x8014` and the case starts
+                // with `addiu t0, t0, 0x2974` (ETC.EXN's entry, state 0xC2).
+                if k > 0 {
+                    b := decode(m.words[k - 1], m.base + cast(u32) ((k - 1) * 4));
+                    if (b.kind == .BRANCH || b.kind == .JUMP) && b.has_target && module_has(m, b.target)
+                        pair_from(p, covered, *cands, m, cast(s64) ((b.target - m.base) >> 2), rt, hi);
                 }
             }
         }

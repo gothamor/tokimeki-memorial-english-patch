@@ -1,4 +1,5 @@
-"""Tiny client for DuckStation's GDB remote stub (127.0.0.1:2345).
+"""Tiny client for DuckStation's GDB remote stub (127.0.0.1:2345, or
+TOKI_GDB_PORT; the native port's `tkn play --gdb PORT` speaks the same).
 
 Connecting halts the emulator. Call detach() (or close the socket after
 `cont`) to let it run again. Unavailable registers come back as 'xxxxxxxx'
@@ -13,6 +14,7 @@ and are read as 0.
 
 from __future__ import annotations
 
+import os
 import socket
 import struct
 import time
@@ -22,7 +24,11 @@ REG_NAMES = ("zero at v0 v1 a0 a1 a2 a3 t0 t1 t2 t3 t4 t5 t6 t7 s0 s1 s2 s3 s4 s
 
 
 class Gdb:
-    def __init__(self, port: int = 2345, retries: int = 60):
+    def __init__(self, port: int | None = None, retries: int = 60):
+        # TOKI_GDB_PORT picks another stub for every tool at once, e.g. the
+        # native port's (`tkn play --gdb 2347`, docs/native-port.md "P6").
+        if port is None:
+            port = int(os.environ.get("TOKI_GDB_PORT", "2345"))
         for _ in range(retries):
             try:
                 self.sock = socket.create_connection(("127.0.0.1", port), timeout=5)

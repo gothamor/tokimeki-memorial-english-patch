@@ -19,7 +19,7 @@ typedef signed int         s32;
 typedef unsigned long long u64;
 typedef signed long long   s64;
 
-#define TK_ABI_VERSION 2
+#define TK_ABI_VERSION 3
 
 typedef struct Tk Tk;
 
@@ -41,6 +41,8 @@ typedef struct Tk_Api {
     void (*bad_jump)(Tk *t, u32 target, u32 pc);                  /* jump table index out of range */
     void (*unsupported)(Tk *t, u32 what, u32 pc);
     void (*hook)(Tk *t, u32 index);                               /* a native replacement (native/data/hooks.txt order) */
+    u32  (*debug)(Tk *t, u32 pc);                                 /* debug builds: a check before the instruction at pc; 1 = resume at t->resume_pc */
+    void (*watch)(Tk *t, u32 addr, u32 size, u32 is_write, u32 pc);   /* debug builds, watchpoints set: a memory access */
 } Tk_Api;
 
 /* The guest machine state the recompiled code works on. */
@@ -51,8 +53,20 @@ struct Tk {
     u8 *scratch;          /* 1 KB scratchpad (0x1F800000) */
     const Tk_Api *api;
     s32 overlay;          /* index of the overlay module now in 0x80132000-0x80161FFF, -1 if none */
-    u32 reserved;
+    u32 dbg;              /* debugger attached (debug builds): 1 instruction checks, 2 memory watches */
+    u32 resume_pc;        /* where TK_DBG resumes after the debugger changed pc */
 };
+
+/* Debug builds (tkn --gdb) check before every instruction and on every
+ * memory access while a debugger is attached; a stop can resume at another
+ * instruction of the same function (L_dbg_resume, a switch over its labels). */
+#ifdef TK_DEBUG
+#define TK_DBG(pc) do { if (t->dbg && t->api->debug(t, (pc))) goto L_dbg_resume; } while (0)
+#define TK_WATCH(a, size, wr) do { if (t->dbg & 2u) t->api->watch(t, (a), (size), (wr), pc); } while (0)
+#else
+#define TK_DBG(pc) ((void)0)
+#define TK_WATCH(a, size, wr) ((void)0)
+#endif
 
 enum {
     TK_UNSUPPORTED_CTI_IN_DELAY_SLOT = 1,
@@ -71,18 +85,21 @@ static inline int tk_is_ram(u32 p) { return p < 0x00800000u; }
 static inline int tk_is_scratch(u32 p) { return (p & 0xFFFFFC00u) == 0x1F800000u; }
 
 static inline u32 tk_lw(Tk *t, u32 a, u32 pc) {
+    TK_WATCH(a, 4, 0);
     u32 p = TK_PHYS(a);
     if (tk_is_ram(p)) return *(u32 *)(t->ram + (p & 0x1FFFFC));
     if (tk_is_scratch(p)) return *(u32 *)(t->scratch + (p & 0x3FC));
     return t->api->read(t, a, 4, pc);
 }
 static inline u32 tk_lhu(Tk *t, u32 a, u32 pc) {
+    TK_WATCH(a, 2, 0);
     u32 p = TK_PHYS(a);
     if (tk_is_ram(p)) return *(u16 *)(t->ram + (p & 0x1FFFFE));
     if (tk_is_scratch(p)) return *(u16 *)(t->scratch + (p & 0x3FE));
     return t->api->read(t, a, 2, pc) & 0xFFFF;
 }
 static inline u32 tk_lbu(Tk *t, u32 a, u32 pc) {
+    TK_WATCH(a, 1, 0);
     u32 p = TK_PHYS(a);
     if (tk_is_ram(p)) return t->ram[p & 0x1FFFFF];
     if (tk_is_scratch(p)) return t->scratch[p & 0x3FF];
@@ -92,18 +109,21 @@ static inline u32 tk_lh(Tk *t, u32 a, u32 pc) { return (u32)(s32)(s16)tk_lhu(t, 
 static inline u32 tk_lb(Tk *t, u32 a, u32 pc) { return (u32)(s32)(s8)tk_lbu(t, a, pc); }
 
 static inline void tk_sw(Tk *t, u32 a, u32 v, u32 pc) {
+    TK_WATCH(a, 4, 1);
     u32 p = TK_PHYS(a);
     if (tk_is_ram(p)) { *(u32 *)(t->ram + (p & 0x1FFFFC)) = v; return; }
     if (tk_is_scratch(p)) { *(u32 *)(t->scratch + (p & 0x3FC)) = v; return; }
     t->api->write(t, a, v, 4, pc);
 }
 static inline void tk_sh(Tk *t, u32 a, u32 v, u32 pc) {
+    TK_WATCH(a, 2, 1);
     u32 p = TK_PHYS(a);
     if (tk_is_ram(p)) { *(u16 *)(t->ram + (p & 0x1FFFFE)) = (u16)v; return; }
     if (tk_is_scratch(p)) { *(u16 *)(t->scratch + (p & 0x3FE)) = (u16)v; return; }
     t->api->write(t, a, v & 0xFFFF, 2, pc);
 }
 static inline void tk_sb(Tk *t, u32 a, u32 v, u32 pc) {
+    TK_WATCH(a, 1, 1);
     u32 p = TK_PHYS(a);
     if (tk_is_ram(p)) { t->ram[p & 0x1FFFFF] = (u8)v; return; }
     if (tk_is_scratch(p)) { t->scratch[p & 0x3FF] = (u8)v; return; }
@@ -179,5 +199,6 @@ static inline void tk_divu(Tk *t, u32 a, u32 b) {
 /* Defined in the generated dispatch.c: call the guest function at `target`
  * (an indirect call, or a computed jump treated as a tail call). */
 void tk_icall(Tk *t, u32 target, u32 pc);
+int tk_dcall(Tk *t, u32 target);   /* debug builds: call target if it's a function's entry */
 
 #endif

@@ -98,6 +98,7 @@ capture_display :: () {
 // Wait for the next frame time (when a window shows the game).
 pace_frame :: () {
     s := *runtime.screen;
+    if s.fast_until && runtime.libetc.vblanks == s.fast_until  print("[ready] frame %, now at normal speed\n", s.fast_until);
     if !s.realtime || runtime.libetc.vblanks < s.fast_until  return;
     freq: s64;
     QueryPerformanceFrequency_(*freq);

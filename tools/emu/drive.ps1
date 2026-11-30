@@ -15,7 +15,7 @@
 #                 the next step follows within ~2 s (the title times out quickly).
 # -EmuDir: another isolated copy (default .emu\duckstation), e.g. the native
 # port's comparison emulator .emu\duckstation_native (docs/native-port.md).
-param([string]$Seq, [string]$EmuDir = "")
+param([string]$Seq, [string]$EmuDir = "", [switch]$Native)
 
 $ErrorActionPreference = 'Stop'
 
@@ -46,8 +46,15 @@ $Emu = if ($EmuDir) { (Resolve-Path $EmuDir).Path } else { "$Repo\.emu\duckstati
 $Shots = "$Repo\.emu\shots"
 New-Item -ItemType Directory -Force $Shots | Out-Null
 
-$proc = Get-Process | Where-Object { $_.Path -like "$Emu\*" } | Select-Object -First 1
-if (-not $proc) { throw "isolated DuckStation ($Emu) is not running" }
+# -Native: the native port's game window (native/.build/bin/tkn.exe play ...
+# --screenshots $EmuDir\screenshots); keys and F10 shots work the same.
+if ($Native) {
+  $proc = Get-Process tkn -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Repo\native\*" } | Select-Object -First 1
+  if (-not $proc) { throw "the native game (tkn play) is not running" }
+} else {
+  $proc = Get-Process | Where-Object { $_.Path -like "$Emu\*" } | Select-Object -First 1
+  if (-not $proc) { throw "isolated DuckStation ($Emu) is not running" }
+}
 $hwnd = [W]::Windows([uint32]$proc.Id) | Where-Object { [W]::Title($_) -match 'DuckStation|Tokimeki|forever with you' } | Select-Object -First 1
 if (-not $hwnd) { throw 'isolated DuckStation has no game window yet' }
 $hwnd = [IntPtr]$hwnd

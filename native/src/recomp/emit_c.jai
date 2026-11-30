@@ -3,7 +3,7 @@
 // call and `jr ra` a return; jump tables become switches. The output is
 // game code: it is written only to the build folder, never committed.
 
-RECOMP_VERSION :: 1;   // bump when the generated code changes meaning
+RECOMP_VERSION :: 3;   // bump when the generated code changes meaning
 
 Emit_Stats :: struct {
     functions:            s64;
@@ -245,7 +245,8 @@ emit_function :: (p: *Program, f: *Function, b: *String_Builder, stats: *Emit_St
     hook := find_hook(p, f);
     if hook >= 0 {
         // Replaced by native code (native/data/hooks.txt).
-        print_to_builder(b, "void %(Tk *t) { t->api->hook(t, %); } /* % */\n\n", func_name(f), hook, p.hooks[hook].name);
+        if p.debug  print_to_builder(b, "void %(Tk *t) { if (t->dbg) t->api->debug(t, %); t->api->hook(t, %); } /* % */\n\n", func_name(f), hexs(f.start), hook, p.hooks[hook].name);
+        else print_to_builder(b, "void %(Tk *t) { t->api->hook(t, %); } /* % */\n\n", func_name(f), hook, p.hooks[hook].name);
         stats.functions += 1;
         stats.hooked += 1;
         return;
@@ -298,16 +299,22 @@ emit_function :: (p: *Program, f: *Function, b: *String_Builder, stats: *Emit_St
         if next != u.falls && table_contains(*e.in_f, u.falls)  table_set(*e.labels, u.falls, true);
     }
 
+    // Debug builds: every unit gets a label and a check, and the function a
+    // resume switch over them (the debugger may set pc to any of them).
+    emitted: [..] u32;
+    emitted.allocator = temp;
+    if p.debug  for units  table_set(*e.labels, it.addr, true);
+
     print_to_builder(b, "void %(Tk *t) {\n", func_name(f));
     if f.bad  print_to_builder(b, "    /* discovery stopped: % */\n", f.bad);
     // The return address on entry, for computed jumps that return.
+    needs_entry_ra := p.debug;   // the debug resume returns through it too
     for a: f.insns {
         i := module_insn(m, a);
-        if i.op == .JR && i.rs != REG_RA {
-            print_to_builder(b, "    const u32 entry_ra = t->r[31];\n");
-            break;
-        }
+        if i.op == .JR && i.rs != REG_RA { needs_entry_ra = true; break; }
     }
+    if needs_entry_ra  print_to_builder(b, "    const u32 entry_ra = t->r[31];\n");
+    if p.debug  print_to_builder(b, "    int dbg_far = 0; (void)entry_ra;\n");
     // Code is laid out in address order; a function can reach code below its
     // entry (seg_check 0x8004B834 jumps back to 0x80042458), so start at the entry.
     if units.count && units[0].addr != f.start  print_to_builder(b, "    goto %;\n", label(*e, f.start));
@@ -316,6 +323,7 @@ emit_function :: (p: *Program, f: *Function, b: *String_Builder, stats: *Emit_St
         u := units[k];
         a := u.addr;
         if table_contains(*e.labels, a)  print_to_builder(b, "%:;\n", label(*e, a));
+        if p.debug { print_to_builder(b, "    TK_DBG(%);\n", hexs(a)); array_add(*emitted, a); }
         i := module_insn(m, a);
         stats.instructions += 1;
         if u.is_cti {
@@ -361,6 +369,15 @@ emit_function :: (p: *Program, f: *Function, b: *String_Builder, stats: *Emit_St
             }
         }
         k += 1;
+    }
+    if p.debug {
+        print_to_builder(b, "L_dbg_resume:\n    switch (t->resume_pc) {\n");
+        for emitted  print_to_builder(b, "    case %: goto %;\n", hexs(it), label(*e, it));
+        // pc moved to another function's entry (a forcer's "call set_state
+        // and come back to the epilogue"): call it, then go on at ra, as
+        // the guest's jr ra would: here, or out of this function.
+        print_to_builder(b, "    default:\n        if (dbg_far < 8 && tk_dcall(t, t->resume_pc)) { dbg_far += 1; if (t->r[31] == entry_ra) return; t->resume_pc = t->r[31]; goto L_dbg_resume; }\n");
+        print_to_builder(b, "        t->api->bad_jump(t, t->resume_pc, %); return;\n    }\n", hexs(f.start));
     }
     print_to_builder(b, "}\n\n");
     stats.functions += 1;

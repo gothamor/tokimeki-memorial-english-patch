@@ -124,7 +124,7 @@ and how they were identified):
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **Done** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); the Konami logo and the opening movie play with their sound, framed as in DuckStation. Refinements open: XA/reverb resampling filters, CD-DA not yet heard |
-| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | Not started |
+| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | In progress: GDB stub done; 38 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix (see "The scene runner on the native build"). Left: 3 forcers that wait on `0x800B6D40`, `trip_okinawa`, DuckStation baselines of the current build, minigames, the ending past the credits |
 | P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | Not started |
 | P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | Not started |
 
@@ -633,6 +633,160 @@ Shiori and the flying photos, which the old stub had skipped), and the
 opening movie's frames in the same place. Start during the logo skips
 it. The XA sound of both plays (`--trace-reads` logs the streams).
 
+## P6: the GDB stub (2026-11-30)
+
+`tkn play/run --gdb PORT` serves the GDB remote protocol on
+127.0.0.1:PORT (`native/src/runtime/debug.jai`), the dialect DuckStation's
+stub speaks and `tools/emu/gdbstub.py` uses, so the forcers, `text_trace.py`
+and `scene.py` run unchanged against the native game. `gdbstub.py` reads
+`TOKI_GDB_PORT` (default 2345, DuckStation's); the native runs use 2347.
+
+- **The debug build.** `--gdb` (or `--debug`) builds and loads a second
+  `game.dll` in `OUT/debug` (the code hash includes "debug", so each is
+  rebuilt on its own). Before every instruction it runs `TK_DBG(pc)`: one
+  test of `t->dbg` when nothing is set, else a call to `svc_debug`. The
+  memory helpers call `TK_WATCH` while watchpoints are set (`t->dbg & 2`).
+  Hooked functions check at their entry. ABI version 3 (`Tk.dbg`,
+  `Tk.resume_pc`, `Tk_Api.debug/watch`).
+- **Setting pc.** Every instruction in the debug build has a label, and
+  each function ends with `L_dbg_resume`, a switch over `t->resume_pc`. A
+  client that writes pc at a stop resumes at that instruction if it's in
+  the stopped function (the forcers use this to skip a branch). A pc at
+  another function's entry is called (`tk_dcall`), with ra as the client
+  left it, and the game goes on at ra: in the stopped function, or out of
+  it when ra is its own return address. `force_club_welcome.py` does this
+  (pc = set_state `0x80042878`, ra = the day handler's epilogue
+  `0x800722B4`); before, it stopped as "jump table index out of range".
+  Anything else is a bad jump, reported as one (`RECOMP_VERSION` 3).
+- **Stops.** A stop blocks the game thread in `debugger_stop` until the
+  client continues; the server thread answers packets meanwhile. Attaching
+  halts the game at its next instruction; Ctrl-C the same (S02); a
+  breakpoint or watchpoint is S05. A watchpoint stops after the access, at
+  the next instruction check, with pc there, as DuckStation's does (a
+  client reading a watched word after a write sees the new value). Without a debug build a halt waits for
+  the next frame boundary, enough for memory reads and writes. Detaching
+  clears breakpoints and watchpoints and lets the game run.
+- **Packets:** `?`, `g`, `p`/`P` (r0-r31, sr, lo, hi, bad, cause, pc, as
+  DuckStation numbers them), `m`/`M`, `Z0/z0` (and `Z1`), `Z2-4/z2-4`,
+  `c`, `s`, `D`, `k`, `H`, `qSupported`, `qAttached`.
+- **Fixed on the way:** a stop signal left over from the attach halt made
+  the next `c` answer at once with a stale stop, so the replies fell out of
+  step. `resume()` now clears it and waits until the game really runs.
+  `load_game` unloads a DLL it rejects, so a stale one can be rebuilt in
+  place (it was locked). The server thread had borrowed the window thread's
+  context, so each freed the other's temporary strings: a crash on the
+  server thread after minutes of tracing (reported as a 275 MB "stack
+  depth", the distance between the two threads' stacks, not an overflow).
+  It has its own temporary storage now. `resume()` waited for the game's
+  `stopped` flag to go false; when the game resumed and hit the next
+  breakpoint at once (`add_text` twice in a row) the flag was true again
+  before the server looked, and both threads waited on each other (the
+  sweep's "timed out" scenes, and forcers that "never fired"). It waits
+  for a resume counter the game thread bumps instead.
+- **Cost:** the debug build runs the opening and title at full speed in
+  the window; the stack stays as in the normal build (5-6 KB of native
+  stack through the opening, checked every second with a print).
+
+Checked: attach, registers and memory; Ctrl-C answers in 0.02 s; a
+breakpoint on libsnd's tick (`0x80090F40`) stops once a frame;
+`text_trace.py` reads the opening's English text (its 5 strings, the
+right callers); `force_event.py` forces Shiori's invitation (record
+`46 00 00 00` at `0x800E6924`).
+
+### The scene runner on the native build
+
+`python tools/emu/scene.py run NAME... --native` (or `--all --native`):
+per scene a fresh visible `tkn play --gdb 2347` on a copy of the 95/4/23
+test card in `native/.build/scene/saves` (never the player's own cards),
+GAME START and album 1 pressed and fast-forwarded to frame 2400 (the
+Sunday-night planning screen, the save state's point; `tkn` prints
+`[ready]` there), then the scene's forcer, keys (`drive.ps1 -Native`,
+posted to the native window) and tracer. Traces go to `.emu/trace/native/`
+beside DuckStation's in `.emu/trace/`. `tkn play --screenshots DIR` makes
+F10 save a PNG there, so `--shots` works too.
+
+- **Keys while the game is held:** a key pressed and released between two
+  pad reads (a tap shorter than a frame, or one posted while a debugger
+  holds the game) counts for the next read (`input.keyboard_tapped`).
+- **Scene length:** the native game runs at full speed while traced,
+  whereas DuckStation slows down at each traced string, so the same presses
+  cover less of a scene natively. Natively the runner keeps pressing the
+  scene's key until the DuckStation trace's length.
+- **Stalls:** `tkn play` reports where the game thread is when no frame
+  has passed for 5 s and no debugger stop holds it (as `tkn run`'s
+  watchdog, without ending the game). A crash report names the module
+  (`game.dll` or `tkn.exe`, offsets for `llvm-symbolizer`), the thread
+  and, for a thread other than the window's, where it was started. The
+  runner keeps each scene's whole log as `.emu/trace/native/tkn_NAME.log`.
+- **Driver exceptions aren't crashes.** In the first full sweep 13 of 41
+  scenes "crashed" at the same address, `0x7ff85721fe31`, on a thread that
+  was neither the game's nor the window's, reading a sign-extended
+  pointer: inside the NVIDIA D3D11 driver (`nvwgf2umx.dll +0x17fe31`, on
+  its own worker thread). The driver raises and handles access violations
+  itself while probing memory; the vectored handler runs before its SEH
+  handler and ended the process. On that small stack even the report
+  faulted (`tkn.exe +0xbc467`), and `GetModuleHandleExW`/`VirtualQuery`
+  returned nothing for the address. Now the vectored handler judges only
+  the game thread's exceptions (game.dll's faults, as before); any other
+  thread's go to their own handlers, and one nobody handles reaches the
+  unhandled-exception filter, which reports it. A fault inside a report
+  just exits.
+
+Comparing a scene: the strings in order (`difflib` over the raw bytes),
+against a DuckStation trace **of the same build**: the traces in
+`.emu/trace/` from before the natural-English rewrite and the Japanese-style
+names differ in wording alone ("Yuina" → "Himoo", rewrapped lines), which
+looks like a mismatch.
+`invite_shiori`: 68 strings on both, 58 in the same order; the rest are the
+game's random choices (who arrives first at the zoo, which remark), which
+come out differently because loads finish instantly natively (plan risk 3).
+Scripted presses can land differently for the same reason: in
+`ending_shiori` one of the six ○ presses fell into a load natively and the
+letter waited for a seventh (one more ○ and it went on to "In that case,
+I'd better hurry.").
+
+**Voiced lines advance by themselves natively** (checked with no presses
+in the prologue: a line every 5-7 s, as in DuckStation). How the game
+knows a clip ended (found with watchpoints in DuckStation, the same chain
+seen natively): the XA set-up `0x80046290` stores the clip at
+`0x800B3D70`; `0x8007A6AC` turns it into start and end sectors
+(`0x80125D20`/`0x80125D24`, copied to `0x80125D1C` when it plays); the CD
+request machine's status byte `0x801255B4` is 4 while playing, and in that
+state `0x800460FC` asks `CdControlB(CdlGetlocL)` (retried up to 16 times)
+and stores `CdPosToInt` of the header at `0x801255B0`; once a frame
+`0x80079E9C` compares it with the end and calls `0x8007AB24(0xB4)`, which
+queues a Pause (`0x8004575C`: CdSync, `CdControl(9)`); the status goes 0,
+then 2 (`0x80045CBC`), which scene code reads through `0x800460EC` (bit 2,
+e.g. NAME_ENT.EXN `0x80144E8C`). Between those it reads the voice level
+for the mouth (`0x8007C030`).
+
+**Sweep status (2026-11-30).** Over the 42 catalog scenes, after the
+fixes above, every scene traced natively except three whose forcers do
+their first step and then wait for a second breakpoint that never
+matches: `yuko_library` (`force_date.py --scene`), `walk_nozomi`
+(`force_walk.py --rank`) and `birthday_player` (`force_birthday.py`, which
+reconnects every 0.2 s to poll for the overlay's code bytes). The
+`break_set` rules check the LBA word `0x800B6D40` (the last CD read,
+game-internals §6r); the lead is that natively it isn't written where
+DuckStation writes it (the read path is hooked). Not checked yet.
+`trip_okinawa` hasn't traced yet (its game ended in the driver "crash");
+`camp_yuina`, `camp_shiori`, `stage_kintaro` and `ending_shiori` traced in
+earlier sweeps but not since the driver fix.
+The comparison against DuckStation waits for baselines of the current
+build: `--build b6 --state .emu/savestates_backup/b6_sunday_0423.sav` is
+byte-identical to it; the old traces are kept in `.emu/trace/pre_b6/`.
+
+**ETC.EXN's entry was missing** (the save prompt after the credits: an
+indirect call to `0x80142974`, "isn't a known function"). The EXE's
+per-mode switch builds it as `beq v1, 0xC2, case` with `lui t0, 0x8014` in
+the delay slot and `addiu t0, t0, 0x2974` at the case, so the analysis's
+lui/addiu pairing (straight-line only) missed it; states 0xC3 and 0xC4
+(`0x80145A6C`, `0x8014636C`) the same. A lui in a branch's delay slot now
+also pairs with an addiu at the branch target; ETC.EXN gains its 0xC2
+entry and about 40 functions it reaches. The code hash now includes the
+generator's `RECOMP_VERSION` (2), so a generator change rebuilds
+`game.dll` by itself.
+
 ## Testing
 
 - `tools/native/survey.py` must keep running cleanly on the extracted disc.
@@ -644,7 +798,7 @@ it. The XA sound of both plays (`--trace-reads` logs the streams).
 - `app/tests/engine_test.jai` covers `patch_one_sector` (plain, refused,
   grown-file copy); the CLI's `--verify` proves the patcher still writes
   the reference English track (checked 2026-11-30: CRC32 6ab6f5dc).
-- From P2 on: DuckStation is the reference. The native build will speak
-  the GDB protocol `tools/emu/gdbstub.py` uses, so the forcers,
+- From P2 on: DuckStation is the reference. The native build speaks
+  the GDB protocol `tools/emu/gdbstub.py` uses (P6), so the forcers,
   `text_trace.py`, `scene.py`, `trace_reads.py` and `ram_census.py` run
   against both.

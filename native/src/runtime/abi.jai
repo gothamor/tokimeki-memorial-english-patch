@@ -1,7 +1,7 @@
 // The Jai side of native/c/tk_runtime.h. The layouts must match; the
 // generated game.dll reports sizeof(Tk) and sizeof(Tk_Api), checked at load.
 
-TK_ABI_VERSION :: 2;
+TK_ABI_VERSION :: 3;
 
 Tk :: struct {
     r:        [32] u32;
@@ -10,9 +10,10 @@ Tk :: struct {
     scratch:  *u8;
     api:      *Tk_Api;
     overlay:  s32;
-    reserved: u32;
+    dbg:      u32;   // debugger attached (debug builds): 1 instruction checks, 2 memory watches
+    resume_pc: u32;  // where TK_DBG resumes after the debugger changed pc
 }
-#assert size_of(Tk) == 168;
+#assert size_of(Tk) == 176;
 
 Tk_Api :: struct {
     read:        #type (t: *Tk, addr: u32, size: u32, pc: u32) -> u32 #c_call;
@@ -30,8 +31,10 @@ Tk_Api :: struct {
     bad_jump:    #type (t: *Tk, target: u32, pc: u32) #c_call;
     unsupported: #type (t: *Tk, what: u32, pc: u32) #c_call;
     hook:        #type (t: *Tk, index: u32) #c_call;
+    debug:       #type (t: *Tk, pc: u32) -> u32 #c_call;
+    watch:       #type (t: *Tk, addr: u32, size: u32, is_write: u32, pc: u32) #c_call;
 }
-#assert size_of(Tk_Api) == 15 * 8;
+#assert size_of(Tk_Api) == 17 * 8;
 
 TK_UNSUPPORTED_CTI_IN_DELAY_SLOT :: 1;
 TK_UNSUPPORTED_INSTRUCTION       :: 2;

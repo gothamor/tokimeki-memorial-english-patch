@@ -32,11 +32,16 @@ load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
     code_hash  := cast(#type () -> *u8 #c_call) get(*g, "tk_code_hash");
     g.run    = cast(type_of(g.run)) get(*g, "tk_run");
     g.call   = cast(type_of(g.call)) get(*g, "tk_call");
-    if !abi || !size_tk || !size_api || !count || !name || !lba || !g.run || !g.call || !hook_count || !hook_name || !code_hash
+    // A rejected DLL is unloaded, so it can be rebuilt in place.
+    if !abi || !size_tk || !size_api || !count || !name || !lba || !g.run || !g.call || !hook_count || !hook_name || !code_hash {
+        FreeLibrary(g.handle);
         return g, false, tprint("% isn't a game build of this version (missing exports); rebuild it", path);
+    }
     g.code_hash = copy_string(to_string(code_hash()));
-    if abi() != TK_ABI_VERSION || size_tk() != size_of(Tk) || size_api() != size_of(Tk_Api)
+    if abi() != TK_ABI_VERSION || size_tk() != size_of(Tk) || size_api() != size_of(Tk_Api) {
+        FreeLibrary(g.handle);
         return g, false, tprint("% was built for another runtime version; rebuild it", path);
+    }
     g.module_count = count();
     for i: 0..g.module_count - 1 {
         array_add(*g.module_names, copy_string(to_string(name(i))));
@@ -63,6 +68,8 @@ Runtime :: struct {
     libetc:   Libetc;
     screen:   Screen;
     screenshot_path: string;
+    screenshot_dir:  string;       // tkn play --screenshots: F10 saves there
+    screenshot_count: s64;
     presses:  [..] Scripted_Press;   // tkn run --press
     shots:    [..] u32;              // tkn run --shots: frames to save
     dump_prims_frame: u32;           // tkn run --dump-prims
@@ -158,6 +165,8 @@ runtime_init :: (vd: *Virtual_Disc, game: *Game_Dll) -> ok: bool, error: string 
     a.bad_jump    = svc_bad_jump;
     a.unsupported = svc_unsupported;
     a.hook        = svc_hook;
+    a.debug       = svc_debug;
+    a.watch       = svc_watch;
     cards_ok, cards_error := memcards_init();
     if !cards_ok  return false, cards_error;
     gpu_init();
@@ -205,6 +214,7 @@ runtime_frame_hook :: () {
         save_screenshot(tprint("%_%.png", stem, formatInt(it, minimum_digits = 5)));
     }
     memcards_flush();
+    debugger_frame();
     spu_frame();
     pace_frame();
     update_pads();
@@ -267,9 +277,19 @@ runtime_play :: () {
     input_init(game_window.hwnd);
     audio_out_start();
     thread := runtime_start();
+    last := runtime.libetc.vblanks;
+    last_change := current_time_monotonic();
+    reported := false;
     while game_window_pump() {
         present_frame();
         reset_temporary_storage();
+        // A stall (development): no frame for 5 s while no debugger holds the game.
+        if runtime.libetc.vblanks != last || debugger.stopped {
+            last = runtime.libetc.vblanks; last_change = current_time_monotonic(); reported = false;
+        } else if !reported && to_seconds(current_time_monotonic() - last_change) >= 5 {
+            report_stall(thread);
+            reported = true;
+        }
     }
     // The game thread writes changed memory cards at its next frame and ends
     // the process; give it a moment.
@@ -290,61 +310,200 @@ runtime_run :: () {
         if runtime.libetc.vblanks != last { last = runtime.libetc.vblanks; still = 0; continue; }
         still += 1;
         if still < 5  continue;
-        SuspendThread(thread);
-        storage: [size_of(CONTEXT) + 16] u8;   // CONTEXT must be 16-byte aligned
-        cp := cast(*CONTEXT) ((cast(u64) storage.data + 15) & ~cast(u64) 15);
-        c := cp;
-        c.ContextFlags = CONTEXT_CONTROL;
-        if !GetThreadContext(thread, c) { print("GetThreadContext failed: %\n", os_error_string()); ExitProcess(4); }
-        base := cast(u64) runtime.game.handle;
-        print("\n== No frame for 5 s (frame %). Game thread in game.dll at +0x%; return addresses on its stack:\n",
-              runtime.libetc.vblanks, formatInt(c.Rip - base, base = 16));
-        sp := cast(*u64) c.Rsp;
-        found := 0;
-        for 0..511 {
-            v := sp[it];
-            if v > base && v < base + 64 * 1024 * 1024 && found < 24 { print("  +0x%\n", formatInt(v - base, base = 16)); found += 1; }
-        }
-        // In the runtime itself: offsets into tkn.exe (llvm-symbolizer
-        // --obj=tkn.exe with the image base 0x140000000 added).
-        own := cast(u64) GetModuleHandleW(null);
-        if c.Rip > own && c.Rip < own + 64 * 1024 * 1024 {
-            print("   in tkn.exe at +0x%; tkn.exe return addresses:\n", formatInt(c.Rip - own, base = 16));
-            found = 0;
-            for 0..63 {
-                v := sp[it];
-                if v > own && v < own + 64 * 1024 * 1024 && found < 12 { print("  tkn +0x%\n", formatInt(v - own, base = 16)); found += 1; }
-            }
-        }
-        print("   overlay %, v0 % a0 % ra %\n", runtime.tk.overlay, hex32(runtime.tk.r[2]), hex32(runtime.tk.r[4]), hex32(runtime.tk.r[31]));
-        e := *runtime.libetc;
-        print("   VSync calls by mode (<0, 0, 1, >1): % % % %; CdReads %; OT entries %\n", e.vsync_calls[0], e.vsync_calls[1], e.vsync_calls[2], e.vsync_calls[3], runtime.libcd.reads, runtime.gpu.packets);
+        report_stall(thread);
         ExitProcess(4);
     }
 }
 
+// Where the game thread is when no frame has passed for 5 s: offsets into
+// game.dll (and tkn.exe) for llvm-symbolizer.
+report_stall :: (thread: HANDLE) {
+    SuspendThread(thread);
+    storage: [size_of(CONTEXT) + 16] u8;   // CONTEXT must be 16-byte aligned
+    cp := cast(*CONTEXT) ((cast(u64) storage.data + 15) & ~cast(u64) 15);
+    c := cp;
+    c.ContextFlags = CONTEXT_CONTROL;
+    if !GetThreadContext(thread, c) { print("GetThreadContext failed: %\n", os_error_string()); ResumeThread(thread); return; }
+    base := cast(u64) runtime.game.handle;
+    print("\n== No frame for 5 s (frame %). Game thread in game.dll at +0x%; return addresses on its stack:\n",
+          runtime.libetc.vblanks, formatInt(c.Rip - base, base = 16));
+    sp := cast(*u64) c.Rsp;
+    found := 0;
+    for 0..511 {
+        v := sp[it];
+        if v > base && v < base + 64 * 1024 * 1024 && found < 24 { print("  +0x%\n", formatInt(v - base, base = 16)); found += 1; }
+    }
+    // In the runtime itself: offsets into tkn.exe (llvm-symbolizer
+    // --obj=tkn.exe with the image base 0x140000000 added).
+    own := cast(u64) GetModuleHandleW(null);
+    if c.Rip > own && c.Rip < own + 64 * 1024 * 1024 {
+        print("   in tkn.exe at +0x%; tkn.exe return addresses:\n", formatInt(c.Rip - own, base = 16));
+        found = 0;
+        for 0..63 {
+            v := sp[it];
+            if v > own && v < own + 64 * 1024 * 1024 && found < 12 { print("  tkn +0x%\n", formatInt(v - own, base = 16)); found += 1; }
+        }
+    }
+    print("   overlay %, v0 % a0 % ra %\n", runtime.tk.overlay, hex32(runtime.tk.r[2]), hex32(runtime.tk.r[4]), hex32(runtime.tk.r[31]));
+    e := *runtime.libetc;
+    print("   VSync calls by mode (<0, 0, 1, >1): % % % %; CdReads %; OT entries %\n", e.vsync_calls[0], e.vsync_calls[1], e.vsync_calls[2], e.vsync_calls[3], runtime.libcd.reads, runtime.gpu.packets);
+    ResumeThread(thread);
+}
+
 STACK_SIZE_PARAM_IS_A_RESERVATION :: 0x0001_0000;
 
-// A crash in the game's code (development): where, as offsets into
-// game.dll for llvm-symbolizer (add the image base 0x180000000).
+// A crash (development): where, as offsets into game.dll and tkn.exe for
+// llvm-symbolizer (add the image bases 0x180000000, 0x140000000).
+//
+// The vectored handler sees every exception of every thread first, before
+// the code that raised it. Drivers and system DLLs may raise access
+// violations they handle themselves, so a fault inside another module (not
+// on the game thread) goes on to its own handlers, and if none takes it,
+// to the unhandled exception filter; faults in tkn.exe, game.dll, on the
+// game thread or in memory no module holds are reported here. Outside the
+// game thread the report uses no context (crash_report_raw): it used to
+// print through the game thread's context from other threads, which
+// crashed the report itself.
 kernel32_crash :: #system_library "kernel32";
 SetThreadStackGuarantee :: (size: *u32) -> s32 #foreign kernel32_crash;
 AddVectoredExceptionHandler :: (first: u32, handler: LPTOP_LEVEL_EXCEPTION_FILTER) -> *void #foreign kernel32_crash;
+SetUnhandledExceptionFilter_ :: (filter: LPTOP_LEVEL_EXCEPTION_FILTER) -> *void #foreign kernel32_crash "SetUnhandledExceptionFilter";
+GetModuleHandleExW_ :: (flags: u32, address: *void, module: *HANDLE) -> s32 #foreign kernel32_crash "GetModuleHandleExW";
+GetModuleFileNameA_ :: (module: HANDLE, name: *u8, size: u32) -> u32 #foreign kernel32_crash "GetModuleFileNameA";
+GetCurrentThreadStackLimits_ :: (low: *u64, high: *u64) #foreign kernel32_crash "GetCurrentThreadStackLimits";
+GetStdHandle_ :: (which: u32) -> HANDLE #foreign kernel32_crash "GetStdHandle";
+WriteFile_crash :: (file: HANDLE, data: *void, size: u32, written: *u32, overlapped: *void) -> s32 #foreign kernel32_crash "WriteFile";
+
+crash_main_thread: u32;   // the window thread (install_crash_report runs on it)
+crash_reporting: s32;     // set while a report is written: a fault inside it just exits
+
+// The module holding an address (0 for none: JIT code, freed memory).
+module_of :: (address: u64) -> u64 #c_call {
+    h: HANDLE;
+    if !GetModuleHandleExW_(0x4 /* FROM_ADDRESS */ | 0x2 /* UNCHANGED_REFCOUNT */, cast(*void) address, *h)  return 0;
+    return cast(u64) h;
+}
+
+// Context-free output for reports from any thread: no allocation, no
+// shared temporary storage.
+crash_out :: (s: string) #c_call {
+    written: u32;
+    WriteFile_crash(GetStdHandle_(0xFFFF_FFF5 /* STD_OUTPUT_HANDLE */), s.data, cast(u32) s.count, *written, null);
+}
+
+crash_num :: (v: u64, radix: u64) #c_call {
+    DIGITS :: "0123456789abcdef";
+    buf: [24] u8;
+    k := 24;
+    x := v;
+    while true {
+        k -= 1;
+        (buf.data + k).* = (DIGITS.data + x % radix).*;
+        x /= radix;
+        if !x || k == 2  break;
+    }
+    if radix == 16 { k -= 2; (buf.data + k).* = #char "0"; (buf.data + k + 1).* = #char "x"; }
+    s: string;
+    s.data = buf.data + k; s.count = 24 - k;
+    crash_out(s);
+}
+
+MEMORY_BASIC_INFORMATION_ :: struct {
+    base: u64; allocation_base: u64; allocation_protect: u32; partition: u16; _: u16;
+    region_size: u64; state: u32; protect: u32; type: u32; _2: u32;
+}
+VirtualQuery_ :: (address: *void, info: *MEMORY_BASIC_INFORMATION_, size: u64) -> u64 #foreign kernel32_crash "VirtualQuery";
+ntdll_crash :: #system_library "ntdll";
+NtQueryInformationThread_ :: (thread: HANDLE, class: u32, info: *void, size: u32, returned: *u32) -> s32 #foreign ntdll_crash "NtQueryInformationThread";
+GetCurrentThread_ :: () -> HANDLE #foreign kernel32_crash "GetCurrentThread";
+
+// "name.dll +0x1234", or outside any module the memory's allocation (base,
+// type 0x20000 private / 0x40000 mapped, protection).
+crash_where :: (address: u64) #c_call {
+    m := module_of(address);
+    if !m {
+        crash_num(address, 16);
+        mbi: MEMORY_BASIC_INFORMATION_;
+        if VirtualQuery_(cast(*void) address, *mbi, size_of(MEMORY_BASIC_INFORMATION_)) {
+            crash_out(" [allocation "); crash_num(mbi.allocation_base, 16);
+            crash_out(" type "); crash_num(mbi.type, 16);
+            crash_out(" protect "); crash_num(mbi.protect, 16); crash_out("]");
+        }
+        return;
+    }
+    path: [260] u8;
+    n := cast(s64) GetModuleFileNameA_(cast(HANDLE) m, path.data, path.count);
+    start := 0;
+    for i: 0..n - 1  if (path.data + i).* == #char "\\"  start = i + 1;
+    name: string;
+    name.data = path.data + start; name.count = n - start;
+    crash_out(name); crash_out(" +"); crash_num(address - m, 16);
+}
+
+// A crash outside the game thread, reported without the runtime's contexts.
+crash_report_raw :: (info: *EXCEPTION_POINTERS, what: string) #c_call {
+    if crash_reporting  ExitProcess(5);
+    crash_reporting = 1;
+    c := info.ContextRecord;
+    base := cast(u64) runtime.game.handle;
+    own := module_of(cast(u64) cast(*void) crash_report_raw);
+    thread := GetCurrentThreadId();
+    crash_out("\n== "); crash_out(what); crash_out(" "); crash_num(info.ExceptionRecord.ExceptionCode, 16);
+    crash_out(" at "); crash_where(c.Rip);
+    crash_out(" (frame "); crash_num(runtime.libetc.vblanks, 10);
+    crash_out(ifx thread == crash_main_thread then ", main thread" else ", thread "); if thread != crash_main_thread  crash_num(thread, 10);
+    start: u64;   // ThreadQuerySetWin32StartAddress: who made the thread
+    if thread != crash_main_thread && NtQueryInformationThread_(GetCurrentThread_(), 9, *start, 8, null) >= 0 { crash_out(", started at "); crash_where(start); }
+    crash_out("), reading/writing "); crash_num(info.ExceptionRecord.ExceptionInformation[1], 16); crash_out("\n");
+    // Return addresses in our modules, within this thread's own stack.
+    low, high: u64;
+    GetCurrentThreadStackLimits_(*low, *high);
+    found := 0;
+    p := c.Rsp & ~7;
+    if p < low || p >= high  return;
+    while p + 8 <= high && p < c.Rsp + 8 * 2048 && found < 16 {
+        v := (cast(*u64) p).*;
+        m := ifx (base && v > base && v < base + 64 * 1024 * 1024) || (v > own && v < own + 64 * 1024 * 1024) then module_of(v) else 0;
+        if m && m == base { crash_out("  +"); crash_num(v - base, 16); crash_out("\n"); found += 1; }
+        else if m && m == own { crash_out("  tkn +"); crash_num(v - own, 16); crash_out("\n"); found += 1; }
+        p += 8;
+    }
+}
 
 install_crash_report :: () {
+    crash_main_thread = GetCurrentThreadId();
+    filter :: (info: *EXCEPTION_POINTERS) -> s32 #c_call {
+        crash_report_raw(info, "Unhandled exception");
+        ExitProcess(5);
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
     handler :: (info: *EXCEPTION_POINTERS) -> s32 #c_call {
         code := info.ExceptionRecord.ExceptionCode;
         if code != 0xC000_0005 && code != 0xC000_001D && code != 0xC000_0094 && code != 0xC000_00FD  return EXCEPTION_CONTINUE_SEARCH;
-        push_context runtime.ctx {
+        c := info.ContextRecord;
+        on_game := c.Rsp <= runtime.stack_top && c.Rsp > runtime.stack_top - GAME_STACK;
+        // Another thread's exception is its own code's business: drivers
+        // (nvwgf2umx.dll's threads) raise and handle access violations
+        // while probing memory, on stacks too small for a report. Their
+        // own handlers run after this one; a crash nobody handles reaches
+        // the filter above, which reports it.
+        if !on_game  return EXCEPTION_CONTINUE_SEARCH;
+        push_context runtime.ctx {   // the game thread: its own context
             base := cast(u64) runtime.game.handle;
-            c := info.ContextRecord;
-            print("\n== Crash 0x% at game.dll +0x% (frame %, stack depth % KB), reading/writing 0x%\n", formatInt(code, base = 16),
-                  formatInt(c.Rip - base, base = 16), runtime.libetc.vblanks, (runtime.stack_top - c.Rsp) / 1024, formatInt(info.ExceptionRecord.ExceptionInformation[1], base = 16));
+            own := cast(u64) GetModuleHandleW(null);
+            where := ifx c.Rip > base && c.Rip < base + 64 * 1024 * 1024 then tprint("game.dll +0x%", formatInt(c.Rip - base, base = 16))
+                     else ifx c.Rip > own && c.Rip < own + 64 * 1024 * 1024 then tprint("tkn.exe +0x%", formatInt(c.Rip - own, base = 16))
+                     else tprint("0x%", formatInt(c.Rip, base = 16));
+            print("\n== Crash 0x% at % (frame %, game thread, stack depth % KB), reading/writing 0x%\n", formatInt(code, base = 16), where,
+                  runtime.libetc.vblanks, (runtime.stack_top - c.Rsp) / 1024, formatInt(info.ExceptionRecord.ExceptionInformation[1], base = 16));
+            // Return addresses: game.dll (image base 0x180000000) and tkn.exe
+            // (0x140000000) offsets, for llvm-symbolizer.
             sp := cast(*u64) c.Rsp;
             found := 0;
-            for 0..255 {
+            for 0..511 {
                 v := sp[it];
                 if v > base && v < base + 64 * 1024 * 1024 && found < 16 { print("  +0x%\n", formatInt(v - base, base = 16)); found += 1; }
+                else if v > own && v < own + 64 * 1024 * 1024 && found < 16 { print("  tkn +0x%\n", formatInt(v - own, base = 16)); found += 1; }
             }
             t := *runtime.tk;
             print("   v0 % a0 % a1 % sp % ra %\n", hex32(t.r[2]), hex32(t.r[4]), hex32(t.r[5]), hex32(t.r[29]), hex32(t.r[31]));
@@ -353,6 +512,7 @@ install_crash_report :: () {
         return EXCEPTION_CONTINUE_SEARCH;
     }
     AddVectoredExceptionHandler(1, handler);
+    SetUnhandledExceptionFilter_(filter);
 }
 
 // --- P1 services: report and stop ---

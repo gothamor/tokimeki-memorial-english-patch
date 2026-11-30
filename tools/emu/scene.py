@@ -3,7 +3,7 @@
 Usage:
   python tools/emu/scene.py list
   python tools/emu/scene.py run NAME [NAME ...] [--all] [--state S] [--build B]
-                                [--hidden] [--shots] [--keep]
+                                [--hidden] [--shots] [--keep] [--native]
   python tools/emu/scene.py report [NAME ...]
 
 One runner for the forcers (force_*.py) and their run scripts. Scenes are
@@ -22,12 +22,21 @@ The emulator is closed after the last scene unless --keep.
 
 Only on the harness's test cards and the isolated emulator (AGENTS.md): the
 forcers change game state in RAM.
+
+--native runs the scenes on the native port instead (docs/native-port.md
+"P6"): per scene a fresh `tkn play --gdb 2347` (the debug build) on a copy
+of the 95/4/23 card, GAME START and the album load fast-forwarded to the
+Sunday-night planning screen (the save state's point), then the same forcer,
+keys and tracer, pointed at the native window and stub (TOKI_GDB_PORT).
+The window is always shown; the player's own cards are never used.
 """
 
 from __future__ import annotations
 
 import collections
 import json
+import os
+import shutil
 import subprocess
 import sys
 import time
@@ -45,6 +54,49 @@ TRACES = ROOT / ".emu" / "trace"
 DEFAULT_STATE = ".emu/savestates_backup/grammar_sunday_0423.sav"
 DEFAULT_BUILD = "grammar"
 PS = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
+
+# The native port (--native).
+NATIVE_PORT = "2347"
+NATIVE_DIR = ROOT / "native" / ".build" / "scene"
+NATIVE_TKN = ROOT / "native" / ".build" / "bin" / "tkn.exe"
+NATIVE_CARD = ".emu/memcard_backup/mainloop_Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)_1.mcd"
+NATIVE_CUE = ("Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)/"
+              "Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue")
+NATIVE_LOAD = "1400:start,2000:circle"   # GAME START, album 1: Sunday 95/4/23 night
+NATIVE_READY = 2400                      # frames, fast-forwarded
+
+
+def stop_native() -> None:
+    subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+                    "Get-Process tkn -ErrorAction SilentlyContinue | Where-Object "
+                    f"{{ $_.Path -like '{ROOT}\\native\\*' }} | Stop-Process -Force"],
+                   capture_output=True)
+    time.sleep(1)
+
+
+def launch_native() -> None:
+    """A fresh native game on the test card, at the Sunday-night planning screen."""
+    stop_native()
+    saves = NATIVE_DIR / "saves"
+    shots = NATIVE_DIR / "screenshots"
+    saves.mkdir(parents=True, exist_ok=True)
+    shots.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / NATIVE_CARD, saves / "card1.mcd")
+    log = NATIVE_DIR / "tkn.log"
+    with open(log, "w", encoding="utf-8") as out:
+        subprocess.Popen([str(NATIVE_TKN), "play", NATIVE_CUE, "--out", "native/.build/game",
+                          "--saves", str(saves), "--screenshots", str(shots), "--gdb", NATIVE_PORT,
+                          "--press", NATIVE_LOAD, "--fast-until", str(NATIVE_READY)],
+                         cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
+    t0 = time.time()
+    while time.time() - t0 < 900:   # a first debug build takes minutes
+        text = log.read_text(encoding="utf-8", errors="replace")
+        if "[ready]" in text:
+            return
+        if "Crash" in text or "Build failed" in text or "Stopped" in text:
+            raise RuntimeError(f"the native game didn't start: see {log}")
+        time.sleep(0.5)
+    raise RuntimeError(f"the native game didn't reach frame {NATIVE_READY}: see {log}")
 
 
 def catalog():
@@ -64,22 +116,45 @@ def keys(scene: dict, shots: bool) -> str:
     return ",".join(seq)
 
 
-def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built) -> None:
+_reported: set = set()
+
+
+def native_report(name: str) -> None:
+    """The native game's own report of a crash or stray access, if any; its
+    whole log is kept beside the trace as tkn_NAME.log."""
+    log = NATIVE_DIR / "tkn.log"
+    if not log.exists() or name in _reported:
+        return
+    _reported.add(name)
+    text = log.read_text(encoding="utf-8", errors="replace")
+    (TRACES / "native").mkdir(parents=True, exist_ok=True)
+    (TRACES / "native" / f"tkn_{name}.log").write_text(text, encoding="utf-8")
+    for line in text.splitlines():
+        if line.startswith(("== Crash", "== Unhandled", "== Stopped", "[stray]", "[bad jump]")):
+            print("  native: " + line.strip("= "), flush=True)
+
+
+def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built, native: bool = False) -> None:
     name = scene["name"]
-    TRACES.mkdir(parents=True, exist_ok=True)
-    out = TRACES / f"scene_{name}.jsonl"
+    traces = TRACES / "native" if native else TRACES   # native traces beside, not over, DuckStation's
+    traces.mkdir(parents=True, exist_ok=True)
+    out = traces / f"scene_{name}.jsonl"
     out.unlink(missing_ok=True)
     print(f"== {name}: {scene['what']}", flush=True)
-    launch = PS + [str(HERE / "launch_state.ps1"), "-State", state, "-Build", build]
-    subprocess.run(launch + (["-Hidden"] if hidden else []), cwd=ROOT, capture_output=True)
+    if native:
+        launch_native()
+    else:
+        launch = PS + [str(HERE / "launch_state.ps1"), "-State", state, "-Build", build]
+        subprocess.run(launch + (["-Hidden"] if hidden else []), cwd=ROOT, capture_output=True)
     forcer = None
     if scene.get("tool"):
         args = scene["tool"].split()
-        log = open(TRACES / f"scene_{name}.tool.log", "w", encoding="utf-8")
+        log = open(traces / f"scene_{name}.tool.log", "w", encoding="utf-8")
         forcer = subprocess.Popen([sys.executable, str(HERE / args[0])] + args[1:] + ["--timeout", "600"],
                                   cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
         time.sleep(3)
-    drive = subprocess.Popen(PS + [str(HERE / "drive.ps1"), "-Seq", keys(scene, shots)], cwd=ROOT,
+    target = ["-Native", "-EmuDir", str(NATIVE_DIR)] if native else []
+    drive = subprocess.Popen(PS + [str(HERE / "drive.ps1"), "-Seq", keys(scene, shots)] + target, cwd=ROOT,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # The stub takes one client cleanly: wait for the forcer to let go.
     while forcer is not None and forcer.poll() is None:
@@ -89,17 +164,37 @@ def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built) -
             return
         time.sleep(0.5)
     if forcer is not None:
-        print("  forcer: " + " / ".join((TRACES / f"scene_{name}.tool.log").read_text(
+        print("  forcer: " + " / ".join((traces / f"scene_{name}.tool.log").read_text(
             encoding="utf-8", errors="replace").split("\n")[-3:]).strip(), flush=True)
     g = text_trace.connect(30)
     done = []
+    # Natively the game runs at full speed while traced, but DuckStation
+    # slows down at each traced string, so the same presses cover less of
+    # the scene natively: keep pressing the scene's key until the DuckStation
+    # trace's length (if there is one).
+    t0 = time.time()
+    reference = TRACES / f"scene_{name}.jsonl"
+    until = 0.0
+    if native and reference.exists():
+        lines = reference.read_text(encoding="utf-8").splitlines()
+        until = json.loads(lines[-1])["t"] if lines else 0.0
+    extra = [drive]
 
     def stop() -> bool:
-        if drive.poll() is None:
+        if extra[-1].poll() is None:
+            return False
+        if time.time() - t0 < until:
+            extra.append(subprocess.Popen(
+                PS + [str(HERE / "drive.ps1"), "-Seq", f"{scene.get('key', 'C')},wait:{scene.get('wait', 3500)}"] + target,
+                cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
             return False
         done.append(time.time())
         return time.time() - done[0] > 3
-    hits = text_trace.trace(g, out, stop)
+    try:
+        hits = text_trace.trace(g, out, stop)
+    finally:
+        if native:
+            native_report(name)
     print(f"  traced {hits} string(s) -> {out.relative_to(ROOT)}", flush=True)
     show(text_coverage.analyze([out], built), built, scene.get("covers", []))
 
@@ -141,7 +236,9 @@ def main() -> int:
             i = args.index(opt)
             opts[opt] = args[i + 1]
             del args[i:i + 2]
-    flags = {f for f in ("--all", "--hidden", "--shots", "--keep") if f in args}
+    flags = {f for f in ("--all", "--hidden", "--shots", "--keep", "--native") if f in args}
+    if "--native" in flags:
+        os.environ["TOKI_GDB_PORT"] = NATIVE_PORT   # the forcers, the tracer (gdbstub.py)
     names = [a for a in args[1:] if not a.startswith("--")]
     built = text_coverage.build_index()
     if args[0] == "report":
@@ -157,9 +254,17 @@ def main() -> int:
         sys.exit(f"unknown scene(s): {', '.join(unknown)}" if unknown else __doc__)
     try:
         for n in todo:
-            run(scenes[n], opts["--state"], opts["--build"], "--hidden" in flags, "--shots" in flags, built)
+            try:
+                run(scenes[n], opts["--state"], opts["--build"], "--hidden" in flags, "--shots" in flags, built,
+                    "--native" in flags)
+            except (OSError, RuntimeError) as e:   # the game crashed or never started: go on
+                if "--native" in flags:
+                    native_report(n)
+                print(f"  FAILED: {e}", flush=True)
     finally:
-        if "--keep" not in flags:
+        if "--keep" not in flags and "--native" in flags:
+            stop_native()
+        elif "--keep" not in flags:
             subprocess.run(["powershell.exe", "-NoProfile", "-Command",
                             "Get-Process duckstation* -ErrorAction SilentlyContinue | Where-Object "
                             "{ $_.Path -like '*\\.emu\\duckstation\\*' } | Stop-Process -Force"],

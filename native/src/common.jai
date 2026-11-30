@@ -29,6 +29,7 @@
 #load "toolchain/toolchain.jai";
 #load "runtime/abi.jai";
 #load "runtime/runtime.jai";
+#load "runtime/debug.jai";
 #load "hle/bios_names.jai";
 #load "hle/bios.jai";
 #load "hle/hooks.jai";
