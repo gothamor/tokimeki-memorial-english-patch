@@ -34,6 +34,25 @@ Debugger :: struct {
     resume_event: HANDLE;
     ctx:         #Context;     // the server thread's
     temp:        Temporary_Storage;
+    // Trace points (TKN_TRACE_PCS="8004351c,..." in the environment): each
+    // hit is recorded in a ring, without stopping (a stop's round trip
+    // changes the timing). debugger_dump_trace prints the ring.
+    trace_pcs:   [..] u32;
+    trace_ring:  [256] Trace_Hit;
+    trace_count: u64;
+}
+
+Trace_Hit :: struct { pc: u32; ra: u32; a0: u32; a1: u32; vblank: u32; }
+
+debugger_dump_trace :: (last: s64 = 48) {
+    d := *debugger;
+    if !d.trace_count  return;
+    n := cast(s64) min(d.trace_count, cast(u64) min(last, d.trace_ring.count));
+    print("[trace] last % of % hits:\n", n, d.trace_count);
+    for k: 0..n - 1 {
+        h := d.trace_ring[cast(s64) ((d.trace_count - cast(u64) (n - k)) % cast(u64) d.trace_ring.count)];
+        print("[trace]   frame % pc % ra % a0 % a1 %\n", h.vblank, hex32(h.pc), hex32(h.ra), hex32(h.a0), hex32(h.a1));
+    }
 }
 
 debugger: Debugger;
@@ -41,7 +60,7 @@ debugger: Debugger;
 debugger_update_flags :: () {
     d := *debugger;
     f: u32 = 0;
-    if d.attached && (d.halt || d.breakpoints.count)  f |= 1;
+    if (d.attached && (d.halt || d.breakpoints.count)) || d.trace_pcs.count  f |= 1;
     if d.attached && d.watches.count  f |= 2;
     runtime.tk.dbg = f;
 }
@@ -62,6 +81,13 @@ debugger_stop :: (pc: u32, signal: u8, can_redirect: bool) {
 
 svc_debug :: (t: *Tk, pc: u32) -> u32 #c_call {
     d := *debugger;
+    for d.trace_pcs  if it == pc {
+        h := *d.trace_ring[cast(s64) (d.trace_count % cast(u64) d.trace_ring.count)];
+        h.pc = pc; h.ra = t.r[31]; h.a0 = t.r[4]; h.a1 = t.r[5]; h.vblank = runtime.libetc.vblanks;
+        d.trace_count += 1;
+        break;
+    }
+    if !d.attached && !d.halt  return 0;
     if d.skip_pc == pc {
         d.skip_pc = 0;
         if !d.halt  return 0;
@@ -109,6 +135,12 @@ debugger_frame :: () {
 debugger_start :: (port: u16) {
     d := *debugger;
     d.port = port;
+    trace := get_environment_variable_dbg("TKN_TRACE_PCS");
+    for split(trace, ",") {
+        v, ok := string_to_int(trim(it), 16);
+        if ok && v  array_add(*d.trace_pcs, cast(u32) v);
+    }
+    if d.trace_pcs.count { print("[gdb] % trace point(s)\n", d.trace_pcs.count); debugger_update_flags(); }
     d.stop_event = CreateEventW_dbg(null, 0, 0, null);
     d.resume_event = CreateEventW_dbg(null, 0, 0, null);
     // The server thread gets its own context and temporary storage: sharing
@@ -133,6 +165,14 @@ CreateEventW_dbg :: (attributes: *void, manual_reset: s32, initial: s32, name: *
 SetEvent_dbg :: (event: HANDLE) -> s32 #foreign kernel32_dbg "SetEvent";
 ResetEvent_dbg :: (event: HANDLE) -> s32 #foreign kernel32_dbg "ResetEvent";
 Sleep_dbg :: (ms: u32) #foreign kernel32_dbg "Sleep";
+GetEnvironmentVariableA_dbg :: (name: *u8, buffer: *u8, size: u32) -> u32 #foreign kernel32_dbg "GetEnvironmentVariableA";
+
+get_environment_variable_dbg :: (name: string) -> string {
+    buffer: [1024] u8;
+    n := GetEnvironmentVariableA_dbg(temp_c_string(name), buffer.data, buffer.count);
+    if n == 0 || n >= buffer.count  return "";
+    return copy_string(string.{n, buffer.data});
+}
 
 SOCKET_ :: u64;
 INVALID_SOCKET_ :: 0xFFFF_FFFF_FFFF_FFFF;

@@ -257,11 +257,23 @@ hle_clear_otag_r :: (t: *Tk) {
 }
 
 // DrawOTag(p): every entry of the linked list, in order.
+//
+// A list that loops is drawn once round the loop. The console's DMA would
+// keep sending it until the next ResetGraph while the CPU goes on (DrawOTag
+// only starts the transfer), so the picture is the same. The shooter makes
+// one when it exits (TACO.EXN 0x801428DC): its re-init 0x8005907C resets
+// libgs's active buffer mid-frame, and one time in two the frame end then
+// adds GsSortClear's packet a second time to the ordering table it already
+// heads (0x800E6110 -> itself). Drawn synchronously that was a 5 s freeze.
+// Brent's cycle detection: O(1) per entry.
 hle_draw_otag :: (t: *Tk) {
     start := hle_arg(t, 0);
     addr := start;
     g := gpu();
     entries := 0;
+    tortoise := addr;
+    power := 1;
+    steps := 0;
     while true {
         hdr := guest_u32(addr);
         size := cast(s64) (hdr >> 24);
@@ -270,15 +282,17 @@ hle_draw_otag :: (t: *Tk) {
         entries += 1;
         next := hdr & 0xFF_FFFF;
         if next == 0xFF_FFFF  break;
-        if entries > 200_000 {
-            // A list this long is a loop: report it once and stop drawing it.
+        addr = 0x8000_0000 | next;
+        steps += 1;
+        if addr == tortoise || entries > 200_000 {
             if !g.reported_loop {
                 g.reported_loop = true;
-                print("[gpu] DrawOTag(%): over 200000 entries, at % (header %)\n", hex32(start), hex32(addr), hex32(hdr));
+                print("[gpu] DrawOTag(%): the list loops at % (drawn once round; reported once)\n", hex32(start), hex32(addr));
+                debugger_dump_trace();
             }
             break;
         }
-        addr = 0x8000_0000 | next;
+        if steps == power { tortoise = addr; power *= 2; steps = 0; }
     }
     hle_ret(t, 0);
 }

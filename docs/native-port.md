@@ -124,7 +124,7 @@ and how they were identified):
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **Done** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); the Konami logo and the opening movie play with their sound, framed as in DuckStation. Refinements open: XA/reverb resampling filters, CD-DA not yet heard |
-| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | In progress: GDB stub done; 40 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix; the ending plays through the credits to ETC.EXN's save prompt; the shooter plays (see "The scene runner on the native build"). Left: `walk_nozomi`'s and `trip_okinawa`'s forcers hold the stub (on DuckStation too), a hang leaving the shooter, the other minigames, DuckStation baselines of the current build |
+| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | In progress: GDB stub done; 40 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix; the ending plays through the credits to ETC.EXN's save prompt; the shooter plays (see "The scene runner on the native build"). Left: `walk_nozomi`'s and `trip_okinawa`'s forcers hold the stub (on DuckStation too), the other minigames, DuckStation baselines of the current build |
 | P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | Not started |
 | P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | Not started |
 
@@ -897,13 +897,31 @@ that let go), not the port.
 - The shooter (`force_state.py 0x90`, TACO.EXN): the title "Stardust
   Symphony EX" and a minute of play with ○ only: textured 3D asteroids,
   shots, explosions, shield and timer in its 512-wide mode, score 48,201;
-  the GTE works. □/arrow presses left it for the game's title. **Open:**
-  once in two such exits the game hung: `DrawOTag(0x800E909C)` walked
-  over 200,000 entries because the packet at `0x800E6110` linked to itself
-  (tag `0x030E6110`), a packet added twice; no frame for 5 s (the game
-  thread in `tkn.exe +0x5E3F9`), then it went back to the boot screens.
-  With a write watch on that tag (slower game) it didn't happen; its only
-  writer then was `0x8009EEF4` (called from `0x8009835C`).
+  the GTE works. □/arrow presses left it for the game's title.
+- **The freeze leaving the shooter (fixed).** Once in two exits the game
+  stood still for 5 s: `DrawOTag(0x800E909C)` (ordering table 0's top
+  entry) found GsSortClear's packet `0x800E6110` linked to itself. The
+  shooter's exit routine (TACO.EXN `0x801428DC`: DrawSync, ResetGraph(3),
+  GsInitGraph 320×240, then the re-init `0x8005907C`) resets libgs's
+  active buffer mid-frame, and the buffer index `0x8011ECA0` with it. When
+  the frame before had drawn ordering table 0, the main loop's frame end
+  (`0x80043510`: GsSwapDispBuff `0x8009AC20`, GsSortClear `0x8009824C`,
+  GsDrawOt) adds the clear packet a second time to the table it already
+  heads, which the frame start (`0x800422C8`, GsClearOt on the other
+  table) didn't clear: AddPrim makes it point to itself. That's the game's
+  own doing: the console's DrawOTag only starts the DMA, which keeps
+  sending that fill until the next mode's ResetGraph while the CPU goes
+  on, so nothing shows. The native DrawOTag drew it synchronously, 200,000
+  times. It now detects a loop (Brent's algorithm, O(1) per entry), draws
+  it once round and reports it once (`[gpu] DrawOTag(...): the list loops
+  at ...`); verified on an exit that looped: no freeze, the title and the
+  album followed.
+  Found with **trace points**: `TKN_TRACE_PCS="800422c8,80043510,..."`
+  (hex pcs) in the environment of a debug build (`--gdb`) records each hit
+  (pc, ra, a0, a1, frame) in a 256-entry ring without stopping, and the
+  ring is printed with the loop report (`debugger_dump_trace`). Breakpoints
+  and watchpoints there hid the bug: each stop's round trip shifted which
+  frame the exit landed on.
 `trip_okinawa` hasn't traced yet (its game ended in the driver "crash");
 `camp_yuina`, `camp_shiori`, `stage_kintaro` and `ending_shiori` traced in
 earlier sweeps but not since the driver fix.
