@@ -14,9 +14,10 @@ With GIRL (0 Shiori ... 10 Yumi) the tool also waits for the overlay that
 runs the scene: on a school day GEKO.EXN (state 0x56), in other flows
 KANGEI.EXN; each has its own copy of the selector, which takes the met girl
 with the best rank and gives the present only if that rank is below 2. It
-polls RAM for the overlay's code at its selector (both addresses are other
-code in the main-screen overlay, so a breakpoint armed early would fire
-constantly), then breaks there and sets the girl and her rank to 0.
+breaks at the overlay loader (0x80078FBC, a2 = LBA) until one of the two
+loads, then at its selector (both addresses are other code in the
+main-screen overlay, so a hit counts only once the overlay's code bytes are
+there) and sets the girl and her rank to 0.
 
 --her GIRL instead sets that girl's birthday (same format, u32 at
 0x800E644C + 0x38*GIRL) to M/D and marks her as met (bit 1 of
@@ -33,6 +34,7 @@ This changes game state (RAM and registers only): use it on test cards.
 
 from __future__ import annotations
 
+import socket
 import struct
 import sys
 import time
@@ -47,6 +49,8 @@ SELECTORS = {
     "GEKO": (0x80134930, "0200e12d08002010", "fp", "t7"),
     "KANGEI": (0x8013907C, "0200a12d07002010", "s7", "t5"),
 }
+LOADER = 0x80078FBC             # the overlay loader; a2 = the overlay's LBA
+OVERLAY_LBAS = {"GEKO": 37994, "KANGEI": 38186}
 
 
 def setreg(g: Gdb, name: str, value: int) -> None:
@@ -117,28 +121,35 @@ def main() -> None:
     new = (old & ~0x1FF) | day << 4 | month
     g.cmd(f"M{BIRTHDAY:x},4:" + struct.pack("<I", new).hex())
     print(f"player birthday {old:#x} -> {new:#x} ({month}/{day})", flush=True)
-    g.detach()
     if girl is None:
+        g.detach()
         return
 
+    # Wait at the overlay loader for GEKO or KANGEI, then at its selector.
+    # (Polling RAM for the overlay's code was too slow for the native port,
+    # where the overlay loads at once and the selector runs before a poll.)
     t0 = time.time()
     found = None
-    while found is None:
-        time.sleep(0.2)
-        g = Gdb()
-        for name, (pc, code, _, _) in SELECTORS.items():
-            if g.mem(pc, 8) == bytes.fromhex(code):
-                found = name
-                break
-        else:
-            g.detach()
-            if time.time() - t0 > timeout:
-                sys.exit("no birthday overlay loaded")
-    pc, _, girl_reg, rank_reg = SELECTORS[found]
+    g.break_at(LOADER)
+    try:
+        while found is None:
+            g.cont(timeout=max(1.0, timeout - (time.time() - t0)))
+            lba = g.regs()["a2"]
+            found = next((n for n, l in OVERLAY_LBAS.items() if l == lba), None)
+    except socket.timeout:
+        g.interrupt()
+        g.clear_break(LOADER)
+        g.detach()
+        sys.exit("no birthday overlay loaded")
+    g.clear_break(LOADER)
+    pc, code, girl_reg, rank_reg = SELECTORS[found]
     print(f"{found}.EXN loaded after {time.time() - t0:.1f}s", flush=True)
     g.break_at(pc)
     try:
-        g.cont(timeout=timeout)
+        while True:   # the address holds other code until the overlay is in
+            g.cont(timeout=max(1.0, timeout - (time.time() - t0)))
+            if g.mem(pc, 8) == bytes.fromhex(code):
+                break
         setreg(g, girl_reg, girl)
         setreg(g, rank_reg, 0)
         print(f"girl {girl} brings a present ({girl_reg}, {rank_reg})", flush=True)

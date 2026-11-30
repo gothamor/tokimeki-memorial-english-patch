@@ -124,7 +124,7 @@ and how they were identified):
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **Done** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); the Konami logo and the opening movie play with their sound, framed as in DuckStation. Refinements open: XA/reverb resampling filters, CD-DA not yet heard |
-| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | In progress: GDB stub done; 38 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix (see "The scene runner on the native build"). Left: 3 forcers that wait on `0x800B6D40`, `trip_okinawa`, DuckStation baselines of the current build, minigames, the ending past the credits |
+| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | In progress: GDB stub done; 40 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix (see "The scene runner on the native build"). Left: `walk_nozomi`'s forcer holds the stub (on DuckStation too), `trip_okinawa`, DuckStation baselines of the current build, minigames, the ending past the credits |
 | P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | Not started |
 | P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | Not started |
 
@@ -788,9 +788,10 @@ right callers); `force_event.py` forces Shiori's invitation (record
 `python tools/emu/scene.py run NAME... --native` (or `--all --native`):
 per scene a fresh visible `tkn play --gdb 2347` on a copy of the 95/4/23
 test card in `native/.build/scene/saves` (never the player's own cards),
-GAME START and album 1 pressed and fast-forwarded to frame 2400 (the
-Sunday-night planning screen, the save state's point; `tkn` prints
-`[ready]` there), then the scene's forcer, keys (`drive.ps1 -Native`,
+GAME START, album 1 and Load pressed (frames 1400, 2000, 2400) and
+fast-forwarded to frame 2900; the runner then waits for the album load's
+last tty line (`zero 0`): the Sunday-night planning screen, the save
+state's point. Then the scene's forcer, keys (`drive.ps1 -Native`,
 posted to the native window) and tracer. Traces go to `.emu/trace/native/`
 beside DuckStation's in `.emu/trace/`. `tkn play --screenshots DIR` makes
 F10 save a PNG there, so `--shots` works too.
@@ -851,14 +852,31 @@ e.g. NAME_ENT.EXN `0x80144E8C`). Between those it reads the voice level
 for the mouth (`0x8007C030`).
 
 **Sweep status (2026-11-30).** Over the 42 catalog scenes, after the
-fixes above, every scene traced natively except three whose forcers do
-their first step and then wait for a second breakpoint that never
-matches: `yuko_library` (`force_date.py --scene`), `walk_nozomi`
-(`force_walk.py --rank`) and `birthday_player` (`force_birthday.py`, which
-reconnects every 0.2 s to poll for the overlay's code bytes). The
-`break_set` rules check the LBA word `0x800B6D40` (the last CD read,
-game-internals §6r); the lead is that natively it isn't written where
-DuckStation writes it (the read path is hooked). Not checked yet.
+fixes above, every scene traced natively except three whose forcers did
+their first step and then waited for a second breakpoint that never came:
+`yuko_library`, `walk_nozomi` and `birthday_player`. Not the stub: the
+runner pressed only GAME START and album 1, so at "ready" the game was
+still on the album screen with slot 1 selected, and the scene's own first
+○ did the Load, after the forcer had written. The save then overwrote it
+(Nozomi's met flag read `00 00 90 00` at the walk-home check
+`0x80072030`: case 0x44 of the day handler's table `0x800B1340` sets
+state 0x59 only if bit 1 is set, the previous record isn't 0x28/0x47 and
+the low nibble of `0x800E6375` isn't 3). Shiori's walk passed because
+her met bit is set in the save. Every earlier native scene was also one
+press behind DuckStation's script, which accounts for some of the
+mid-scene differences. With the Load pressed and the runner waiting for
+it, `yuko_library` traces (127 strings). `birthday_player` then got to
+GEKO.EXN but missed its selector: `force_birthday.py` polled RAM every
+0.2 s for the overlay's code, and natively the overlay loads at once and
+the selector runs before a poll sees it. It now breaks at the overlay
+loader (`0x80078FBC`, a2 = LBA) until GEKO or KANGEI loads, then at the
+selector, counting a hit once the overlay's code bytes are there; Shiori
+brings her present (21 `birthday.json` strings). `walk_nozomi`'s forcer
+now fires too (rank 2 at each walk step, as in DuckStation), but its
+`--rank` rules act on every hit, so it holds the stub until its timeout
+and the tracer never gets in. DuckStation does the same: there is no
+DuckStation trace of it either. That's for the catalog to change (rules
+that let go), not the port.
 `trip_okinawa` hasn't traced yet (its game ended in the driver "crash");
 `camp_yuina`, `camp_shiori`, `stage_kintaro` and `ending_shiori` traced in
 earlier sweeps but not since the driver fix.

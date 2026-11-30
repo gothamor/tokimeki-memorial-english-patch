@@ -62,8 +62,9 @@ NATIVE_TKN = ROOT / "native" / ".build" / "bin" / "tkn.exe"
 NATIVE_CARD = ".emu/memcard_backup/mainloop_Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)_1.mcd"
 NATIVE_CUE = ("Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)/"
               "Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue")
-NATIVE_LOAD = "1400:start,2000:circle"   # GAME START, album 1: Sunday 95/4/23 night
-NATIVE_READY = 2400                      # frames, fast-forwarded
+NATIVE_LOAD = "1400:start,2000:circle,2400:circle"   # GAME START, album 1, Load: Sunday 95/4/23 night
+NATIVE_READY = 2900                      # frames, fast-forwarded
+NATIVE_LOADED = "[tty] zero 0"           # the album load's last tty line
 
 
 def stop_native() -> None:
@@ -91,7 +92,11 @@ def launch_native() -> None:
     t0 = time.time()
     while time.time() - t0 < 900:   # a first debug build takes minutes
         text = log.read_text(encoding="utf-8", errors="replace")
-        if "[ready]" in text:
+        # Ready once the album load has put the save into RAM too: a
+        # forcer's write before it is overwritten by the save (a girl's met
+        # flag, a birthday).
+        if "[ready]" in text and NATIVE_LOADED in text:
+            time.sleep(0.5)
             return
         if "Crash" in text or "Build failed" in text or "Stopped" in text:
             raise RuntimeError(f"the native game didn't start: see {log}")
@@ -161,6 +166,8 @@ def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built, n
         if drive.poll() is not None:
             forcer.kill()
             print("  the forcer never fired; nothing traced", flush=True)
+            if native:
+                native_report(name)
             return
         time.sleep(0.5)
     if forcer is not None:
