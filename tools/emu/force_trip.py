@@ -54,8 +54,8 @@ from gdbstub import REG_NAMES, Gdb  # noqa: E402
 READ_RECORD = 0x80071DD0
 QUEUE = 0x800E691C
 QUEUE_INDEX = 0x800E699C
-SECTION = 0x801399F4                     # load the girl's section (switch on 0x800E71DF)
-SECTION_CODE = bytes.fromhex("0e800e3cdf71ce91")
+LOADER = 0x80078FBC                      # the overlay loader; a2 = the overlay's LBA
+SHUGAKU_LBA = 39146
 PICK = 0x801399C8                        # a0 = the girl picked from the menu
 ANSWER = 0x80139628                      # v0 = her mood when the player asks
 INVITE = 0x80139200                      # jal mood(s7 = the girl who may invite him)
@@ -115,7 +115,6 @@ def main() -> None:
                 break
     finally:
         g.clear_break(READ_RECORD)
-        g.detach()
     rules = {}
     if "--girl" in opts:
         rules[PICK] = [("a0", int(opts["--girl"], 0))]
@@ -128,16 +127,24 @@ def main() -> None:
         for pc in EVENT_MOODS:
             rules[pc] = [("v0", 0)]
     if not rules:
+        g.detach()
         return
 
-    while True:
-        time.sleep(0.2)
-        g = Gdb()
-        if g.mem(SECTION, 8) == SECTION_CODE:
-            break
-        g.detach()
-        if time.time() - t0 > timeout:
-            sys.exit("SHUGAKU.EXN never loaded")
+    # Wait at the overlay loader for SHUGAKU.EXN (polling RAM for its code
+    # was too slow for the native port's instant loads).
+    g.break_at(LOADER)
+    try:
+        while True:
+            try:
+                g.cont(timeout=max(1.0, timeout - (time.time() - t0)))
+            except socket.timeout:
+                g.interrupt()
+                g.detach()
+                sys.exit("SHUGAKU.EXN never loaded")
+            if g.regs()["a2"] == SHUGAKU_LBA:
+                break
+    finally:
+        g.clear_break(LOADER)
     print(f"SHUGAKU loaded after {time.time() - t0:.1f}s", flush=True)
     for addr in rules:
         g.break_at(addr)

@@ -124,7 +124,7 @@ and how they were identified):
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers; Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **Done** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); the Konami logo and the opening movie play with their sound, framed as in DuckStation. Refinements open: XA/reverb resampling filters, CD-DA not yet heard |
-| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | In progress: GDB stub done; 40 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix (see "The scene runner on the native build"). Left: `walk_nozomi`'s forcer holds the stub (on DuckStation too), `trip_okinawa`, DuckStation baselines of the current build, minigames, the ending past the credits |
+| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | In progress: GDB stub done; 40 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix; the ending plays through the credits to ETC.EXN's save prompt; the shooter plays (see "The scene runner on the native build"). Left: `walk_nozomi`'s and `trip_okinawa`'s forcers hold the stub (on DuckStation too), a hang leaving the shooter, the other minigames, DuckStation baselines of the current build |
 | P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | Not started |
 | P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | Not started |
 
@@ -877,6 +877,33 @@ now fires too (rank 2 at each walk step, as in DuckStation), but its
 and the tracer never gets in. DuckStation does the same: there is no
 DuckStation trace of it either. That's for the catalog to change (rules
 that let go), not the port.
+
+**The trip, the ending and the shooter (2026-11-30).**
+- `trip_okinawa`: the trip plays natively (the girl menu, Yuina picked,
+  her answer; no stops or strays), but its forcer, like `walk_nozomi`'s,
+  holds the stub with every-hit rules, so nothing is traced (no
+  DuckStation trace either). SHUGAKU.EXN came 70 s in, not 7: with the
+  year set to 1997 the native week had a first meeting with Mio (record
+  `48 01 01 00`) before the forced day, DuckStation's didn't. The week's
+  events come from the random state, which differs (plan risk 3); the
+  0x41 record itself (`0x80071FF0`) always calls set_state(0x51).
+  `force_trip.py` now waits at the overlay loader too (its RAM poll was
+  correct here, only slow).
+- The ending: `ending_shiori` (107 strings), then the credits roll, the
+  © 1995 Konami picture, the "Album" title, four empty album frames (not
+  compared with DuckStation; the test save has nothing collected), and
+  ETC.EXN's "Save this Album Mode data to the Tokimeki Memorial system
+  file?" and "Choose a file to save to." The ETC.EXN entry fix holds.
+- The shooter (`force_state.py 0x90`, TACO.EXN): the title "Stardust
+  Symphony EX" and a minute of play with ○ only: textured 3D asteroids,
+  shots, explosions, shield and timer in its 512-wide mode, score 48,201;
+  the GTE works. □/arrow presses left it for the game's title. **Open:**
+  once in two such exits the game hung: `DrawOTag(0x800E909C)` walked
+  over 200,000 entries because the packet at `0x800E6110` linked to itself
+  (tag `0x030E6110`), a packet added twice; no frame for 5 s (the game
+  thread in `tkn.exe +0x5E3F9`), then it went back to the boot screens.
+  With a write watch on that tag (slower game) it didn't happen; its only
+  writer then was `0x8009EEF4` (called from `0x8009835C`).
 `trip_okinawa` hasn't traced yet (its game ended in the driver "crash");
 `camp_yuina`, `camp_shiori`, `stage_kintaro` and `ending_shiori` traced in
 earlier sweeps but not since the driver fix.
