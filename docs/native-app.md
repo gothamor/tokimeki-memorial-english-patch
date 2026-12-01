@@ -121,7 +121,7 @@ launcher's), `text_edit.jai` (editable text).
   open (Save then writes into the Trash); deleted for good, its window
   closes);
   Properties sheets (type, location, size and date for notes, the disc,
-  the build, the folders); the Trash (Restore, Delete, Empty Trash, with
+  the build, the folders); the Music Player ("Music player" below); the Trash (Restore, Delete, Empty Trash, with
   confirmation); Display Properties (five wallpapers including Windows'
   classic teal, scanlines, the refresh band, Auto Arrange, Restore Default
   Icons; a monitor previews it; OK, Cancel, Apply).
@@ -221,6 +221,129 @@ globals and are fine.
 
 The renderer and platform layers are split so that Vulkan (Linux) and Metal
 (macOS) backends can be added later. Only Windows/D3D11 exists today.
+
+## Music player (2026-12-02)
+
+The PC side's desktop has a **Music Player**. It's on the desktop as an icon and under Start ▸ Programs ▸
+Music Player, and it plays the game's soundtrack live in the launcher.
+
+It's a launcher feature only. `tokipatch/` (Python), the bundle, the patched
+output and `tokipatch-cli.exe` don't know about it, and the patcher's
+output is unchanged.
+
+### Where the music comes from
+
+The launcher copies the music from the player's disc when either of these
+finishes, unless a current library is already there:
+- it has patched the disc (`poll_patch`, `.DONE`);
+- it has built the PC version (`poll_build`).
+
+The copy runs on a worker (`Music_Task`, `app/src/music/extract.jai`). The
+disc is opened read-only through the virtual disc (`vdisc_open`, `iso_list`).
+
+When there's a checked disc but no library, the player also offers "Copy the
+music", and the icon's menu has "Copy the Music from the Disc". Nothing is
+copied in the screenshot harness.
+
+The library is in `%LOCALAPPDATA%\TokimekiPatcher\Music`, about 115 MB:
+
+| Path | What |
+|---|---|
+| `seq\NAME.SEQ`, `.VH`, `.VB` | The 63 sequenced-music containers and their banks from `CDROM/VAB_SEQ`, as they are |
+| `xa\BGM378.xa` | The raw 2352-byte sectors of `CDROM/XA_G/BGM378.XA` (68 MB) |
+| `cdda\track02.pcm` | Track 2 (45 MB), when the cue names it |
+| `reverb.bin` | The game's reverb preset (mode 3) from the libspu table in its EXE (`0x800DCCF0`) |
+| `music.ini` | The index of everything above, written last |
+
+`music.ini` goes through a `.part` file and a rename, so a copy that stopped
+halfway is never played. Its lines:
+- `format`: `MUSIC_FORMAT`, currently 2. A library of another format counts
+  as missing and is copied again.
+- `reverb_work`: the reverb work area, from the EXE's table at `0x800DCCA0`.
+- `seq=NAME,slot,byte`: one per sequence (177).
+- `xa=file,chan,first,last,coding`: one per stream of 5 s or more (38).
+- `cd=first,last`: one per piece of Track 2. A piece is a run of sound
+  between silences; there are 2.
+
+### Playing
+
+`app/src/music/player.jai` runs a feeder thread that keeps the WASAPI ring
+(`native/src/audio/wasapi.jai`) 0.15 s ahead. The music doesn't depend on the
+UI loop, which slows down when calm and stops when minimized. The launcher
+has no runtime context, so the thread starts the output with
+`audio_out_start_from` and stops it with `audio_out_stop`.
+
+The UI sends commands under a mutex: play, pause, resume, stop, seek. The
+thread reports the piece, the position, the loops and a scope.
+
+There are three sources:
+- **CD audio:** `track02.pcm` between the piece's sectors. Seekable.
+- **XA:** every 8th sector of `BGM378.xa` from the stream's first. It's
+  decoded and resampled by the PC version's own `xa_decode_sector` and
+  `xa_resample` (`native/src/audio/cd.jai`). Seekable.
+- **SEQ:** `app/src/music/seq.jai`, a sequencer that does what the game's
+  libsnd does (game-internals §14). It drives the PC version's sound chip
+  (`native/src/audio/spu.jai`) through its global `spu`. That global is free
+  in the launcher's process because the game runs in its own.
+
+**Repeat** is on by default:
+- On: a piece plays again forever, and a SEQ song loops as it does in the
+  game.
+- Off: playback goes on to the next piece. A looping song fades out over
+  8 s after its second loop.
+
+Playing the game (`start_play`) pauses the music. Closing the window stops
+the music and closes the audio device.
+
+### The window
+
+`app/src/ui/desk_music.jai`, `Win_Kind.MUSIC`, has:
+- a lit display: title, group, time or loop count, and a scope;
+- Prev, Play/Pause, Stop, Next and Repeat;
+- a volume slider;
+- a seek bar, for XA and CD pieces;
+- the pieces, in groups.
+
+The disc has no song titles, so the names come from the file names
+(`app/src/music/titles.jai`). NARR_VOL is the title theme.
+
+Keys:
+
+| Key | Action |
+|---|---|
+| Double-click or Enter | Play |
+| Space | Play or pause |
+| Up, Down | Choose a piece |
+| Left, Right | Seek 5 s |
+
+### Development modes
+
+These run the same code as the player, without a window:
+- `TokimekiPatcher.exe --music extract <disc> <dir>`
+- `TokimekiPatcher.exe --music list <dir>`
+- `TokimekiPatcher.exe --music render <dir> <piece> <out.wav> [seconds]`
+
+### Checked (2026-12-02)
+
+- Extraction from the real disc.
+- A render of the title through `--music render`, against the PC version's
+  recording of the title (`tkn play --wav`):
+  - the loudness envelope correlates 0.994 at 0.25 s;
+  - the level is within 2% (0.978);
+  - left and right match.
+- No clipping in the SEQ, XA or CD renders.
+- The optimized build renders a minute of SEQ in 1.3 s.
+- The PC version's audio is byte-identical before and after
+  `xa_decode_sector` was made shared: 70 s from boot through the narrated
+  attract, recorded with `tkn play --wav`.
+
+**Not checked:**
+- the other 176 sequences against the game (only the title was compared);
+- which XA streams are music and which are narration (sorted by
+  measurement only: pauses and stereo width);
+- what the two CD pieces are;
+- the window on screen at other DPIs;
+- a device change while playing.
 
 ## How it relates to the Python patcher
 
@@ -371,7 +494,8 @@ dropped on the exe), plus developer flags:
 | `app/src/patch/` | The engine, portable, no UI: `crc32.jai` (slicing-by-8, `crc32_combine`), `sector.jai` (EDC/ECC, a port of `cd.py`), `bundle.jai`, `disc.jai` (cue parsing, identification, messages), `engine.jai` (copy + patch + verify), `patch.jai` (loads them and embeds the bundle) |
 | `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
-| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens), `desk.jai` (the PC side's desktop: its look), `desk_shell.jai` (windows, icons, taskbar, keyboard, actions), `desk_menu.jai` (menus), `desk_files.jai` (the desktop folder), `desk_apps.jai` (letter, photo, Notepad, Properties, Trash, Display Properties, message boxes), `text_edit.jai` (editable text) |
+| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens), `desk.jai` (the PC side's desktop: its look), `desk_shell.jai` (windows, icons, taskbar, keyboard, actions), `desk_menu.jai` (menus), `desk_files.jai` (the desktop folder), `desk_apps.jai` (letter, photo, Notepad, Properties, Trash, Display Properties, message boxes), `desk_music.jai` (the Music Player's window), `text_edit.jai` (editable text) |
+| `app/src/music/` | The Music Player's library (`library.jai`, `titles.jai`), copy from the disc (`extract.jai`), playback thread (`player.jai`) and SEQ sequencer (`seq.jai`) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |

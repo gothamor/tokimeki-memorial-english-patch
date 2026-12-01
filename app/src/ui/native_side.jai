@@ -314,6 +314,7 @@ poll_build :: () {
         native_go(.PLAY);
         spawn_burst(window_w * 0.53);
         nat_say(tprint("All built in % seconds! Press Play whenever you're ready ♥", cast(s64) (j.seconds + 0.5)));
+        music_extract_after(nat.disc_path);   // the soundtrack for the desktop's Music Player
     } else if j.cancelled {
         native_go(.BUILD);
         nat_say("Okay, I stopped. What's already compiled is kept, so the next build picks up from there.");
@@ -385,6 +386,7 @@ start_play :: () {
     nat.play = t;
     native_go(.PLAYING);
     nat_say("Have fun at Kirameki High! I'll be right here when you get back.");
+    music_pause();
     window_minimize();
 }
 

@@ -48,6 +48,12 @@
 #load "ui/desk_shell.jai";
 #load "ui/desk_menu.jai";
 #load "ui/desk_apps.jai";
+#load "ui/desk_music.jai";
+#load "music/library.jai";
+#load "music/titles.jai";
+#load "music/extract.jai";
+#load "music/player.jai";
+#load "music/seq.jai";
 #load "ui/native_side.jai";
 #load "ui/app.jai";
 #load "../../native/src/port.jai";   // the native PC version: recompiler, runtime, renderer
@@ -81,6 +87,7 @@ main :: () {
     startup_time = seconds_since_init();
     args := os_command_line_arguments();
     if args.count >= 3 && args[1] == "--play"  exit(play_mode(args));
+    if args.count >= 2 && args[1] == "--music"  exit(music_dev_mode(args));
     screenshot, screen_name, size_text, disc_arg, open_path, output_arg: string;
     dpi_override: u32;
     shot_time: float = 1.2;

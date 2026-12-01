@@ -3512,3 +3512,129 @@ read at frame 2003, right after NAME_ENT.EXN, as §10 describes.
 from frame 27, NAME_ENT.EXN and the opening images from frame 2000,
 OPEN.NBN at 4564, the title again at 5329. Not yet compared with
 DuckStation.
+
+## 14. Music (launcher's Music Player, 2026-12-02)
+
+The music comes from three places on the disc. File LBAs are in
+`extracted/files.tsv`.
+
+### Sequenced music: `CDROM/VAB_SEQ/`
+
+There are 63 `.SEQ` files, each with a `.VH`/`.VB` bank, plus 4 `.BAK`. The
+`VAB_SE/` banks next to them are sound effects.
+
+**The SEQ container.**
+- Bytes 0x00–0x3F: 16 u32 offsets, one per slot.
+- Each used slot's sequence starts at its offset + 0x10, as a standard
+  `pQES` version 1 sequence.
+- Bytes 0x40–0x4F: one byte per slot. Its meaning is unknown: often
+  repeated (`37 37 …`), sometimes leftover text. It is **not** the volume
+  the game uses.
+- The files hold 177 sequences in all.
+
+**The events used** (from a parse of all 177):
+- note-on, with velocity 0 meaning off. There are no 0x8n events;
+- pitch bend, two data bytes;
+- program change;
+- CC 1, 6, 7, 10 and 99;
+- the metas FF 51 (tempo: 3 bytes, no length byte) and FF 2F (end).
+
+Loops use NRPN: CC 99 = 20 at the start and CC 99 = 30 at the end. In 146
+sequences, CC 6 = 127 comes *before* the start marker, so libsnd never arms
+the count. At the end marker the count drops from 0 to 255, so the loop
+runs 255 times. In 3 sequences the count is armed at 127, which loops
+forever.
+
+**The VH banks** are `pBAV` version 6:
+- a 32-byte header with the bank volume at 0x18;
+- 128 program records of 16 bytes;
+- 16 tone slots of 32 bytes for each program that has tones;
+- 256 VAG sizes (u16, in 8-byte units; entry 0 is 0).
+
+The VB is the VAGs one after another. For all 63 banks, the tone tables and
+the VB sizes add up. The largest VB is 164 KB.
+
+### Streamed music: `CDROM/XA_G/BGM378.XA`
+
+LBA 69670, 28,776 sectors, 8-way interleaved.
+
+- Each stream, a (file, channel) pair from subheader bytes 16/17, is **one
+  contiguous run** with a sector every 8th.
+- There are 38 streams of 5 s or more. All are stereo 37.8 kHz 4-bit except
+  file 8 channel 0, which is mono 18.9 kHz.
+- The longest are: 2-7 (192 s), 9-0 and 9-2 (138 s), 10-4 and 11-3 (105 s),
+  11-4 (81 s), 8-5 (67 s), 5-5 (54 s), 8-2 (49 s), 5-0 (46 s), 6-5 (45 s).
+- The 9.5 s streams 1-3, 2-3, 5-3 and 6-3 are silence.
+- Channel 6, files 8–18, are the attract narration's pieces (17 and 18 play
+  in it).
+- The others measure as stereo with almost no pauses: music.
+
+No table on the disc lists clip boundaries in this file. The game builds
+each clip's record at run time: file index 15 is BGM378 (the per-character
+XA table at EXE `0x800B3648`, 16 entries), followed by the channel, start
+and end; `0x8007A6AC` turns these into sectors. The other `XA_G` files are
+voices, mono 18.9 kHz on 32 channels.
+
+### CD audio: Track 2
+
+Track 2 is 256 s of 44.1 kHz stereo, starting with the 2 s pregap. It holds
+two pieces separated by silence: sectors 244–3342 (41 s) and 3628–19071
+(206 s).
+
+### How the game plays the sequences
+
+This is the game's libsnd, read from the recompiled code; the launcher's
+`app/src/music/seq.jai` follows it.
+
+**Set-up** (around `0x8007B878`):
+- SsUtSetReverbType(3);
+- SsUtReverbOn;
+- SsUtSetReverbDepth(60, 60). The depth register is `d*0x7FFF/127`, from
+  `0x8008FF5C`;
+- SsSetMVol(127, 127).
+
+**Sequence volume.** On a song change (around `0x8007B0A8`) the game reads
+the bank's header (SsVabGetHead, `0x80090270`) and sets the sequence volume
+to **the bank volume (VH +0x18) − 25**. It subtracts 24 more while bit 5 of
+`0x80125D10` is set. At the title this gives 0x66 (127 − 25), read in RAM
+at the sequence-volume table `0x800E5D90`.
+
+**Timing** (`0x80090F40`, then `0x80092500`):
+- Deltas are counted in tenths of a sequence tick.
+- One 60 Hz tick advances `T = round(10*resolution*bpm / 3600)` tenths.
+- bpm is `60000000/us`, rounded at open and truncated by FF 51.
+
+**Pitch** (`0x8008D6CC`, `0x8008D798`):
+- The table at `0x800DC9C4` holds `floor(4096*2^(i/192))`: 16 steps per
+  semitone.
+- The index is `x = note − center + 60` together with `shift/8`, and the
+  result is shifted by octaves `x/12 − 5`.
+- Pitch bend uses only its high byte. It re-pitches every keyed voice of
+  the channel's *program*: up by `b*pbmax/63`, down by `b*pbmin/64`.
+
+**Volume** (`0x8008CA48`):
+```
+vel = velocity * CC7 / 127
+a   = vel * mvol * 0x3FFF / 0x3F01
+a   = a * program volume * tone volume / 0x3F01
+L = R = a * sequence volume / 127
+then each pan in turn: tone pan, program pan, channel CC10
+    pan < 64:  R = (R*pan) >> 6
+    otherwise: L = (L*(127 − pan)) >> 6
+finally squared: v*v/0x3FFF
+```
+CC 7 and CC 10 only affect later notes.
+
+**Voices** (`0x8008C810`, 24 voices):
+1. A free, silent voice.
+2. Otherwise, of the released voices, the lowest priority, then the
+   quietest.
+3. Otherwise, of the keyed voices with no higher priority, the same.
+
+A note sounds every tone whose key range contains it. Tone `mode` bit 2
+turns the voice's reverb on. ADSR is the tone's (ADSR2 + 2 while CC 64 is
+held). Key-off matches the note and the program, not the channel.
+
+**Checked** against the PC version's recording of the title (`NARR_VOL`
+sequence 0): the loudness envelope correlates 0.994, and the level is
+within 2% (docs/native-app.md "Music player").

@@ -17,14 +17,24 @@
 Cd_Audio :: struct {
     next_lba:   s64;        // the first sector not yet looked at
     active:     bool;
-    hist_l, hist_r: [2] s32;
+    decoder:    Xa_Decoder;
+    resampler:  Xa_Resampler;
     fifo:       [..] s16;   // decoded, 44.1 kHz stereo, not yet mixed
     fifo_pos:   s64;
-    // Resampler state.
+}
+
+// The ADPCM history of each side (the previous two samples).
+Xa_Decoder :: struct {
+    hist_l, hist_r: [2] s32;
+}
+
+Xa_Resampler :: struct {
     phase:      float64;
     prev_l, prev_r, cur_l, cur_r: s32;
     primed:     bool;
 }
+
+XA_MAX_SAMPLES :: 4032;   // a sector's samples at most (mono 4-bit: 18 groups x 8 units x 28)
 
 cd_audio: Cd_Audio;
 
@@ -42,8 +52,8 @@ cd_audio_frame :: (frames: s64) {
         if !ca.active || ca.next_lba < c.stream_start_lba || ca.next_lba > c.position + 75 {
             ca.active = true;
             ca.next_lba = c.stream_start_lba;
-            ca.hist_l = .[0, 0]; ca.hist_r = .[0, 0];
-            ca.primed = false;
+            ca.decoder = .{};
+            ca.resampler.primed = false;
             if runtime.trace_reads  print("[cd audio] frame % XA stream from lba % (file % channel %, mode 0x%)\n", runtime.libetc.vblanks, c.stream_start_lba, c.filter_file, c.filter_chan, formatInt(c.mode, base = 16));
         }
         while ca.next_lba <= c.position {
@@ -87,33 +97,28 @@ cd_audio_frame :: (frames: s64) {
     }
 }
 
-#scope_file
-
-decode_xa_sector :: (lba: s64) {
-    c := cd();
-    raw: [SECTOR_SIZE] u8;
-    if vdisc_read_sector(runtime.vd, lba, raw.data) != ""  return;
-    if raw[15] != 2  return;                          // mode 2 only
-    file := raw[16]; chan := raw[17]; submode := raw[18]; coding := raw[19];
-    if !(submode & 0x04)  return;                     // not audio
-    if (c.mode & CD_MODE_SF) && (file != c.filter_file || chan != c.filter_chan)  return;
-    if c.muted  return;
+// One real-time audio sector (raw, 2352 bytes) decoded: `count` samples
+// per side into `out` (interleaved when stereo), its format, or count 0
+// when it isn't an audio sector. The history carries over to the next
+// sector of the same stream. Shared with the launcher's music player.
+xa_decode_sector :: (raw: *u8, dec: *Xa_Decoder, out: *[XA_MAX_SAMPLES] s32) -> count: s64, stereo: bool, rate: float64 {
+    if raw[15] != 2  return 0, false, 0;               // mode 2 only
+    submode := raw[18]; coding := raw[19];
+    if !(submode & 0x04)  return 0, false, 0;          // not audio
     stereo := (coding & 1) != 0;
     rate: float64 = ifx coding & 4 then 18900.0 else 37800.0;
     eight := (coding & 0x10) != 0;
     units := ifx eight then 4 else 8;
 
-    out: [4032] s32;   // decoded samples of this sector (interleaved when stereo)
-    count := 0;
     for g: 0..17 {
-        group := raw.data + 24 + g * 128;
+        group := raw + 24 + g * 128;
         for u: 0..units - 1 {
             param := group[4 + u];
             shift := cast(s32) (param & 0xF);
             if shift > 12  shift = 9;
             filter := cast(s64) ((param >> 4) & 3);
             right := stereo && (u & 1) != 0;
-            hist := ifx right then *cd_audio.hist_r else *cd_audio.hist_l;
+            hist := ifx right then *dec.hist_r else *dec.hist_l;
             old := hist.*[0]; older := hist.*[1];
             for j: 0..27 {
                 s: s32;
@@ -129,36 +134,51 @@ decode_xa_sector :: (lba: s64) {
                 // Units interleave in time: unit u covers samples u*28 .. (per channel).
                 if stereo {
                     index := (g * (units / 2) + u / 2) * 28 + j;
-                    out[index * 2 + (ifx right then 1 else 0)] = s;
+                    out.*[index * 2 + (ifx right then 1 else 0)] = s;
                 } else {
-                    out[(g * units + u) * 28 + j] = s;
+                    out.*[(g * units + u) * 28 + j] = s;
                 }
             }
             hist.*[0] = old; hist.*[1] = older;
         }
     }
-    count = ifx stereo then 18 * units / 2 * 28 else 18 * units * 28;
-    resample(out.data, count, stereo, rate);
+    count := ifx stereo then 18 * units / 2 * 28 else 18 * units * 28;
+    return count, stereo, rate;
 }
 
-// Linear resampling to 44.1 kHz into the FIFO.
-resample :: (samples: *s32, count: s64, stereo: bool, rate: float64) {
-    ca := *cd_audio;
+// Linear resampling to 44.1 kHz, appended to `out` (stereo, interleaved).
+xa_resample :: (rs: *Xa_Resampler, samples: *s32, count: s64, stereo: bool, rate: float64, out: *[..] s16) {
     step := rate / AUDIO_RATE;
     for i: 0..count - 1 {
         l := samples[ifx stereo then i * 2 else i];
         r := samples[ifx stereo then i * 2 + 1 else i];
-        if !ca.primed { ca.cur_l = l; ca.cur_r = r; ca.primed = true; ca.phase = 0; }
-        ca.prev_l = ca.cur_l; ca.prev_r = ca.cur_r;
-        ca.cur_l = l; ca.cur_r = r;
+        if !rs.primed { rs.cur_l = l; rs.cur_r = r; rs.primed = true; rs.phase = 0; }
+        rs.prev_l = rs.cur_l; rs.prev_r = rs.cur_r;
+        rs.cur_l = l; rs.cur_r = r;
         // Emit the output samples that fall between prev (0) and cur (1).
-        while ca.phase < 1 {
-            t := ca.phase;
-            ol := cast(s32) (ca.prev_l + (ca.cur_l - ca.prev_l) * t);
-            o_r := cast(s32) (ca.prev_r + (ca.cur_r - ca.prev_r) * t);
-            array_add(*ca.fifo, cast(s16) ol, cast(s16) o_r);
-            ca.phase += step;
+        while rs.phase < 1 {
+            t := rs.phase;
+            ol := cast(s32) (rs.prev_l + (rs.cur_l - rs.prev_l) * t);
+            o_r := cast(s32) (rs.prev_r + (rs.cur_r - rs.prev_r) * t);
+            array_add(out, cast(s16) ol, cast(s16) o_r);
+            rs.phase += step;
         }
-        ca.phase -= 1;
+        rs.phase -= 1;
     }
+}
+
+#scope_file
+
+decode_xa_sector :: (lba: s64) {
+    c := cd();
+    raw: [SECTOR_SIZE] u8;
+    if vdisc_read_sector(runtime.vd, lba, raw.data) != ""  return;
+    if raw[15] != 2  return;                          // mode 2 only
+    file := raw[16]; chan := raw[17]; submode := raw[18];
+    if !(submode & 0x04)  return;                     // not audio
+    if (c.mode & CD_MODE_SF) && (file != c.filter_file || chan != c.filter_chan)  return;
+    if c.muted  return;
+    out: [XA_MAX_SAMPLES] s32;   // decoded samples of this sector (interleaved when stereo)
+    count, stereo, rate := xa_decode_sector(raw.data, *cd_audio.decoder, *out);
+    if count  xa_resample(*cd_audio.resampler, out.data, count, stereo, rate, *cd_audio.fifo);
 }

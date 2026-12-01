@@ -12,7 +12,7 @@ Icon_Place :: struct { x, y: float; right, bottom: bool; set: bool; }
 ICON_CELL_W :: 78.0;
 ICON_CELL_H :: 74.0;   // the glyph and two lines of label
 
-Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; }
+Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; }
 
 Msg_Kind :: enum u8 { NONE; ERROR; EMPTY_TRASH; DELETE_FOR_GOOD; SHUT_DOWN; SAVE_CHANGES; SAVE_ON_EXIT; }
 
@@ -130,7 +130,7 @@ desk_find_kind :: (kind: Win_Kind, item := -1) -> *Desk_Win {
 
 DEFAULT_SIZES :: struct { kind: Win_Kind; w, h: float; }.[
     .{.LETTER, 440, 440}, .{.PHOTO, 540, 450}, .{.NOTEPAD, 480, 380}, .{.PROPERTIES, 360, 430},
-    .{.TRASH, 500, 360}, .{.DISPLAY, 470, 500}, .{.MESSAGE, 400, 190},
+    .{.TRASH, 500, 360}, .{.DISPLAY, 470, 500}, .{.MESSAGE, 400, 190}, .{.MUSIC, 480, 460},
 ];
 
 desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
@@ -230,6 +230,7 @@ desk_toggle_maximize :: (w: *Desk_Win) {
 desk_close :: (w: *Desk_Win) {
     if w.kind == .LAUNCHER { set_mode(.SPLIT); return; }
     if w.kind == .CHAT  return;
+    if w.kind == .MUSIC  music_window_closed();
     if w.kind == .NOTEPAD {
         notepad_wait(w);
         if w.edit.changed { w.edit.changed = false; w.modified = true; }
@@ -446,7 +447,7 @@ Desk_Action :: enum u8 {
     DISC; EJECT; PLAY; BUILD; REBUILD; SAVES; CARD; PATCHER; WEB; SHUT_DOWN; CONFIRM_SHUT_DOWN;
     // Desktop items
     OPEN_ITEM; RENAME; DELETE; PROPERTIES; EMPTY_TRASH; RESTORE; DELETE_FOR_GOOD;
-    NEW_NOTE; NOTEPAD; PICTURES;
+    NEW_NOTE; NOTEPAD; PICTURES; MUSIC; MUSIC_EXTRACT;
     ARRANGE_NAME; ARRANGE_TYPE; AUTO_ARRANGE; LINE_UP; REFRESH; UNDO_DELETE; DISPLAY_PROPERTIES; SELECT_ALL;
     // Windows
     WIN_RESTORE; WIN_MINIMIZE; WIN_MAXIMIZE; WIN_CLOSE;
@@ -537,6 +538,11 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         else desk_do(.NEW_NOTE);
       case .PICTURES;
         for files.items  if it.kind == .PHOTO && item_on_desk(it)  open_item(it, from);
+      case .MUSIC;
+        desk_open_window(.MUSIC, from = from);
+      case .MUSIC_EXTRACT;
+        music_extract_after(music_known_disc());
+        desk_open_window(.MUSIC, from = from);
       case .ARRANGE_NAME; arrange_icons(by_type = false);
       case .ARRANGE_TYPE; arrange_icons(by_type = true);
       case .AUTO_ARRANGE;
@@ -591,6 +597,9 @@ open_item :: (it: *Desk_Item, from: Rect) {
         desk_open_window(.PHOTO, it.uid, from);
       case .TRASH;  desk_open_window(.TRASH, it.uid, from);
       case .NOTE;   desk_open_window(.NOTEPAD, it.uid, from);
+      case .MUSIC;
+        if !desk_find_kind(.MUSIC) && music.lib.ok && music.current < 0  nat_say("The game's music! Double-click a piece to play it. My favourite is Spring ♥");
+        desk_open_window(.MUSIC, it.uid, from);
     }
 }
 
@@ -611,6 +620,11 @@ item_tooltip :: (it: *Desk_Item) -> string {
         if !n  return "The Trash is empty.";
         return tprint("% item% in the Trash.", n, ifx n == 1 then "" else "s");
       case .NOTE;   return tprint("Text Document. Right-click for more.");
+      case .MUSIC;
+        if !music.lib.loaded  music_library_load(*music.lib);
+        if music.extract  return "Copying the music from your disc...";
+        if music.lib.ok  return "Open to listen to the game's music.";
+        return "The game's music comes from your disc: patch it or build the PC version first.";
     }
     return "";
 }
@@ -1022,6 +1036,7 @@ window_title :: (w: *Desk_Win) -> string {
       case .TRASH;      return "Trash";
       case .DISPLAY;    return "Display Properties";
       case .MESSAGE;    return w.msg_title;
+      case .MUSIC;      return music_window_title();
     }
     return "";
 }
@@ -1034,6 +1049,7 @@ window_icon :: (w: *Desk_Win) -> Icon_Kind {
       case .PROPERTIES; it := find_item(w.item); return ifx it then item_icon(it) else .TEXT;
       case .TRASH;      return ifx trash_count() then Icon_Kind.TRASH_FULL else .TRASH;
       case .DISPLAY;    return .MONITOR;
+      case .MUSIC;      return .MUSIC;
     }
     return .APP;
 }

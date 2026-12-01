@@ -339,7 +339,7 @@ tick_noise :: () {
     spu.noise_count += step << shift;   // simplified to one rate a sample
     if spu.noise_count < 0x20000  return;
     spu.noise_count -= 0x20000;
-    n := cast(u16) spu.noise_level;
+    n := cast,no_check(u16) spu.noise_level;
     parity := ((n >> 15) ^ (n >> 12) ^ (n >> 11) ^ (n >> 10) ^ 1) & 1;
     spu.noise_level = cast,no_check(s16) ((((cast(u32) n) << 1) | parity) & 0xFFFF);
 }

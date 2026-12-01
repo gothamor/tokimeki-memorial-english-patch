@@ -117,6 +117,8 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             add(ifx built then "Rebuild" else "Build", ifx built then Desk_Action.REBUILD else .BUILD, enabled = nat.has_check && !busy);
           case .SAVES;
             add("Import Memory Card...", .CARD);
+          case .MUSIC;
+            add("Copy the Music from the Disc", .MUSIC_EXTRACT, enabled = !music.lib.ok && !music.extract && music_known_disc().count > 0 && !busy);
           case .TRASH;
             add("Empty Trash", .EMPTY_TRASH, enabled = trash_count() > 0);
         }
@@ -186,6 +188,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             photo := false;
             for files.items  if it.kind == .PHOTO && item_on_desk(it)  photo = true;
             add("Picture Viewer", .PICTURES, enabled = photo, icon = .IMAGE, has_icon = true);
+            add("Music Player", .MUSIC, icon = .MUSIC, has_icon = true);
             add("English Disc Patcher", .PATCHER, icon = .DISC, has_icon = true);
             add("Internet", .WEB, icon = .WEB, has_icon = true);
           case .DOCUMENTS;

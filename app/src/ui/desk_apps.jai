@@ -23,6 +23,8 @@ draw_app_window :: (w: *Desk_Win, r: Rect, active: bool) {
         n := trash_count();
         status = tprint("% object%", n, ifx n == 1 then "" else "s");
         right = "Trash";
+      case .MUSIC;
+        status, right = music_window_status();
       case;
         has_status = false;
     }
@@ -44,6 +46,7 @@ draw_app_window :: (w: *Desk_Win, r: Rect, active: bool) {
       case .TRASH;      draw_trash(w, body, active);
       case .DISPLAY;    draw_display(w, body);
       case .MESSAGE;    draw_message(w, body);
+      case .MUSIC;      draw_music(w, body, active);
     }
     if pressed == .CLOSE && message  answer_message(w, .CANCEL);
     else handle_title(w, pressed);

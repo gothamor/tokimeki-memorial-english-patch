@@ -40,10 +40,16 @@ audio_out_queue :: (frames: [] s16) {
 // Frames waiting in the ring (the game thread paces sound generation by it).
 audio_out_queued :: () -> s64 { return cast(s64) (audio_out.write_pos - audio_out.read_pos); }
 
-audio_out_start :: () {
+audio_out_start :: () { audio_out_start_from(runtime.main_ctx); }
+
+// The same from a process that has no runtime (the launcher's music player):
+// `base` is copied, so the render thread never shares a context struct.
+audio_out_start_from :: (base: #Context) {
     a := *audio_out;
     if a.running  return;
     a.running = true;
+    a.write_pos = 0;
+    a.read_pos = 0;
     // The render thread's own context and temporary storage. It used to push
     // runtime.main_ctx, the context the window procedure pushes too:
     // push_context makes that one struct the current context, so both
@@ -52,8 +58,8 @@ audio_out_start :: () {
     // corrupted local, a return to a garbage address; more often with a
     // DualSense, whose reports run the window procedure hundreds of times a
     // second). Found 2026-11-30.
-    a.ctx = runtime.main_ctx;
-    a.temp.data = alloc(64 * 1024);
+    a.ctx = base;
+    if !a.temp.data  a.temp.data = alloc(64 * 1024);
     a.temp.size = 64 * 1024;
     a.ctx.temporary_storage = *a.temp;
     proc :: (param: *void) -> u32 #c_call {
@@ -63,6 +69,21 @@ audio_out_start :: () {
         return 0;
     }
     a.thread = CreateThread(null, 0, cast(*void) proc, null, 0, null);
+}
+
+// Stops the render thread and closes the device: it wakes at least every
+// 200 ms (a second when there's no device), so this can wait that long.
+// Not for the UI thread (the music player calls it from its own).
+audio_out_stop :: () {
+    a := *audio_out;
+    if !a.running  return;
+    a.running = false;
+    if a.thread {
+        WaitForSingleObject(a.thread, INFINITE);
+        CloseHandle(a.thread);
+        a.thread = null;
+    }
+    a.read_pos = a.write_pos;
 }
 
 #scope_file

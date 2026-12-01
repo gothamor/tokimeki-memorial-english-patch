@@ -12,9 +12,9 @@
 // Explorer show up on Refresh. In the screenshot harness (no settings
 // folder) nothing is read or written: notes live in memory.
 
-Item_Kind :: enum u8 { CDROM; APP; SAVES; CARD; PATCH; WEB; LETTER; PHOTO; TRASH; NOTE; }
+Item_Kind :: enum u8 { CDROM; APP; SAVES; CARD; PATCH; WEB; LETTER; PHOTO; MUSIC; TRASH; NOTE; }
 
-ITEM_KEYS :: string.["cdrom", "app", "saves", "card", "patch", "web", "letter", "photo", "trash", "note"];
+ITEM_KEYS :: string.["cdrom", "app", "saves", "card", "patch", "web", "letter", "photo", "music", "trash", "note"];
 
 Desk_Item :: struct {
     uid:        s64;
@@ -74,6 +74,7 @@ item_label :: (it: *Desk_Item) -> string {
       case .WEB;    return "homepage";
       case .LETTER; return "love-letter";
       case .PHOTO;  return "tree.jpg";
+      case .MUSIC;  return "Music Player";
       case .TRASH;  return "Trash";
     }
     return it.name;
@@ -89,6 +90,7 @@ item_type_name :: (it: *Desk_Item) -> string {
       case .WEB;    return "Internet Shortcut";
       case .LETTER; return "Letter";
       case .PHOTO;  return "JPEG Image";
+      case .MUSIC;  return "Application";
       case .TRASH;  return "Trash";
     }
     return "Text Document";
@@ -104,13 +106,14 @@ item_icon :: (it: *Desk_Item) -> Icon_Kind {
       case .WEB;    return .WEB;
       case .LETTER; return .MAIL;
       case .PHOTO;  return .IMAGE;
+      case .MUSIC;  return .MUSIC;
       case .TRASH;  return ifx trash_count() > 0 then Icon_Kind.TRASH_FULL else .TRASH;
     }
     return .TEXT;
 }
 
 item_shortcut  :: (it: *Desk_Item) -> bool { return it.kind == .PATCH || it.kind == .WEB; }
-item_deletable :: (it: *Desk_Item) -> bool { return it.kind == .PATCH || it.kind == .WEB || it.kind == .LETTER || it.kind == .PHOTO || it.kind == .NOTE; }
+item_deletable :: (it: *Desk_Item) -> bool { return it.kind == .PATCH || it.kind == .WEB || it.kind == .LETTER || it.kind == .PHOTO || it.kind == .MUSIC || it.kind == .NOTE; }
 item_renamable :: (it: *Desk_Item) -> bool { return it.kind == .NOTE; }
 item_on_desk   :: (it: *Desk_Item) -> bool { return !it.trashed && !it.gone; }
 

@@ -111,6 +111,7 @@ random01 :: () -> float {
 
 app_init :: (picked_on_start: string) {
     app.bundle, app.bundle_ok, app.bundle_error, app.bundle_source = load_bundle();
+    music_init();
     if !app.bundle_ok  app.bundle_error = copy_string(app.bundle_error);
 
     saved_disc, saved_crt: string;
@@ -336,6 +337,7 @@ poll_patch :: () {
         go(.DONE);
         spawn_burst(window_w * 0.47);
         say("All done! Open the .cue file in the new folder with your emulator. Have fun at Kirameki High ♥");
+        music_extract_after(disc_path_of(*app.check));   // the soundtrack for the desktop's Music Player
     } else if app.job.stage == .CANCELLED {
         go(.READY);
         say("Okay, I stopped. Nothing was left behind in the output folder.");
@@ -357,7 +359,7 @@ app_wants_animation :: () -> bool {
 
 // Work that must be looked at even while the window is minimized.
 app_working_in_background :: () -> bool {
-    return nat.play != null || nat.build != null || app.job_running;
+    return nat.play != null || nat.build != null || app.job_running || music.extract != null || music_playing();
 }
 
 // Only the slow ambient drift is moving: the loop can run at a lower rate
@@ -373,6 +375,7 @@ app_is_calm :: () -> bool {
     if ui.time - app.dialogue_start < 0.3 + count_codepoints(app.dialogue) / 55.0 + 0.2  return false;
     if app.mode == .SPLIT && ui.time - app.split_dialogue_start < 0.3 + count_codepoints(SPLIT_DIALOGUE) / 55.0 + 0.2  return false;
     if ui.hand_target_set  return false;   // the hand bobs
+    if music_playing() && desk_find_kind(.MUSIC) && app.mode == .NATIVE  return false;   // the scope moves
     return !widget_animating();
 }
 
@@ -384,6 +387,7 @@ app_shutdown :: () {
         app.job.cancel = 1;
         while !patch_job_finished(*app.job)  Sleep(5);
     }
+    music_shutdown();
     native_shutdown();
     desk_flush();
     while app.settings_task && !task_finished(app.settings_task)  Sleep(2);
@@ -405,6 +409,7 @@ app_frame :: (dt: float) {
     poll_tasks();
     poll_patch();
     native_poll();
+    music_poll();
     poll_settings();
     desk_begin_frame();
 

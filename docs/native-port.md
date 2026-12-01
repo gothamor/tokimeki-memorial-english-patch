@@ -744,6 +744,17 @@ attract sequence at the same frame as without sound, so the music was not
 what it waits for (P3's guess was wrong); the skipped Konami movie is the
 likelier difference.
 
+**Shared with the launcher** (2026-12-02): the XA decoder and resampler
+are pure functions, `xa_decode_sector(raw, decoder, out)` and
+`xa_resample(resampler, ...)`, with their state in `Xa_Decoder` and
+`Xa_Resampler`; `decode_xa_sector` keeps the drive's filter and calls
+them. The launcher's Music Player uses them (docs/native-app.md "Music
+player"). `tkn play --wav` from boot through the narrated attract (70 s)
+is byte-identical before and after. `audio_out_start_from(ctx)` and
+`audio_out_stop()` let a process without the runtime use the output.
+`tick_noise` casts the noise level with `no_check`: a negative level
+failed the bounds check in debug builds (release builds behaved the same).
+
 **Not done:** the drive's 7-tap XA resampling filter (linear here) and
 reverb's resampling FIR; noise generator rate detail; a sample-level
 comparison with DuckStation (it has no audio dump); CD-DA (Track 2) is
