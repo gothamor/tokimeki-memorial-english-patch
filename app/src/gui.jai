@@ -69,6 +69,7 @@
 #load "ui/desk/apps/calc.jai";
 #load "ui/desk/apps/mines.jai";
 #load "ui/desk/sounds.jai";
+#load "ui/desk/system.jai";
 #load "music/library.jai";
 #load "music/titles.jai";
 #load "music/extract.jai";

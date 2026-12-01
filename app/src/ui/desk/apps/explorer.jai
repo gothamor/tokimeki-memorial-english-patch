@@ -88,6 +88,7 @@ explore_go :: (w: *Desk_Win, loc: Explore_Loc, uid := 0, path := "", back := fal
     array_reset_keeping_memory(*w.sel);
     w.scroll = 0;
     if loc == .DISC  disc_listing_load();
+    files_changed();   // (where it is comes back next time)
 }
 
 explore_back :: (w: *Desk_Win) {

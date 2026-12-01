@@ -4,7 +4,7 @@
 // file in apps/).
 
 Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; EXPLORER; FILE_DIALOG;
-                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; }
+                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; SHUTDOWN; }
 
 Win_Class :: struct {
     kind:       Win_Kind;
@@ -38,13 +38,14 @@ WIN_CLASSES :: Win_Class.[
     .{kind = .FIND_FILES, key = "find", w = 560, h = 400, min_w = 460, min_h = 300},
     .{kind = .CALC, key = "calc", w = 330, h = 330, resizable = false, status = false},
     .{kind = .MINES, key = "mines", w = 236, h = 339, resizable = false, status = false},
+    .{kind = .SHUTDOWN, key = "", w = 460, h = 250, resizable = false, status = false},
 ];
 #assert WIN_CLASSES.count == #run enum_highest_value(Win_Kind) + 1;
 
 win_class :: (kind: Win_Kind) -> *Win_Class { return *WIN_CLASSES[cast(s64) kind]; }
 
 // Message boxes and the file dialogs: no taskbar button, no minimizing, not cascaded.
-is_dialog :: (kind: Win_Kind) -> bool { return kind == .MESSAGE || kind == .FILE_DIALOG || kind == .FIND_TEXT || kind == .RUN; }
+is_dialog :: (kind: Win_Kind) -> bool { return kind == .MESSAGE || kind == .FILE_DIALOG || kind == .FIND_TEXT || kind == .RUN || kind == .SHUTDOWN; }
 
 // A menu bar's menus: their labels (& before the mnemonic) and what's in them (menu.jai).
 Bar_Menu :: struct { label: string; id: Menu_Id; }
@@ -90,6 +91,7 @@ window_title :: (w: *Desk_Win) -> string {
       case .FIND_FILES; return "Find: All Files";
       case .CALC;       return "Calculator";
       case .MINES;      return "Heart Sweeper";
+      case .SHUTDOWN;   return "Shut Down ときめき OS";
     }
     return "";
 }
@@ -157,6 +159,7 @@ draw_window_body :: (w: *Desk_Win, body: Rect, active: bool) {
       case .FIND_FILES; draw_find_files(w, body, active);
       case .CALC;       draw_calculator(w, body, active);
       case .MINES;      draw_mines(w, body, active);
+      case .SHUTDOWN;   draw_shutdown(w, body);
     }
 }
 

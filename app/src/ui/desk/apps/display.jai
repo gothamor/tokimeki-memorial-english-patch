@@ -4,14 +4,11 @@ draw_display :: (w: *Desk_Win, body: Rect) {
     S := ui_scale();
     draw_rect(body, Desk.face);
     salt := tprint("display%", w.id);
-    page := Rect.{body.x + 8 * S, body.y + 30 * S, body.w - 16 * S, body.h - 80 * S};
-    tab := Rect.{page.x, page.y - 24 * S, 104 * S, 26 * S};
-    draw_bevel(page);
-    draw_bevel(tab);
-    draw_rect(.{tab.x + 1 * S, page.y - 1 * S, tab.w - 3 * S, 3 * S}, Desk.face);
+    TABS :: string.["Background", "Screen Saver"];
+    page := desk_property_sheet(body, TABS, *w.tab, hash_id(salt));
     text_style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
-    draw_label_centered("Background", tab, text_style);
     d := *w.display;
+    if w.tab == 1 { draw_display_saver(w, body, page); return; }
 
     // The monitor, showing the choice.
     mw := min(220 * S, page.w * 0.6);
@@ -75,7 +72,8 @@ draw_display :: (w: *Desk_Win, body: Rect) {
     if button("Restore Default Icons", restore, .GEL_SMALL, salt)  restore_default_icons();
 
     // OK, Cancel, Apply.
-    changed := d.wallpaper != files.display.wallpaper || d.scanlines != files.display.scanlines || d.band != files.display.band || d.auto_arrange != files.display.auto_arrange;
+    changed := d.wallpaper != files.display.wallpaper || d.scanlines != files.display.scanlines || d.band != files.display.band || d.auto_arrange != files.display.auto_arrange
+            || d.saver != files.display.saver || d.saver_minutes != files.display.saver_minutes;
     bw := 84 * S;
     bx := body.x + body.w - 3 * (bw + 8 * S);
     by := body.y + body.h - 40 * S;
@@ -88,4 +86,59 @@ draw_display :: (w: *Desk_Win, body: Rect) {
     if button("OK", .{bx, by, bw, 28 * S}, .GEL_SMALL, salt) { apply(); w.closed = true; }
     if button("Cancel", .{bx + bw + 8 * S, by, bw, 28 * S}, .GEL_SMALL, salt)  w.closed = true;
     if button("Apply", .{bx + 2 * (bw + 8 * S), by, bw, 28 * S}, .GEL_SMALL, salt, enabled = changed)  apply();
+}
+
+// The Screen Saver page: a monitor showing it, the list, the wait, Preview.
+draw_display_saver :: (w: *Desk_Win, body: Rect, page: Rect) {
+    S := ui_scale();
+    d := *w.display;
+    salt := hash_id(tprint("saver%", w.id));
+    style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
+    mw := min(220 * S, page.w * 0.6);
+    mh := mw * 0.7;
+    mon := Rect.{page.x + (page.w - mw) / 2, page.y + 14 * S, mw, mh};
+    draw_rect(.{mon.x + mw * 0.42, mon.y + mh - 2 * S, mw * 0.16, 16 * S}, rgb(0xE8D9C0), 2 * S, fill_bottom = rgb(0xC9B596));
+    draw_rect(.{mon.x + mw * 0.28, mon.y + mh + 12 * S, mw * 0.44, 7 * S}, rgb(0xF5EBD8), 3 * S, fill_bottom = rgb(0xCDB999));
+    draw_rect(mon, rgb(0xFFF8E6), 8 * S, fill_bottom = rgb(0xE6D6BA), border = 1.5 * S, border_color = rgb(0x7A3B12, 0.5));
+    glass := inset(mon, 12 * S);
+    if d.saver > 0  draw_saver(d.saver, glass, ui.time);
+    else {
+        paper := WALLPAPERS[d.wallpaper];
+        draw_rect(glass, rgb(paper.top), fill_bottom = rgb(paper.bottom));
+    }
+    y := mon.y + mh + 30 * S;
+    draw_text("Screen saver:", page.x + 14 * S, y, style);
+    list := Rect.{page.x + 14 * S, y + 22 * S, page.w * 0.5 - 20 * S, SAVER_NAMES.count * 22 * S + 6 * S};
+    draw_field(list, rgb(0xFFFFFF));
+    for name, i: SAVER_NAMES {
+        r := Rect.{list.x + 3 * S, list.y + 3 * S + i * 22 * S, list.w - 6 * S, 22 * S};
+        clicked, _ := interact(hash_id(name, salt), r, focusable = false);
+        if clicked  d.saver = cast(s32) i;
+        s := style;
+        if d.saver == i { draw_rect(r, Desk.aqua_dark); s.color = rgb(0xFFFFFF); }
+        draw_text(name, r.x + 8 * S, r.y + (r.h - text_line_height(s)) / 2, s);
+    }
+    cx := page.x + page.w * 0.5 + 6 * S;
+    draw_text("Wait:", cx, y, style);
+    box := Rect.{cx, y + 22 * S, 60 * S, 26 * S};
+    draw_field(box, rgb(0xFFFFFF));
+    draw_text(tprint("%", d.saver_minutes), box.x + 8 * S, box.y + 4 * S, style);
+    if button("-", .{box.x + box.w + 6 * S, box.y - 1 * S, 30 * S, 28 * S}, .GEL_SMALL, tprint("sv-%", w.id), enabled = d.saver_minutes > 1)  d.saver_minutes -= 1;
+    if button("+", .{box.x + box.w + 40 * S, box.y - 1 * S, 30 * S, 28 * S}, .GEL_SMALL, tprint("sv+%", w.id), enabled = d.saver_minutes < 60)  d.saver_minutes += 1;
+    draw_text("minutes", box.x + box.w + 78 * S, box.y + 4 * S, style);
+    if button("Preview", .{cx, box.y + 40 * S, 110 * S, 28 * S}, .GEL_SMALL, tprint("svp%", w.id), enabled = d.saver > 0)  saver_preview(d.saver);
+    draw_text("Not while the game runs.", cx, box.y + 80 * S, Text_Style.{font = .BOLD, size = 11.5 * S, color = Desk.ink_soft});
+
+    changed := d.saver != files.display.saver || d.saver_minutes != files.display.saver_minutes
+            || d.wallpaper != files.display.wallpaper || d.scanlines != files.display.scanlines || d.band != files.display.band || d.auto_arrange != files.display.auto_arrange;
+    pressed := desk_sheet_buttons(body, changed, tprint("saverb%", w.id));
+    apply :: () #expand {
+        arrange := `d.auto_arrange && !files.display.auto_arrange;
+        files.display = `d.*;
+        if arrange  arrange_icons(by_type = false, keep_order = true);
+        files_changed();
+    }
+    if pressed == .OK { apply(); w.closed = true; }
+    if pressed == .CANCEL  w.closed = true;
+    if pressed == .APPLY  apply();
 }

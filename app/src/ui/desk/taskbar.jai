@@ -79,15 +79,22 @@ draw_desk_taskbar :: (area: Rect) {
     clock_style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
     now := to_calendar(current_time_consensus(), .LOCAL);
     clock := clock_text(now, files.display.clock_24h);
-    tray := Rect.{W - 74 * S, bar.y + 6 * S, 68 * S, bar.h - 11 * S};
+    show_clock := files.display.show_clock;
+    extra := ifx nat.build then 22 * S else 0.0;
+    tray_w := ifx show_clock then text_width(clock, clock_style) + 40 * S else 28 * S;
+    tray_w = max(tray_w, ifx show_clock then 68 * S else 28 * S) + extra;
+    tray := Rect.{W - tray_w - 6 * S, bar.y + 6 * S, tray_w, bar.h - 11 * S};
     draw_bevel(tray, sunken = true, face = rgb(0xE4EAF0));
     // The tray's one icon: a heart, beating while the game runs.
     beat := ifx nat.play && !reduced_motion then 1 + 0.25 * max(0.0, sin(ui.time * 6)) else 1.0;
-    draw_heart_small(tray.x + 12 * S, tray.y + tray.h / 2, 4.5 * S * beat, ifx nat.play then rgb(0xE8445E) else Desk.pink);
+    draw_tray_icons(tray.x + 4 * S + extra, tray.y + tray.h / 2);
+    draw_heart_small(tray.x + 12 * S + extra, tray.y + tray.h / 2, 4.5 * S * beat, ifx nat.play then rgb(0xE8445E) else Desk.pink);
     tw := text_width(clock, clock_style);
-    draw_text(clock, tray.x + tray.w - tw - 8 * S, tray.y + (tray.h - text_line_height(clock_style)) / 2, clock_style);
-    _, clock_anim := interact(hash_id("desk-clock"), ifx live then tray else Rect.{}, focusable = false);
-    if clock_anim.hover.value > 0.5 {
+    if show_clock  draw_text(clock, tray.x + tray.w - tw - 8 * S, tray.y + (tray.h - text_line_height(clock_style)) / 2, clock_style);
+    clock_hit := Rect.{tray.x + extra, tray.y, tray.w - extra, tray.h};
+    clock_clicked, clock_anim := interact(hash_id("desk-clock"), ifx live then clock_hit else Rect.{}, focusable = false);
+    if clock_clicked  toggle_calendar();
+    if clock_anim.hover.value > 0.5 && !system.calendar {
         DAYS :: string.["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
         MONTHS :: string.["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
         desk.tip = tprint("%, % %, %", DAYS[now.day_of_week_starting_at_0], MONTHS[now.month_starting_at_0], now.day_of_month_starting_at_0 + 1, now.year);

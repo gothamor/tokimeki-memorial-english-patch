@@ -176,8 +176,10 @@ native_check_finished :: (t: *Native_Check_Task) {
             nat_say("All set! Press Play whenever you're ready ♥");
         } else {
             native_go(.BUILD);
-            if nat.state == .OUT_OF_DATE
+            if nat.state == .OUT_OF_DATE {
                 nat_say("The English patch was updated since your last build. One quick rebuild and you're set.");
+                desk_balloon("An update for the PC version", "The English patch was updated. Click here to rebuild.", .APP, .REBUILD);
+            }
             else
                 nat_say("That's the one! The first build takes about a minute. After that, it's ready whenever you are.");
         }
@@ -314,6 +316,7 @@ poll_build :: () {
         native_go(.PLAY);
         spawn_burst(window_w * 0.53);
         nat_say(tprint("All built in % seconds! Press Play whenever you're ready ♥", cast(s64) (j.seconds + 0.5)));
+        desk_balloon("The PC version is ready", tprint("Built in % seconds. Click here to play Tokimeki Memorial.", cast(s64) (j.seconds + 0.5)), .APP, .PLAY);
         music_extract_after(nat.disc_path);   // the soundtrack for the desktop's Music Player
     } else if j.cancelled {
         native_go(.BUILD);
@@ -321,6 +324,8 @@ poll_build :: () {
     } else {
         native_failed("The build didn't finish", j.error);
         nat_say("Oh no, the build stopped. Your disc is fine; you can simply try again.");
+        desk_balloon("The build didn't finish", "Your disc is fine. Click here to try again.", .APP, .BUILD);
+        play_system_sound(.ERROR);
     }
     free(j.disc_path);
     free(j.error);
@@ -451,6 +456,7 @@ poll_card :: () {
     free(nat.note);
     nat.note = copy_string(t.message);
     if t.ok  nat_say("Got it! Your saves are on memory card 1 now; the card that was there is kept as card1.mcd.bak.");
+    if t.ok  desk_balloon("Memory card imported", tprint("%\nClick here to see your cards.", t.message), .CARD, .SAVES);
     else     nat_say("Hmm, I couldn't use that file as a memory card.");
     free(t.source);
     free(t.message);

@@ -66,6 +66,7 @@ Desk_Win :: struct {
     crt:        s32;               // the Game panel's TV, before Apply
     calc:       Calc_State;
     mines:      Mines_State;
+    tab:        s32;               // a property sheet's page
 }
 
 desk: struct {
@@ -198,6 +199,7 @@ desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
     }
     array_add(*desk.wins, w);
     desk.focus = w.id;
+    files_changed();
     return w;
 }
 
@@ -293,6 +295,7 @@ desk_close :: (w: *Desk_Win) {
     w.closed = true;
     if desk.modal == w.id  desk.modal = 0;
     if desk.focus == w.id  desk.focus = -1;
+    files_changed();
 }
 
 // Opens one of the desktop's windows (or brings it forward), zooming out of `from`.
@@ -450,6 +453,7 @@ desk_begin_frame :: () {
     desk.note_rect = .{};
     desk.tip = "";
     for desk.wins  if it.kind == .NOTEPAD && !it.closed  notepad_poll(it);
+    system_frame();
     if !desk_interactive() {
         menu_close();
         desk.pressed_item = 0;
@@ -516,6 +520,8 @@ draw_desk_overlay :: () {
     }
 
     if desk_interactive()  draw_drag_ghost();
+    draw_calendar_popup();
+    draw_balloons();
     if desk_interactive()  draw_menus();
     else menu_close();
 
@@ -531,6 +537,7 @@ draw_desk_overlay :: () {
         draw_rect(r, Desk.tooltip, 0, border = 1 * S, border_color = Desk.ink);
         draw_text(desk.tip, r.x + 7 * S, r.y + 4 * S, style);
     }
+    draw_system_overlay();
     desk_end_frame();
 }
 

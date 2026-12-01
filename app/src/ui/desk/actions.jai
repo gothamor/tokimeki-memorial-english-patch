@@ -70,7 +70,7 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .PATCHER; set_mode(.PATCH);
       case .WEB;     open_url(PROJECT_URL);
       case .SHUT_DOWN;
-        desk_message(.SHUT_DOWN, "Shut Down ときめき OS", "Are you sure you want to shut down?");
+        open_shutdown();
       case .CONFIRM_SHUT_DOWN;
         play_system_sound(.SHUT_DOWN);
         input.close_requested = true;

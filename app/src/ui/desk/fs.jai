@@ -309,6 +309,7 @@ files_load :: () {
               case "trash";        read_trash_record(value);
               case "window";       read_window_record(value);
               case "recent";       if files.recent.count < 10  array_add(*files.recent, copy_string(value));
+              case "open";         array_add(*system.reopen, copy_string(value));
             }
         }
         free(text);
@@ -423,6 +424,7 @@ files_ini_text :: () -> string {
     for files.recent  print_to_builder(*b, "recent=%\n", it);
     print_to_builder(*b, "mines_best=%,%,%\n", d.mines_best[0], d.mines_best[1], d.mines_best[2]);
     window_memory_lines(*b);
+    open_window_lines(*b);
     return builder_to_string(*b,, temp);
 }
 

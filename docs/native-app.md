@@ -213,6 +213,28 @@ text), and `apps/` (one file per kind of window).
   controls are in `look.jai` (checkbox, radio button, trackbar, property
   sheet, text field, scrollbar). Find, Run and the file dialogs have no
   taskbar button.
+- *The system around it* (2026-12-02, the plan's fourth phase and
+  optional items C and D; `system.jai`). The first time the PC side opens
+  in a session, "Starting ときめき OS..." shows for 2.4 s under the app's
+  title bar (a click or key skips it), then the start chime, and the
+  windows that were open last time come back (`open=` lines in
+  `desktop.ini`: Notepads by their note's path, folder windows by their
+  place, the Control Panel's sheets, the apps; the launcher stays in
+  front). The clock opens a calendar (the time with seconds, the date, the
+  month). While the PC version builds, the tray shows a turning disc with
+  the progress around it (its tooltip gives the percent). Balloons over
+  the tray, as Windows 98's: the build finished (click: play) or failed
+  (click: build again), the patch updated (click: rebuild), a memory card
+  imported (click: save-data). The Shut Down dialog (Start, Alt+F4 with no
+  window) offers Shut down (notes not saved are asked about, then "ときめき
+  OS is shutting down..." and the app closes), Restart (every window
+  closes, the desktop is read again, the boot screen plays; refused while a
+  note has unsaved changes) and Go to the patcher. A screen saver starts
+  after the wait set in Display Properties' new Screen Saver tab (Flying
+  Hearts, Falling Petals, Marquee; a live preview in the tab's monitor, and
+  Preview for the real thing), never while the game runs or the window is
+  minimized; any mouse or key ends it, and that input doesn't reach what's
+  under it (nor does the boot screen's).
 - *It stays usable around the game* (reported 2026-12-02: after playing,
   files wouldn't open and things stopped working). Clicking Play
   minimized the window in the middle of a frame; Windows makes the client
@@ -583,7 +605,7 @@ dropped on the exe), plus developer flags:
 | `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
 | `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens) |
-| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper); `sounds.jai` makes and plays the system sounds |
+| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper); `sounds.jai` makes and plays the system sounds; `system.jai` the boot and shutdown screens, the screen savers, the clock's calendar, the tray's balloons and build icon, the Shut Down dialog and the windows reopened |
 | `app/src/music/` | The Music Player's library (`library.jai`, `titles.jai`), copy from the disc (`extract.jai`), playback thread (`player.jai`) and SEQ sequencer (`seq.jai`) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |
