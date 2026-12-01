@@ -68,12 +68,13 @@ draw_display :: (w: *Desk_Win, body: Rect) {
     checkbox("Scanlines", *d.scanlines);
     checkbox("Rolling refresh band", *d.band);
     checkbox("Auto Arrange icons", *d.auto_arrange);
+    checkbox("Skip the startup screen", *d.skip_boot);
     restore := Rect.{cx, y + 22 * S + row * 28 * S + 6 * S, page.x + page.w - 14 * S - cx, 28 * S};
     if button("Restore Default Icons", restore, .GEL_SMALL, salt)  restore_default_icons();
 
     // OK, Cancel, Apply.
     changed := d.wallpaper != files.display.wallpaper || d.scanlines != files.display.scanlines || d.band != files.display.band || d.auto_arrange != files.display.auto_arrange
-            || d.saver != files.display.saver || d.saver_minutes != files.display.saver_minutes;
+            || d.saver != files.display.saver || d.saver_minutes != files.display.saver_minutes || d.skip_boot != files.display.skip_boot;
     bw := 84 * S;
     bx := body.x + body.w - 3 * (bw + 8 * S);
     by := body.y + body.h - 40 * S;
@@ -130,7 +131,8 @@ draw_display_saver :: (w: *Desk_Win, body: Rect, page: Rect) {
     draw_text("Not while the game runs.", cx, box.y + 80 * S, Text_Style.{font = .BOLD, size = 11.5 * S, color = Desk.ink_soft});
 
     changed := d.saver != files.display.saver || d.saver_minutes != files.display.saver_minutes
-            || d.wallpaper != files.display.wallpaper || d.scanlines != files.display.scanlines || d.band != files.display.band || d.auto_arrange != files.display.auto_arrange;
+            || d.wallpaper != files.display.wallpaper || d.scanlines != files.display.scanlines || d.band != files.display.band || d.auto_arrange != files.display.auto_arrange
+            || d.skip_boot != files.display.skip_boot;
     pressed := desk_sheet_buttons(body, changed, tprint("saverb%", w.id));
     apply :: () #expand {
         arrange := `d.auto_arrange && !files.display.auto_arrange;

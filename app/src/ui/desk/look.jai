@@ -140,12 +140,10 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
                   border = 1 * u, border_color = with_alpha(back, 0.9));
         draw_rect(.{gx + 4 * u, gy + 13.5 * u, size - 8 * u, 1 * u}, rgb(0xFFFFFF, 0.45));
       case .IMAGE; #through;
-      case .TEXT; #through;
-      case .MUSIC;
+      case .TEXT;
         page := Rect.{gx + 6 * u, gy + 1 * u, size - 12 * u, size - 2 * u};
-        paper := ifx kind == .MUSIC then rgb(0x2A3E66) else rgb(0xFFFFFF);
         draw_shadow(page, 1 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
-        draw_rect(page, paper, 1 * u, border = 1 * u, border_color = rgb(0x5A6B7C));
+        draw_rect(page, rgb(0xFFFFFF), 1 * u, border = 1 * u, border_color = rgb(0x5A6B7C));
         {
             // The dog-ear: a square turned 45° on the corner, cut to the page.
             push_clip(page);
@@ -159,9 +157,39 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
             draw_rect(pic, rgb(0x9ED8F5), 0, fill_bottom = rgb(0xE6F6FF));
             draw_circle(pic.x + pic.w * 0.72, pic.y + pic.h * 0.3, 2.6 * u, rgb(0xFF9EC4));
             draw_shape(.TRIANGLE, .{pic.x + 1 * u, pic.y + pic.h * 0.35, pic.w * 0.75, pic.h * 0.65}, .{fill = rgb(0x6CC08A), rotation = PI});
-        } else {
-            draw_text_centered("♪", page.x + page.w / 2, page.y + page.h * 0.22, Text_Style.{font = .BOLD, size = 17 * u, color = rgb(0xBFE8FF)});
         }
+      case .MUSIC;
+        // The Music Player: a CD behind a blue glass ball like its Play
+        // button, with a white pair of beamed notes on the ball.
+        draw_disc(gx + 22 * u, gy + 11 * u, 10.5 * u);
+        ox := gx + 14 * u;
+        oy := gy + 20 * u;
+        r := 12 * u;
+        ball := Rect.{ox - r, oy - r, 2 * r, 2 * r};
+        draw_shadow(ball, r, 3 * u, rgb(0x05303D, 0.35), 1.2 * u);
+        draw_rect(ball, rgb(0x1C52B8), r, fill_bottom = rgb(0x6AAEF2), border = 1 * u, border_color = rgb(0x0C2F70));
+        draw_shape(.ELLIPSE, .{ox - r * 0.62, oy + r * 0.02, r * 1.24, r * 0.84}, .{fill = rgb(0xBDEBFF, 0.5), softness = r * 0.3});
+        draw_shape(.ELLIPSE, .{ox - r * 0.68, oy - r * 0.93, r * 1.36, r * 0.9}, .{fill = rgb(0xFFFFFF, 0.6), fill_bottom = rgb(0xFFFFFF, 0.05)});
+        // ♫: two heads, two stems, one sloping beam.
+        ink := rgb(0xFFFFFF);
+        stem := 1.4 * u;
+        h1x := ox - 4.2 * u;  h1y := oy + 4.6 * u;
+        h2x := ox + 3.8 * u;  h2y := oy + 3.0 * u;
+        hw := 5.0 * u;  hh := 3.6 * u;
+        draw_shape(.ELLIPSE, .{h1x - hw / 2, h1y - hh / 2, hw, hh}, .{fill = ink, rotation = -0.45});
+        draw_shape(.ELLIPSE, .{h2x - hw / 2, h2y - hh / 2, hw, hh}, .{fill = ink, rotation = -0.45});
+        s1 := h1x + hw / 2 - stem;
+        s2 := h2x + hw / 2 - stem;
+        t1 := oy - 5.6 * u;
+        t2 := oy - 7.2 * u;
+        draw_rect(.{s1, t1, stem, h1y - t1}, ink);
+        draw_rect(.{s2, t2, stem, h2y - t2}, ink);
+        bx0 := s1;  by0 := t1;
+        bx1 := s2 + stem;  by1 := t2;
+        len := sqrt((bx1 - bx0) * (bx1 - bx0) + (by1 - by0) * (by1 - by0));
+        beam := 2.6 * u;
+        draw_shape(.ROUND_RECT, .{(bx0 + bx1) / 2 - len / 2, (by0 + by1) / 2 - 0.2 * u, len, beam},
+                   .{fill = ink, radius = 0.3 * u, rotation = atan2(by1 - by0, bx1 - bx0)});
       case .MAIL;
         env := Rect.{gx + 2 * u, gy + 7 * u, size - 4 * u, size - 14 * u};
         draw_shadow(env, 1 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);

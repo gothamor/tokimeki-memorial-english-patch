@@ -134,6 +134,16 @@ draw_calendar_popup :: () {
 // At the start of each frame: notes the mouse and keys, ends the screen
 // saver (or the boot screen) on any input and keeps that input from
 // reaching what's under it, and starts the saver after the idle time.
+// Starts ときめき OS: the boot screen, then the start sound and the windows
+// open last time. With "Skip the startup screen" (Display Properties, on by
+// default) the sound and the windows come at once.
+system_boot :: () {
+    if !files.display.skip_boot { system.boot_at = ui.time; return; }
+    system.boot_at = -100;
+    play_system_sound(.START);
+    reopen_windows();
+}
+
 system_frame :: () {
     moved := abs(input.mouse_x - system.last_mouse.x) + abs(input.mouse_y - system.last_mouse.y) > 2;
     system.last_mouse = .{input.mouse_x, input.mouse_y};
@@ -142,7 +152,7 @@ system_frame :: () {
     if !desk_interactive() { system.saver = false; return; }
 
     // Starting ときめき OS: once a session, the first time the PC side opens.
-    if !system.booted { system.booted = true; system.boot_at = ui.time; }
+    if !system.booted { system.booted = true; system_boot(); }
     booting := ui.time - system.boot_at < BOOT_SECONDS;
     if booting && (input.mouse_pressed || input.key_count > 0)  system.boot_at = ui.time - BOOT_SECONDS;   // skipped
     if !booting && system.boot_at > 0 && ui.time - system.boot_at < BOOT_SECONDS + 0.1 {
@@ -208,7 +218,7 @@ draw_system_overlay :: () {
             system.down_then = .NONE;
             if choice == {
               case .SHUT_DOWN; input.close_requested = true;
-              case .RESTART;   system.boot_at = ui.time;   // and it starts again
+              case .RESTART;   system_boot();   // and it starts again
             }
         }
     }

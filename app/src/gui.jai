@@ -316,6 +316,20 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         nat.play.started = seconds_since_init() - 200;
         native_go(.PLAYING);
         nat_say("Have fun at Kirameki High! I'll be right here when you get back.");
+      case "native-music";
+        // The Music Player on the desktop, as if playing (no sound): the
+        // library in --output, or the user's own (only read).
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        music_dir_override = copy_string(ifx output_arg.count then output_arg else tprint("%\\TokimekiPatcher\\Music", env("LOCALAPPDATA")));
+        music_library_load(*music.lib);
+        for music.lib.tracks  if it.kind == .XA { music.current = it_index; music.selected = it_index; music.position = it.seconds * 0.4; break; }
+        if hover_side == "paused"  music.paused = true;
+        desk_open_window(.MUSIC);
+      case "native-display";
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        desk_open_window(.DISPLAY);
       case "native-failed";
         native_fake(.MISSING);
         native_failed("The build didn't finish", "game_012.c:4471:9: error: unknown type name 'u33'\n1 error generated.");
@@ -372,6 +386,11 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         input_end_frame();
         reset_temporary_storage();
         t += dt;
+    }
+    if screen_name == "native-music" || screen_name == "native-display" {
+        // In front of the launcher's window, which the desktop puts up first.
+        w := desk_find_kind(ifx screen_name == "native-music" then Win_Kind.MUSIC else .DISPLAY);
+        if w { desk_raise(w); desk.focus = w.id; }
     }
     array_reset_keeping_memory(*draw_list);
     if screen_name == "petals"  draw_petal_sheet();

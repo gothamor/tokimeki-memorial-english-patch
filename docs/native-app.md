@@ -239,6 +239,10 @@ text), and `apps/` (one file per kind of window).
   Preview for the real thing), never while the game runs or the window is
   minimized; any mouse or key ends it, and that input doesn't reach what's
   under it (nor does the boot screen's).
+  Since 2026-12-02 the boot screen is off by default: Display Properties'
+  Effects has "Skip the startup screen" (`skip_boot=` in `desktop.ini`, on
+  unless it says 0). Skipped, the chime and the windows come at once
+  (`system_boot`), also after Restart.
 - *It stays usable around the game* (reported 2026-12-02: after playing,
   files wouldn't open and things stopped working). Clicking Play
   minimized the window in the middle of a frame; Windows makes the client
@@ -338,7 +342,7 @@ The renderer and platform layers are split so that Vulkan (Linux) and Metal
 
 ## Music player (2026-12-02)
 
-The PC side's desktop has a **Music Player**. It's on the desktop as an icon and under Start ▸ Programs ▸
+The PC side's desktop has a **Music Player**. It's on the desktop as an icon (a CD behind a blue glass ball with ♫, like the player's Play button; `look.jai`) and under Start ▸ Programs ▸
 Music Player, and it plays the game's soundtrack live in the launcher.
 
 It's a launcher feature only. `tokipatch/` (Python), the bundle, the patched
@@ -411,12 +415,24 @@ the music and closes the audio device.
 
 ### The window
 
-`app/src/ui/desk_music.jai`, `Win_Kind.MUSIC`, has:
+`app/src/ui/desk/apps/music.jai`, `Win_Kind.MUSIC`, has:
 - a lit display: title, group, time or loop count, and a scope;
-- Prev, Play/Pause, Stop, Next and Repeat;
-- a volume slider;
-- a seek bar, for XA and CD pieces;
-- the pieces, in groups.
+- the pieces, in groups;
+- at the bottom, a deck in the style of Windows XP's Media Player
+  (`draw_music_deck`, redesigned 2026-12-02):
+  - a seek bar with a round knob at the playhead, the elapsed time on its
+    left and the length on its right. Only XA and CD pieces can be
+    dragged; a SEQ song loops, so its groove stays empty and the right
+    side shows the loop;
+  - round glass buttons centred under it (`music_orb`): Stop, Prev, a
+    bigger blue Play/Pause in a silver bezel, Next, and Repeat, which is
+    lit while on;
+  - the volume at the right, a speaker and a slider with the same knob,
+    shown when the window is wide enough.
+
+`--screenshot … --screen native-music` draws the window as if playing (the
+library from `--output`, or the user's, only read; `--hover paused` for
+the paused state); `--screen native-display` draws Display Properties.
 
 The disc has no song titles, so the names come from the file names
 (`app/src/music/titles.jai`). NARR_VOL is the title theme.
@@ -593,7 +609,7 @@ The GUI accepts a path too (`TokimekiPatcher.exe game.cue`, or a file
 dropped on the exe), plus developer flags:
 - `--timing`: startup phases and frame times;
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
-- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`:
+- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`:
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`
