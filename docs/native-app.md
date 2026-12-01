@@ -43,7 +43,9 @@ functional", 2026-12-01):
   sticky note stuck to the desktop; the controls are beige keycaps; the
   heartbeat runs on a little dark monitor while the game plays.
   The title bar and footer are drawn in two inks, cut at the divider:
-  brown over the pink, navy over the desktop.
+  brown over the pink, navy over the desktop. Its buttons are Minimize,
+  Maximize (two overlapping windows, Restore, while maximized) and Close;
+  double-clicking the title bar maximizes too.
 
 **The desktop works like a real one** (the user asked for it to feel "as
 real and as solid as a real desktop", then for right-click menus "like a

@@ -194,6 +194,12 @@ button :: (label: string, r: Rect, kind := Button_Kind.SECONDARY, id_salt: strin
             draw_shape(.CROSS, .{cx - 7 * S, cy - 7 * S, 14 * S, 14 * S}, .{fill = icon, p1 = 0.9 * S});
         } else if label == "minimize" {
             draw_rect(.{cx - 6 * S, cy - 0.75 * S, 12 * S, 1.5 * S}, icon, 0.75 * S);
+        } else if label == "restore" {
+            // Two windows, one behind the other: the back one shows only its top and right edges.
+            draw_rect(.{cx - 5.5 * S, cy - 3 * S, 9 * S, 9 * S}, TRANSPARENT, 2 * S, border = 1.4 * S, border_color = icon);
+            t := 1.4 * S;
+            draw_rect(.{cx - 2.5 * S, cy - 6 * S, 9 * S, t}, icon, t / 2);
+            draw_rect(.{cx + 6.5 * S - t, cy - 6 * S, t, 9 * S}, icon, t / 2);
         } else {
             draw_rect(.{cx - 5.5 * S, cy - 5.5 * S, 11 * S, 11 * S}, TRANSPARENT, 2 * S, border = 1.4 * S, border_color = icon);
         }

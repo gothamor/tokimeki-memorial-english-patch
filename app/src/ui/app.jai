@@ -1040,11 +1040,14 @@ draw_title_bar :: (divider_x: float) {
     bw := 40 * S;
     bh := 30 * S;
     close := Rect.{window_w - bw - 8 * S, (h - bh) / 2, bw, bh};
-    minimize := Rect.{close.x - bw - 4 * S, close.y, bw, bh};
+    maximize := Rect.{close.x - bw - 4 * S, close.y, bw, bh};
+    minimize := Rect.{maximize.x - bw - 4 * S, close.y, bw, bh};
     chrome_buttons[0] = close;
-    chrome_buttons[1] = minimize;
-    chrome_button_count = 2;
+    chrome_buttons[1] = maximize;
+    chrome_buttons[2] = minimize;
+    chrome_button_count = 3;
     if button("close", close, .CHROME_CLOSE)  input.close_requested = true;
+    if button(ifx window_maximized then "restore" else "maximize", maximize, .CHROME)  window_toggle_maximize();
     if button("minimize", minimize, .CHROME)  window_minimize();
 }
 
