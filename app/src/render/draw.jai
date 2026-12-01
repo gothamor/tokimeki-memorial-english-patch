@@ -36,8 +36,9 @@ Instance :: struct {
     c2:     Color;
     uv:     [4] float32;
     extra:  [4] float32;   // rotation, variant, p1, p2
+    clip:   [4] float32;   // x0 y0 x1 y1: nothing is drawn outside (clip_rect when drawn)
 }
-#assert size_of(Instance) == 128;
+#assert size_of(Instance) == 144;
 
 Shape :: enum u8 {
     ROUND_RECT :: 0;
@@ -51,10 +52,30 @@ Shape :: enum u8 {
     CHECKER    :: 8;
     DASHED     :: 9;   // rounded rect with a marching dashed border
     DISC       :: 10;  // a compact disc (p1 = spin, p2 = tilt); see shade_disc
+    SCANLINES  :: 11;  // rounded rect with 1-pixel lines of border_color every p1 pixels (p2: drift)
+    GRID       :: 12;  // a floor grid in perspective, horizon at the top (p1: cells, p2: speed)
 }
 
 draw_list: [..] Instance;
 global_alpha: float = 1;   // multiplies every color (screen fades)
+
+// Everything drawn is cut to this rect (physical pixels), e.g. a pane of
+// the launcher's split screen while its divider moves.
+NO_CLIP :: Rect.{-100000, -100000, 200000, 200000};
+clip_rect := NO_CLIP;
+
+clip_of :: (r: Rect) -> [4] float32 { return .[r.x, r.y, r.x + r.w, r.y + r.h]; }
+
+// Sets the clip for the rest of the scope (intersected with the current one).
+push_clip :: (r: Rect) #expand {
+    old := clip_rect;
+    x0 := max(r.x, old.x);
+    y0 := max(r.y, old.y);
+    x1 := min(r.x + r.w, old.x + old.w);
+    y1 := min(r.y + r.h, old.y + old.h);
+    clip_rect = .{x0, y0, max(x1 - x0, 0), max(y1 - y0, 0)};
+    `defer clip_rect = old;
+}
 
 Shape_Style :: struct {
     fill:         Color;
@@ -78,6 +99,7 @@ draw_shape :: (shape: Shape, r: Rect, style: Shape_Style) {
     inst.c1 = with_alpha(ifx style.fill_bottom.r < 0 then style.fill else style.fill_bottom, global_alpha);
     inst.c2 = with_alpha(style.border_color, global_alpha);
     inst.extra = .[style.rotation, cast(float) shape, style.p1, style.p2];
+    inst.clip = clip_of(clip_rect);
     array_add(*draw_list, inst);
 }
 

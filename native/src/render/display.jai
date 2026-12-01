@@ -13,7 +13,7 @@ Frame_Image :: struct {
     serial:  u64;        // increments with each new frame
 }
 
-Screen :: struct {
+Screen_State :: struct {
     lock:       Mutex;
     latest:     Frame_Image;     // written by the game thread under the lock
     realtime:   bool;            // pace to the console's frame rate (a window is open)
@@ -23,6 +23,8 @@ Screen :: struct {
     next_tick:  s64;             // QueryPerformanceCounter time of the next frame
     timer:      HANDLE;
     quit:       bool;
+    menu_open:  bool;            // the settings page is open (main thread): the game waits between frames
+    paused:     bool;            // the game thread is waiting for it to close
 }
 
 // Digital pad buttons, as the pad reports them (active low in the buffer).
@@ -80,6 +82,36 @@ capture_display :: () {
     f.serial += 1;
 }
 
+// TOKI_FRAME_STATS=1: every 5 s, how long the game's frames took (from one
+// pace to the next, without the wait) and how many missed their tick. For
+// comparing builds (the launcher's debug build ran the game choppily).
+frame_stats_state: struct {
+    checked, on: bool;
+    last, start: s64;
+    frames, late: s64;
+    work_sum, work_max: float64;
+};
+
+frame_stats :: (now: s64, freq: s64, remaining: s64) {
+    st := *frame_stats_state;
+    if !st.checked { st.checked = true; st.on = env("TOKI_FRAME_STATS") == "1"; }
+    if !st.on  return;
+    if st.last {
+        work := cast(float64) (now - st.last) * 1000 / freq;   // since the end of the last wait
+        st.work_sum += work;
+        st.work_max = max(st.work_max, work);
+        st.frames += 1;
+        if remaining <= 0  st.late += 1;
+    } else st.start = now;
+    if now - st.start >= 5 * freq && st.frames {
+        print("[frames] % frames, work avg % ms, max % ms, late %\n", st.frames,
+              formatFloat(st.work_sum / st.frames, trailing_width = 2), formatFloat(st.work_max, trailing_width = 1), st.late);
+        st.frames = 0; st.late = 0; st.work_sum = 0; st.work_max = 0; st.start = now;
+    }
+    // The next frame's work starts when this wait ends: at the tick.
+    st.last = ifx remaining > 0 then runtime.screen.next_tick else now;
+}
+
 // Wait for the next frame time (when a window shows the game).
 pace_frame :: () {
     s := *runtime.screen;
@@ -93,6 +125,7 @@ pace_frame :: () {
     if !s.next_tick || now - s.next_tick > period * 4  s.next_tick = now;   // first frame, or far behind: resync
     s.next_tick += period;
     remaining := s.next_tick - now;
+    frame_stats(now, freq, remaining);
     if remaining <= 0  return;
     // Sleep for most of it, then spin the last half millisecond.
     if !s.timer  s.timer = CreateWaitableTimerExW(null, null, 0x2 /* HIGH_RESOLUTION */, 0x1F0003 /* TIMER_ALL_ACCESS */);

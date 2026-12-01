@@ -65,6 +65,19 @@ Recompile_Options :: struct {
     emit_only:  bool;
     hooks_text: string;    // native/data/hooks.txt (HOOKS_TXT for the game)
     debug:      bool;      // debugger checks (tkn --gdb); a build of its own
+    progress:   *Build_Progress;   // optional: read by another thread (the launcher's UI)
+}
+
+// What a build is doing, for a UI on another thread. The build writes
+// stage, done and total; the UI may set cancel, and the build then stops
+// at its next step (a running clang is stopped at once).
+Build_Stage :: enum s32 { STARTING; TOOLS; READING; ANALYSING; WRITING; COMPILING; LINKING; DONE; }
+
+Build_Progress :: struct {
+    stage:       Build_Stage;
+    done, total: s32;               // COMPILING: C files
+    bytes_done, bytes_total: s64;   // TOOLS: the download
+    cancel:      s32;
 }
 
 Recompile_Result :: struct {
@@ -74,6 +87,7 @@ Recompile_Result :: struct {
     modules:    s64;
     c_files:    s64;
     compiled:   s64;      // objects rebuilt this time
+    cancelled:  bool;
     dll_path:   string;
     seconds_analysis, seconds_emit, seconds_compile, seconds_link: float64;
 }
@@ -148,6 +162,8 @@ file_mtime :: (path: string) -> s64 {
 
 Compile_Job :: struct {
     commands:  [] [] string;
+    progress:  *Build_Progress;
+    cancel:    *s32;
     next:      s32;    // atomically claimed
     failed:    s32;
     errors:    [..] string;
@@ -159,13 +175,14 @@ compile_worker :: (thread: *Thread) -> s64 {
     while true {
         k := atomic_add(*job.next, 1);   // returns the value before the add
         if k >= job.commands.count || job.failed  break;
-        result, out, err := run_command(..job.commands[k], capture_and_return_output = true);
-        if result.type != .EXITED || result.exit_code != 0 {
+        ok, out, cancelled := run_tool(job.commands[k], job.cancel);
+        if !ok {
             lock(*job.lock);
             job.failed = 1;
-            array_add(*job.errors, tprint("% failed:\n%\n%", job.commands[k][job.commands[k].count - 1], out, err));
+            if !cancelled  array_add(*job.errors, copy_string(tprint("% failed:\n%", job.commands[k][job.commands[k].count - 1], out)));
             unlock(*job.lock);
-        }
+        } else if job.progress  atomic_add(*job.progress.done, 1);
+        reset_temporary_storage();
     }
     return 0;
 }
@@ -212,6 +229,7 @@ expected_code_hash :: (vd: *Virtual_Disc, hooks_text: string, debug := false) ->
 }
 
 recompile :: (vd: *Virtual_Disc, opts: Recompile_Options) -> Recompile_Result {
+    if opts.progress  opts.progress.stage = .READING;
     p := New(Program);
     problem := load_modules(vd, p);
     if problem  return .{error = problem};
@@ -224,6 +242,13 @@ recompile_program :: (p: *Program, opts: Recompile_Options) -> Recompile_Result 
     p.debug = opts.debug;
     r: Recompile_Result;
     fail :: (message: string) #expand { r.error = message; `return r; }
+    progress := opts.progress;
+    cancel: *s32 = ifx progress then *progress.cancel else null;
+    stage :: (s: Build_Stage) #expand {
+        if `progress  `progress.stage = s;
+        if `cancel && `cancel.* { `r.cancelled = true; `r.error = "Cancelled"; `return `r; }
+    }
+    stage(.ANALYSING);
 
     t0 := current_time_monotonic();
     discover(p);
@@ -246,6 +271,7 @@ recompile_program :: (p: *Program, opts: Recompile_Options) -> Recompile_Result 
         return cast(s64) a.start - cast(s64) b.start;
     });
 
+    stage(.WRITING);
     write_if_changed(tprint("%/tk_runtime.h", c_dir), TK_RUNTIME_H);
 
     // Declarations.
@@ -368,14 +394,19 @@ C);
         ]));
     }
     r.compiled = commands.count;
+    if progress { progress.done = 0; progress.total = cast(s32) commands.count; }
+    stage(.COMPILING);
     if commands.count {
         job: Compile_Job;
         job.commands = commands;
+        job.progress = progress;
+        job.cancel = cancel;
         init(*job.lock);
         n := clamp(opts.jobs, 1, 64);
         threads := NewArray(n, Thread,, temp);
         for * threads { thread_init(it, compile_worker); it.data = *job; thread_start(it); }
         for * threads { while !thread_is_done(it)  sleep_milliseconds(20); thread_deinit(it); }
+        if cancel && cancel.* { r.cancelled = true; fail("Cancelled"); }
         if job.failed {
             b: String_Builder;
             for job.errors  append(*b, it);
@@ -385,6 +416,7 @@ C);
     t3 := current_time_monotonic();
     r.seconds_compile = to_float64_seconds(t3 - t2);
 
+    stage(.LINKING);
     r.dll_path = tprint("%/game.dll", opts.build_dir);
     link: [..] string;
     array_add(*link, opts.toolchain.lld_link);
@@ -392,9 +424,11 @@ C);
     array_add(*link, "-dll", "-noentry", "-nodefaultlib", "-debug", "-machine:x64",
               tprint("-out:%", r.dll_path), tprint("-pdb:%/game.pdb", opts.build_dir));
     array_add(*link, ..objects);
-    result, out, err := run_command(..link, capture_and_return_output = true);
-    if result.type != .EXITED || result.exit_code != 0  fail(tprint("Linking failed:\n%\n%", out, err));
+    ok, out, cancelled := run_tool(link, cancel);
+    if cancelled { r.cancelled = true; fail("Cancelled"); }
+    if !ok  fail(tprint("Linking failed:\n%", out));
     r.seconds_link = to_float64_seconds(current_time_monotonic() - t3);
+    if progress  progress.stage = .DONE;
     r.ok = true;
     return r;
 }

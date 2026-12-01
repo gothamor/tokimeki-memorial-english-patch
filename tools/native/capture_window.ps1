@@ -2,11 +2,13 @@
 # optionally sends it keys first. Only that window is captured (PrintWindow),
 # never the screen. Screenshots are game data: keep them out of the repo.
 #
-#   powershell.exe -File tools/native/capture_window.ps1 -Out shot.png [-Keys "0x0D,0x43"] [-KeyMs 120]
+#   powershell.exe -File tools/native/capture_window.ps1 -Out shot.png [-Keys "0x0D,0x43"] [-KeyMs 120] [-ProcessId N]
 #
 # -Keys: virtual-key codes pressed in turn (held -KeyMs each), e.g. 0x0D
 # Enter (Start), 0x43 C (Circle), 0x58 X (Cross), 0x26/0x28 Up/Down.
-param([string]$Out, [string]$Keys = "", [int]$KeyMs = 120)
+# -ProcessId: only that process's window (another session, or the launcher,
+# may have a game window open too); without it, the first one found.
+param([string]$Out, [string]$Keys = "", [int]$KeyMs = 120, [int]$ProcessId = 0)
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System;
@@ -18,10 +20,17 @@ public class NW {
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string c, string t);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 }
 "@
 [NW]::SetProcessDPIAware() | Out-Null
-$h = [NW]::FindWindow("TokimekiNativeWindow", [NullString]::Value)
+$h = [IntPtr]::Zero
+do {
+  $h = [NW]::FindWindowEx([IntPtr]::Zero, $h, "TokimekiNativeWindow", [NullString]::Value)
+  $owner = [uint32]0
+  if ($h -ne [IntPtr]::Zero) { [NW]::GetWindowThreadProcessId($h, [ref]$owner) | Out-Null }
+} while ($h -ne [IntPtr]::Zero -and $ProcessId -ne 0 -and $owner -ne $ProcessId)
 if ($h -eq [IntPtr]::Zero) { "no native window"; exit 1 }
 foreach ($k in ($Keys -split ',' | Where-Object { $_ })) {
   $vk = [IntPtr]([Convert]::ToInt32($k, 16))

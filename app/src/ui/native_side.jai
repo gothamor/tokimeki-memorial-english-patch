@@ -1,0 +1,807 @@
+// The launcher's PC side: build the native version from the player's disc,
+// then play it (docs/native-app.md "The launcher", docs/native-port.md).
+//
+//   SELECT   -> pick or drop the disc (the original or an English copy)
+//   BUILD    -> the disc is right; game.dll is missing or out of date
+//   BUILDING -> downloading the build tools, recompiling, compiling
+//   PLAY     -> game.dll is current: Play, display, memory card
+//   PLAYING  -> the game runs in its own process (this exe with --play)
+//   FAILED
+//
+// Everything slow runs on a Task (tasks.jai): checking the disc and the
+// build, the build itself, the file pickers, importing a card, and the
+// game's process, which a task starts and waits for.
+
+Native_Screen :: enum u8 { SELECT; BUILD; BUILDING; PLAY; PLAYING; FAILED; }
+
+nat: struct {
+    screen:        Native_Screen;
+    shown_screen:  Native_Screen;
+    transition:    float = 1;
+    panel_height:  Spring;
+    dialogue:      string;      // heap
+    dialogue_start: float;
+
+    check:         Disc_Check;  // the chosen disc (heap)
+    has_check:     bool;
+    disc_path:     string;      // heap: what to remember (the .cue, or the .bin)
+    error_title:   string;      // heap
+    error_text:    string;      // heap
+    state:         Game_Build_State;
+    tools_download: s64;        // bytes still to download, 0 = the tools are there
+    build_dir:     string;      // heap
+    saves_dir:     string;      // heap
+
+    check_task:    *Native_Check_Task;
+    queued_pick:   string;      // heap
+    build:         *Build_Job;
+    play:          *Play_Task;
+    card_task:     *Card_Task;
+    dialog_task:   *Dialog_Task;
+
+    result_title:  string;      // heap: FAILED's banner
+    result_error:  string;      // heap
+    built_seconds: float64;
+    note:          string;      // heap: a line under Play (an imported card)
+
+    crt:           s32;         // index into CRT_PRESET_NAMES
+    initial_check: bool;        // checking the remembered disc at start: no messages
+}
+
+CRT_LABELS :: string.["Off", "Trinitron", "TV", "PVM"];
+
+processor_count :: () -> s64 {
+    if !cached_processors  cached_processors = get_number_of_processors();
+    return cached_processors;
+}
+cached_processors: s64;
+
+native_init :: (saved_disc: string, saved_crt: string) {
+    nat.build_dir = default_build_dir();
+    nat.saves_dir = default_saves_dir();
+    for CRT_PRESET_NAMES  if it == saved_crt  nat.crt = cast(s32) it_index;
+    spring_snap(*nat.panel_height, 300);
+    nat_say("This side plays the game right on your PC, no emulator needed. Bring your copy of the disc: I'll build it once, and then it's one click to play.");
+    if saved_disc.count && app.bundle_ok {
+        nat.initial_check = true;
+        nat_pick_path(saved_disc);
+    }
+}
+
+nat_say :: (text: string) {
+    if text == nat.dialogue  return;
+    free(nat.dialogue);
+    nat.dialogue = copy_string(text);
+    nat.dialogue_start = ui.time;
+}
+
+native_go :: (s: Native_Screen) {
+    if s == nat.screen  return;
+    nat.screen = s;
+    nat.transition = 0;
+}
+
+nat_set_error :: (title: string, text: string) {
+    free(nat.error_title);
+    free(nat.error_text);
+    nat.error_title = copy_string(title);
+    nat.error_text = copy_string(text);
+    if title.count { app.error_flash.value = 1; app.error_flash.target = 0; }
+}
+
+native_busy :: () -> bool { return nat.build != null || nat.play != null; }
+
+nat_checking_slowly :: () -> bool {
+    return nat.check_task != null && task_age(nat.check_task) > SLOW_TASK_SECONDS;
+}
+
+nat_pick_path :: (path: string) {
+    if !app.bundle_ok || native_busy()  return;
+    if nat.check_task {
+        free(nat.queued_pick);
+        nat.queued_pick = copy_string(path);
+        return;
+    }
+    nat.check_task = start_native_check(path, *app.bundle, nat.build_dir);
+}
+
+nat_browse :: () {
+    if nat.dialog_task || app.dialog_task  return;
+    nat.dialog_task = start_dialog_task(.DISC, "Choose the game's .cue file", app.last_folder);
+}
+
+// --- Checking a disc and its build ---
+
+Native_Check_Task :: struct {
+    #as using task: Task;
+    path:      string;     // heap
+    bundle:    *Bundle;
+    build_dir: string;
+    check:     Disc_Check; // heap
+    state:     Game_Build_State;
+    problem:   string;     // heap
+    download:  s64;
+}
+
+start_native_check :: (path: string, bundle: *Bundle, build_dir: string) -> *Native_Check_Task {
+    t := New(Native_Check_Task);
+    t.path = copy_string(path);
+    t.bundle = bundle;
+    t.build_dir = build_dir;
+    work :: (task: *Task) {
+        t := cast(*Native_Check_Task) task;
+        check := check_disc(t.path, t.bundle);
+        t.check = disc_check_to_heap(check);
+        if check.status == .OK || check.status == .ALREADY_ENGLISH {
+            vd, ok, error := vdisc_open(*check, t.bundle);
+            if !ok  t.problem = copy_string(error);
+            else {
+                state, problem := game_build_state(*vd, t.build_dir);
+                t.state = state;
+                t.problem = copy_string(problem);
+                vdisc_close(*vd);
+            }
+            _, tools_found := find_toolchain();
+            t.download = ifx tools_found then 0 else toolchain_download_size();
+        }
+        reset_temporary_storage();
+    }
+    task_start(t, work);
+    return t;
+}
+
+native_check_finished :: (t: *Native_Check_Task) {
+    quiet := nat.initial_check;
+    nat.initial_check = false;
+    usable := t.check.status == .OK || t.check.status == .ALREADY_ENGLISH;
+    if usable && !t.problem.count {
+        if nat.has_check  disc_check_free(*nat.check);
+        nat.check = t.check;
+        nat.has_check = true;
+        nat.state = t.state;
+        nat.tools_download = t.download;
+        nat_set_error("", "");
+        free(nat.disc_path);
+        nat.disc_path = copy_string(ifx nat.check.disc.cue_path.count then nat.check.disc.cue_path else nat.check.disc.track1_path);
+        if !quiet {
+            free(app.last_folder);
+            app.last_folder = copy_string(nat.check.disc.folder);
+        }
+        save_settings();
+        if nat.state == .CURRENT {
+            native_go(.PLAY);
+            nat_say("All set! Press Play whenever you're ready ♥");
+        } else {
+            native_go(.BUILD);
+            if nat.state == .OUT_OF_DATE
+                nat_say("The English patch was updated since your last build. One quick rebuild and you're set.");
+            else
+                nat_say("That's the one! The first build takes about a minute. After that, it's ready whenever you are.");
+        }
+        free(t.path);
+        free(t.problem);
+        free(t);
+        return;
+    }
+    if !quiet {
+        title, text := describe(*t.check);
+        if usable { title = "Couldn't read the game's code"; text = t.problem; }
+        nat_set_error(title, text);
+        nat_say(tprint("Hmm... I can't use that one. %.", title));
+        native_go(.SELECT);
+    }
+    disc_check_free(*t.check);
+    free(t.path);
+    free(t.problem);
+    free(t);
+}
+
+// --- The build ---
+
+Build_Job :: struct {
+    #as using task: Task;
+    disc_path:  string;    // heap
+    bundle:     *Bundle;
+    build_dir:  string;
+    progress:   Build_Progress;
+    download:   bool;      // the tools had to be fetched (for the progress bar's weights)
+    fresh:      bool;      // "Rebuild": compile everything again
+    ok:         bool;
+    cancelled:  bool;
+    error:      string;    // heap
+    seconds:    float64;
+    compiled:   s64;
+}
+
+start_build :: (fresh := false) {
+    if nat.build || !nat.has_check  return;
+    j := New(Build_Job);
+    j.disc_path = copy_string(nat.disc_path);
+    j.bundle = *app.bundle;
+    j.build_dir = nat.build_dir;
+    j.download = nat.tools_download > 0;
+    j.fresh = fresh;
+    work :: (task: *Task) {
+        j := cast(*Build_Job) task;
+        started := seconds_since_init();
+        defer j.seconds = seconds_since_init() - started;
+        fail :: (message: string) #expand { j.error = copy_string(message); `return; }
+
+        check := check_disc(j.disc_path, j.bundle);
+        vd, ok, error := vdisc_open(*check, j.bundle);
+        if !ok  fail(error);
+        defer vdisc_close(*vd);
+
+        if j.fresh {
+            // Every object again (an incremental build only compiles changed C files).
+            obj := tprint("%/obj", j.build_dir);
+            if os_path_kind(obj) == .DIRECTORY  for file_list(obj)  if ends_with(it, ".obj")  file_delete(it);
+        }
+        tc, found := find_toolchain();
+        if !found {
+            j.progress.stage = .TOOLS;
+            tc, found, error = install_toolchain(null, *j.progress);
+            if !found {
+                if j.progress.cancel { j.cancelled = true; return; }
+                fail(tprint("Couldn't get the build tools: %", error));
+            }
+        }
+        r := recompile(*vd, .{build_dir = j.build_dir, toolchain = tc, jobs = cast(s32) processor_count(),
+                               hooks_text = HOOKS_TXT, progress = *j.progress});
+        j.compiled = r.compiled;
+        if r.cancelled { j.cancelled = true; return; }
+        if !r.ok {
+            log_path := tprint("%/../last_build.log", j.build_dir);
+            write_entire_file(log_path, r.error);
+            fail(r.error);
+        }
+        j.ok = true;
+        reset_temporary_storage();
+    }
+    task_start(j, work);
+    nat.build = j;
+    native_go(.BUILDING);
+    nat_say("Building! Your PC is turning the game's own code into a Windows program. This only happens once.");
+}
+
+build_fraction :: (j: *Build_Job) -> float {
+    p := *j.progress;
+    tools := ifx j.download then 0.3 else 0.0;
+    rest := 1 - tools;
+    if p.stage == {
+      case .STARTING;  return 0;
+      case .TOOLS;     return tools * cast(float) p.bytes_done / max(p.bytes_total, 1);
+      case .READING;   return tools + rest * 0.01;
+      case .ANALYSING; return tools + rest * 0.02;
+      case .WRITING;   return tools + rest * 0.04;
+      case .COMPILING;
+        return tools + rest * (0.08 + 0.88 * cast(float) p.done / max(p.total, 1));
+      case .LINKING;   return tools + rest * 0.97;
+      case .DONE;      return 1;
+    }
+    return 0;
+}
+
+build_stage_text :: (j: *Build_Job) -> string {
+    p := *j.progress;
+    if p.cancel  return "Stopping...";
+    if p.stage == {
+      case .STARTING;  return "Getting ready...";
+      case .TOOLS;     return tprint("Downloading the build tools: % of % MB", p.bytes_done / 1048576, (p.bytes_total + 524287) / 1048576);
+      case .READING;   return "Reading the game's code from your disc...";
+      case .ANALYSING; return "Finding every function...";
+      case .WRITING;   return "Writing it out as C...";
+      case .COMPILING;
+        if !p.total  return "Compiling...";
+        return tprint("Compiling: % of % pieces", p.done, p.total);
+      case .LINKING;   return "Putting it together...";
+      case .DONE;      return "Done!";
+    }
+    return "";
+}
+
+poll_build :: () {
+    j := nat.build;
+    if !j || !j.thread.data || !task_finished(j)  return;   // (no thread: the screenshot harness's)
+    nat.build = null;
+    if j.ok {
+        nat.state = .CURRENT;
+        nat.tools_download = 0;
+        nat.built_seconds = j.seconds;
+        native_go(.PLAY);
+        spawn_burst(window_w * 0.53);
+        nat_say(tprint("All built in % seconds! Press Play whenever you're ready ♥", cast(s64) (j.seconds + 0.5)));
+    } else if j.cancelled {
+        native_go(.BUILD);
+        nat_say("Okay, I stopped. What's already compiled is kept, so the next build picks up from there.");
+    } else {
+        native_failed("The build didn't finish", j.error);
+        nat_say("Oh no, the build stopped. Your disc is fine; you can simply try again.");
+    }
+    free(j.disc_path);
+    free(j.error);
+    free(j);
+}
+
+native_failed :: (title: string, error: string) {
+    free(nat.result_title);
+    free(nat.result_error);
+    nat.result_title = copy_string(title);
+    nat.result_error = copy_string(last_lines(error, 6, 600));
+    native_go(.FAILED);
+}
+
+// The end of a long message (a compiler's output), for the error banner.
+last_lines :: (text: string, max_lines: s64, max_bytes: s64) -> string {
+    t := trim(text);
+    lines := 0;
+    i := t.count - 1;
+    while i > 0 {
+        if t[i] == #char "\n" { lines += 1; if lines >= max_lines  break; }
+        if t.count - i >= max_bytes  break;
+        i -= 1;
+    }
+    if i <= 0  return t;
+    return tprint("...%", trim(slice(t, i, t.count - i)));
+}
+
+// --- Playing: this exe again, with --play, in its own process ---
+
+Play_Task :: struct {
+    #as using task: Task;
+    args:      [..] string;   // heap
+    log_path:  string;        // heap
+    error:     string;        // heap: couldn't start
+    exit_code: u32;
+    log_tail:  string;        // heap: the end of the game's output, when it failed
+}
+
+start_play :: () {
+    if nat.play || !nat.has_check  return;
+    t := New(Play_Task);
+    exe := own_exe_path();
+    array_add(*t.args, copy_string(exe), copy_string("--play"), copy_string(nat.disc_path),
+              copy_string("--crt"), copy_string(CRT_PRESET_NAMES[nat.crt]),
+              copy_string("--out"), copy_string(nat.build_dir), copy_string("--saves"), copy_string(nat.saves_dir));
+    t.log_path = default_play_log();
+    work :: (task: *Task) {
+        t := cast(*Play_Task) task;
+        process, error := start_detached(t.args, t.log_path);
+        if !process { t.error = copy_string(error); return; }
+        WaitForSingleObject(process, INFINITE);
+        GetExitCodeProcess(process, *t.exit_code);
+        CloseHandle(process);
+        if t.exit_code != 0 {
+            text, ok := read_entire_file(t.log_path, log_errors = false);
+            if ok  t.log_tail = copy_string(last_lines(text, 6, 600));
+            free(text);
+        }
+        reset_temporary_storage();
+    }
+    task_start(t, work);
+    nat.play = t;
+    native_go(.PLAYING);
+    nat_say("Have fun at Kirameki High! I'll be right here when you get back.");
+    window_minimize();
+}
+
+poll_play :: () {
+    t := nat.play;
+    if !t || !t.thread.data || !task_finished(t)  return;
+    nat.play = null;
+    window_restore();
+    if t.error.count {
+        native_failed("The game didn't start", t.error);
+        nat_say("Oh no, I couldn't start the game.");
+    } else if t.exit_code != 0 {
+        text := ifx t.log_tail.count then t.log_tail else tprint("It ended with code %.", t.exit_code);
+        native_failed("The game stopped unexpectedly", tprint("%\n(The whole report is in %.)", text, t.log_path));
+        nat_say("Oh no, the game stopped. Your saves are written as you go, so you can pick up again.");
+    } else {
+        native_go(.PLAY);
+        nat_say("Welcome back! Your saves are kept on the memory cards in the saves folder.");
+    }
+    for t.args  free(it);
+    array_free(t.args);
+    free(t.log_path);
+    free(t.error);
+    free(t.log_tail);
+    free(t);
+}
+
+// --- Importing a memory card (a DuckStation .mcd) into slot 1 ---
+
+Card_Task :: struct {
+    #as using task: Task;
+    source:    string;   // heap
+    saves_dir: string;
+    ok:        bool;
+    message:   string;   // heap
+}
+
+start_card_import :: (source: string) {
+    if nat.card_task  return;
+    t := New(Card_Task);
+    t.source = copy_string(source);
+    t.saves_dir = nat.saves_dir;
+    work :: (task: *Task) {
+        t := cast(*Card_Task) task;
+        ok, result := import_card(t.source, t.saves_dir, 0);
+        t.ok = ok;
+        if ok {
+            data, read_ok := read_entire_file(result, log_errors = false);
+            names := card_file_names(cast([] u8) data);
+            t.message = copy_string(tprint("Imported % into memory card 1 (% save%).", path_name(t.source), names.count, ifx names.count == 1 then "" else "s"));
+        } else t.message = copy_string(result);
+        reset_temporary_storage();
+    }
+    task_start(t, work);
+    nat.card_task = t;
+}
+
+poll_card :: () {
+    t := nat.card_task;
+    if !t || !task_finished(t)  return;
+    nat.card_task = null;
+    free(nat.note);
+    nat.note = copy_string(t.message);
+    if t.ok  nat_say("Got it! Your saves are on memory card 1 now; the card that was there is kept as card1.mcd.bak.");
+    else     nat_say("Hmm, I couldn't use that file as a memory card.");
+    free(t.source);
+    free(t.message);
+    free(t);
+}
+
+// Collects finished background work. Called at the start of every frame.
+native_poll :: () {
+    if nat.check_task && task_finished(nat.check_task) {
+        t := nat.check_task;
+        nat.check_task = null;
+        native_check_finished(t);
+        if nat.queued_pick.count {
+            next := nat.queued_pick;
+            nat.queued_pick = "";
+            nat_pick_path(next);
+            free(next);
+        }
+    }
+    if nat.dialog_task && task_finished(nat.dialog_task) {
+        t := nat.dialog_task;
+        nat.dialog_task = null;
+        if t.result.count {
+            if t.purpose == .CARD  start_card_import(t.result);
+            else nat_pick_path(t.result);
+        }
+        free_dialog_task(t);
+    }
+    poll_build();
+    poll_play();
+    poll_card();
+}
+
+native_wait_for_tasks :: () {
+    while nat.check_task || nat.queued_pick.count { native_poll(); Sleep(2); }
+}
+
+native_shutdown :: () {
+    if nat.build {
+        window_hide();
+        nat.build.progress.cancel = 1;
+        while !thread_is_done(*nat.build.thread, 0)  Sleep(5);
+    }
+}
+
+native_calm :: () -> bool {
+    if nat.build || nat.transition < 1 || !spring_settled(nat.panel_height)  return false;
+    if ui.time - nat.dialogue_start < 0.3 + count_codepoints(nat.dialogue) / 55.0 + 0.2  return false;
+    return true;
+}
+
+native_tab_label :: () -> string {
+    if nat.shown_screen == {
+      case .SELECT;   return "Choose your game";
+      case .BUILD;    return ifx nat.state == .OUT_OF_DATE then "Time for an update" else "Build for your PC";
+      case .BUILDING; return "Building";
+      case .PLAY;     return "Ready to play";
+      case .PLAYING;  return "Playing";
+      case .FAILED;   return "Something went wrong";
+    }
+    return "";
+}
+
+native_escape :: () -> bool {
+    if nat.screen == .FAILED { native_go(ifx nat.has_check then (ifx nat.state == .CURRENT then Native_Screen.PLAY else .BUILD) else .SELECT); return true; }
+    return false;
+}
+
+native_drop :: (path: string) {
+    if native_busy()  return;
+    nat_pick_path(path);
+}
+
+// --- Screens. Each draws into `c` (x, y, width) and returns the height used. ---
+
+native_screen :: (c: Rect) -> float {
+    if nat.shown_screen == {
+      case .SELECT;   return screen_select(c, native = true);
+      case .BUILD;    return native_screen_build(c);
+      case .BUILDING; return native_screen_building(c);
+      case .PLAY;     return native_screen_play(c);
+      case .PLAYING;  return native_screen_playing(c);
+      case .FAILED;   return native_screen_failed(c);
+    }
+    return 0;
+}
+
+// The chosen disc, with Change (shared by BUILD and PLAY).
+native_disc_header :: (c: Rect, y: float, line: string) -> float {
+    S := ui_scale();
+    title := Text_Style.{font = .HEAVY, size = 19 * S, color = Tech.text};
+    sub := Text_Style.{font = .BOLD, size = 13 * S, color = Tech.text_soft};
+    cx := c.x + 34 * S;
+    cy := y + 32 * S;
+    // The disc in a turning HUD ring.
+    ring := 39 * S;
+    draw_shape(.DASHED, .{cx - ring, cy - ring, 2 * ring, 2 * ring}, .{fill = TRANSPARENT, border = 1.5 * S, border_color = rgb(0x7DE8FF, 0.6),
+                                                                       radius = ring, p1 = 9 * S, p2 = ifx reduced_motion then 0.0 else 0.4});
+    draw_disc(cx, cy, 30 * S, spin = ui.time * 0.8);
+    tx := c.x + 88 * S;
+    change := Rect.{c.x + c.w - 92 * S, y + 16 * S, 92 * S, 32 * S};
+    draw_text(ellipsize_middle("Tokimeki Memorial ~forever with you~", change.x - tx - 12 * S, title), tx, y + 4 * S, title);
+    badge := Rect.{tx, y + 36 * S, 22 * S, 22 * S};
+    draw_circle(badge.x + 11 * S, badge.y + 11 * S, 11 * S, Tech.mint);
+    draw_shape(.CHECK, inset(badge, 5 * S), .{fill = rgb(0x0E2A2A), p1 = 1.3 * S});
+    draw_text(ellipsize_middle(line, change.x - tx - 44 * S, sub), tx + 30 * S, y + 37 * S, sub);
+    if button("Change", change, .NEON_SMALL, "native-disc") { native_go(.SELECT); nat_set_error("", ""); nat_say("Sure, pick another copy."); }
+    y += 86 * S;
+    // A divider: a line fading out at both ends, with a little heart in the middle.
+    mid := c.x + c.w / 2;
+    draw_rect(.{c.x, y - 0.5 * S, c.w / 2 - 12 * S, 1 * S}, rgb(0x7DE8FF, 0.3));
+    draw_rect(.{mid + 12 * S, y - 0.5 * S, c.w / 2 - 12 * S, 1 * S}, rgb(0x7DE8FF, 0.3));
+    draw_heart_small(mid, y, 5 * S, Tech.pink);
+    return y + 20 * S;
+}
+
+disc_line :: () -> string {
+    name := path_name(nat.disc_path);
+    kind := ifx nat.check.status == .ALREADY_ENGLISH then "English copy" else "original disc";
+    return tprint("% (%)", name, kind);
+}
+
+// A small capital heading, in cyan with wide letter spacing.
+tech_heading :: (text: string, x: float, y: float) {
+    S := ui_scale();
+    draw_text(text, x, y, Text_Style.{font = .HEAVY, size = 11.5 * S, color = rgb(0x7DE8FF, 0.85), tracking = 1.8 * S});
+}
+
+// A step of the build checklist: its mark, a title and a note.
+checklist_row :: (c: Rect, y: float, state: Step_State, title: string, note: string) -> float {
+    S := ui_scale();
+    draw_step_mark(c.x + 12 * S, y + 11 * S, state);
+    draw_text(title, c.x + 36 * S, y, Text_Style.{font = .HEAVY, size = 15 * S, color = Tech.text});
+    note_style := Text_Style.{font = .BOLD, size = 13 * S, color = Tech.text_soft};
+    lines := wrap_text(note, c.w - 36 * S, note_style);
+    lh := text_line_height(note_style) * 1.08;
+    for lines  draw_text(it, c.x + 36 * S, y + 22 * S + it_index * lh, note_style);
+    return 22 * S + lines.count * lh + 12 * S;
+}
+
+native_screen_build :: (c: Rect) -> float {
+    S := ui_scale();
+    y := native_disc_header(c, c.y, disc_line());
+
+    tech_heading("SETUP", c.x, y);
+    y += 22 * S;
+    tools_note := ifx nat.tools_download > 0
+        then tprint("clang and lld from llvm-mingw, % MB, fetched once and checked", (nat.tools_download + 524287) / 1048576)
+        else "Installed: clang and lld";
+    y += checklist_row(c, y, ifx nat.tools_download == 0 then Step_State.DONE else .TODO, "Build tools", tools_note);
+    game_note := ifx nat.state == .OUT_OF_DATE
+        then "Out of date: the English patch was updated since the last build"
+        else "Not built yet. Your PC turns the game's code into a Windows program; nothing of the game is downloaded";
+    y += checklist_row(c, y, .TODO, "The game for this PC", game_note);
+
+    bw := min(330 * S, c.w);
+    go_button := Rect.{c.x + (c.w - bw) / 2, y + 6 * S, bw, 52 * S};
+    label := ifx nat.state == .OUT_OF_DATE then "Update the PC version ♥" else "Build the PC version ♥";
+    if button(label, go_button, .NEON, "native")  start_build();
+    if !ui.focus_visible  ui.focus_id = hash_id(label, hash_id("native"));
+    if !ui.hand_target_set { ui.hand_target = go_button; ui.hand_target_set = true; }
+    y += 72 * S;
+    hint := ifx nat.tools_download > 0 then "About a minute, plus the download. Only needed once." else "About a minute. Only needed once.";
+    draw_text_centered(hint, c.x + c.w / 2, y, Text_Style.{font = .BOLD, size = 12 * S, color = Tech.text_dim});
+    y += 18 * S;
+    return y - c.y;
+}
+
+native_screen_building :: (c: Rect) -> float {
+    S := ui_scale();
+    y := c.y;
+    j := nat.build;
+    if !j  return 120 * S;
+    p := *j.progress;
+    progress := build_fraction(j);
+    tech_heading("BUILDING", c.x, y);
+    y += 18 * S;
+    draw_text("The PC version", c.x, y, Text_Style.{font = .HEAVY, size = 21 * S, color = Tech.text});
+    pct := Text_Style.{font = .HEAVY, size = 32 * S, color = Tech.cyan, outline = 0.16, outline_color = rgb(0x7DE8FF, 0.3)};
+    p_text := tprint("%1%2", cast(s64) (progress * 100), "%");
+    draw_text(p_text, c.x + c.w - text_width(p_text, pct), y - 12 * S, pct);
+    y += 38 * S;
+    y += draw_led_bar(.{c.x, y, c.w, 16 * S}, progress, ifx p.total > 0 then cast(s64) p.total else 32) + 20 * S;
+
+    // The log: every step with its mark.
+    Step :: struct { stage: Build_Stage; text: string; }
+    steps: [..] Step;
+    steps.allocator = temp;
+    if j.download  array_add(*steps, .{.TOOLS, tprint("Download the build tools  (% of % MB)", p.bytes_done / 1048576, (p.bytes_total + 524287) / 1048576)});
+    array_add(*steps, .{.READING, "Read the game's code from your disc"});
+    array_add(*steps, .{.ANALYSING, "Find every function"});
+    array_add(*steps, .{.WRITING, "Write it out as C"});
+    array_add(*steps, .{.COMPILING, ifx p.total > 0 && p.stage >= .COMPILING then tprint("Compile it  (% of % pieces)", min(p.done, p.total), p.total) else "Compile it"});
+    array_add(*steps, .{.LINKING, "Put game.dll together"});
+    for steps {
+        state := ifx p.stage > it.stage then Step_State.DONE else ifx p.stage == it.stage then Step_State.RUNNING else .TODO;
+        color := ifx state == .RUNNING then Tech.text else ifx state == .DONE then Tech.text_soft else Tech.text_dim;
+        draw_step_mark(c.x + 12 * S, y + 11 * S, state);
+        draw_text(it.text, c.x + 34 * S, y + 1 * S, Text_Style.{font = ifx state == .RUNNING then .HEAVY else .BOLD, size = 14 * S, color = color});
+        y += 28 * S;
+    }
+    y += 8 * S;
+
+    info := Text_Style.{font = .BOLD, size = 12.5 * S, color = Tech.text_dim};
+    elapsed := cast(s64) task_age(j);
+    status := ifx p.cancel then "Stopping..." else tprint("% cores  ·  %:%", processor_count(), elapsed / 60, formatInt(elapsed % 60, minimum_digits = 2));
+    draw_text(status, c.x, y + 7 * S, info);
+    cancel := Rect.{c.x + c.w - 110 * S, y, 110 * S, 32 * S};
+    if button("Cancel", cancel, .NEON_SMALL, "build") && nat.build  nat.build.progress.cancel = 1;
+    y += 36 * S;
+    return y - c.y;
+}
+
+// The patcher's striped gold bar with a heart riding its tip. Returns the height used.
+progress_bar :: (bar: Rect, progress: float) -> float {
+    S := ui_scale();
+    draw_rect(bar, rgb(0x0C3014, 0.55), bar.h / 2, border = 1.5 * S, border_color = rgb(0xFFF8E6, 0.3));
+    fill_w := max(bar.h, bar.w * clamp(progress, 0, 1));
+    fill := Rect.{bar.x + 3 * S, bar.y + 3 * S, fill_w - 6 * S, bar.h - 6 * S};
+    draw_shape(.STRIPES, fill, .{fill = Theme.gold_top, fill_bottom = Theme.gold_bottom, border_color = rgb(0xFFFFFF, 0.35),
+                                radius = fill.h / 2, p1 = 14 * S, p2 = ifx reduced_motion then 0.0 else 1.2});
+    beat := 1 + (ifx reduced_motion then 0.0 else 0.12 * max(0.0, sin(ui.time * 8)));
+    hx := fill.x + fill.w;
+    hr := 15 * S * beat;
+    draw_shape(.HEART, .{hx - hr, bar.y + bar.h / 2 - hr * 0.95, 2 * hr, 2 * hr * 0.92}, .{fill = rgb(0xFFFFFF), softness = 0});
+    draw_shape(.HEART, .{hx - hr * 0.8, bar.y + bar.h / 2 - hr * 0.76, 1.6 * hr, 1.6 * hr * 0.92}, .{fill = rgb(0xFF6A8B), fill_bottom = Theme.heart_red});
+    return 52 * S;
+}
+
+native_screen_play :: (c: Rect) -> float {
+    S := ui_scale();
+    y := native_disc_header(c, c.y, tprint("Built for this PC  ·  %", path_name(nat.disc_path)));
+    label_w := 96 * S;
+
+    // Display: the CRT presets, as a segmented switch.
+    tech_heading("DISPLAY", c.x, y + 9 * S);
+    seg_style := Text_Style.{font = .HEAVY, size = 13 * S, color = Tech.text_soft};
+    box := Rect.{c.x + label_w, y, min(c.w - label_w, 380 * S), 34 * S};
+    draw_rect(box, rgb(0x0C1035, 0.8), box.h / 2, border = 1.5 * S, border_color = rgb(0x7DE8FF, 0.45));
+    sw := (box.w - 6 * S) / CRT_LABELS.count;
+    for CRT_LABELS {
+        r := Rect.{box.x + 3 * S + it_index * sw, box.y + 3 * S, sw, box.h - 6 * S};
+        clicked, a := interact(hash_id(it, hash_id("crt")), r);
+        selected := nat.crt == it_index;
+        if selected {
+            draw_shape(.ROUND_RECT, inset(r, -3 * S), .{fill = rgb(0xFF7EB6, 0.3), radius = r.h / 2 + 3 * S, softness = 8 * S});
+            draw_rect(r, rgb(0xFF8CC4), r.h / 2, fill_bottom = rgb(0xA762EC));
+            s := seg_style;
+            s.color = rgb(0xFFFFFF);
+            draw_label_centered(it, r, s);
+        } else {
+            if a.hover.value > 0.01  draw_rect(r, rgb(0x7DE8FF, 0.12 * a.hover.value), r.h / 2);
+            s := seg_style;
+            s.color = mix(Tech.text_soft, Tech.text, a.hover.value);
+            draw_label_centered(it, r, s);
+        }
+        if a.focus.value > 0.01 {
+            ring := inset(r, -3 * S);
+            draw_shape(.DASHED, ring, .{fill = TRANSPARENT, border = 2 * S, border_color = rgb(0x7DE8FF, a.focus.value), radius = ring.h / 2, p1 = 8 * S, p2 = 1.5});
+        }
+        if clicked && !selected { nat.crt = cast(s32) it_index; save_settings(); }
+    }
+    y += 50 * S;
+
+    // Controls, as keycaps.
+    tech_heading("CONTROLS", c.x, y + 7 * S);
+    KEYS :: struct { key: string; what: string; }.[
+        .{"Arrows", "Move"}, .{"C", "Confirm"}, .{"X", "Back"}, .{"Enter", "Start"},
+        .{"F11", "Fullscreen"}, .{"F4", "Display"}, .{"Esc", "Settings"},
+    ];
+    x := c.x + label_w;
+    right := c.x + c.w;
+    key_style := Text_Style.{font = .HEAVY, size = 12 * S};
+    what_style := Text_Style.{font = .BOLD, size = 13 * S};
+    for KEYS {
+        w := max(28 * S, text_width(it.key, key_style) + 16 * S) + 7 * S + text_width(it.what, what_style);
+        if x + w > right && x > c.x + label_w { x = c.x + label_w; y += 34 * S; }
+        x += draw_keycap(x, y, it.key, it.what) + 16 * S;
+    }
+    y += 34 * S;
+    draw_text("Gamepads work too: Xbox, DualShock 4, DualSense, Switch Pro.", c.x + label_w, y, Text_Style.{font = .BOLD, size = 12.5 * S, color = Tech.text_dim});
+    y += 32 * S;
+
+    bw := min(300 * S, c.w);
+    play := Rect.{c.x + (c.w - bw) / 2, y, bw, 56 * S};
+    if button("Play ♥", play, .NEON, "native")  start_play();
+    if !ui.focus_visible  ui.focus_id = hash_id("Play ♥", hash_id("native"));
+    if !ui.hand_target_set { ui.hand_target = play; ui.hand_target_set = true; }
+    y += 74 * S;
+
+    // Smaller actions.
+    small := Text_Style.{font = .BOLD, size = 13 * S};
+    names :: string.["Import memory card...", "Saves folder", "Rebuild"];
+    total := -12 * S;
+    for names  total += text_width(it, small) + 28 * S + 12 * S;
+    x = c.x + (c.w - total) / 2;
+    for names {
+        w := text_width(it, small) + 28 * S;
+        if button(it, .{x, y, w, 32 * S}, .NEON_SMALL, "native-actions") {
+            if it_index == 0 && !nat.dialog_task && !app.dialog_task
+                nat.dialog_task = start_dialog_task(.CARD, "Choose a memory card file (.mcd, .mcr or .gme)", app.last_folder);
+            else if it_index == 1  open_folder(nat.saves_dir);
+            else if it_index == 2  start_build(fresh = true);
+        }
+        x += w + 12 * S;
+    }
+    y += 44 * S;
+    if nat.note.count {
+        draw_text_centered(nat.note, c.x + c.w / 2, y, Text_Style.{font = .BOLD, size = 12.5 * S, color = Tech.mint});
+        y += 22 * S;
+    }
+    #if LAUNCHER_DEBUG_BUILD {
+        // Developers only: the game's native code is unoptimized in this exe.
+        warning := "Debug build of the launcher: the game will run slowly. Build it without \"- debug\" to play.";
+        draw_text_centered(warning, c.x + c.w / 2, y, Text_Style.{font = .BOLD, size = 12.5 * S, color = rgb(0xFFE36E)});
+        y += 22 * S;
+    }
+    return y - c.y;
+}
+
+native_screen_playing :: (c: Rect) -> float {
+    S := ui_scale();
+    y := c.y;
+    cx := c.x + c.w / 2;
+    label := "NOW PLAYING";
+    heading := Text_Style.{font = .HEAVY, size = 12 * S, color = Tech.cyan, tracking = 2.4 * S};
+    draw_text_centered(label, cx, y, heading);
+    blink := ifx reduced_motion then 1.0 else 0.5 + 0.5 * sin(ui.time * 4);
+    draw_circle(cx - text_width(label, heading) / 2 - 12 * S, y + 9 * S, 4 * S, rgb(0xFF5E8E, 0.4 + 0.6 * blink));
+    y += 26 * S;
+    draw_heartbeat(.{c.x, y, c.w, 70 * S});
+    y += 84 * S;
+    draw_text_centered("The game is running", cx, y, Text_Style.{font = .HEAVY, size = 22 * S, color = Tech.text});
+    y += 34 * S;
+    minutes := ifx nat.play then cast(s64) (task_age(nat.play) / 60) else 0;
+    line := ifx minutes < 1 then "in its own window. Have fun!" else tprint("in its own window, for % minute%.", minutes, ifx minutes == 1 then "" else "s");
+    draw_text_centered(line, cx, y, Text_Style.{font = .BOLD, size = 14 * S, color = Tech.text_soft});
+    y += 30 * S;
+    draw_text_centered("Esc in the game opens its settings, where you can quit. Saves are written as you go.", cx, y, Text_Style.{font = .BOLD, size = 12 * S, color = Tech.text_dim});
+    y += 26 * S;
+    return y - c.y;
+}
+
+native_screen_failed :: (c: Rect) -> float {
+    S := ui_scale();
+    y := c.y;
+    y += error_banner(.{c.x, y, c.w, 0}, nat.result_title, nat.result_error) + 22 * S;
+    bw := 180 * S;
+    cx := c.x + c.w / 2;
+    again := Rect.{cx - bw - 7 * S, y, bw, 46 * S};
+    back := Rect.{cx + 7 * S, y + 5 * S, bw, 36 * S};
+    if button("Try again", again, .NEON, "native-failed") {
+        if nat.state == .CURRENT  start_play(); else start_build();
+    }
+    if !ui.focus_visible  ui.focus_id = hash_id("Try again", hash_id("native-failed"));
+    if button("Back", back, .NEON_SMALL, "native-failed")  native_escape();
+    y += 60 * S;
+    return y - c.y;
+}

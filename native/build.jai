@@ -14,6 +14,8 @@
 #import "Windows";
 #import "d3d_compiler";
 
+#load "shaders.jai";
+
 build :: () {
     set_build_options_dc(.{do_output = false});
     args := get_build_options().compile_time_command_line;
@@ -24,13 +26,7 @@ build :: () {
     make_directory_if_it_does_not_exist(output_dir, recursive = true);
     make_directory_if_it_does_not_exist(gen_dir, recursive = true);
 
-    hlsl := tprint("%src/render/present.hlsl", root);
-    ok := compile_shader(hlsl, "vs_main", "vs_4_0", tprint("%/present_vs.cso", gen_dir));
-    ok &&= compile_shader(hlsl, "ps_main", "ps_4_0", tprint("%/present_ps.cso", gen_dir));
-    crt_hlsl := tprint("%src/render/crt.hlsl", root);
-    ok &&= compile_shader(crt_hlsl, "vs_main", "vs_4_0", tprint("%/crt_vs.cso", gen_dir));
-    for string.["source", "signal", "encode", "decode", "phosphor", "blur_h", "blur_v", "hline", "screen"]
-        ok &&= compile_shader(crt_hlsl, tprint("ps_%", it), "ps_4_0", tprint("%/crt_%_ps.cso", gen_dir, it));
+    ok := compile_native_shaders(compile_shader);
     if !ok { compiler_report("Compiling the presenter's shaders failed."); return; }
 
     w := compiler_create_workspace("tkn");

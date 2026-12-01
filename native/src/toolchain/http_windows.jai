@@ -34,8 +34,9 @@ split_https_url :: (url: string) -> host: string, path: string, ok: bool {
 }
 
 // GET `count` bytes starting at `offset` (count 0: the whole body) into
-// `out`, which must be large enough. `progress` is called with bytes read.
-http_get :: (url: string, out: [] u8, offset: s64 = 0, count: s64 = 0, progress: (done: s64, data: *void) = null, progress_data: *void = null) -> got: s64, error: string {
+// `out`, which must be large enough. `progress` is called with bytes read;
+// returning false stops the download.
+http_get :: (url: string, out: [] u8, offset: s64 = 0, count: s64 = 0, progress: (done: s64, data: *void) -> bool = null, progress_data: *void = null) -> got: s64, error: string {
     host, path, ok := split_https_url(url);
     if !ok  return 0, tprint("not an https URL: %", url);
 
@@ -76,7 +77,7 @@ http_get :: (url: string, out: [] u8, offset: s64 = 0, count: s64 = 0, progress:
         if !WinHttpReadData(request, out.data + got, available, *read)  return got, tprint("Download failed: %", os_error_string());
         if !read  break;
         got += read;
-        if progress  progress(got, progress_data);
+        if progress && !progress(got, progress_data)  return got, "Cancelled";
     }
     return got, "";
 }

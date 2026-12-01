@@ -5,8 +5,10 @@
 // Keys (Japanese convention, as the test harness: C = Circle confirms,
 // X = Cross goes back): arrows D-pad, C Circle, X Cross, S Square,
 // D Triangle, Enter Start, Backspace Select, Q L1, W R1, E L2, R R2.
-// F11 or Alt+Enter: fullscreen. F4: the CRT display's presets
-// (off, Trinitron, Japanese TV, PVM); Shift+F4 its curvature. Esc: quit.
+// F11 or Alt+Enter: fullscreen. Esc: the settings page (render/overlay.jai;
+// it pauses the game and takes the keys and the mouse while it's open).
+// F4: the next TV (the CRT display), Shift+F4 its curvature, F5 its colour
+// temperature; each shows a notification.
 
 #scope_file
 user32_game :: #system_library "user32";
@@ -127,7 +129,8 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             vk := cast(u32) wparam;
             alt := (lparam & (1 << 29)) != 0;
             if vk == 0x7A /* F11 */ || (alt && vk == 0x0D) { if !(lparam & (1 << 30))  toggle_fullscreen(); return 0; }
-            if vk == 0x1B /* Esc */ { runtime.screen.quit = true; return 0; }
+            repeat := (lparam & (1 << 30)) != 0;
+            if vk == 0x74 /* F5 */ { if !repeat  present_next_white(); return 0; }
             if vk == 0x73 /* F4 */ && !alt {   // Alt+F4 still closes the window
                 if !(lparam & (1 << 30)) {
                     if GetKeyState_(0x10 /* Shift */) < 0  present_toggle_curvature();
@@ -139,20 +142,27 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
                 if !(lparam & (1 << 30)) && runtime.screenshot_dir {
                     runtime.screenshot_count += 1;
                     lock(*runtime.screen.lock);
-                    save_screenshot(tprint("%/shot_%.png", runtime.screenshot_dir, formatInt(runtime.screenshot_count, minimum_digits = 4)));
+                    name := tprint("shot_%.png", formatInt(runtime.screenshot_count, minimum_digits = 4));
+                    save_screenshot(tprint("%/%", runtime.screenshot_dir, name));
                     unlock(*runtime.screen.lock);
+                    game_notify("Screenshot", name);
                 }
                 return 0;
             }
-            for KEYS  if it.vk == vk { input.keyboard |= it.button; input.keyboard_tapped |= it.button; }
+            if overlay_key(vk, repeat)  return 0;   // Esc, and every key while the settings page is open
+            for KEYS  if it.vk == vk { controllers.keyboard |= it.button; controllers.keyboard_tapped |= it.button; }
             if msg == WM_KEYDOWN  return 0;
           case WM_KEYUP; #through;
           case WM_SYSKEYUP;
             vk := cast(u32) wparam;
-            for KEYS  if it.vk == vk  input.keyboard &= ~it.button;
+            for KEYS  if it.vk == vk  controllers.keyboard &= ~it.button;
             if msg == WM_KEYUP  return 0;
           case WM_KILLFOCUS;
             input_release_all();
+          case 0x0200;   // WM_MOUSEMOVE
+            overlay_mouse_move(cast(s16) (lparam & 0xFFFF), cast(s16) ((lparam >> 16) & 0xFFFF));
+          case 0x0201;   // WM_LBUTTONDOWN
+            if overlay_click(cast(s16) (lparam & 0xFFFF), cast(s16) ((lparam >> 16) & 0xFFFF))  return 0;
           case 0x00FF;   // WM_INPUT
             input_raw(lparam);
           case 0x00FE;   // WM_INPUT_DEVICE_CHANGE

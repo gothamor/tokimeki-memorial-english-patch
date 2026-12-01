@@ -172,11 +172,32 @@ draw_text :: (text: string, x: float, y: float, style: Text_Style, reveal: s64 =
             inst.uv = .[cast(float) g.x / atlas_w, cast(float) g.y / atlas_h,
                         cast(float) (g.x + g.w) / atlas_w, cast(float) (g.y + g.h) / atlas_h];
             inst.extra = .[0, 0, style.outline, style.bold];
+            inst.clip = clip_of(clip_rect);
             array_add(*draw_list, inst);
         }
         pen += g.advance * scale + style.tracking;
     }
     return pen - x;
+}
+
+// Text turned by `angle` (radians) around its center (cx, cy): the label
+// of a collapsed pane, read along its edge.
+draw_text_rotated :: (text: string, cx: float, cy: float, style: Text_Style, angle: float) {
+    first := draw_list.count;
+    draw_text(text, cx - text_width(text, style) / 2, cy - text_line_height(style) / 2, style);
+    c := cos(angle);
+    s := sin(angle);
+    for i: first..draw_list.count - 1 {
+        inst := *draw_list[i];
+        x := inst.shape[0] - cx;
+        y := inst.shape[1] - cy;
+        dx := cx + x * c - y * s - inst.shape[0];
+        dy := cy + x * s + y * c - inst.shape[1];
+        inst.shape[0] += dx; inst.shape[1] += dy;
+        inst.quad[0] += dx; inst.quad[2] += dx;
+        inst.quad[1] += dy; inst.quad[3] += dy;
+        inst.extra[0] = angle;
+    }
 }
 
 draw_text_centered :: (text: string, cx: float, y: float, style: Text_Style) -> float {

@@ -66,7 +66,7 @@ Runtime :: struct {
     bios:     Bios;
     mdec:     Mdec;
     libetc:   Libetc;
-    screen:   Screen;
+    screen:   Screen_State;
     screenshot_path: string;
     screenshot_dir:  string;       // tkn play --screenshots: F10 saves there
     screenshot_count: s64;
@@ -216,6 +216,14 @@ runtime_frame_hook :: () {
     debugger_frame();
     spu_frame();
     pace_frame();
+    // The settings page (Esc, render/overlay.jai) pauses the game here,
+    // between frames; the sound runs dry and the pads are left alone.
+    if r.screen.menu_open {
+        r.screen.paused = true;
+        while r.screen.menu_open && !r.screen.quit  sleep_milliseconds(5);
+        r.screen.paused = false;
+        r.screen.next_tick = 0;   // pace from now on
+    }
     update_pads();
     if r.screen.quit { memcards_flush(now = true); spu_write_wav(); ExitProcess(0); }
     if r.max_frames && r.libetc.vblanks >= r.max_frames {
@@ -280,10 +288,13 @@ runtime_play :: () {
     last_change := current_time_monotonic();
     reported := false;
     while game_window_pump() {
+        // The settings page reads the gamepads while the game is paused.
+        if runtime.screen.paused  overlay_pad(input_buttons());
         present_frame();
         reset_temporary_storage();
-        // A stall (development): no frame for 5 s while no debugger holds the game.
-        if runtime.libetc.vblanks != last || debugger.stopped {
+        // A stall (development): no frame for 5 s while no debugger holds the
+        // game and the settings page isn't open.
+        if runtime.libetc.vblanks != last || debugger.stopped || runtime.screen.menu_open {
             last = runtime.libetc.vblanks; last_change = current_time_monotonic(); reported = false;
         } else if !reported && to_seconds(current_time_monotonic() - last_change) >= 5 {
             report_stall(thread);

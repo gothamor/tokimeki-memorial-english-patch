@@ -1,9 +1,101 @@
 # The native patcher app (`app/`)
 
-`TokimekiPatcher.exe` is a double-clickable patcher for players. It is
-written in [Jai](https://jai.community/), renders with Direct3D 11, and needs
-no Python. You pick or drop your own disc image and get the same English copy
-as `python -m tokipatch` writes, byte for byte.
+`TokimekiPatcher.exe` is a double-clickable patcher and launcher for
+players. It is written in [Jai](https://jai.community/), renders with
+Direct3D 11, and needs no Python. It has two sides:
+- **Make an English disc** (left): you pick or drop your own disc image and
+  get the same English copy as `python -m tokipatch` writes, byte for byte.
+- **Play on this PC** (right): it builds the native PC version
+  ([native-port.md](native-port.md)) from your disc and starts it. The
+  native port is compiled into the exe; the game runs as a second process
+  of the same exe (`--play`).
+
+## The launcher's two sides
+
+The window opens **split down the middle**: the patcher on the left, the
+PC version on the right, each with a card (what it does, a status chip, a
+button) and a "Guide" dialogue box across both. The side under the mouse
+leans out a little.
+
+**Two looks** (the user asked for the PC side to be "completely different,
+still Tokimeki, more technology", 2026-11-30):
+- *The patcher* keeps the game's look: the pink title backdrop with its
+  lettering, falling petals, wooden frames around green panels, gold
+  buttons, the game's dialogue box.
+- *The PC side* is Tokimeki at night on a computer (`app/src/ui/tech.jai`):
+  an indigo sky with twinkling stars and four-pointed sparkles, a pastel
+  sun at the right edge sinking into the horizon, a neon pink grid floor
+  running towards the viewer (the `GRID` shape), little hearts rising
+  instead of petals; glass "app windows" (`draw_tech_window`) with a pink
+  title bar ("ときめき.exe · Ready to play"), scanlines (`SCANLINES`) and
+  cyan HUD corner brackets; pink-to-violet neon buttons (`NEON`,
+  `NEON_SMALL`); a chat-style dialogue box with a name tag, a `>` prompt
+  and a blinking cursor; an LED version panel; keycaps for the controls, a
+  segmented display switch, an LED progress bar (one segment per C file)
+  with a build log of checked steps, and a heartbeat line while playing.
+  The title bar and footer are drawn in two inks, cut at the divider:
+  dark over the pink, light over the sky.
+
+**Elements slide in from their side** (`slide_in`, `app.open_time`): when
+a side opens, its card slides in from that side (the patcher's from the
+left, the PC side's from the right), its contents a beat later inside it
+(clipped to the card), then the dialogue box, then the version tag, each
+with a slight overshoot. Back on the split screen, the two cards come in
+from their own sides and the Guide's box rises.
+
+**Clicking a side opens it**: the divider (`app.divider`, a spring over
+the window width's fraction) sweeps to the far edge, the opening side's
+whole flow slides in (above), laid out at its open size so the moving
+divider uncovers it, and the other side shrinks to a **strip** at the edge
+(`STRIP_WIDTH`, 58 px) with its name read along it (upwards on the left,
+downwards on the right), its emblem and an arrow. The strip peeks out when
+hovered; clicking it opens that side. Esc goes back (a screen, then the
+split). Everything of a side is cut at the divider by a per-instance clip
+rect (below). The split screen's cards fade with the mode, not with the
+divider's position, so going straight from one side to the other doesn't
+show them in passing. A disc dropped on the split screen goes to the side
+it's dropped on.
+
+**The PC side** (`app/src/ui/native_side.jai`), speaker "Launcher":
+
+| Screen | |
+|---|---|
+| Choose your game | The patcher's drop zone and found list; an English copy is usable too (the port reads both) |
+| Build for your PC / Time for an update | The disc; a checklist: build tools (installed, or "52 MB, fetched once") and the game (not built, or out of date because the English patch changed); *Build the PC version* |
+| Building | Stage, percent and bar: downloading the tools (bytes), reading, finding functions, writing C, compiling *n of m pieces*, linking; cores and time; Cancel |
+| Ready to play | Display (Off, Trinitron, TV, PVM: the CRT presets, passed as `--crt`), the controls, *Play*, *Import memory card...* (a .mcd/.mcr/.gme into card 1, the old one kept as `.bak`), *Saves folder*, *Rebuild* (deletes the objects first) |
+| Playing | While the game's process runs; the launcher minimizes itself and comes back when the game ends |
+| Something went wrong | The end of the compiler's or the game's output; the whole of it is in `%LOCALAPPDATA%\TokimekiNative\last_build.log` / `last_play.log` |
+
+How it works, all off the UI thread (`Task`s):
+- **Checking** (`Native_Check_Task`): `check_disc`, the virtual disc,
+  `game_build_state` (the hash `game.dll` was made from against this disc
+  and bundle's, `native/src/launch.jai`), and whether the tools are there.
+  The last disc is remembered (`native_disc=` in `settings.ini`) and
+  checked at start, so the card says "Built and ready to play" at once.
+- **Building** (`Build_Job`): `install_toolchain` if needed, then
+  `recompile` into `%LOCALAPPDATA%\TokimekiNative\build`, the folder `tkn`
+  uses by default. Both report through a `Build_Progress` (stage, counts,
+  bytes, cancel) that the UI reads. clang runs through `run_tool`: no
+  console window, below-normal priority, killed if the launcher closes
+  (a job object). A cancel stops the running clangs at once; finished
+  objects are kept, so the next build is incremental.
+- **Playing** (`Play_Task`): starts `TokimekiPatcher.exe --play <disc>
+  --crt <preset> --out <build> --saves <saves>` with its output to
+  `last_play.log`, waits for it and reads its exit code. The game's process
+  is not in the launcher's job: closing the launcher leaves the game
+  running. While minimized, the launcher's loop wakes 4 times a second to
+  notice the game ending.
+
+`settings.ini` (`%APPDATA%\TokimekiPatcher`) now holds `last_folder=`,
+`native_disc=` and `crt=`, written by a `Settings_Task` (the disc check
+no longer writes it).
+
+**Names.** The launcher loads the native sources (`native/src/port.jai`)
+next to its own, so names can't clash: the native `Input`/`input` became
+`Controllers`/`controllers` and `Screen` `Screen_State`. File-scoped
+names (`#scope_file`, e.g. the presenter's `device`) shadow the launcher's
+globals and are fine.
 
 The renderer and platform layers are split so that Vulkan (Linux) and Metal
 (macOS) backends can be added later. Only Windows/D3D11 exists today.
@@ -79,17 +171,30 @@ Requirements:
 - the MSVC linker (Visual Studio Build Tools), which Jai uses on Windows.
 
 ```
-jai app/build.jai               # debug
-jai app/build.jai - release     # optimized (LLVM)
+jai app/build.jai               # optimized (LLVM): the default
+jai app/build.jai - debug       # unoptimized, quick to compile: UI work only
 jai app/build.jai - cli         # only the command-line tool
-jai app/build.jai - release out=DIR   # executables to DIR (app/build's copy can't be replaced while it runs)
+jai app/build.jai - out=DIR     # executables to DIR (app/build's copy can't be replaced while it runs)
 ```
 
+**The default build is optimized** (since 2026-11-30; `- release` is
+still accepted). The game the launcher starts runs this exe's own native
+code (software renderer, sound, movies), so an unoptimized launcher plays
+it choppily. Measured with `TOKI_FRAME_STATS=1` on the attract screens:
+the debug build's frames took 9–23 ms (up to 49 ms) and 30–98% missed
+their 16.7 ms tick; the optimized build's 1.4–3.8 ms, none late, the same
+through the launcher's Play. A debug build says so under *Play*
+(`LAUNCHER_DEBUG_BUILD`, set by `app/build.jai`).
+
 Output goes to `app/build/` (gitignored):
-- `TokimekiPatcher.exe`: the app, one self-contained file of about 5 MB.
+- `TokimekiPatcher.exe`: the app, one self-contained file of about 6 MB.
   The bundle, font atlas and shader bytecode are embedded. Its only runtime
   dependencies are Windows system DLLs.
 - `tokipatch-cli.exe`: the same engine without a window.
+
+Since the launcher contains the native port, `app/build.jai` also compiles
+the presenter's shaders into `native/.build/gen` (`native/shaders.jai`).
+The exe is about 6.3 MB (11.6 MB unoptimized).
 
 `app/build.jai` first runs `app/bake.jai` (metaprogram only, never in the
 app), which writes to `app/.build/gen/`:
@@ -129,8 +234,10 @@ The GUI accepts a path too (`TokimekiPatcher.exe game.cue`, or a file
 dropped on the exe), plus developer flags:
 - `--timing`: startup phases and frame times;
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
-- `--screenshot out.png --screen select|ready|patching|done|failed|error|run|petals [--disc cue] [--output dir] [--dpi 144] [--size 900x720] [--time 2]`:
-  renders one frame offscreen with simulated time and saves it. `--screen run`
+- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`:
+  renders one frame offscreen with simulated time and saves it (the
+  patcher's screens open its side, the `native-*` ones the PC side; it
+  never writes `settings.ini`). `--screen run`
   performs a real patch through the GUI's own code (`--disc`, `--output`,
   and `--cancel-at <seconds>` to cancel it). `--screen petals` draws a
   review sheet of large petals in different tumbles.
@@ -142,8 +249,8 @@ dropped on the exe), plus developer flags:
 | `app/src/patch/` | The engine, portable, no UI: `crc32.jai` (slicing-by-8, `crc32_combine`), `sector.jai` (EDC/ECC, a port of `cd.py`), `bundle.jai`, `disc.jai` (cue parsing, identification, messages), `engine.jai` (copy + patch + verify), `patch.jai` (loads them and embeds the bundle) |
 | `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
-| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `app.jai` (screens and flow) |
-| `app/src/gui.jai`, `app/src/cli.jai` | Entry points |
+| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens), `tech.jai` (the PC side's look) |
+| `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |
 | `tools/app/capture.ps1` | Launches the app, sends clicks/keys, saves a picture of its own window |
@@ -191,8 +298,11 @@ heart in the GUI).
 
 ## Rendering
 
-Everything is one instanced draw of `Instance` quads (128 bytes each,
-`draw.jai` ↔ `shaders.hlsl`). The pixel shader evaluates a signed distance
+Everything is one instanced draw of `Instance` quads (144 bytes each,
+`draw.jai` ↔ `shaders.hlsl`). Each carries a clip rect (`clip_rect` when it
+was drawn; `push_clip` intersects it for a scope); the pixel shader
+discards outside it. `draw_text_rotated` turns a line of text about its
+center (the strips' labels). The pixel shader evaluates a signed distance
 function per instance:
 - rounded rect (gradient, border, soft shadow);
 - ellipse, heart, petal, ▼ triangle, check, cross;
@@ -201,6 +311,8 @@ function per instance:
   lilac to blue across each) with a white glint along the middle, fixed by
   the light (they only turn a little as the disc gently tilts); a clear plastic hub
   whose printed marks turn as it spins; a real hole;
+- scanlines (1-pixel lines every p1 px, drifting) and a floor grid in
+  perspective, scrolling towards the viewer (the PC side, `tech.jai`);
 - moving stripes (the progress bar), checker (the version tag's border),
   marching dashed border (drop zone, focus ring);
 - or samples the SDF font atlas (with outline and weight).
@@ -358,9 +470,41 @@ The flow:
    appears in under a second.
 
 Keyboard: Tab / arrows move focus, Enter or Space activates, Esc goes back,
-Ctrl+O opens the file picker.
+Ctrl+O opens the file picker (for the open side). On the split screen
+Tab reaches the two cards' buttons.
 
 ## Testing
+
+**The launcher's two sides, checked 2026-11-30** (live window driven by
+posted clicks, captured with `PrintWindow`; visible on the dev box):
+- the split screen, hovering, opening each side, going from one side
+  straight to the other (no split cards in passing, after a fix), the
+  strips, Esc back to the split; every `native-*` screen in `--screenshot`;
+- with the debug build: a build from the BUILD screen (incremental, 27 s),
+  no clang or lld window ever seen during it (`MainWindowHandle` 0), and
+  closing the launcher mid-build stopping every clang (none left running);
+- Play: the game's window in 0.1–0.6 s, the launcher minimized; the game
+  closed → it exited in 0.13 s and the launcher came back in 0.18 s with
+  "Welcome back!" (release build: 0.07 s); a game that panicked also
+  brought the launcher back, with the end of `last_play.log`;
+- with the release build (`app/build/`, 6.3 MB): Play and return as
+  above, and *Rebuild* from scratch: 76 s on this 8-thread box;
+- the patcher side through the GUI's code (`--screen run`): output
+  byte-identical to `python -m tokipatch`; `native/tests/recomp_test`
+  passes (clang now through `run_tool`).
+
+Found while testing: the debug launcher has Jai's cast checks, which the
+native libraries trip where they reinterpret guest values on purpose
+(`spu.jai` `vol`, `sound.jai` `hle_spu_fset_rxxa`: fixed with
+`cast,no_check`; `spu.jai:342` still reports). The launcher's debug build
+makes them non-fatal (printed to `last_play.log`); release builds don't
+check.
+
+**Not tested yet:** the tools download from inside the launcher (they were
+installed already), cancelling with the Cancel button (only by closing),
+*Import memory card...* and *Saves folder*, a failed build's screen with
+a real compiler error, the build tools on PATH instead of downloaded,
+a disc that moved since it was remembered.
 
 - `python -m unittest discover tests`. `test_bundle.py` covers the format,
   staleness, and, when the disc is present, every sector's original and

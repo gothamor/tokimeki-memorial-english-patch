@@ -21,6 +21,7 @@ struct Instance {
     float4 c2     : COLORC;   // border or outline color
     float4 uv     : UV;       // glyph atlas rect u0 v0 u1 v1
     float4 extra  : EXTRA;    // rotation (radians), variant, p1, p2
+    float4 clip   : CLIP;     // x0 y0 x1 y1, pixels: nothing is drawn outside
 };
 
 struct VOut {
@@ -33,6 +34,7 @@ struct VOut {
     nointerpolation float4 c1 : COLORB;
     nointerpolation float4 c2 : COLORC;
     nointerpolation float4 extra : EXTRA;
+    nointerpolation float4 clip : CLIP;
 };
 
 VOut vs_main(Instance inst, uint vid : SV_VertexID) {
@@ -54,6 +56,7 @@ VOut vs_main(Instance inst, uint vid : SV_VertexID) {
     o.c1 = inst.c1;
     o.c2 = inst.c2;
     o.extra = inst.extra;
+    o.clip = inst.clip;
     return o;
 }
 
@@ -212,6 +215,7 @@ float coverage(float d, float softness) {
 float4 premultiply(float4 c) { return float4(c.rgb * c.a, c.a); }
 
 float4 ps_main(VOut i) : SV_Target {
+    if (i.pos.x < i.clip.x || i.pos.y < i.clip.y || i.pos.x >= i.clip.z || i.pos.y >= i.clip.w) discard;
     float kind = i.params.w;
     float softness = i.params.z;
 
@@ -295,6 +299,28 @@ float4 ps_main(VOut i) : SV_Target {
         float k = fmod(cell.x + cell.y, 2.0);
         fill = lerp(i.c0, i.c1, k);
         return premultiply(float4(fill.rgb, fill.a * shape_a));
+    }
+    if (variant > 10.5 && variant < 11.5) {
+        // Scanlines: a 1-pixel line of c2 every p1 pixels, drifting down p2 px/s.
+        float y = (p.y + h.y) - time * i.extra.w;
+        float dist = abs(frac(y / i.extra.z) - 0.5) * i.extra.z;
+        float line_a = saturate(1.0 - dist) * i.c2.a;
+        float3 rgb = lerp(fill.rgb, i.c2.rgb, line_a / max(fill.a + line_a, 1e-4));
+        return premultiply(float4(rgb, (fill.a + line_a * (1 - fill.a)) * shape_a));
+    }
+    if (variant > 11.5 && variant < 12.5) {
+        // A floor grid in perspective, the horizon at the top edge, moving
+        // towards the viewer (p1 cells across, p2 speed). Lines of c2 over
+        // the fill, fading into the horizon where they'd crowd.
+        float v = saturate((p.y + h.y) / (2.0 * h.y));
+        float depth = 1.0 / (v + 0.04);
+        float2 g2 = float2(p.x / h.x * depth * i.extra.z * 0.5, depth * i.extra.z * 0.35 + time * i.extra.w);
+        float2 w = max(fwidth(g2), 1e-4);
+        float2 a = abs(frac(g2 - 0.5) - 0.5) / (w * 1.2);
+        float lines = (1.0 - min(min(a.x, a.y), 1.0)) * smoothstep(0.0, 0.45, v);
+        float la = lines * i.c2.a;
+        float3 rgb = lerp(fill.rgb, i.c2.rgb, la / max(fill.a + la, 1e-4));
+        return premultiply(float4(rgb, (fill.a + la * (1 - fill.a)) * shape_a));
     }
     if (variant > 8.5 && variant < 9.5) {
         // Dashed border only, marching (dash length p1, speed p2).

@@ -508,7 +508,7 @@ hle_spu_fset_rxx :: (t: *Tk) {
 
 // 0x800976AC _spu_FsetRXXa(index, addr): -2 the rounded address, -1 it in 8-byte units.
 hle_spu_fset_rxxa :: (t: *Tk) {
-    index := cast(s32) hle_arg(t, 0);
+    index := cast,no_check(s32) hle_arg(t, 0);   // -1 and -2 arrive as 0xFFFFFFFF and 0xFFFFFFFE
     addr := round_addr(hle_arg(t, 1));
     units := (addr >> r32(SPU_SHIFT)) & 0xFFFF;
     if index == -2 { hle_ret(t, addr); return; }

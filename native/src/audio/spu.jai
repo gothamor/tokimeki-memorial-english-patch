@@ -375,7 +375,7 @@ rv_write :: (reg: s64, value: s32) {
     (cast(*s16) (spu.ram.data + a)).* = cast(s16) clamp16(value);
 }
 
-vol :: inline (reg: s64) -> s32 { return cast(s32) (cast(s16) spu.reverb.regs[reg]); }
+vol :: inline (reg: s64) -> s32 { return cast(s32) (cast,no_check(s16) spu.reverb.regs[reg]); }   // a signed volume in a u16 register
 mul :: inline (a: s32, b: s32) -> s32 { return (a * b) >> 15; }
 
 reverb_step :: (in_l: s32, in_r: s32) {

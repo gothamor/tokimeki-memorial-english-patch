@@ -135,7 +135,7 @@ renderer_init :: (hwnd: HWND) -> bool {
     // Shaders and the instance layout.
     if !check(ID3D11Device_CreateVertexShader(device, VS_BYTECODE.data, xx VS_BYTECODE.count, null, *vertex_shader), "CreateVertexShader")  return false;
     if !check(ID3D11Device_CreatePixelShader(device, PS_BYTECODE.data, xx PS_BYTECODE.count, null, *pixel_shader), "CreatePixelShader")  return false;
-    semantics :: string.["QUAD", "SHAPE", "PARAMS", "COLORA", "COLORB", "COLORC", "UV", "EXTRA"];
+    semantics :: string.["QUAD", "SHAPE", "PARAMS", "COLORA", "COLORB", "COLORC", "UV", "EXTRA", "CLIP"];
     layout: [semantics.count] D3D11_INPUT_ELEMENT_DESC;
     for semantics {
         layout[it_index] = .{

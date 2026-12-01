@@ -1,13 +1,19 @@
 // Build the native patcher.
 //
-//   jai app/build.jai              debug build of both programs
-//   jai app/build.jai - release    optimized build
+//   jai app/build.jai              optimized build of both programs (LLVM)
+//   jai app/build.jai - debug      unoptimized, quick to compile: for working on
+//                                  the UI only. The game it launches runs
+//                                  choppily (its native code is in this exe,
+//                                  unoptimized; measured 2026-11-30: frames
+//                                  of 9-23 ms against 1.4-3.8 ms, most late)
 //   jai app/build.jai - cli        only the command-line tool
 //   jai app/build.jai - out=DIR    write the executables to DIR instead (e.g.
 //                                  while the app in app/build is running)
 //
 // Output goes to app/build/:
-//   TokimekiPatcher.exe   the app (one self-contained file)
+//   TokimekiPatcher.exe   the app (one self-contained file): the patcher, and
+//                         the launcher that builds and runs the native PC
+//                         version (native/, compiled in)
 //   tokipatch-cli.exe     the same engine on the command line
 // The patch bundle app/data/english.tkp is embedded in both; make it with:
 //   python -m tokipatch.bundle <original game.cue>
@@ -21,11 +27,12 @@
 WR :: #import "Windows_Resources";
 
 #load "bake.jai";
+#load "../native/shaders.jai";
 
 build :: () {
     set_build_options_dc(.{do_output = false});
     args := get_build_options().compile_time_command_line;
-    release  := array_find(args, "release");
+    release  := !array_find(args, "debug");   // ("release" is still accepted: it's the default)
     cli_only := array_find(args, "cli");
 
     root := #filepath;   // app/
@@ -47,6 +54,7 @@ build :: () {
     ok &&= compile_shader(tprint("%src/render/shaders.hlsl", root), "vs_main", "vs_4_0", tprint("%/ui_vs.cso", gen_dir));
     ok &&= compile_shader(tprint("%src/render/shaders.hlsl", root), "ps_main", "ps_4_0", tprint("%/ui_ps.cso", gen_dir));
     ok &&= make_icon(tprint("%/app.ico", gen_dir));
+    ok &&= compile_native_shaders(compile_shader);   // the launcher also runs the game (native/)
     if !ok { compiler_report("Baking the app's assets failed."); return; }
 
     w := build_target("TokimekiPatcher", tprint("%src/gui.jai", root), output_dir, release, gui = true);
@@ -78,10 +86,18 @@ build_target :: (name: string, main_file: string, output_dir: string, release: b
     if release {
         set_optimization(*options, .VERY_OPTIMIZED);
         options.backend = .LLVM;
+    } else if gui {
+        // The native port's libraries reinterpret the guest's 32-bit values
+        // as signed and its 16-bit registers by casting (it's tested in
+        // release builds, which don't check casts). A failed check is
+        // printed (into last_play.log) instead of stopping the game.
+        options.cast_bounds_check = .NONFATAL;
     }
     if gui  options.additional_linker_arguments = .["/SUBSYSTEM:windows", "/ENTRY:mainCRTStartup"];
     set_build_options(options, w);
     if gui  compiler_begin_intercept(w);
+    // The launcher tells a debug build's player that the game will be slow.
+    add_build_string(tprint("LAUNCHER_DEBUG_BUILD :: %;", !release), w);
     add_build_file(main_file, w);
     return ifx gui then w else 0;
 }

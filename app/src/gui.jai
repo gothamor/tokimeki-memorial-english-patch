@@ -1,8 +1,13 @@
-// TokimekiPatcher.exe: the native patcher app (Windows, Direct3D 11).
+// TokimekiPatcher.exe: the native patcher app and the launcher of the
+// native PC version (Windows, Direct3D 11).
 //
 //   TokimekiPatcher.exe [game.cue | folder]
-//   TokimekiPatcher.exe --screenshot out.png [--screen select|ready|patching|done|failed]
-//                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue]
+//   TokimekiPatcher.exe --play <game.cue> [--crt off|trinitron|tv|pvm] [--out DIR] [--saves DIR]
+//                       the native game in its own window (the launcher
+//                       starts this once game.dll is built; native/)
+//   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
+//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed]
+//                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue] [--hover left|right]
 //
 // The screenshot mode renders one frame offscreen and saves it, for checking
 // the design without clicking through the app.
@@ -14,6 +19,10 @@
 #import "Thread";
 #import "Atomics";
 #import "Hash_Table";
+#import "Sort";
+#import "Process";
+#import "System";
+#import "File_Utilities";
 #import "Windows";
 #import "Windows_Utf8";
 #import "d3d11"()(INCLUDE_DEBUG_BINDINGS = false);
@@ -32,7 +41,10 @@
 #load "ui/widgets.jai";
 #load "ui/scan.jai";
 #load "ui/tasks.jai";
+#load "ui/tech.jai";
+#load "ui/native_side.jai";
 #load "ui/app.jai";
+#load "../../native/src/port.jai";   // the native PC version: recompiler, runtime, renderer
 
 #scope_file
 test_device_lost_at: float64;
@@ -61,6 +73,7 @@ frame :: () {
 main :: () {
     startup_time = seconds_since_init();
     args := os_command_line_arguments();
+    if args.count >= 3 && args[1] == "--play"  exit(play_mode(args));
     screenshot, screen_name, size_text, disc_arg, open_path, output_arg: string;
     dpi_override: u32;
     shot_time: float = 1.2;
@@ -78,6 +91,7 @@ main :: () {
         else if a == "--time"       shot_time = cast(float) string_to_float(next());
         else if a == "--timing"     timing = true;
         else if a == "--cancel-at"  cancel_at = string_to_float(next());
+        else if a == "--hover"      hover_side = next();
         else if a == "--test-device-lost"  test_device_lost_at = seconds_since_init() + 1.5;
         else if !open_path.count    open_path = a;
         i += 1;
@@ -88,7 +102,7 @@ main :: () {
     }
     phase_mark("start");
     if !screenshot.count  renderer_start_device_creation();   // in parallel with everything below
-    if !window_create("Tokimeki Memorial English Patcher", 900, 720) {
+    if !window_create("Tokimeki Memorial English Patch", 960, 720) {
         fatal("Couldn't create the window.");
         return;
     }
@@ -132,12 +146,19 @@ main :: () {
     build_seconds: float64 = 0;
     wall := seconds_since_init();
     while !input.closing {
-        if window_minimized || !app_wants_animation()  window_pump(wait = true);   // asleep until input: 0% CPU
+        if window_minimized && app_working_in_background()  window_pump(wait = true, 250);   // the game or a build: check on it
+        else if window_minimized || !app_wants_animation()  window_pump(wait = true);   // asleep until input: 0% CPU
         else if renderer_occluded() window_pump(wait = true, 250);    // completely covered: check 4 times a second
         else if app_is_calm()      window_pump(wait = true, 25);      // ambient drift: ~40 fps
         else                       window_pump(wait = false);         // anything moving: every vblank
         if input.closing  break;
-        if window_minimized  continue;
+        if window_minimized {
+            // Not drawn, but finished work is still collected: the game
+            // ending restores the window (poll_play).
+            native_poll();
+            reset_temporary_storage();
+            continue;
+        }
         if test_device_lost_at > 0 && seconds_since_init() > test_device_lost_at {
             test_device_lost_at = 0;
             renderer_simulate_device_lost();
@@ -165,13 +186,33 @@ main :: () {
     DestroyWindow(window_handle);
 }
 
+// The game itself, started by the launcher (start_play): no launcher window.
+play_mode :: (args: [] string) -> s32 {
+    disc := args[2];
+    out := default_build_dir();
+    saves := default_saves_dir();
+    i := 3;
+    while i + 1 < args.count {
+        a := args[i];
+        if a == "--crt" {
+            preset, found := crt_preset_from_name(args[i + 1]);
+            if found  crt_preset = preset;
+        } else if a == "--out"   out = copy_string(args[i + 1]);
+        else if a == "--saves"   saves = copy_string(args[i + 1]);
+        i += 2;
+    }
+    return play_built_game(disc, out, saves);
+}
+
 fatal :: (message: string) {
-    MessageBoxW(null, utf8_to_wide(message), utf8_to_wide("Tokimeki Memorial English Patcher"), MB_OK | MB_ICONERROR);
+    MessageBoxW(null, utf8_to_wide(message), utf8_to_wide("Tokimeki Memorial English Patch"), MB_OK | MB_ICONERROR);
 }
 
 #scope_file
+hover_side: string;   // --hover left|right: the mouse over a side of the split screen
+
 take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u32, time: float, disc_arg: string, output_arg: string) {
-    w: s64 = 900;
+    w: s64 = 960;
     h: s64 = 720;
     if size_text.count {
         parts := split(size_text, "x");
@@ -185,12 +226,60 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
     input.mouse_x = -1000;
     input.mouse_y = -1000;
 
-    app_init(disc_arg);
+    app_init(ifx begins_with(screen_name, "native") then "" else disc_arg);
+    app.settings_path = "";   // pictures only: never touch the real settings
     // Let the scan finish so the found list is deterministic.
     while !scan_finished()  Sleep(5);
     app_wait_for_tasks();
+    if hover_side == "left"   { input.mouse_x = window_w * 0.25; input.mouse_y = window_h * 0.4; }
+    if hover_side == "right"  { input.mouse_x = window_w * 0.75; input.mouse_y = window_h * 0.4; }
+    if screen_name.count && screen_name != "split" && screen_name != "petals"
+        set_mode(ifx begins_with(screen_name, "native") then Mode.NATIVE else .PATCH, snap = true);
+
+    native_fake :: (state: Game_Build_State) #expand {
+        if !nat.has_check {
+            if `disc_arg.count { nat_pick_path(`disc_arg); native_wait_for_tasks(); }
+            if !nat.has_check {
+                nat.check.disc.cue_path = "D:\\Games\\Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)\\Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue";
+                nat.disc_path = nat.check.disc.cue_path;
+                nat.has_check = true;
+            }
+        }
+        nat.state = state;
+    }
 
     if screen_name == {
+      case "native-build";
+        native_fake(.MISSING);
+        nat.tools_download = 52 * 1048576;
+        native_go(.BUILD);
+      case "native-update";
+        native_fake(.OUT_OF_DATE);
+        native_go(.BUILD);
+      case "native-building";
+        native_fake(.MISSING);
+        j := New(Build_Job);
+        j.started = seconds_since_init() - 23;
+        j.progress.stage = .COMPILING;
+        j.progress.done = 11;
+        j.progress.total = 29;
+        nat.build = j;
+        native_go(.BUILDING);
+        nat_say("Building! Your PC is turning the game's own code into a Windows program. This only happens once.");
+      case "native-play";
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        nat_say("All set! Press Play whenever you're ready ♥");
+      case "native-playing";
+        native_fake(.CURRENT);
+        nat.play = New(Play_Task);
+        nat.play.started = seconds_since_init() - 200;
+        native_go(.PLAYING);
+        nat_say("Have fun at Kirameki High! I'll be right here when you get back.");
+      case "native-failed";
+        native_fake(.MISSING);
+        native_failed("The build didn't finish", "game_012.c:4471:9: error: unknown type name 'u33'\n1 error generated.");
+        nat_say("Oh no, the build stopped. Your disc is fine; you can simply try again.");
       case "ready";
         if !app.has_check  set_fake_disc();
         go(.READY);

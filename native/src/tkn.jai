@@ -6,7 +6,10 @@
 //   tkn play  <disc> [--out DIR] [--saves DIR]     the game in a window
 //             (also takes --press, --shots, --screenshot, --frames, and
 //             --fast-until FRAME: no pacing before that frame, and
-//             --crt off|trinitron|tv|pvm: the CRT display, F4 in the window)
+//             --crt NAME: the TV the CRT display shows (off, trinitron, tv,
+//             pvm, pal, portable, rf, aged, 1084s; F4 or the settings page,
+//             Esc, in the window), --crt-white tv|9300|7500|6500: its
+//             colour temperature (F5))
 //   tkn import-card <card file> [--slot 1|2] [--saves DIR]
 //   --gdb PORT (run/play): a GDB remote stub for tools/emu's scripts, with the
 //             debug build (instruction checks) in DIR/debug; --debug builds it.
@@ -23,20 +26,8 @@
 #load "common.jai";
 
 usage :: () {
-    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR] [--crt off|trinitron|tv|pvm]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
+    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR] [--crt NAME] [--crt-white tv|9300|7500|6500]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
     exit(2);
-}
-
-default_saves_dir :: () -> string {
-    appdata := env("APPDATA");
-    if !appdata.count  appdata = ".";
-    return copy_string(tprint("%\\TokimekiNative\\saves", appdata));
-}
-
-default_build_dir :: () -> string {
-    local := env("LOCALAPPDATA");
-    if !local.count  local = ".";
-    return copy_string(tprint("%\\TokimekiNative\\build", local));
 }
 
 main :: () {
@@ -97,6 +88,12 @@ main :: () {
             found: bool;
             crt_preset, found = crt_preset_from_name(args[i + 1]);
             if !found { print("--crt: one of %\n", join(..CRT_PRESET_NAMES, ", ")); exit(2); }
+            i += 2;
+        }
+        else if a == "--crt-white" && i + 1 < args.count {
+            found: bool;
+            crt_white, found = crt_white_from_name(args[i + 1]);
+            if !found { print("--crt-white: one of %\n", join(..CRT_WHITE_NAMES, ", ")); exit(2); }
             i += 2;
         }
         else if a == "--trace-reads" { runtime.trace_reads = true; i += 1; }

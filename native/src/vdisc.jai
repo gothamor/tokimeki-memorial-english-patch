@@ -45,7 +45,10 @@ vdisc_read_audio :: (vd: *Virtual_Disc, lba: s64, out: *u8) -> bool {
     return os_read_at(vd.audio, k * SECTOR_SIZE, out, SECTOR_SIZE) == SECTOR_SIZE;
 }
 
-vdisc_close :: (vd: *Virtual_Disc) { os_close(*vd.file); }
+vdisc_close :: (vd: *Virtual_Disc) {
+    os_close(*vd.file);
+    if vd.has_audio { os_close(*vd.audio); vd.has_audio = false; }
+}
 
 // One raw 2352-byte sector, English. Returns "" or an error.
 vdisc_read_sector :: (vd: *Virtual_Disc, lba: s64, out: *u8) -> string {

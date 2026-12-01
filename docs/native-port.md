@@ -50,7 +50,9 @@ entry, the prologue) are decoded natively since 2026-11-30.
 ## How it works
 
 ### Player's flow
-`Tokimeki.exe` (Jai, no game code) is both launcher and game:
+The launcher, `TokimekiPatcher.exe` (`app/`, Jai, no game code), is both
+launcher and game: its right side builds and starts the PC version
+(docs/native-app.md "The launcher's two sides"). Since 2026-11-30:
 1. **Disc:** the player's BIN/CUE, checked with `check_disc`
    (`app/src/patch/disc.jai`): `OK` or `ALREADY_ENGLISH`.
 2. **Build tools:** a clang 18+ already installed, or a pinned llvm-mingw
@@ -62,7 +64,8 @@ entry, the prologue) are decoded natively since 2026-11-30.
    `game.dll` (`lld-link /dll /noentry /nodefaultlib`; it imports
    nothing, exports `tk_game_init`). Into
    `%LOCALAPPDATA%\TokimekiNative\build\`, incremental by input hash.
-4. **Play:** `Tokimeki.exe` loads `game.dll`; game data is read from the
+4. **Play:** the launcher starts itself again as
+   `TokimekiPatcher.exe --play <disc>`, which loads `game.dll`; game data is read from the
    disc through the virtual disc while playing.
 
 ### Recompiler (`native/src/recomp/`)
@@ -126,7 +129,7 @@ and how they were identified):
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **Done** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); the Konami logo and the opening movie play with their sound, framed as in DuckStation. Refinements open: XA/reverb resampling filters, CD-DA not yet heard |
 | P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | **Paused** 2026-11-30 for P7 (the user's call): GDB stub done; 40 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix; the ending plays through the credits to ETC.EXN's save prompt; the shooter plays (its exit freeze fixed). Leftover work: "P6: left for later" below |
 | P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | **Dropped** 2026-11-30 (the user's call): native text worked in the high-resolution renderer, then both were removed; the port shows only the original's picture ("P7: removed" below). Mouse and saved settings are left for P8 |
-| P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | Not started |
+| P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | **Launcher started** 2026-11-30: the patcher app's right side picks the disc, downloads the tools, builds (progress, cancel) and plays (docs/native-app.md "The launcher's two sides"). Updates and the mod API not started |
 
 ## P0 findings so far
 
@@ -185,6 +188,11 @@ stops at its first service request: BIOS `A0(39) InitHeap(0x801FF800,
 | `native/src/vdisc.jai` | The virtual disc and an ISO 9660 walker (with the `/CDROM` subheader quirk, game-internals §1) |
 | `native/src/runtime/` | `abi.jai` (Jai mirror of `tk_runtime.h`, size-checked against the DLL), `runtime.jai` (loads `game.dll`, sets up RAM and registers, runs; P1's services report and stop) |
 | `native/src/tkn.jai`, `common.jai` | The developer tool; shared imports |
+| `native/src/port.jai` | **The list of native sources** (`#load`s), loaded by `common.jai` and by the launcher (`app/src/gui.jai`). Add new native files here, not to `common.jai` |
+| `native/src/launch.jai` | What tkn and the launcher share to build and start the game: default folders, `game_build_state` (is `game.dll` current?), `play_built_game` (the launcher's `--play`) |
+| `native/src/toolchain/process_windows.jai` | `run_tool`: clang and lld without a console window (`CREATE_NO_WINDOW`), at below-normal priority, output captured, cancellable, killed with the process (a job object). `start_detached`: the game's process, its output to a log |
+| `native/shaders.jai` | **The presenter's shader list**, compiled by `native/build.jai` and `app/build.jai`. Add new shaders here |
+| `TOKI_FRAME_STATS=1` | Every 5 s, the game's frame work time (average, max) and how many frames missed their tick (`display.jai` `frame_stats`), on stdout (or `last_play.log` from the launcher). Release builds: about 1.5–4 ms; unoptimized builds miss most ticks |
 | `native/tests/recomp_test.jai` | Hand-assembled snippets (not game code) for each tricky rule, recompiled, compiled, run |
 
 ### The build tools
@@ -279,9 +287,11 @@ tkn run <cue> --frames N --press 1400:start --shots 1410,1500 --screenshot out.p
 ```
 
 Keys: arrows, C Circle (confirm), X Cross (back), S Square, D Triangle,
-Enter Start, Backspace Select, Q/W L1/R1, E/R L2/R2; F4 the CRT display (off, Trinitron,
-Japanese TV, PVM; `tkn play --crt NAME` starts with one), Shift+F4 its
-curvature, F11 or Alt+Enter fullscreen, Esc quits. `--press FRAME:BUTTON[+BUTTON],...` holds buttons for 6 frames in a
+Enter Start, Backspace Select, Q/W L1/R1, E/R L2/R2; Esc the settings
+page ("Settings page and notifications" below); F4 the next TV (the CRT
+display; `tkn play --crt NAME` starts with one), Shift+F4 its curvature,
+F5 its colour temperature (`--crt-white tv|9300|7500|6500`), F11 or
+Alt+Enter fullscreen. `--press FRAME:BUTTON[+BUTTON],...` holds buttons for 6 frames in a
 headless run (circle cross square triangle start select up down left
 right l1 r1 l2 r2); `--shots` saves the given frames next to
 `--screenshot`; `--dump-prims` prints a frame's primitives, `--dump-vram`
@@ -334,28 +344,57 @@ no code is taken from them). Passes, each a full-target triangle:
    with the beam spot's Gaussian.
 6. *Screen*, at the window's resolution:
    - curvature, overscan and the tube's rounded edge;
-   - the four nearest lines as Gaussian beams of constant energy, wider
-     when brighter, averaged at three points per output pixel so
+   - the four nearest lines as Gaussian beams of constant energy (×1.2
+     for the five later TVs), wider when brighter, averaged at three points per output pixel so
      non-integer scales (1080 / 240 = 4.5) show no beat pattern;
-   - the phosphor mask, aligned to output pixels: aperture grille or slot
-     mask, 3-pixel triads from 1700 px high, 2-pixel magenta/green below
-     that, none under 900 px (it would alias), its darkening partly made
-     up;
+   - the phosphor mask, aligned to output pixels: aperture grille, slot
+     mask or dot (delta) mask, 3-pixel triads from 1700 px high (from
+     900 px for the coarse-pitch sets), 2-pixel magenta/green below that,
+     none under 900 px (it would alias), its darkening made up by 75-80%
+     (Trinitron, TV, PVM) or in full (the later TVs);
+   - misconvergence (the old family TV): the red and blue beams drawn a
+     third of a console pixel off the green one, so edges get fringes;
    - vignette;
-   - the tube's SMPTE C / P22 phosphors with a **9300K white** (NTSC-J),
-     not adapted to 6500K, so white looks bluish as on a Japanese set;
+   - the tube's SMPTE C / P22 phosphors balanced to the set's white (its
+     own, or the colour temperature setting's: 9300K is NTSC-J's point,
+     the others on the daylight locus), each gun's output scaled for a
+     worn tube (blue first);
    - sRGB encoding, with ±½ LSB noise against banding.
    480-line modes are interlaced fields, so their beams are twice as wide
    in line units.
 
-| Preset | Signal | Mask | Curvature | Overscan |
-|---|---|---|---|---|
-| `trinitron` (Sony Trinitron, S-Video, the S端子 most Japanese sets had) | S-Video | aperture grille | top/bottom only | 4% |
-| `tv` (living-room set, composite) | composite | slot | both axes | 5% |
-| `pvm` (Sony PVM, RGB) | RGB | fine aperture grille, strongest scanlines | flat; height a whole multiple of the lines | none |
+| Preset | Signal | Mask | Curvature | Overscan | White |
+|---|---|---|---|---|---|
+| `trinitron` (Sony Trinitron, S-Video, the S端子 most Japanese sets had) | S-Video | aperture grille | top/bottom only | 4% | 9300K (NTSC-J) |
+| `tv` (Japanese living-room set, composite) | composite | slot | both axes | 5% | 9300K (NTSC-J) |
+| `pvm` (Sony PVM, RGB) | RGB | fine aperture grille, strongest scanlines | flat; height a whole multiple of the lines | none | 9300K (NTSC-J) |
+| `pal` (European living-room set, Philips or Grundig, RGB SCART) | RGB | coarse slot, gentle scanlines | both axes | 5% | 6500K |
+| `portable` (14-inch bedroom portable) | composite, low bandwidth | coarse dot; wide beams | rounder | 6% | 6500K |
+| `rf` (the portable through the aerial socket, the PlayStation's RF adapter) | RF: composite, lower bandwidth still, a ghost 2.5 px later at 10%, snow | coarse dot | rounder | 6% | 6500K |
+| `aged` (a mid-80s family set still in use) | composite | coarse slot; worn wide beams, more glow and afterglow | both axes | 6% | 6500K, blue phosphor at 80%, green 95%; red/blue misconverged |
+| `1084s` (Commodore 1084S monitor, S-Video) | S-Video | coarse dot, mild scanlines | slight | 3% | 7000K |
+
+**Colour temperature** (the settings page, F5, `--crt-white`): the TV's
+own white (the table), or 9300K, 7500K or 6500K for every TV (Japanese
+sets had a cool/medium/warm setting too).
+
+**RF** (`ps_encode`): the composite signal plus its reflection a little
+later (multipath ghosting; the level kept) and triangular noise per game
+frame (snow), before the TV's decoder.
 
 The signal passes run once per game frame (keyed on the frame's serial),
 and the scanline and screen passes once per presented frame.
+
+**Brightness and warmth.** Trinitron, TV and PVM are the authentic
+Japanese sets: 9300K white, the mask's darkening only partly made up.
+Measured on the album screen in a 1340x1005 window (linear light, the
+picture without the CRT 53%): Trinitron 34%, TV 31%, PVM 33%. A brighter,
+7500K version of them (48/46/43%) was tried on 2026-11-30 and reverted on
+2026-12-01 at the user's request, once the warmer sets existed; 7500K
+stays a colour temperature choice. The five warmer, softer TVs (`pal` …
+`1084s`, 2026-11-30, the user asked for them) measure 50-55% the same
+way: their whites are warmer, so less of the tube's light is held back.
+
 **Shared contexts crash threads** (found 2026-11-30 while testing the
 CRT). The audio render thread ran under `push_context runtime.main_ctx`,
 the context the window procedure pushes too. `push_context` makes that
@@ -383,10 +422,57 @@ handlers, listing the first five as `[exception] passed on`.
 
 **Seen in visible runs** (`tkn play`, release build, 2026-11-30): all four presets on the title and the attract images, F4
 cycling; scanlines
-even at 1005 px (2-pixel grille), PVM snapped to 960 lines.
+even at 1005 px (2-pixel grille), PVM snapped to 960 lines. The five
+added TVs on the album screen (1340x1005), each with its own look: the
+European set warm and clean, the portable soft with colour bleed, RF the
+softest with the ghost on every edge, the old TV yellow-warm with red/blue
+fringes, the 1084S's dot mask; F5's 9300K on the attract screen.
 **Not checked:** Shift+F4 (a posted key can't hold Shift), 4K and the
 3-pixel masks, fullscreen, the opening movie (24-bit), dialogue text
-legibility.
+legibility, the snow's look in motion.
+
+### Settings page and notifications
+
+`render/overlay.jai` (2026-11-30) draws over the game, in the window's own
+pixels after the picture and the CRT, so the frame, screenshots and VRAM
+never see it.
+
+- **Esc** opens the settings page and **pauses the game**:
+  `runtime_frame_hook` waits between frames while
+  `runtime.screen.menu_open` is set (the sound runs dry, the stall report
+  is off). Esc, X, Backspace or "Back to game" closes it; "Quit game"
+  quits as closing the window does (memory cards written). Esc no longer
+  quits.
+- **The page** (only the TV for now): TV, colour temperature, screen
+  curvature, each with a line saying what it is; the colour and the curve
+  are dimmed while the TV is off. Up/Down choose, Left/Right change, Enter,
+  Space or C select. The mouse: hovering selects, a click on the left
+  part of a row goes back, on the right part forward; a click beside the
+  page closes it. The gamepads, read by the main loop while the game is
+  paused: D-pad, Circle selects, Cross or Start closes. The keys that
+  opened or closed it never reach the game (`input_release_all`).
+- **Notifications:** `game_notify(title, value)` shows a pill at the top
+  for 2.2 s (fades in and out; a new one replaces it; hidden while the
+  page is open). F4, Shift+F4 and F5 use it for the setting they change,
+  F10 for the screenshot it saved.
+- **Text:** the launcher's font (M PLUS Rounded 1c, `app/assets/fonts`,
+  embedded), registered privately with GDI (`AddFontMemResourceEx`) and
+  rasterized with `GetGlyphOutline` at the exact pixel size into a
+  1024x1024 coverage atlas on first use; shapes are signed-distance
+  rounded rectangles (`overlay.hlsl`). The UI scales with the window's
+  height (720 px = 1x). Colours are the launcher's (navy, cream, petal
+  pink).
+- Checked in visible runs (1340x1005): the page over the album and the
+  attract screens, keys changing each row, a click on the TV row's right
+  arrow (Off → Trinitron), Esc back to a running game, "Quit game"
+  ending the process; notifications for F4 and F5. **Not checked:** a
+  real gamepad on the page, a real mouse (clicks were posted), other
+  window sizes and DPI, fullscreen.
+- Harness: `tools/native/capture_window.ps1 -ProcessId N` captures and
+  sends keys to that process's game window only (another session or the
+  launcher may have one open). A posting script must be DPI-aware
+  (`SetProcessDPIAware`), or Windows rescales the mouse coordinates it
+  posts.
 
 Later phases: the Blur Busters CRT beam simulator (Rejhon and Lottes,
 MIT) for CRT motion clarity on ≥120 Hz displays, a rolling scan over
@@ -455,7 +541,7 @@ missing, written when the game first saves) and slot 2 in `card2.mcd`
 only if that file exists; `--saves DIR` puts them elsewhere; `tkn run`
 keeps them in memory unless `--saves` is given. A changed card is written
 30 frames after the game's last change to it, and at once when the game
-stops (Esc, closing the window, `--frames`), through `cardN.mcd.tmp` and
+stops (closing the window, "Quit game", `--frames`), through `cardN.mcd.tmp` and
 an atomic replace, so a crash can't leave half a card. `tkn import-card
 FILE [--slot 1|2] [--saves DIR]` copies a raw (`.mcd`, `.mcr`) or DexDrive
 (`.gme`) card in and keeps the replaced one as `cardN.mcd.bak`.

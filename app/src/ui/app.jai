@@ -1,3 +1,11 @@
+// The launcher's two sides and the patcher's screens.
+//
+// It opens split down the middle: on the left the patcher (an English copy
+// of the disc for emulators), on the right the PC version (native_side.jai:
+// build the game from the disc, then play it). Clicking a side opens it
+// over the window; the other shrinks to a strip at the edge, which opens it
+// in turn (Mode, app.divider).
+//
 // The patcher's screens and their flow:
 //
 //   SELECT  -> pick or drop the disc (or click one found on this PC)
@@ -10,6 +18,11 @@
 
 Screen :: enum u8 { SELECT; READY; PATCHING; DONE; FAILED; }
 
+// Which side is open: both (the split screen), the patcher or the PC version.
+Mode :: enum u8 { SPLIT; PATCH; NATIVE; }
+
+STRIP_WIDTH :: 58.0;   // logical pixels: a closed side, at the window's edge
+
 PROJECT_URL :: "https://github.com/gothamor/tokimeki-memorial-english-patch";
 
 app: struct {
@@ -17,6 +30,13 @@ app: struct {
     bundle_ok:     bool;
     bundle_error:  string;
     bundle_source: string;
+
+    mode:          Mode;
+    divider:       Spring;      // where the sides meet, as a fraction of the window width
+    split_fade:    float = 1;   // 1 on the split screen: its cards, heart and dialogue (not shown
+                                // when the divider only passes the middle going from side to side)
+    split_dialogue_start: float;
+    open_time:     [3] float = .[-100, -100, -100];   // when each Mode last opened: its elements slide in
 
     screen:        Screen;
     shown_screen:  Screen;      // what's drawn (lags `screen` during the transition)
@@ -42,6 +62,8 @@ app: struct {
 
     last_folder:   string;      // heap
     settings_path: string;      // heap
+    settings_task: *Settings_Task;
+    settings_queued: string;    // heap: a newer save waiting for the running one
 
     petals:        [32] Petal;
     burst:         [..] Particle;
@@ -91,6 +113,7 @@ app_init :: (picked_on_start: string) {
     app.bundle, app.bundle_ok, app.bundle_error, app.bundle_source = load_bundle();
     if !app.bundle_ok  app.bundle_error = copy_string(app.bundle_error);
 
+    saved_disc, saved_crt: string;
     appdata := known_folder(.APPDATA);
     if appdata.count {
         folder := path_combine(appdata, "TokimekiPatcher");
@@ -101,6 +124,8 @@ app_init :: (picked_on_start: string) {
             for line: split(text, "\n",, allocator = temp) {
                 l := trim(line);
                 if begins_with(l, "last_folder=")  app.last_folder = copy_string(slice(l, 12, l.count - 12));
+                if begins_with(l, "native_disc=")  saved_disc = copy_string(slice(l, 12, l.count - 12),, temp);
+                if begins_with(l, "crt=")          saved_crt = copy_string(slice(l, 4, l.count - 4),, temp);
             }
         }
     }
@@ -108,11 +133,65 @@ app_init :: (picked_on_start: string) {
     for *p: app.petals  reset_petal(p, initial = true);
     spring_snap(*app.panel_height, 300);
     spring_snap(*app.hand_alpha, 0);
+    spring_snap(*app.divider, 0.5);
 
     if app.bundle_ok  scan_start(*app.bundle, app.last_folder);
-    say("Hi! Bring your own copy of Tokimeki Memorial: forever with you, and I'll make an English copy of it. Your original stays untouched.");
+    say("Bring your own copy of Tokimeki Memorial: forever with you, and I'll make an English copy of it for your emulator. Your original stays untouched.");
     if !app.bundle_ok  say(tprint("The patch data inside this app is damaged (%). Please download the app again.", app.bundle_error));
-    if picked_on_start.count  pick_path(picked_on_start);
+    native_init(saved_disc, saved_crt);
+    if !app.bundle_ok  nat_say(tprint("The patch data inside this app is damaged (%). Please download the app again.", app.bundle_error));
+    if picked_on_start.count { set_mode(.PATCH, snap = true); pick_path(picked_on_start); }
+}
+
+// Opens a side (or goes back to the split screen). The side that opens
+// types its line again.
+set_mode :: (m: Mode, snap := false) {
+    if snap  spring_snap(*app.divider, mode_target(m));
+    if m == app.mode  return;
+    app.mode = m;
+    app.open_time[m] = ifx snap then ui.time - 100 else ui.time;
+    spring_snap(*app.hand_alpha, 0);   // the hand pointed at the other side's button
+    delay := ifx snap then 0.0 else 0.3;
+    if m == {
+      case .PATCH;  app.dialogue_start = ui.time + delay;
+      case .NATIVE; nat.dialogue_start = ui.time + delay;
+      case .SPLIT;  app.split_dialogue_start = ui.time + delay;
+    }
+}
+
+// Where the divider rests for a mode, as a fraction of the window width.
+mode_target :: (m: Mode) -> float {
+    W := cast(float) max(window_w, 1);
+    strip := STRIP_WIDTH * ui_scale();
+    if m == {
+      case .PATCH;  return (W - strip) / W;
+      case .NATIVE; return strip / W;
+    }
+    return 0.5;
+}
+
+// settings.ini: written on a worker thread, the newest text last.
+save_settings :: () {
+    if !app.settings_path.count  return;
+    text := tprint("last_folder=%\nnative_disc=%\ncrt=%\n", app.last_folder, nat.disc_path, CRT_PRESET_NAMES[nat.crt]);
+    if app.settings_task {
+        free(app.settings_queued);
+        app.settings_queued = copy_string(text);
+        return;
+    }
+    app.settings_task = start_settings_task(app.settings_path, text);
+}
+
+poll_settings :: () {
+    if !app.settings_task || !task_finished(app.settings_task)  return;
+    free_settings_task(app.settings_task);
+    app.settings_task = null;
+    if app.settings_queued.count {
+        text := app.settings_queued;
+        app.settings_queued = "";
+        app.settings_task = start_settings_task(app.settings_path, text);
+        free(text);
+    }
 }
 
 say :: (text: string) {
@@ -146,7 +225,7 @@ pick_path :: (path: string) {
         app.queued_pick = copy_string(path);
         return;
     }
-    app.disc_task = start_disc_task(path, *app.bundle, app.settings_path);
+    app.disc_task = start_disc_task(path, *app.bundle);
 }
 
 disc_check_finished :: (t: *Disc_Task) {
@@ -159,6 +238,7 @@ disc_check_finished :: (t: *Disc_Task) {
         set_error("", "");
         free(app.last_folder);
         app.last_folder = copy_string(check.disc.folder);
+        save_settings();
         free(app.output);
         free(app.output_problem);
         app.output = t.output;
@@ -229,6 +309,7 @@ poll_tasks :: () {
 // For the screenshot harness only: let background work finish.
 app_wait_for_tasks :: () {
     while app.disc_task || app.output_task || app.queued_pick.count { poll_tasks(); Sleep(2); }
+    native_wait_for_tasks();
 }
 
 checking_disc_slowly :: () -> bool {
@@ -252,7 +333,7 @@ poll_patch :: () {
     app.result_seconds = app.job.seconds;
     if app.job.stage == .DONE {
         go(.DONE);
-        spawn_burst();
+        spawn_burst(window_w * 0.47);
         say("All done! Open the .cue file in the new folder with your emulator. Have fun at Kirameki High ♥");
     } else if app.job.stage == .CANCELLED {
         go(.READY);
@@ -273,16 +354,23 @@ app_wants_animation :: () -> bool {
     return true;
 }
 
+// Work that must be looked at even while the window is minimized.
+app_working_in_background :: () -> bool {
+    return nat.play != null || nat.build != null || app.job_running;
+}
+
 // Only the slow ambient drift is moving: the loop can run at a lower rate
 // (input still wakes it at once).
 app_is_calm :: () -> bool {
-    if !input.focused && !input.drag_hover && !app.job_running  return true;   // in the background: the calm rate is plenty
+    if !input.focused && !input.drag_hover && !app.job_running && !nat.build  return true;   // in the background: the calm rate is plenty
     if app.job_running || app.transition < 1 || app.intro_time < 1.5 || app.burst.count  return false;
+    if !spring_settled(app.divider) || !native_calm() || (app.split_fade > 0 && app.split_fade < 1)  return false;
     if input.mouse_down || input.drag_hover  return false;
     if !spring_settled(app.panel_height) || !spring_settled(app.hand_x) || !spring_settled(app.hand_y) ||
        !spring_settled(app.hand_alpha) || !spring_settled(app.drop_glow) ||
        !spring_settled(app.error_flash) || !spring_settled(app.done_pop)  return false;
     if ui.time - app.dialogue_start < 0.3 + count_codepoints(app.dialogue) / 55.0 + 0.2  return false;
+    if app.mode == .SPLIT && ui.time - app.split_dialogue_start < 0.3 + count_codepoints(SPLIT_DIALOGUE) / 55.0 + 0.2  return false;
     if ui.hand_target_set  return false;   // the hand bobs
     return !widget_animating();
 }
@@ -295,107 +383,473 @@ app_shutdown :: () {
         app.job.cancel = 1;
         while !patch_job_finished(*app.job)  Sleep(5);
     }
+    native_shutdown();
+    while app.settings_task && !task_finished(app.settings_task)  Sleep(2);
 }
 
 // --- Frame ---
+
+// The intro: the lettering fades in, the cards rise into place with a
+// little overshoot, then the dialogue box, then the version tag slides in.
+intro: struct {
+    card_a, card_dy, dlg_a, dlg_dy, tag_a, tag_dx: float;
+}
+
+SPLIT_DIALOGUE :: "Hi! There are two ways to play in English: make an English copy of your disc for an emulator, or build the game to run right on this PC. Pick a side!";
 
 app_frame :: (dt: float) {
     S := ui_scale();
     ui_begin_frame(dt);
     poll_tasks();
     poll_patch();
-    if input.dropped.count && !app.dialog_task && (app.screen == .SELECT || app.screen == .READY || app.screen == .DONE || app.screen == .FAILED)
-        pick_path(input.dropped);
+    native_poll();
+    poll_settings();
 
-    for k: 0..input.key_count - 1 {
-        if input.keys[k] == .O && input.ctrl && app.screen != .PATCHING  browse_for_disc();
-        if input.keys[k] == .ESCAPE {
-            if app.screen == .READY || app.screen == .DONE || app.screen == .FAILED { go(.SELECT); set_error("", ""); }
+    // A dropped disc goes to the open side; on the split screen, to the
+    // side it was dropped on.
+    if input.dropped.count {
+        side := app.mode;
+        if side == .SPLIT  side = ifx input.drag_x < app.divider.value * window_w then Mode.PATCH else .NATIVE;
+        if side == .PATCH {
+            if !app.dialog_task && (app.screen == .SELECT || app.screen == .READY || app.screen == .DONE || app.screen == .FAILED) {
+                set_mode(.PATCH);
+                pick_path(input.dropped);
+            }
+        } else if !nat.dialog_task && !native_busy() {
+            set_mode(.NATIVE);
+            native_drop(input.dropped);
         }
     }
 
-    // Screen transition: the old content fades out, then the new fades in.
+    for k: 0..input.key_count - 1 {
+        key := input.keys[k];
+        if key == .O && input.ctrl {
+            if app.mode == .PATCH && app.screen != .PATCHING  browse_for_disc();
+            else if app.mode == .NATIVE && !native_busy()   nat_browse();
+        }
+        if key == .ESCAPE {
+            if app.mode == .PATCH {
+                if app.screen == .READY || app.screen == .DONE || app.screen == .FAILED { go(.SELECT); set_error("", ""); }
+                else if app.screen == .SELECT  set_mode(.SPLIT);
+            } else if app.mode == .NATIVE {
+                if !native_escape()  set_mode(.SPLIT);
+            }
+        }
+    }
+
+    // Each side's screen transition: the old content fades out, then the new fades in.
     if app.transition < 1 {
         app.transition = min(1.0, app.transition + dt / (ifx reduced_motion then 0.15 else 0.36));
         if app.transition >= 0.5  app.shown_screen = app.screen;
     } else app.shown_screen = app.screen;
+    if nat.transition < 1 {
+        nat.transition = min(1.0, nat.transition + dt / (ifx reduced_motion then 0.15 else 0.36));
+        if nat.transition >= 0.5  nat.shown_screen = nat.screen;
+    } else nat.shown_screen = nat.screen;
 
-    // Intro: the lettering fades in, the card rises into place with a little
-    // overshoot, then the dialogue box, then the version tag slides in.
     app.intro_time += dt;
     fade :: (t: float, delay: float, duration: float) -> float { return clamp((t - delay) / duration, 0, 1); }
     it := ifx reduced_motion then 10.0 else app.intro_time;
     app.intro_backdrop = ease_out_cubic(fade(it, 0, 0.7));
-    card_a := ease_out_cubic(fade(it, 0.03, 0.3));
-    card_dy := (1 - ease_out_back(fade(it, 0.03, 0.6))) * 30 * S;
-    dlg_a := ease_out_cubic(fade(it, 0.15, 0.3));
-    dlg_dy := (1 - ease_out_back(fade(it, 0.15, 0.6))) * 24 * S;
-    tag_a := ease_out_cubic(fade(it, 0.25, 0.3));
-    tag_dx := (1 - ease_out_back(fade(it, 0.25, 0.65))) * 46 * S;
+    intro.card_a = ease_out_cubic(fade(it, 0.03, 0.3));
+    intro.card_dy = (1 - ease_out_back(fade(it, 0.03, 0.6))) * 30 * S;
+    intro.dlg_a = ease_out_cubic(fade(it, 0.15, 0.3));
+    intro.dlg_dy = (1 - ease_out_back(fade(it, 0.15, 0.6))) * 24 * S;
+    intro.tag_a = ease_out_cubic(fade(it, 0.25, 0.3));
+    intro.tag_dx = (1 - ease_out_back(fade(it, 0.25, 0.65))) * 46 * S;
 
-    draw_backdrop(dt);
-    draw_title_bar();
-
-    // Vertical stack: card, dialogue box, footer, centered in the window.
+    // The divider. On the split screen the side under the mouse leans out a
+    // little; a closed side's strip peeks out when hovered.
+    W := cast(float) window_w;
+    H := cast(float) window_h;
     caption := CAPTION_HEIGHT * S;
-    dialogue_h: float;   // set below, once the card width is known
-    footer_h := 30 * S;
-    gap := 18 * S;
-    card_w := min(window_w - 2 * 40 * S, CARD_MAX_WIDTH * S);
-    show_version := window_w - card_w >= 2 * 100 * S;
-    if show_version  card_w = min(card_w, window_w - 2 * 104 * S);
-
-    dialogue_h = dialogue_height(card_w);
-    spring_update(*app.panel_height, dt, 220, 26);
-    card_h := app.panel_height.value + 2 * CARD_FRAME * S;
-    stack_h := 22 * S + card_h + gap + dialogue_h;
-
-    top := caption + max(8 * S, (window_h - caption - footer_h - stack_h) / 2);
-    card := Rect.{(window_w - card_w) / 2, top + 22 * S + card_dy, card_w, card_h};
-
-    global_alpha = card_a;
-    draw_card(card);
-    panel := inset(card, CARD_FRAME * S);
-
-    // Content, sliding with the transition.
-    phase := ifx app.transition < 0.5 then app.transition * 2 else (app.transition - 0.5) * 2;
-    alpha: float;
-    offset: float;
-    if app.transition >= 1 { alpha = 1; offset = 0; }
-    else if app.transition < 0.5 { alpha = 1 - ease_in_out(phase); offset = -26 * S * ease_in_out(phase); }
-    else { alpha = ease_out_cubic(phase); offset = 26 * S * (1 - ease_out_cubic(phase)); }
-    if reduced_motion  offset = 0;
-
-    ui.blocked = app.transition < 0.5 || card_a < 0.9;
-    global_alpha = alpha * card_a;
-    content := Rect.{panel.x + PANEL_PADDING * S + offset, panel.y + PANEL_PADDING * S, panel.w - 2 * PANEL_PADDING * S, 0};
-    used: float;
-    if app.shown_screen == {
-      case .SELECT;   used = screen_select(content);
-      case .READY;    used = screen_ready(content);
-      case .PATCHING; used = screen_patching(content);
-      case .DONE;     used = screen_done(content);
-      case .FAILED;   used = screen_failed(content);
+    frac := app.divider.value;
+    dx := frac * W;
+    left := Rect.{0, 0, dx, H};
+    right := Rect.{dx, 0, W - dx, H};
+    hover_area :: (r: Rect) -> Rect #expand {
+        // Not the title bar, and on the split screen not the dialogue box.
+        bottom := ifx app.mode == .SPLIT then `H - split_dialogue_height() - 60 * `S else `H;
+        return .{r.x, `caption, r.w, max(bottom - `caption, 0)};
     }
-    global_alpha = card_a;
-    ui.blocked = false;
-    app.panel_height.target = used + 2 * PANEL_PADDING * S;
+    clicked_l, hover_l := interact(hash_id("side-patch"), hover_area(left), focusable = false);
+    clicked_r, hover_r := interact(hash_id("side-native"), hover_area(right), focusable = false);
+    target := mode_target(app.mode);
+    lean := 0.022 * (hover_l.hover.value - hover_r.hover.value);
+    if app.mode == {
+      case .SPLIT;  target += lean;
+      case .PATCH;  target -= 10 * S * hover_r.hover.value / W;
+      case .NATIVE; target += 10 * S * hover_l.hover.value / W;
+    }
+    app.divider.target = target;
+    spring_update(*app.divider, dt, 190, 25);
+    if clicked_l && app.mode != .PATCH   set_mode(.PATCH);
+    if clicked_r && app.mode != .NATIVE  set_mode(.NATIVE);
 
-    draw_title_tab(card);
-    if show_version {
-        global_alpha = tag_a;
-        draw_version_tag(.{card.x + tag_dx, card.y - card_dy, card.w, card.h});
+    app.split_fade = approach(app.split_fade, ifx app.mode == .SPLIT then 1.0 else 0.0, 16, dt);
+    if abs(app.split_fade - (ifx app.mode == .SPLIT then 1.0 else 0.0)) < 0.002  app.split_fade = ifx app.mode == .SPLIT then 1.0 else 0.0;
+
+    // How far each side is open (0 split, 1 filling the window) and closed (1 = a strip).
+    open_l := clamp((frac - 0.5) / max(mode_target(.PATCH) - 0.5, 0.01), 0, 1);
+    open_r := clamp((0.5 - frac) / max(0.5 - mode_target(.NATIVE), 0.01), 0, 1);
+
+    {
+        push_clip(left);
+        draw_backdrop(left);
+        draw_petals(dt);
+    }
+    {
+        push_clip(right);
+        draw_tech_backdrop(right);
+        draw_tech_sparkles();
     }
 
-    global_alpha = dlg_a;
-    dialogue := Rect.{card.x, card.y - card_dy + card.h + gap + dlg_dy, card.w, dialogue_h};
-    draw_dialogue(dialogue);
-    global_alpha = 1;
-    draw_footer();
+    draw_side(.PATCH, left, open_l, open_r);
+    draw_side(.NATIVE, right, open_r, open_l);
+    draw_seam(dx, (1 - max(open_l, open_r)) * app.split_fade);
+
+    // The split screen's own dialogue box, across both sides.
+    split_a := (1 - smoothstep(0.05, 0.35, max(open_l, open_r))) * app.split_fade;
+    if split_a > 0.01 {
+        w := min(W - 2 * 40 * S, 780 * S);
+        h := split_dialogue_height();
+        dy, sa := slide_in(ui.time - app.open_time[Mode.SPLIT], 0.12, 1, 120 * S);
+        global_alpha = intro.dlg_a * split_a * sa;
+        draw_dialogue(.{(W - w) / 2, H - 42 * S - h + intro.dlg_dy + (1 - split_a) * 30 * S + dy, w, h}, "Guide", SPLIT_DIALOGUE, app.split_dialogue_start);
+        global_alpha = 1;
+    }
+
+    // The title bar's text sits over the left side, its buttons over the right.
+    chrome_light = 1 - open_l;
+    draw_title_bar(dx);
+    footer := Rect.{0, 0, W, H};
+    if app.mode == .PATCH   footer = .{0, 0, W - STRIP_WIDTH * S, H};
+    if app.mode == .NATIVE  footer = .{STRIP_WIDTH * S, 0, W - STRIP_WIDTH * S, H};
+    draw_footer(footer, dx);
     draw_burst(dt);
     draw_hand();
     draw_drag_overlay(dt);
     ui_end_frame();
+}
+
+split_dialogue_height :: () -> float {
+    S := ui_scale();
+    return dialogue_height(min(window_w - 2 * 40 * S, 780 * S), SPLIT_DIALOGUE);
+}
+
+smoothstep :: (a: float, b: float, x: float) -> float {
+    t := clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+}
+
+// Elements slide in from their side when it opens (and the split screen's
+// cards from both sides when it comes back), one after another: `since`
+// is the time since it opened, `dir` -1 from the left, 1 from the right.
+SLIDE_TIME :: 0.62;
+
+slide_in :: (since: float, delay: float, dir: float, distance: float) -> offset: float, alpha: float {
+    if reduced_motion  return 0, 1;
+    t := clamp((since - delay) / SLIDE_TIME, 0, 1);
+    // An ease-out with a small overshoot (smaller than ease_out_back's: the distances are long).
+    c1 :: 0.75;
+    c3 :: c1 + 1;
+    u := t - 1;
+    e := 1 + c3 * u * u * u + c1 * u * u;
+    return dir * (1 - e) * distance, ease_out_cubic(clamp((since - delay) / 0.28, 0, 1));
+}
+
+// One side: its card on the split screen (the teaser), its whole flow when
+// open, or the strip it shrinks to, cross-fading as the divider moves. All
+// of it is cut at the divider.
+draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
+    S := ui_scale();
+    W := cast(float) window_w;
+    push_clip(pane);
+    dir := ifx side == .PATCH then -1.0 else 1.0;
+
+    teaser_fade := (1 - smoothstep(0.06, 0.45, max(open, closed))) * intro.card_a * app.split_fade;
+    if teaser_fade > 0.01 {
+        dx, a := slide_in(ui.time - app.open_time[Mode.SPLIT], ifx side == .PATCH then 0.0 else 0.07, dir, pane.w * 0.75);
+        ui.blocked = teaser_fade * a < 0.9;
+        draw_teaser(side, pane, teaser_fade * a, dx);
+        ui.blocked = false;
+    }
+
+    // Laid out at its open size, so the divider uncovers it as it moves. It
+    // slides in once the side opens, and fades as the side closes.
+    opened := app.mode == side;
+    if opened || open > 0.5 {
+        strip := STRIP_WIDTH * S;
+        area := ifx side == .PATCH then Rect.{0, 0, W - strip, xx window_h} else Rect.{strip, 0, W - strip, xx window_h};
+        since := ifx opened then ui.time - app.open_time[side] else 100.0;
+        draw_side_content(side, area, ifx opened then 1.0 else smoothstep(0.5, 1.0, open), since, dir);
+    }
+
+    strip_a := smoothstep(0.55, 1.0, closed);
+    if strip_a > 0.01  draw_strip(side, pane, strip_a);
+}
+
+// An open side: the card with its screen, the title tab (the PC side's
+// window has a title bar instead), the version tag and the dialogue box,
+// centered in `area`. Each slides in from `dir` in turn: the card, its
+// contents, the dialogue box, the version tag.
+draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: float) {
+    S := ui_scale();
+    dt := ui.dt;
+    caption := CAPTION_HEIGHT * S;
+    footer_h := 30 * S;
+    gap := 18 * S;
+    card_w := min(area.w - 2 * 40 * S, CARD_MAX_WIDTH * S);
+    show_version := area.w - card_w >= 2 * 100 * S;
+    if show_version  card_w = min(card_w, area.w - 2 * 104 * S);
+
+    distance := area.w * 0.6;
+    card_dx, card_sa := slide_in(since, 0.04, dir, distance);
+    inner_dx, inner_sa := slide_in(since, 0.16, dir, 110 * S);
+    dlg_dx, dlg_sa := slide_in(since, 0.11, dir, distance);
+    tag_dx, tag_sa := slide_in(since, 0.22, dir, distance * 0.6);
+
+    native := side == .NATIVE;
+    panel_height := ifx native then *nat.panel_height else *app.panel_height;
+    transition := ifx native then nat.transition else app.transition;
+    text := ifx native then nat.dialogue else app.dialogue;
+    dialogue_h := dialogue_height(card_w, text);
+    spring_update(panel_height, dt, 220, 26);
+    card_h := ifx native then panel_height.value + (TECH_TOP + TECH_BOTTOM) * S else panel_height.value + 2 * CARD_FRAME * S;
+    tab_h := ifx native then 10 * S else 22 * S;
+    stack_h := tab_h + card_h + gap + dialogue_h;
+
+    top := caption + max(8 * S, (area.h - caption - footer_h - stack_h) / 2);
+    card := Rect.{area.x + (area.w - card_w) / 2 + card_dx, top + tab_h + intro.card_dy, card_w, card_h};
+
+    card_a := intro.card_a * alpha * card_sa;
+    global_alpha = card_a;
+    content: Rect;
+    clip: Rect;
+    if native {
+        inner := draw_tech_window(card, tprint("ときめき.exe  ·  %", native_tab_label()));
+        content = .{inner.x, inner.y, inner.w, 0};
+        clip = inset(card, 3 * S);
+    } else {
+        draw_card(card);
+        panel := inset(card, CARD_FRAME * S);
+        content = .{panel.x + PANEL_PADDING * S, panel.y + PANEL_PADDING * S, panel.w - 2 * PANEL_PADDING * S, 0};
+        clip = panel;
+    }
+
+    // Content, sliding with the screen transition (and in after the card).
+    phase := ifx transition < 0.5 then transition * 2 else (transition - 0.5) * 2;
+    content_alpha: float;
+    offset: float;
+    if transition >= 1 { content_alpha = 1; offset = 0; }
+    else if transition < 0.5 { content_alpha = 1 - ease_in_out(phase); offset = -26 * S * ease_in_out(phase); }
+    else { content_alpha = ease_out_cubic(phase); offset = 26 * S * (1 - ease_out_cubic(phase)); }
+    if reduced_motion  offset = 0;
+    content.x += offset + inner_dx;
+
+    was_blocked := ui.blocked;
+    ui.blocked = was_blocked || transition < 0.5 || card_a * inner_sa < 0.9;
+    global_alpha = content_alpha * card_a * inner_sa;
+    used: float;
+    {
+        push_clip(clip);
+        if native  used = native_screen(content);
+        else if app.shown_screen == {
+          case .SELECT;   used = screen_select(content);
+          case .READY;    used = screen_ready(content);
+          case .PATCHING; used = screen_patching(content);
+          case .DONE;     used = screen_done(content);
+          case .FAILED;   used = screen_failed(content);
+        }
+    }
+    global_alpha = card_a;
+    ui.blocked = was_blocked;
+    panel_height.target = ifx native then used else used + 2 * PANEL_PADDING * S;
+
+    if !native  draw_title_tab(card, patch_tab_label());
+    if show_version {
+        global_alpha = intro.tag_a * alpha * tag_sa;
+        tag_card := Rect.{card.x - card_dx + tag_dx + intro.tag_dx, card.y - intro.card_dy, card.w, card.h};
+        if native  draw_tech_version_tag(tag_card);
+        else       draw_version_tag(tag_card);
+    }
+
+    global_alpha = intro.dlg_a * alpha * dlg_sa;
+    dialogue := Rect.{card.x - card_dx + dlg_dx, card.y - intro.card_dy + card.h + gap + intro.dlg_dy, card.w, dialogue_h};
+    if native  draw_tech_dialogue(dialogue, "Launcher", nat.dialogue, nat.dialogue_start);
+    else       draw_dialogue(dialogue, "Patcher", app.dialogue, app.dialogue_start);
+    global_alpha = 1;
+}
+
+// --- The split screen: a card for each side ---
+
+draw_teaser :: (side: Mode, pane: Rect, alpha: float, dx: float) {
+    S := ui_scale();
+    native := side == .NATIVE;
+    caption := CAPTION_HEIGHT * S;
+    a := anim_for(hash_id(ifx native then "side-native" else "side-patch"));
+    h := a.hover.value;
+
+    title_style := Text_Style.{font = .HEAVY, size = 23 * S, color = ifx native then Tech.text else Theme.cream};
+    sub_style := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Tech.cyan else rgb(0xFFE36E)};
+    body_style := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Tech.text_soft else Theme.cream_soft};
+    title := ifx native then "Play on this PC" else "Make an English disc";
+    sub := ifx native then "The native PC version: no emulator" else "For DuckStation and other emulators";
+    body := ifx native
+        then "Builds the game into a Windows program from your own disc, once. Then it's one click to play, in a window or fullscreen."
+        else "Writes the English translation into a copy of your BIN/CUE. Your original files stay untouched.";
+
+    w := min(pane.w - 2 * 30 * S, 380 * S);
+    inner_w := w - 2 * (ifx native then TECH_SIDE else CARD_FRAME + PANEL_PADDING) * S;
+    lines := wrap_text(body, inner_w, body_style);
+    lh := text_line_height(body_style) * 1.12;
+    content_h := 74 * S + 34 * S + 24 * S + 10 * S + lines.count * lh + 16 * S + 26 * S + 18 * S + 48 * S;
+    card_h := content_h + (ifx native then (TECH_TOP + TECH_BOTTOM) - 14 else 2 * (CARD_FRAME + PANEL_PADDING)) * S;
+    bottom := window_h - split_dialogue_height() - 60 * S;
+    cx := pane.x + pane.w / 2 + dx;
+    y := caption + 24 * S + max(0.0, (bottom - caption - 24 * S - card_h) / 2);
+    card := Rect.{cx - w / 2, y + intro.card_dy - 6 * S * h, w, card_h};
+
+    global_alpha = alpha;
+    c: Rect;
+    if native {
+        if h > 0.01  draw_shape(.ROUND_RECT, inset(card, -12 * S), .{fill = rgb(0x7DE8FF, 0.30 * h), radius = 24 * S, softness = 18 * S});
+        c = draw_tech_window(card, "ときめき.exe  ·  PC version");
+        c.y -= 14 * S;
+    } else {
+        if h > 0.01  draw_shape(.ROUND_RECT, inset(card, -10 * S), .{fill = rgb(0xFFF1A0, 0.40 * h), radius = 22 * S, softness = 16 * S});
+        draw_card(card);
+        draw_title_tab(card, "PlayStation");
+        c = inset(card, (CARD_FRAME + PANEL_PADDING) * S);
+    }
+    iy := c.y + 34 * S;
+    if native  draw_monitor(cx, iy, 34 * S, h);
+    else       draw_disc(cx, iy, 32 * S, spin = ui.time * (0.6 + 4 * h));
+    ty := c.y + 74 * S;
+    draw_text_centered(title, cx, ty, title_style);
+    ty += 34 * S;
+    draw_text_centered(sub, cx, ty, sub_style);
+    ty += 24 * S + 10 * S;
+    for lines { draw_text_centered(it, cx, ty, body_style); ty += lh; }
+    ty += 16 * S;
+
+    // A status chip: what's waiting on that side.
+    chip_text, chip_color := teaser_status(side);
+    if chip_text.count {
+        chip := Text_Style.{font = .HEAVY, size = 12 * S, color = rgb(0x3A2400)};
+        cw := text_width(chip_text, chip) + 24 * S;
+        r := Rect.{cx - cw / 2, ty, cw, 24 * S};
+        draw_rect(r, chip_color, r.h / 2);
+        draw_label_centered(chip_text, r, chip);
+    }
+    ty += 26 * S + 18 * S;
+
+    bw := min(250 * S, c.w);
+    label := ifx native then (ifx nat.state == .CURRENT && nat.has_check then "Play ♥" else "Set it up ♥") else "Make a copy ♥";
+    if button(label, .{cx - bw / 2, ty, bw, 46 * S}, ifx native then Button_Kind.NEON else .PRIMARY, ifx native then "teaser-native" else "teaser-patch")
+        set_mode(side);
+    global_alpha = 1;
+}
+
+teaser_status :: (side: Mode) -> string, Color {
+    ready := rgb(0x9CF0A8);
+    info := rgb(0xFFE36E);
+    if side == .PATCH {
+        if app.job_running  return "Patching...", info;
+        if app.screen == .DONE  return "English copy made", ready;
+        for scan_results()  if it.check.status == .OK  return "Your disc is on this PC", ready;
+        return "Takes under a second", info;
+    }
+    if nat.build  return tprint("Building... %1%2", cast(s64) (build_fraction(nat.build) * 100), "%"), info;
+    if nat.play  return "Playing now", ready;
+    if nat.check_task && nat.initial_check  return "Checking...", info;
+    if nat.has_check {
+        if nat.state == .CURRENT      return "Built and ready to play", ready;
+        if nat.state == .OUT_OF_DATE  return "An update is ready to build", info;
+    }
+    return "A one-time build, about a minute", info;
+}
+
+// A little computer screen with a heart on it (the PC side's emblem).
+draw_monitor :: (cx: float, cy: float, size: float, hover: float) {
+    S := ui_scale();
+    w := size * 2.1;
+    h := size * 1.45;
+    screen := Rect.{cx - w / 2, cy - h / 2 - size * 0.18, w, h};
+    draw_shadow(screen, 8 * S, 8 * S, rgb(0x0A2A12, 0.35), 3 * S);
+    // Stand and foot.
+    draw_rect(.{cx - size * 0.16, screen.y + screen.h - 2 * S, size * 0.32, size * 0.42}, rgb(0xE8D9C0), 2 * S, fill_bottom = rgb(0xC9B596));
+    draw_rect(.{cx - size * 0.62, screen.y + screen.h + size * 0.34, size * 1.24, size * 0.16}, rgb(0xF5EBD8), size * 0.08, fill_bottom = rgb(0xCDB999));
+    // Bezel and glass.
+    draw_rect(screen, rgb(0xFFF8E6), 7 * S, fill_bottom = rgb(0xE6D6BA), border = 1.5 * S, border_color = rgb(0x7A3B12, 0.5));
+    glass := inset(screen, size * 0.13);
+    draw_rect(glass, rgb(0x2B3F7A), 4 * S, fill_bottom = rgb(0x6A4C9C));
+    for k: 0..2  draw_rect(.{glass.x, glass.y + glass.h * (0.2 + k * 0.3), glass.w, 1 * S}, rgb(0xFFFFFF, 0.06));
+    beat := 1 + (ifx reduced_motion then 0.0 else (0.05 + 0.10 * hover) * max(0.0, sin(ui.time * (3 + 3 * hover))));
+    hr := size * 0.36 * beat;
+    hy := glass.y + glass.h / 2;
+    draw_shape(.HEART, .{cx - hr, hy - hr * 0.9, 2 * hr, 2 * hr * 0.92}, .{fill = rgb(0xFF7C99), fill_bottom = Theme.heart_red});
+    draw_rect(.{glass.x + 3 * S, glass.y + 3 * S, glass.w * 0.45, glass.h * 0.3}, rgb(0xFFFFFF, 0.10), 3 * S, fill_bottom = rgb(0xFFFFFF, 0));
+}
+
+// A closed side: a strip at the window's edge with its name along it.
+// Clicking it opens that side.
+draw_strip :: (side: Mode, pane: Rect, alpha: float) {
+    S := ui_scale();
+    native := side == .NATIVE;
+    caption := CAPTION_HEIGHT * S;
+    a := anim_for(hash_id(ifx native then "side-native" else "side-patch"));
+    h := a.hover.value;
+    global_alpha = alpha;
+    defer global_alpha = 1;
+
+    // A veil over the side's backdrop: light over the patcher's, dark over the sky.
+    if native {
+        draw_rect(pane, rgb(0x0C0F33, 0.40 - 0.15 * h));
+        draw_shape(.SCANLINES, pane, .{fill = TRANSPARENT, border_color = rgb(0xFFFFFF, 0.04), p1 = 3 * S});
+    } else draw_rect(pane, rgb(0xFFFFFF, 0.28 + 0.22 * h));
+    edge_x := ifx native then pane.x else pane.x + pane.w;
+    cx := ifx native then pane.x + STRIP_WIDTH * S / 2 else pane.x + pane.w - STRIP_WIDTH * S / 2;
+    // The name, read along the edge (upwards on the left, downwards on the right).
+    angle := ifx native then PI / 2 else -PI / 2;
+    style := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx native then Tech.cyan else Theme.pink_text, tracking = 1.4 * S};
+    label := ifx native then "PC VERSION" else "ENGLISH DISC";
+    status: string;
+    if native && nat.build  status = tprint("BUILDING %1%2", cast(s64) (build_fraction(nat.build) * 100), "%");
+    else if native && nat.play  status = "PLAYING";
+    else if !native && app.job_running  status = "PATCHING";
+    if status.count  label = tprint("%  ·  %", label, status);
+    mid := (caption + window_h) / 2.0;
+    draw_text_rotated(label, cx, mid, style, angle);
+
+    // Its emblem above, and an arrow towards the window below.
+    iy := caption + 40 * S;
+    if native  draw_monitor(cx, iy, 13 * S, h);
+    else       draw_disc(cx, iy, 15 * S, spin = ui.time * (0.6 + 4 * h));
+    nudge := (ifx reduced_motion then 0.0 else sin(ui.time * 4) * 2 * S * h) + 3 * S * h;
+    ay := window_h - 70 * S;
+    dir := ifx native then -1.0 else 1.0;   // the arrow points into the window
+    arrow := Rect.{cx - 6 * S + dir * nudge, ay - 7 * S, 12 * S, 14 * S};
+    draw_shape(.TRIANGLE, arrow, .{fill = style.color, rotation = ifx native then PI / 2 else -PI / 2});
+}
+
+// Where the sides meet: a light seam, with a heart on it on the split screen.
+draw_seam :: (x: float, split: float) {
+    S := ui_scale();
+    caption := CAPTION_HEIGHT * S;
+    draw_shape(.ROUND_RECT, .{x - 3 * S, caption, 6 * S, window_h - caption}, .{fill = rgb(0x7A3B12, 0.16), softness = 6 * S});
+    draw_rect(.{x - 1.2 * S, caption * 0.6, 2.4 * S, window_h - caption * 0.6}, rgb(0xFFFFFF, 0.85));
+    if split > 0.01 {
+        global_alpha = split * intro.card_a;
+        r := 19 * S;
+        cy := caption + (window_h - split_dialogue_height() - 60 * S - caption) / 2 + 12 * S;
+        draw_shadow(.{x - r, cy - r, 2 * r, 2 * r}, r, 8 * S, rgb(0x7A3B12, 0.3), 3 * S);
+        draw_circle(x, cy, r, rgb(0xFFF8E6), border = 2 * S, border_color = rgb(0xE8A0B8));
+        beat := 1 + (ifx reduced_motion then 0.0 else 0.08 * max(0.0, sin(ui.time * 4)));
+        hr := 9 * S * beat;
+        draw_shape(.HEART, .{x - hr, cy - hr * 0.85, 2 * hr, 2 * hr * 0.92}, .{fill = rgb(0xFF6A8B), fill_bottom = Theme.heart_red});
+        global_alpha = 1;
+    }
 }
 
 browse_for_disc :: () {
@@ -462,10 +916,13 @@ draw_petal :: (p: Petal, t: float) {
     });
 }
 
-draw_backdrop :: (dt: float) {
+// The patcher's backdrop, the game's pink, drawn over the whole window and
+// cut to `area` by the caller's clip, so the lettering stays put while the
+// divider moves. (The PC side's is draw_tech_backdrop.)
+draw_backdrop :: (area: Rect) {
     S := ui_scale();
     t := ui.time;
-    draw_rect(.{0, 0, xx window_w, xx window_h}, Theme.backdrop_top, fill_bottom = Theme.backdrop_bottom);
+    draw_rect(area, Theme.backdrop_top, fill_bottom = Theme.backdrop_bottom);
 
     // Lettering pattern, like the game's title backdrop: alternating rows of
     // "ときめき" in blue and "English Patch" in pink, scrolling diagonally from
@@ -493,22 +950,29 @@ draw_backdrop :: (dt: float) {
         shift := ifx even then 0.0 else period / 2;
         for c: -1..cols - 1 {
             x := c * period + ox + shift - period;
+            if x > area.x + area.w || x + period < area.x  continue;   // outside this side
             if even  draw_text(jp_word, x, y, jp);
             else     draw_text(en_word, x, y + 12 * S, en);
         }
     }
 
     // A soft light in the middle keeps the card readable.
-    glow := Rect.{window_w * 0.1, window_h * 0.12, window_w * 0.8, window_h * 0.8};
+    glow := Rect.{area.x + area.w * 0.1, window_h * 0.12, area.w * 0.8, window_h * 0.8};
     draw_shape(.ELLIPSE, glow, .{fill = rgb(0xFFF4F8, 0.55), softness = 140 * S});
 
     // Soft fades under the title bar and the footer keep their text readable.
     global_alpha = old_alpha;
-    top_fade := Rect.{0, 0, xx window_w, CAPTION_HEIGHT * S * 1.5};
-    draw_rect(top_fade, rgb(0xFFEAF2, 0.92), fill_bottom = rgb(0xFFEAF2, 0));
-    bottom_fade := Rect.{0, window_h - 54 * S, xx window_w, 54 * S};
-    draw_rect(bottom_fade, rgb(0xFFDAE8, 0), fill_bottom = rgb(0xFFDAE8, 0.95));
+    tint := rgb(0xFFEAF2);
+    top_fade := Rect.{area.x, 0, area.w, CAPTION_HEIGHT * S * 1.5};
+    draw_rect(top_fade, with_alpha(tint, 0.92), fill_bottom = with_alpha(tint, 0));
+    bottom_tint := rgb(0xFFDAE8);
+    bottom_fade := Rect.{area.x, window_h - 54 * S, area.w, 54 * S};
+    draw_rect(bottom_fade, with_alpha(bottom_tint, 0), fill_bottom = with_alpha(bottom_tint, 0.95));
+}
 
+// The falling petals, over both sides.
+draw_petals :: (dt: float) {
+    t := ui.time;
     if !reduced_motion  for *p: app.petals  update_petal(p, t, dt);
     // Far petals first, so near ones pass in front.
     for app.petals  if it.depth < 0.6   draw_petal(it, t);
@@ -543,7 +1007,9 @@ wrap_value :: (x: float, m: float) -> float {
 
 // --- Title bar ---
 
-draw_title_bar :: () {
+// The title in dark ink over the patcher's pink and light ink over the PC
+// side's sky, cut at the divider (`divider_x`).
+draw_title_bar :: (divider_x: float) {
     S := ui_scale();
     h := CAPTION_HEIGHT * S;
     chrome_caption_height = h;
@@ -552,12 +1018,15 @@ draw_title_bar :: () {
     heart := Rect.{16 * S, h / 2 - 8 * S, 18 * S, 16 * S};
     beat := 1 + 0.06 * max(0.0, sin(ui.time * 4.0)) * (ifx reduced_motion then 0.0 else 1.0);
     draw_shape(.HEART, scale_rect(heart, beat), .{fill = rgb(0xFF6A8B), fill_bottom = Theme.heart_red});
-    title := Text_Style.{font = .HEAVY, size = 15 * S, color = Theme.brown_text};
-    sub := Text_Style.{font = .HEAVY, size = 15 * S, color = Theme.pink_text};
-    x := 42 * S;
-    y := h / 2 - text_line_height(title) / 2;
-    x += draw_text("Tokimeki Memorial", x, y, title);
-    draw_text("  English Patcher", x, y, sub);
+    for dark: 0..1 {
+        push_clip(ifx dark then Rect.{divider_x, 0, window_w - divider_x, h} else Rect.{0, 0, divider_x, h});
+        title := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx dark then Tech.text else Theme.brown_text};
+        sub := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx dark then Tech.pink else Theme.pink_text};
+        x := 42 * S;
+        y := h / 2 - text_line_height(title) / 2;
+        x += draw_text("Tokimeki Memorial", x, y, title);
+        draw_text("  English Patch", x, y, sub);
+    }
 
     bw := 40 * S;
     bh := 30 * S;
@@ -640,16 +1109,19 @@ draw_green_panel :: (r: Rect, radius: float) {
     draw_rect(sheen, rgb(0xFFFFFF, 0.09), max(radius - 3 * S, 0), fill_bottom = rgb(0xFFFFFF, 0));
 }
 
-draw_title_tab :: (card: Rect) {
-    S := ui_scale();
-    label: string;
+patch_tab_label :: () -> string {
     if app.shown_screen == {
-      case .SELECT;   label = "Choose your game";
-      case .READY;    label = "Ready to patch";
-      case .PATCHING; label = "Patching";
-      case .DONE;     label = "All done!";
-      case .FAILED;   label = "Something went wrong";
+      case .SELECT;   return "Choose your game";
+      case .READY;    return "Ready to patch";
+      case .PATCHING; return "Patching";
+      case .DONE;     return "All done!";
+      case .FAILED;   return "Something went wrong";
     }
+    return "";
+}
+
+draw_title_tab :: (card: Rect, label: string) {
+    S := ui_scale();
     style := Text_Style.{font = .HEAVY, size = 17 * S, color = Theme.gold_text};
     w := text_width(label, style) + 52 * S;
     tab := Rect.{card.x + 26 * S, card.y - 20 * S, w, 40 * S};
@@ -700,9 +1172,10 @@ draw_version_tag :: (card: Rect) {
 }
 
 // --- The dialogue box at the bottom, like the game's: a speaker label and
-// text that types itself out.
+// text that types itself out. The patcher's side speaks as "Patcher", the
+// PC side as "Launcher", the split screen as "Guide".
 
-DIALOGUE_SPEAKER :: "Patcher";
+DIALOGUE_SPEAKER :: "Launcher";   // the widest label: every box's text starts at the same place
 DIALOGUE_FRAME   :: 13.0;
 
 dialogue_styles :: () -> speaker: Text_Style, text: Text_Style {
@@ -720,16 +1193,16 @@ dialogue_text_area :: (box_x: float, box_w: float) -> x: float, width: float {
     return tx, inner_x + inner_w - 16 * S - tx;
 }
 
-dialogue_height :: (box_w: float) -> float {
+dialogue_height :: (box_w: float, dialogue: string) -> float {
     S := ui_scale();
     _, text := dialogue_styles();
     _, width := dialogue_text_area(0, box_w);
-    lines := wrap_text(tprint("%」", app.dialogue), width, text);
+    lines := wrap_text(tprint("%」", dialogue), width, text);
     n := clamp(lines.count, 2, 3);
     return DIALOGUE_FRAME * S + 12 * S + n * text_line_height(text) * 1.12 + 20 * S + DIALOGUE_FRAME * S;
 }
 
-draw_dialogue :: (r: Rect) {
+draw_dialogue :: (r: Rect, speaker_name: string, dialogue: string, start: float) {
     S := ui_scale();
     draw_shadow(r, 10 * S, 16 * S, rgb(0x7A3B12, 0.22), 8 * S);
     inner, inner_radius := draw_wood_frame(r, DIALOGUE_FRAME * S, 10 * S);
@@ -738,14 +1211,14 @@ draw_dialogue :: (r: Rect) {
     speaker, text_style := dialogue_styles();
     x := inner.x + 16 * S;
     y := inner.y + 12 * S;
-    draw_text(DIALOGUE_SPEAKER, x, y, speaker);
+    draw_text(speaker_name, x, y, speaker);
     tx, text_w := dialogue_text_area(r.x, r.w);
     draw_text("「", tx - text_width("「", text_style), y, text_style);
 
     chars_per_second :: 55.0;
-    elapsed := ui.time - max(app.dialogue_start, 0.3);
+    elapsed := max(0.0, ui.time - max(start, 0.3));
     reveal := ifx reduced_motion then -1 else cast(s64) (elapsed * chars_per_second);
-    lines := wrap_text(tprint("%」", app.dialogue), text_w, text_style);
+    lines := wrap_text(tprint("%」", dialogue), text_w, text_style);
     lh := text_line_height(text_style) * 1.12;
     shown := 0;
     total := 0;
@@ -771,24 +1244,30 @@ count_codepoints :: (s: string) -> s64 {
     return n;
 }
 
-draw_footer :: () {
+// Centered in `area`; dark ink over the patcher's pink, light over the PC
+// side's sky (the divider at `divider_x` cuts it in two on the split screen).
+draw_footer :: (area: Rect, divider_x: float) {
     S := ui_scale();
-    style := Text_Style.{font = .BOLD, size = 12 * S, color = rgb(0x7A3B12, 0.62)};
     id := ifx app.bundle_ok then translation_id_short(*app.bundle) else "none";
     text := tprint("Patch %  ·  Unofficial fan translation, not affiliated with Konami  ·  ", id);
     link := "Project page";
-    w := text_width(text, style);
-    link_style := style;
-    link_style.color = Theme.pink_text;
-    lw := text_width(link, link_style);
-    x := (window_w - w - lw) / 2;
+    base := Text_Style.{font = .BOLD, size = 12 * S};
+    w := text_width(text, base);
+    lw := text_width(link, base);
+    x := area.x + (area.w - w - lw) / 2;
     y := window_h - 24 * S;
-    draw_text(text, x, y, style);
     lr := Rect.{x + w - 4 * S, y - 4 * S, lw + 8 * S, 22 * S};
     clicked, a := interact(hash_id("footer-link"), lr, focusable = false);
-    link_style.color = mix(Theme.pink_text, Theme.heart_red, a.hover.value);
-    draw_text(link, x + w, y, link_style);
-    draw_rect(.{x + w, y + 17 * S, lw * a.hover.value, 1.2 * S}, link_style.color);
+    for dark: 0..1 {
+        push_clip(ifx dark then Rect.{divider_x, 0, window_w - divider_x, xx window_h} else Rect.{0, 0, divider_x, xx window_h});
+        style := base;
+        style.color = ifx dark then rgb(0xC3CBF2, 0.7) else rgb(0x7A3B12, 0.62);
+        link_style := base;
+        link_style.color = ifx dark then mix(Tech.pink, rgb(0xFFFFFF), a.hover.value) else mix(Theme.pink_text, Theme.heart_red, a.hover.value);
+        draw_text(text, x, y, style);
+        draw_text(link, x + w, y, link_style);
+        draw_rect(.{x + w, y + 17 * S, lw * a.hover.value, 1.2 * S}, link_style.color);
+    }
     if clicked  open_url(PROJECT_URL);
 }
 
@@ -819,24 +1298,32 @@ draw_drag_overlay :: (dt: float) {
     spring_update(*app.drop_glow, dt, 300, 26);
     g := clamp(app.drop_glow.value, 0, 1);
     if g < 0.01  return;
-    r := inset(Rect.{0, 0, xx window_w, xx window_h}, 8 * S);
+    whole := Rect.{0, 0, xx window_w, xx window_h};
+    dx := app.divider.value * window_w;
+    side := app.mode;
+    if side == .SPLIT  side = ifx input.drag_x < dx then Mode.PATCH else .NATIVE;
+    if app.mode == .SPLIT  whole = ifx side == .PATCH then Rect.{0, 0, dx, xx window_h} else Rect.{dx, 0, window_w - dx, xx window_h};
+    r := inset(whole, 8 * S);
     draw_shape(.DASHED, r, .{fill = rgb(0xFFFFFF, 0.10 * g), border = 3 * S, border_color = rgb(0xE25A8A, 0.9 * g), radius = 18 * S, p1 = 14 * S, p2 = 2});
-    if app.screen != .SELECT && app.screen != .READY {
+    showing_drop_zone := (side == .PATCH && app.mode == .PATCH && (app.screen == .SELECT || app.screen == .READY)) ||
+                         (side == .NATIVE && app.mode == .NATIVE && nat.screen == .SELECT);
+    if !showing_drop_zone {
         label := Text_Style.{font = .HEAVY, size = 22 * S, color = with_alpha(Theme.pink_text, g)};
-        draw_text_centered("Drop to use this disc", window_w / 2.0, window_h / 2.0, label);
+        text := ifx side == .PATCH then "Drop to make an English copy" else "Drop to play it on this PC";
+        draw_text_centered(text, r.x + r.w / 2, r.y + r.h / 2, label);
     }
 }
 
 // --- Petal and heart burst when done ---
 
-spawn_burst :: () {
+spawn_burst :: (x: float) {
     if reduced_motion  return;
     array_reset(*app.burst);
     for 1..46 {
         angle := random01() * TAU;
         speed := 160 + random01() * 360;
         p: Particle;
-        p.x = window_w / 2.0;
+        p.x = x;
         p.y = window_h * 0.42;
         p.vx = cos(angle) * speed;
         p.vy = sin(angle) * speed - 180;
@@ -881,24 +1368,28 @@ draw_burst :: (dt: float) {
 
 // --- Screens. Each draws into `c` (x, y, width) and returns the height used. ---
 
-screen_select :: (c: Rect) -> float {
+// Picking the disc, for either side: the PC side also takes an English copy.
+screen_select :: (c: Rect, native := false) -> float {
     S := ui_scale();
     y := c.y;
+    error_title := ifx native then nat.error_title else app.error_title;
+    error_text := ifx native then nat.error_text else app.error_text;
+    salt := hash_id(ifx native then "native" else "patch");
 
-    if app.error_title.count {
-        y += error_banner(.{c.x, y, c.w, 0}, app.error_title, app.error_text) + 16 * S;
+    if error_title.count {
+        y += error_banner(.{c.x, y, c.w, 0}, error_title, error_text) + 16 * S;
     }
 
     found := scan_results();
-    max_rows := ifx app.error_title.count then 2 else 3;
-    compact := found.count > 0 || app.error_title.count > 0;
+    max_rows := ifx error_title.count then 2 else 3;
+    compact := found.count > 0 || error_title.count > 0;
 
     // The drop zone.
     zone := Rect.{c.x, y, c.w, (ifx compact then 176.0 else 196.0) * S};
-    clicked, a := interact(hash_id("dropzone"), zone, focusable = false);
+    clicked, a := interact(hash_id("dropzone", salt), zone, focusable = false);
     h := max(a.hover.value, app.drop_glow.value);
     draw_shape(.DASHED, zone, .{fill = rgb(0xFFFFFF, 0.05 + 0.08 * h), border = 2 * S,
-                                border_color = mix(rgb(0xFFF8E6, 0.55), rgb(0xFFE36E, 1), h),
+                                border_color = ifx native then mix(rgb(0x7DE8FF, 0.5), rgb(0x7DE8FF, 1), h) else mix(rgb(0xFFF8E6, 0.55), rgb(0xFFE36E, 1), h),
                                 radius = 16 * S, p1 = 12 * S, p2 = 0.6 + 1.6 * h});
     cx := zone.x + zone.w / 2;
     lift := -6 * S * h + (ifx reduced_motion then 0.0 else sin(ui.time * 2.2) * 2 * S);
@@ -909,27 +1400,30 @@ screen_select :: (c: Rect) -> float {
     sub_y   := ifx compact then 99.0 else 122.0;
     button_h := ifx compact then 34.0 else 38.0;
     zone.h = (ifx compact then 176.0 else 196.0) * S;
-    checking := checking_disc_slowly();
+    checking := ifx native then nat_checking_slowly() else checking_disc_slowly();
     spin := ifx checking then ui.time * 9 else ui.time * (0.6 + 4 * h);
     draw_disc(cx, zone.y + disc_y * S + lift, disc_r * S, spin = spin);
-    title := Text_Style.{font = .HEAVY, size = 21 * S, color = Theme.cream};
-    sub := Text_Style.{font = .BOLD, size = 13.5 * S, color = Theme.cream_soft};
+    title := Text_Style.{font = .HEAVY, size = 21 * S, color = ifx native then Tech.text else Theme.cream};
+    sub := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Tech.text_soft else Theme.cream_soft};
     if checking {
         draw_text_centered("Checking your disc...", cx, zone.y + title_y * S, title);
-        draw_text_centered(ellipsize_middle(path_name(app.disc_task.path), zone.w - 40 * S, sub), cx, zone.y + sub_y * S, sub);
+        checking_path := ifx native then nat.check_task.path else app.disc_task.path;
+        draw_text_centered(ellipsize_middle(path_name(checking_path), zone.w - 40 * S, sub), cx, zone.y + sub_y * S, sub);
     } else {
         draw_text_centered("Drop your game here", cx, zone.y + title_y * S, title);
         draw_text_centered("the .cue file, its .bin, or the folder they're in", cx, zone.y + sub_y * S, sub);
     }
     bw := 190 * S;
     browse := Rect.{cx - bw / 2, zone.y + zone.h - (button_h + 14) * S, bw, button_h * S};
-    busy := app.disc_task != null || app.dialog_task != null;
-    if (button("Choose file...", browse, .PRIMARY, enabled = !checking) || clicked) && !busy  browse_for_disc();
-    if !ui.focus_visible && ui.focus_id == 0  ui.focus_id = hash_id("Choose file...");
+    busy := app.dialog_task != null || nat.dialog_task != null || (ifx native then nat.check_task != null else app.disc_task != null);
+    if (button("Choose file...", browse, ifx native then Button_Kind.NEON else .PRIMARY, ifx native then "native" else "", enabled = !checking) || clicked) && !busy {
+        if native  nat_browse(); else browse_for_disc();
+    }
+    if !ui.focus_visible && ui.focus_id == 0  ui.focus_id = hash_id("Choose file...", hash_id(ifx native then "native" else ""));
     y = zone.y + zone.h + 18 * S;
 
     // Found on this PC.
-    draw_text("FOUND ON THIS PC", c.x + 2 * S, y, Text_Style.{font = .HEAVY, size = 12 * S, color = rgb(0xFFF8E6, 0.6), tracking = 1.2 * S});
+    draw_text("FOUND ON THIS PC", c.x + 2 * S, y, Text_Style.{font = .HEAVY, size = 12 * S, color = ifx native then rgb(0x7DE8FF, 0.8) else rgb(0xFFF8E6, 0.6), tracking = 1.2 * S});
     y += 24 * S;
     if !found.count {
         msg := ifx scan_finished() then "Nothing found in Downloads, Desktop or Documents. Use the button above." else "Looking for your game";
@@ -943,27 +1437,33 @@ screen_select :: (c: Rect) -> float {
         }
         y += 24 * S;
     }
-    // The usable copies first.
+    // The usable copies first (the PC side can use an English copy too).
+    usable :: (f: Found_Disc) -> bool #expand {
+        return f.check.status == .OK || (`native && f.check.status == .ALREADY_ENGLISH);
+    }
     sorted: [..] Found_Disc;
     sorted.allocator = temp;
-    for found  if it.check.status == .OK  array_add(*sorted, it);
-    for found  if it.check.status != .OK  array_add(*sorted, it);
+    for found  if usable(it)   array_add(*sorted, it);
+    for found  if !usable(it)  array_add(*sorted, it);
     for f, i: sorted {
         if i >= max_rows  break;
         row := Rect.{c.x, y, c.w, 50 * S};
-        if found_row(f, row, i)  pick_path(f.check.disc.cue_path);
+        if found_row(f, row, native) {
+            if native  nat_pick_path(f.check.disc.cue_path); else pick_path(f.check.disc.cue_path);
+        }
         y += 56 * S;
     }
     return y - c.y - 8 * S;
 }
 
-found_row :: (f: Found_Disc, r: Rect, index: s64) -> bool {
+found_row :: (f: Found_Disc, r: Rect, native: bool) -> bool {
     S := ui_scale();
-    clicked, a := interact(hash_id(f.check.disc.cue_path), r);
+    clicked, a := interact(hash_id(f.check.disc.cue_path, hash_id(ifx native then "native" else "patch")), r);
     h := max(a.hover.value, a.focus.value);
     rr := r;
     rr.x += 4 * S * h;
-    draw_rect(rr, rgb(0xFFFFFF, 0.08 + 0.09 * h), 12 * S, border = 1 * S, border_color = rgb(0xFFF8E6, 0.18 + 0.4 * h));
+    edge := ifx native then rgb(0x7DE8FF, 0.25 + 0.55 * h) else rgb(0xFFF8E6, 0.18 + 0.4 * h);
+    draw_rect(rr, rgb(0xFFFFFF, 0.06 + 0.09 * h), 12 * S, border = 1 * S, border_color = edge);
     draw_disc(rr.x + 28 * S, rr.y + rr.h / 2, 15 * S, spin = ui.time * h * 3);
     name := Text_Style.{font = .BOLD, size = 14.5 * S, color = Theme.cream};
     path := Text_Style.{font = .REGULAR, size = 12 * S, color = Theme.cream_soft};
@@ -971,7 +1471,9 @@ found_row :: (f: Found_Disc, r: Rect, index: s64) -> bool {
     badge_color: Color;
     if f.check.status == {
       case .OK;              badge_text = "Ready"; badge_color = rgb(0xFFE36E);
-      case .ALREADY_ENGLISH; badge_text = "Already English"; badge_color = rgb(0xBFD8C4);
+      case .ALREADY_ENGLISH;
+        badge_text = "Already English";
+        badge_color = ifx native then rgb(0x9CF0A8) else rgb(0xBFD8C4);
       case;                  badge_text = "Can't use"; badge_color = Theme.error_red;
     }
     badge := Text_Style.{font = .HEAVY, size = 12 * S, color = rgb(0x3A2400)};
@@ -1118,19 +1620,8 @@ screen_patching :: (c: Rect) -> float {
     draw_text(stage_text(app.job.stage), c.x, y, Text_Style.{font = .BOLD, size = 14 * S, color = Theme.cream_soft});
     y += 34 * S;
 
-    bar := Rect.{c.x, y, c.w, 26 * S};
-    draw_rect(bar, rgb(0x0C3014, 0.55), bar.h / 2, border = 1.5 * S, border_color = rgb(0xFFF8E6, 0.3));
-    fill_w := max(bar.h, bar.w * progress);
-    fill := Rect.{bar.x + 3 * S, bar.y + 3 * S, fill_w - 6 * S, bar.h - 6 * S};
-    draw_shape(.STRIPES, fill, .{fill = Theme.gold_top, fill_bottom = Theme.gold_bottom, border_color = rgb(0xFFFFFF, 0.35),
-                                radius = fill.h / 2, p1 = 14 * S, p2 = ifx reduced_motion then 0.0 else 1.2});
     // A heart rides the tip of the bar, beating.
-    beat := 1 + (ifx reduced_motion then 0.0 else 0.12 * max(0.0, sin(ui.time * 8)));
-    hx := fill.x + fill.w;
-    hr := 15 * S * beat;
-    draw_shape(.HEART, .{hx - hr, bar.y + bar.h / 2 - hr * 0.95, 2 * hr, 2 * hr * 0.92}, .{fill = rgb(0xFFFFFF), softness = 0});
-    draw_shape(.HEART, .{hx - hr * 0.8, bar.y + bar.h / 2 - hr * 0.76, 1.6 * hr, 1.6 * hr * 0.92}, .{fill = rgb(0xFF6A8B), fill_bottom = Theme.heart_red});
-    y += 52 * S;
+    y += progress_bar(.{c.x, y, c.w, 26 * S}, progress);
 
     copied: s64 = 0;
     for i: 0..app.job.copy_count - 1  copied += app.job.copies[i].copied;

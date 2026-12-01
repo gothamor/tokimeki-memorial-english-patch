@@ -538,7 +538,7 @@ dropped_file_path :: (data: *void) -> string {
 // --- File and folder pickers ---
 
 // Returns the chosen path, "" if cancelled.
-pick_file :: (title: string, start_folder: string, pick_folder := false) -> string {
+pick_file :: (title: string, start_folder: string, pick_folder := false, cards := false) -> string {
     CLSID_FileOpenDialog :: "dc1c5a9c-e88a-4dde-a5a1-60f82a20aef7";
     IID_IFileOpenDialog  :: "d57c7288-d4ad-4768-be02-9d969532d960";
     IID_IShellItem       :: "43826d1e-e718-42ee-bc55-a1e261c37bfe";
@@ -560,13 +560,19 @@ pick_file :: (title: string, start_folder: string, pick_folder := false) -> stri
     else            options |= 0x1000 /* FILEMUSTEXIST */;
     (call(vt, 9, SetOptions))(dialog, options);
 
-    if !pick_folder {
-        Filter :: struct { name: *u16; spec: *u16; }
+    Filter :: struct { name: *u16; spec: *u16; }
+    SetFileTypes :: #type (this: *void, count: u32, specs: *Filter) -> HRESULT #c_call;
+    if cards {
+        filters := Filter.[
+            .{utf8_to_wide("Memory card (*.mcd, *.mcr, *.gme)",, allocator = temp), utf8_to_wide("*.mcd;*.mcr;*.gme",, allocator = temp)},
+            .{utf8_to_wide("All files",, allocator = temp), utf8_to_wide("*.*",, allocator = temp)},
+        ];
+        (call(vt, 4, SetFileTypes))(dialog, filters.count, filters.data);
+    } else if !pick_folder {
         filters := Filter.[
             .{utf8_to_wide("PlayStation disc image (*.cue, *.bin)",, allocator = temp), utf8_to_wide("*.cue;*.bin",, allocator = temp)},
             .{utf8_to_wide("All files",, allocator = temp), utf8_to_wide("*.*",, allocator = temp)},
         ];
-        SetFileTypes :: #type (this: *void, count: u32, specs: *Filter) -> HRESULT #c_call;
         (call(vt, 4, SetFileTypes))(dialog, filters.count, filters.data);
     }
     SetTitle :: #type (this: *void, title: *u16) -> HRESULT #c_call;
@@ -608,6 +614,14 @@ show_in_explorer :: (path: string) { start_shell_request(.SHOW_IN_EXPLORER, path
 
 open_url :: (url: string) { start_shell_request(.OPEN_URL, url); }
 
+// Opens a folder in Explorer, creating it first if needed.
+open_folder :: (path: string) { start_shell_request(.OPEN_FOLDER, path); }
+
+window_restore :: () {
+    if IsIconic(window_handle)  ShowWindow(window_handle, SW_RESTORE);
+    bring_to_front();
+}
+
 // True while any shell request is still running (for tests).
 shell_requests_pending :: () -> bool {
     for shell_requests  if !it.done  return true;
@@ -620,7 +634,7 @@ com_thread_end   :: () { CoUninitialize(); }
 
 #scope_file
 Shell_Request :: struct {
-    kind:   enum u8 { SHOW_IN_EXPLORER; OPEN_URL; };
+    kind:   enum u8 { SHOW_IN_EXPLORER; OPEN_URL; OPEN_FOLDER; };
     target: string;
     thread: Thread;
     done:   bool;
@@ -660,6 +674,7 @@ start_shell_request :: (kind: type_of(Shell_Request.kind), target: string) {
             ShellExecuteW(null, utf8_to_wide("open",, allocator = temp), utf8_to_wide("explorer.exe",, allocator = temp),
                           utf8_to_wide(params,, allocator = temp), null, SW_SHOW);
         } else {
+            if r.kind == .OPEN_FOLDER  make_directory_if_it_does_not_exist(r.target, recursive = true);
             ShellExecuteW(null, utf8_to_wide("open",, allocator = temp), utf8_to_wide(r.target,, allocator = temp), null, null, SW_SHOW);
         }
         CoUninitialize();

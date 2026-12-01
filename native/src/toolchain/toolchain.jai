@@ -50,19 +50,43 @@ installed_toolchain :: () -> Toolchain, ok: bool {
     return .{clang = copy_string(path_combine(dir, "clang-23.exe")), lld_link = copy_string(path_combine(dir, "ld.lld.exe")), lld_flavor_link = true}, true;
 }
 
-// Download and check the missing files. `report` is told what happens.
-install_toolchain :: (report: (message: string) = null) -> Toolchain, ok: bool, error: string {
+// How much is still to download (0 if the tools are installed).
+toolchain_download_size :: () -> s64 {
+    dir := toolchain_dir();
+    total: s64 = 0;
+    for TOOLCHAIN_FILES {
+        kind, size := os_path_kind(path_combine(dir, it.name));
+        if kind != .FILE || size != it.size  total += it.packed;
+    }
+    return total;
+}
+
+// Download and check the missing files. `report` is told what happens;
+// `progress` (optional, read by another thread) gets the bytes, and its
+// cancel stops the download.
+install_toolchain :: (report: (message: string) = null, progress: *Build_Progress = null) -> Toolchain, ok: bool, error: string {
     dir := toolchain_dir();
     if !make_directory_if_it_does_not_exist(dir, recursive = true)  return .{}, false, tprint("Couldn't create %", dir);
+    if progress { progress.bytes_total = toolchain_download_size(); progress.bytes_done = 0; }
+    Download :: struct { progress: *Build_Progress; before: s64; packed: s64; }
     for f: TOOLCHAIN_FILES {
         path := path_combine(dir, f.name);
         kind, size := os_path_kind(path);
         if kind == .FILE && size == f.size  continue;
+        if progress && progress.cancel  return .{}, false, "Cancelled";
         if report  report(tprint("Downloading % (% MB)...", f.name, (f.packed + 524287) / 1048576));
         margin := 1024;   // the local header's name and extra field
         raw := NewArray(30 + margin + f.packed, u8);
         defer array_free(raw);
-        got, problem := http_get(TOOLCHAIN_URL, raw, f.offset, raw.count);
+        d := Download.{progress, ifx progress then progress.bytes_done else 0, f.packed};
+        got, problem := http_get(TOOLCHAIN_URL, raw, f.offset, raw.count, (done: s64, data: *void) -> bool {
+            d := cast(*Download) data;
+            if !d.progress  return true;
+            d.progress.bytes_done = d.before + min(done, d.packed);
+            return !d.progress.cancel;
+        }, *d);
+        if progress  progress.bytes_done = d.before + f.packed;
+        if progress && progress.cancel  return .{}, false, "Cancelled";
         if problem  return .{}, false, problem;
         if got < 30 || (cast(*u32) raw.data).* != 0x0403_4B50  return .{}, false, tprint("% isn't where it should be in the release", f.name);
         name_len  := cast(s64) (cast(*u16) (raw.data + 26)).*;

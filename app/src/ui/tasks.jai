@@ -45,7 +45,6 @@ Disc_Task :: struct {
     #as using task: Task;
     path:          string;   // what the user picked (heap)
     bundle:        *Bundle;
-    settings_path: string;   // the worker saves the last folder there
     // Results (heap)
     check:            Disc_Check;
     output:           string;
@@ -53,11 +52,10 @@ Disc_Task :: struct {
     output_not_empty: bool;
 }
 
-start_disc_task :: (path: string, bundle: *Bundle, settings_path: string) -> *Disc_Task {
+start_disc_task :: (path: string, bundle: *Bundle) -> *Disc_Task {
     t := New(Disc_Task);
     t.path = copy_string(path);
     t.bundle = bundle;
-    t.settings_path = settings_path;
     work :: (task: *Task) {
         t := cast(*Disc_Task) task;
         check := check_disc(t.path, t.bundle);
@@ -65,8 +63,6 @@ start_disc_task :: (path: string, bundle: *Bundle, settings_path: string) -> *Di
         if check.status == .OK {
             t.output = copy_string(default_output_folder(*t.check.disc));
             t.output_problem, t.output_not_empty = check_output(*t.check.disc, t.output);
-            if t.settings_path.count
-                write_entire_file(t.settings_path, tprint("last_folder=%\n", t.check.disc.folder));
         }
         reset_temporary_storage();
     }
@@ -122,7 +118,7 @@ free_output_task :: (t: *Output_Task) {
 // the app window: Windows keeps it on top and disables the window behind it,
 // while the app keeps animating instead of stopping until it closes.
 
-Dialog_Purpose :: enum u8 { DISC; OUTPUT; }
+Dialog_Purpose :: enum u8 { DISC; OUTPUT; CARD; }
 
 Dialog_Task :: struct {
     #as using task: Task;
@@ -143,7 +139,7 @@ start_dialog_task :: (purpose: Dialog_Purpose, title: string, start_folder: stri
         t := cast(*Dialog_Task) task;
         com_thread_begin();
         folder := ifx t.start_folder.count then t.start_folder else known_folder(.DOWNLOADS);
-        t.result = copy_string(pick_file(t.title, folder, t.pick_folder));
+        t.result = copy_string(pick_file(t.title, folder, t.pick_folder, cards = t.purpose == .CARD));
         com_thread_end();
         reset_temporary_storage();
     }
@@ -155,5 +151,31 @@ free_dialog_task :: (t: *Dialog_Task) {
     free(t.title);
     free(t.start_folder);
     free(t.result);
+    free(t);
+}
+
+// --- Saving settings.ini (the last folder, the PC side's disc and display) ---
+
+Settings_Task :: struct {
+    #as using task: Task;
+    path: string;   // heap
+    text: string;   // heap
+}
+
+start_settings_task :: (path: string, text: string) -> *Settings_Task {
+    t := New(Settings_Task);
+    t.path = copy_string(path);
+    t.text = copy_string(text);
+    work :: (task: *Task) {
+        t := cast(*Settings_Task) task;
+        write_entire_file(t.path, t.text);
+    }
+    task_start(t, work);
+    return t;
+}
+
+free_settings_task :: (t: *Settings_Task) {
+    free(t.path);
+    free(t.text);
     free(t);
 }

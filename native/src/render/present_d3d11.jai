@@ -77,8 +77,8 @@ CRT_PS_SCREEN   :: #run read_gen_file("crt_screen_ps.cso");
 CRT_PS :: string.[CRT_PS_SOURCE, CRT_PS_SIGNAL, CRT_PS_ENCODE, CRT_PS_DECODE, CRT_PS_PHOSPHOR, CRT_PS_BLUR_H, CRT_PS_BLUR_V, CRT_PS_HLINE, CRT_PS_SCREEN];
 Crt_Pass :: enum s64 { SOURCE; SIGNAL; ENCODE; DECODE; PHOSPHOR; BLUR_H; BLUR_V; HLINE; SCREEN; }
 
-Crt_Signal :: enum s32 { RGB; SVIDEO; COMPOSITE; }
-Crt_Mask :: enum s32 { NONE; GRILLE; SLOT; }
+Crt_Signal :: enum s32 { RGB; SVIDEO; COMPOSITE; RF; }   // RF: composite through the aerial socket
+Crt_Mask :: enum s32 { NONE; GRILLE; SLOT; DOT; }
 
 // A look: one TV, its connection and its tube.
 Crt_Look :: struct {
@@ -96,11 +96,19 @@ Crt_Look :: struct {
     mask:          Crt_Mask;
     mask_strength: float;
     mask_comp:     float;      // how much of the mask's darkening is made up
+    coarse_mask:   bool;       // a coarse pitch: the 3-pixel mask from 900 px high
     curvature:     [2] float;
     overscan:      float;      // the part of the picture the TV's bezel hides
     corner:        float;
     vignette:      float;
     whole_lines:   bool;       // the picture's height a whole number of output pixels per line
+    white_k:       s32;        // the set's white point (kelvin)
+    phosphor:      [3] float;  // R G B phosphor output (worn tubes lose blue first); 0 = 1
+    converge_r:    [2] float;  // where the red beam lands against the green one (console pixels, lines)
+    converge_b:    [2] float;
+    ghost_px:      float;      // RF: the reflection's delay (console pixels) and strength, and snow
+    ghost:         float;
+    snow:          float;
 }
 
 CRT_LOOKS :: Crt_Look.[
@@ -109,19 +117,47 @@ CRT_LOOKS :: Crt_Look.[
     // curved horizontally only.
     .{signal = .SVIDEO, luma_us = 0.05, chroma_us = 0.18, spot = 0.45, beam_dark = 0.22, beam_bright = 0.36, energy = 1,
       glow_px = 1.6, halation = 0.05, bloom = 0.10, persistence = 0.04, mask = .GRILLE, mask_strength = 0.45, mask_comp = 0.75,
-      curvature = .[0, 0.035], overscan = 0.04, corner = 0.02, vignette = 0.12},
+      curvature = .[0, 0.035], overscan = 0.04, corner = 0.02, vignette = 0.12, white_k = 9300},
     // A living-room set on composite: slot mask, a curved tube, dot crawl.
     .{signal = .COMPOSITE, luma_us = 0.06, chroma_us = 0.25, spot = 0.5, beam_dark = 0.24, beam_bright = 0.40, energy = 1,
       glow_px = 2, halation = 0.08, bloom = 0.12, persistence = 0.06, mask = .SLOT, mask_strength = 0.45, mask_comp = 0.75,
-      curvature = .[0.03, 0.045], overscan = 0.05, corner = 0.03, vignette = 0.2},
+      curvature = .[0.03, 0.045], overscan = 0.05, corner = 0.03, vignette = 0.2, white_k = 9300},
     // A Sony PVM on RGB: sharp, flat, the strongest scanlines.
     .{signal = .RGB, luma_us = 0.03, chroma_us = 0.03, spot = 0.38, beam_dark = 0.17, beam_bright = 0.30, energy = 1,
       glow_px = 1.2, halation = 0.02, bloom = 0.08, persistence = 0.02, mask = .GRILLE, mask_strength = 0.55, mask_comp = 0.8,
-      overscan = 0, corner = 0.005, vignette = 0, whole_lines = true},
+      overscan = 0, corner = 0.005, vignette = 0, whole_lines = true, white_k = 9300},
+    // A European living-room set (Philips, Grundig) on RGB SCART: clean
+    // colour, a white near 6500K, a coarse slot mask, gentle scanlines.
+    .{signal = .RGB, luma_us = 0.05, chroma_us = 0.05, spot = 0.52, beam_dark = 0.27, beam_bright = 0.47, energy = 1.2,
+      glow_px = 1.8, halation = 0.06, bloom = 0.10, persistence = 0.05, mask = .SLOT, mask_strength = 0.35, mask_comp = 1,
+      coarse_mask = true, curvature = .[0.025, 0.035], overscan = 0.05, corner = 0.03, vignette = 0.10, white_k = 6500},
+    // A 14-inch bedroom portable on composite: low sharpness, a coarse dot
+    // mask, wide beams that hide the scanlines, a rounder tube.
+    .{signal = .COMPOSITE, luma_us = 0.09, chroma_us = 0.32, spot = 0.62, beam_dark = 0.31, beam_bright = 0.53, energy = 1.25,
+      glow_px = 2.4, halation = 0.10, bloom = 0.14, persistence = 0.06, mask = .DOT, mask_strength = 0.35, mask_comp = 1,
+      coarse_mask = true, curvature = .[0.045, 0.06], overscan = 0.06, corner = 0.04, vignette = 0.15, white_k = 6500},
+    // The same portable through the aerial socket (the PlayStation's RF
+    // adapter): less detail still, a faint ghost and a little snow.
+    .{signal = .RF, luma_us = 0.12, chroma_us = 0.40, spot = 0.66, beam_dark = 0.32, beam_bright = 0.55, energy = 1.25,
+      glow_px = 2.6, halation = 0.11, bloom = 0.14, persistence = 0.06, mask = .DOT, mask_strength = 0.35, mask_comp = 1,
+      coarse_mask = true, curvature = .[0.045, 0.06], overscan = 0.06, corner = 0.04, vignette = 0.16, white_k = 6500,
+      ghost_px = 2.5, ghost = 0.10, snow = 0.025},
+    // A mid-80s family set still in use in 1995: the blue phosphor worn
+    // (warmer, yellower white), soft worn beams, red and blue beams a little
+    // off (colour fringes), more glow and afterglow.
+    .{signal = .COMPOSITE, luma_us = 0.08, chroma_us = 0.30, spot = 0.64, beam_dark = 0.31, beam_bright = 0.56, energy = 1.25,
+      glow_px = 2.6, halation = 0.12, bloom = 0.16, persistence = 0.12, mask = .SLOT, mask_strength = 0.35, mask_comp = 1,
+      coarse_mask = true, curvature = .[0.04, 0.055], overscan = 0.06, corner = 0.04, vignette = 0.20, white_k = 6500,
+      phosphor = .[1, 0.95, 0.80], converge_r = .[0.35, 0.10], converge_b = .[-0.30, -0.10]},
+    // A Commodore 1084S monitor on S-Video (luma/chroma): between a TV and
+    // a PVM, a coarse dot mask, mild scanlines.
+    .{signal = .SVIDEO, luma_us = 0.045, chroma_us = 0.16, spot = 0.50, beam_dark = 0.24, beam_bright = 0.42, energy = 1.2,
+      glow_px = 1.8, halation = 0.06, bloom = 0.10, persistence = 0.04, mask = .DOT, mask_strength = 0.40, mask_comp = 1,
+      coarse_mask = true, curvature = .[0.02, 0.03], overscan = 0.03, corner = 0.02, vignette = 0.08, white_k = 7000},
 ];
 
 Crt_Constants :: struct {   // crt.hlsl's cbuffer Crt
-    src, grid, signal, beam, glow, mask, geom, view, color_r, color_g, color_b, misc: [4] float32;
+    src, grid, signal, beam, glow, mask, geom, view, color_r, color_g, color_b, misc, conv, rf: [4] float32;
 }
 
 Crt_Target :: struct {
@@ -138,11 +174,13 @@ Crt :: struct {
     sampler: *ID3D11SamplerState;
     cb:      *ID3D11Buffer;
     color:   [9] float;          // the tube's RGB to linear sRGB
+    color_key: s64 = -1;         // the white point and phosphors it was made for
     source, comp, sig, glow_a, glow_b, hline: Crt_Target;
     lin:     [2] Crt_Target;     // linear light, this frame and the last (afterglow)
     cur:     s64;
     key:     u64;                // the source frame the signal passes hold
     look:    Crt_Preset;
+    settings: u64;               // crt_settings_serial the signal passes ran with
     parity:  u32;                // the subcarrier's phase flips each frame
     frames:  u32;
 }
@@ -161,18 +199,28 @@ crt_init :: () -> bool {
     cb.ByteWidth = size_of(Crt_Constants);
     cb.Usage = .DYNAMIC; cb.BindFlags = .CONSTANT_BUFFER; cb.CPUAccessFlags = .WRITE;
     if !ok(ID3D11Device_CreateBuffer(device, *cb, null, *c.cb), "CreateBuffer(crt)")  return false;
-    c.color = crt_color_matrix();
     c.ready = true;
     return true;
 }
 
-// The tube's phosphors (SMPTE C, close to the P22 of Japanese sets) with its
-// 9300K white (NTSC-J), as linear sRGB. White is shown as the TV showed it,
-// bluish, not adapted to 6500K; the brightest channel of white is 1.
-crt_color_matrix :: () -> [9] float {
+// A white point (kelvin) as CIE xy: 9300K is NTSC-J's (x 0.2831, y 0.2971),
+// the others on the daylight locus (CIE 15).
+white_xy :: (kelvin: s32) -> float, float {
+    if kelvin == 9300  return 0.2831, 0.2971;
+    t := cast(float) kelvin;
+    x: float;
+    if t <= 7000  x = -4.6070e9 / (t * t * t) + 2.9678e6 / (t * t) + 0.09911e3 / t + 0.244063;
+    else          x = -2.0064e9 / (t * t * t) + 1.9018e6 / (t * t) + 0.24748e3 / t + 0.237040;
+    return x, -3 * x * x + 2.870 * x - 0.275;
+}
+
+// The tube's phosphors (SMPTE C, close to the P22 of Japanese sets) balanced
+// to the set's white, as linear sRGB, white shown as the set showed it (not
+// adapted to the screen's 6500K); `phosphor` scales each gun's output (a
+// worn tube). The brightest channel of white is 1.
+crt_color_matrix :: (kelvin: s32, phosphor: [3] float) -> [9] float {
     XY :: float.[0.630, 0.340, 0.310, 0.595, 0.155, 0.070];
-    WHITE_X :: 0.2831;
-    WHITE_Y :: 0.2971;
+    WHITE_X, WHITE_Y := white_xy(kelvin);
     XYZ_TO_SRGB :: float.[3.2404542, -1.5371385, -0.4985314, -0.9692660, 1.8760108, 0.0415560, 0.0556434, -0.2040259, 1.0572252];
     p: [9] float;   // columns: each primary's XYZ with Y = 1
     for i: 0..2 {
@@ -183,7 +231,8 @@ crt_color_matrix :: () -> [9] float {
     inv := invert3(p);
     for col: 0..2 {
         s := inv[col * 3] * w[0] + inv[col * 3 + 1] * w[1] + inv[col * 3 + 2] * w[2];
-        for row: 0..2  p[row * 3 + col] *= s;
+        g := ifx phosphor[col] > 0 then phosphor[col] else 1;
+        for row: 0..2  p[row * 3 + col] *= s * g;
     }
     m: [9] float;
     for row: 0..2 {
@@ -255,7 +304,7 @@ mode_width :: (w: s64) -> s64 {
 crt_present :: (view: *ID3D11ShaderResourceView, w: s64, h: s64, mode_w: s64, key: u64) {
     c := *crt;
     look := CRT_LOOKS[cast(s64) crt_preset];
-    composite := look.signal == .COMPOSITE;
+    composite := look.signal == .COMPOSITE || look.signal == .RF;
     sig_w := ifx composite then w * 4 else w;
 
     // The 4:3 picture, letterboxed; for whole_lines a whole number of
@@ -286,14 +335,15 @@ crt_present :: (view: *ID3D11ShaderResourceView, w: s64, h: s64, mode_w: s64, ke
 
     div := cast(float) ifx mode_w <= 256 then 10 else ifx mode_w <= 320 then 8 else ifx mode_w <= 368 then 7 else ifx mode_w <= 512 then 5 else 4;
     mhz := 53.693175 / div;    // the GPU's dot clock (psx-spx "GPU Video Clock")
-    run_signal := key != c.key || crt_preset != c.look || changed;
+    run_signal := key != c.key || crt_preset != c.look || changed || crt_settings_serial != c.settings;
     if key != c.key  c.parity ^= 1;
     lines: float = ifx h > 256 then 2.0 else 1.0;   // 480 lines are interlaced fields of 240-line beams
     mask_kind: float = 0;
     if look.mask != .NONE && vh >= 900 {        // no mask below that: it would alias
-        fine := vh < 1700;                      // two-pixel triads below 4K
-        if look.mask == .GRILLE  mask_kind = ifx fine then 2.0 else 1.0;
-        else mask_kind = ifx fine then 4.0 else 3.0;
+        fine := vh < 1700 && !look.coarse_mask; // two-pixel triads below 4K
+        if look.mask == .GRILLE     mask_kind = ifx fine then 2.0 else 1.0;
+        else if look.mask == .SLOT  mask_kind = ifx fine then 4.0 else 3.0;
+        else                        mask_kind = ifx fine then 6.0 else 5.0;
     }
     curv_x, curv_y: float;
     if crt_curvature { curv_x = look.curvature[0]; curv_y = look.curvature[1]; }
@@ -307,10 +357,15 @@ crt_present :: (view: *ID3D11ShaderResourceView, w: s64, h: s64, mode_w: s64, ke
     k.mask    = f4(mask_kind, look.mask_strength, look.mask_comp, 0);
     k.geom    = f4(curv_x, curv_y, look.overscan, look.corner);
     k.view    = f4(vw, vh, look.vignette, 2.4);
+    kelvin := crt_white_kelvin();
+    color_key := ((cast(s64) kelvin) << 8) | cast(s64) crt_preset;
+    if color_key != c.color_key { c.color = crt_color_matrix(kelvin, look.phosphor); c.color_key = color_key; }
     k.color_r = f4(c.color[0], c.color[1], c.color[2], 0);
     k.color_g = f4(c.color[3], c.color[4], c.color[5], 0);
     k.color_b = f4(c.color[6], c.color[7], c.color[8], 0);
     k.misc    = f4(xx (c.frames % 4096), 0, 0, 0);
+    k.conv    = f4(look.converge_r[0], look.converge_r[1], look.converge_b[0], look.converge_b[1]);
+    k.rf      = f4(look.ghost_px, look.ghost, look.snow, xx (key % 4096));
     c.frames += 1;
     mapped: D3D11_MAPPED_SUBRESOURCE;
     if FAILED(ID3D11DeviceContext_Map(ctx, c.cb, 0, .WRITE_DISCARD, 0, *mapped))  return;
@@ -344,6 +399,7 @@ crt_present :: (view: *ID3D11ShaderResourceView, w: s64, h: s64, mode_w: s64, ke
         crt_pass(.BLUR_V, *c.glow_b, c.glow_a.srv);
         c.key = key;
         c.look = crt_preset;
+        c.settings = crt_settings_serial;
     }
     crt_pass(.HLINE, *c.hline, c.lin[c.cur].srv);
     vp := D3D11_VIEWPORT.{TopLeftX = cast(float32) ((cast(s64) ww - vwi) / 2), TopLeftY = cast(float32) ((cast(s64) wh - vhi) / 2),
@@ -364,16 +420,81 @@ crt_frame :: () -> bool {
 
 #scope_export
 
-// CRT display presets (F4 cycles them, tkn play --crt NAME).
-Crt_Preset :: enum s32 { OFF; TRINITRON; TV; PVM; }
-CRT_PRESET_NAMES :: string.["off", "trinitron", "tv", "pvm"];
-CRT_PRESET_TITLES :: string.["off", "Trinitron, S-Video", "Japanese TV, composite", "Sony PVM, RGB"];
+// The TV settings (the settings page, Esc; F4 cycles the TV, Shift+F4 the
+// curvature, F5 the colour temperature; tkn play --crt NAME).
+Crt_Preset :: enum s32 { OFF; TRINITRON; TV; PVM; PAL; PORTABLE; RF; AGED; C1084; }
+CRT_PRESET_NAMES :: string.["off", "trinitron", "tv", "pvm", "pal", "portable", "rf", "aged", "1084s"];
+CRT_PRESET_TITLES :: string.["Off", "Trinitron, S-Video", "Japanese TV, composite", "Sony PVM, RGB",
+                             "European TV, RGB SCART", "Bedroom portable, composite", "Bedroom portable, RF",
+                             "Old family TV, composite", "Commodore 1084S, S-Video"];
+CRT_PRESET_ABOUT :: string.[
+    "The game's picture as it is, pixel for pixel.",
+    "A Sony Trinitron on S-Video: aperture grille, sharp and bright.",
+    "A Japanese living-room set on composite: slot mask, dot crawl.",
+    "A Sony PVM studio monitor on RGB: flat, with the strongest scanlines.",
+    "A European set on RGB SCART: clean colour, a warm white, gentle scanlines.",
+    "A 14-inch bedroom portable: soft, a coarse dot mask, a rounder tube.",
+    "The portable through the aerial socket: the softest, a faint ghost and snow.",
+    "A mid-80s family set: worn phosphors, warm and soft, colour fringes.",
+    "A Commodore 1084S monitor: between a TV and a PVM, a coarse dot mask.",
+];
 crt_preset: Crt_Preset;
-crt_curvature := true;    // Shift+F4
+crt_curvature := true;     // Shift+F4
+
+// The colour temperature: the TV's own white, or one chosen for every TV
+// (Japanese sets had a cool/medium/warm setting too). F5 cycles it.
+Crt_White :: enum s32 { TV; K9300; K7500; K6500; }
+CRT_WHITE_NAMES :: string.["tv", "9300", "7500", "6500"];
+crt_white: Crt_White;
+
+crt_settings_serial: u64;   // changes with any setting the signal passes use
+
+crt_white_kelvin :: () -> s32 {
+    if crt_white == {
+      case .K9300; return 9300;
+      case .K7500; return 7500;
+      case .K6500; return 6500;
+    }
+    k := CRT_LOOKS[cast(s64) crt_preset].white_k;
+    return ifx k then k else 9300;
+}
+
+crt_white_title :: (w: Crt_White) -> string {
+    if w == {
+      case .K9300; return "9300K, cool";
+      case .K7500; return "7500K";
+      case .K6500; return "6500K, warm";
+    }
+    return tprint("The TV's own (%K)", ifx crt_preset == .OFF then 9300 else CRT_LOOKS[cast(s64) crt_preset].white_k);
+}
 
 crt_preset_from_name :: (name: string) -> Crt_Preset, bool {
     for CRT_PRESET_NAMES  if it == name  return cast(Crt_Preset) it_index, true;
     return .OFF, false;
+}
+
+crt_white_from_name :: (name: string) -> Crt_White, bool {
+    for CRT_WHITE_NAMES  if it == name  return cast(Crt_White) it_index, true;
+    return .TV, false;
+}
+
+// Changing the settings (the settings page and the function keys).
+crt_set_preset :: (p: Crt_Preset) {
+    crt_preset = p;
+    crt_settings_serial += 1;
+    print("CRT: %\n", CRT_PRESET_TITLES[cast(s64) p]);
+}
+
+crt_set_white :: (w: Crt_White) {
+    crt_white = w;
+    crt_settings_serial += 1;
+    print("Colour temperature: %\n", crt_white_title(w));
+}
+
+crt_set_curvature :: (on: bool) {
+    crt_curvature = on;
+    crt_settings_serial += 1;
+    print("CRT curvature: %\n", ifx on then "on" else "off");
 }
 
 present_init :: (hwnd: HWND) -> bool {
@@ -442,17 +563,24 @@ present_init :: (hwnd: HWND) -> bool {
     if !ok(ID3D11Device_CreateBuffer(device, *cb, null, *constants), "CreateBuffer")  return false;
     copy = NewArray(FRAME_MAX_W * FRAME_MAX_H, u32);
     if !crt_init()  print("The CRT display is unavailable.\n");
+    if !overlay_init(device)  print("The settings page is unavailable.\n");
     return true;
 }
 
+// The function keys: change a setting and say so on screen.
 present_next_crt :: () {
-    crt_preset = cast(Crt_Preset) ((cast(s64) crt_preset + 1) % CRT_PRESET_NAMES.count);
-    print("CRT: %\n", CRT_PRESET_TITLES[cast(s64) crt_preset]);
+    crt_set_preset(cast(Crt_Preset) ((cast(s64) crt_preset + 1) % CRT_PRESET_NAMES.count));
+    game_notify("TV", CRT_PRESET_TITLES[cast(s64) crt_preset]);
 }
 
 present_toggle_curvature :: () {
-    crt_curvature = !crt_curvature;
-    print("CRT curvature: %\n", ifx crt_curvature then "on" else "off");
+    crt_set_curvature(!crt_curvature);
+    game_notify("Screen curvature", ifx crt_curvature then "On" else "Off");
+}
+
+present_next_white :: () {
+    crt_set_white(cast(Crt_White) ((cast(s64) crt_white + 1) % CRT_WHITE_NAMES.count));
+    game_notify("Colour temperature", crt_white_title(crt_white));
 }
 
 // Draw the latest frame.
@@ -485,6 +613,7 @@ present_frame :: () {
         }
     }
     if crt_preset != .OFF && crt.ready && crt_frame() {
+        overlay_draw(ctx, rtv, game_window.width, game_window.height);   // the settings page and notifications
         IDXGISwapChain_Present(swap_chain, 1, 0);
         return;
     }
@@ -515,5 +644,6 @@ present_frame :: () {
     ID3D11DeviceContext_Draw(ctx, 3, 0);
     none: *ID3D11ShaderResourceView;
     ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, *none);
+    overlay_draw(ctx, rtv, game_window.width, game_window.height);   // the settings page and notifications
     IDXGISwapChain_Present(swap_chain, 1, 0);
 }

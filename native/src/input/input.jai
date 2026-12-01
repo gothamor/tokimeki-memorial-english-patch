@@ -91,7 +91,7 @@ Hid_Pad :: struct {
     usb_handshake_done: bool;  // Switch Pro over USB
 }
 
-Input :: struct {
+Controllers :: struct {
     keyboard:  u16;                     // set by the window procedure
     keyboard_tapped: u16;               // pressed since the game last read the pad: a tap shorter
                                         // than a frame (or made while a debugger holds the game) still counts
@@ -103,7 +103,7 @@ Input :: struct {
     lock:      Mutex;                   // pads (window thread) against reads (game thread)
 }
 
-input: Input;
+controllers: Controllers;
 
 #scope_file
 
@@ -265,8 +265,8 @@ switch_usb_handshake :: (pad: *Hid_Pad) {
 }
 
 add_pad :: (device: HANDLE) -> *Hid_Pad {
-    for * input.pads  if it.device == device  return it;
-    pad := array_add(*input.pads);
+    for * controllers.pads  if it.device == device  return it;
+    pad := array_add(*controllers.pads);
     pad.device = device;
     pad.name = device_string(device);
     info: RID_DEVICE_INFO_HID;
@@ -308,7 +308,7 @@ add_pad :: (device: HANDLE) -> *Hid_Pad {
 
 // Raw Input for joysticks and gamepads, delivered to the game window.
 input_init :: (hwnd: HWND) {
-    init(*input.lock);
+    init(*controllers.lock);
     devices := RAWINPUTDEVICE.[
         .{0x01, 0x04, RIDEV_DEVNOTIFY, hwnd},   // joystick
         .{0x01, 0x05, RIDEV_DEVNOTIFY, hwnd},   // gamepad
@@ -317,8 +317,8 @@ input_init :: (hwnd: HWND) {
     for name: string.["xinput1_4.dll", "xinput9_1_0.dll"] {
         lib := LoadLibraryW_(utf8_to_wide(name,, temp));
         if !lib  continue;
-        input.xinput_get = cast(XInputGetState_Type) GetProcAddress_(lib, "XInputGetState");
-        if input.xinput_get  break;
+        controllers.xinput_get = cast(XInputGetState_Type) GetProcAddress_(lib, "XInputGetState");
+        if controllers.xinput_get  break;
     }
 }
 
@@ -336,8 +336,8 @@ input_raw :: (lparam: LPARAM) {
     if !report_size || !report_count  return;
     data := buffer.data + size_of(RAWINPUTHEADER) + 8;
     if size_of(RAWINPUTHEADER) + 8 + cast(s64) report_size * report_count > size  return;
-    lock(*input.lock);
-    defer unlock(*input.lock);
+    lock(*controllers.lock);
+    defer unlock(*controllers.lock);
     pad := add_pad(header.device);
     if pad.kind == .SWITCH_PRO && !pad.usb_handshake_done && contains(to_upper_copy(pad.name,, temp), "USB#")  switch_usb_handshake(pad);
     // The latest report of the packet counts.
@@ -354,44 +354,44 @@ input_raw :: (lparam: LPARAM) {
 
 // WM_INPUT_DEVICE_CHANGE (window thread).
 input_device_change :: (wparam: WPARAM, lparam: LPARAM) {
-    lock(*input.lock);
-    defer unlock(*input.lock);
+    lock(*controllers.lock);
+    defer unlock(*controllers.lock);
     device := cast(HANDLE) lparam;
     if wparam == GIDC_ARRIVAL { add_pad(device); return; }
-    for input.pads  if it.device == device {
+    for controllers.pads  if it.device == device {
         print("Controller removed: %\n", it.kind);
-        array_unordered_remove_by_index(*input.pads, it_index);
+        array_unordered_remove_by_index(*controllers.pads, it_index);
         break;
     }
 }
 
 // The window lost focus: nothing stays held.
 input_release_all :: () {
-    input.keyboard = 0;
-    input.keyboard_tapped = 0;
-    lock(*input.lock);
-    for * input.pads  it.buttons = 0;
-    unlock(*input.lock);
+    controllers.keyboard = 0;
+    controllers.keyboard_tapped = 0;
+    lock(*controllers.lock);
+    for * controllers.pads  it.buttons = 0;
+    unlock(*controllers.lock);
 }
 
 // All controllers' buttons (game thread, once a frame).
 input_buttons :: () -> u16 {
-    b := input.keyboard | input.keyboard_tapped;
-    input.keyboard_tapped = 0;
-    if input.xinput_get {
+    b := controllers.keyboard | controllers.keyboard_tapped;
+    controllers.keyboard_tapped = 0;
+    if controllers.xinput_get {
         frame := runtime.libetc.vblanks;
-        input.xinput_buttons = 0;
+        controllers.xinput_buttons = 0;
         for i: 0..3 {
-            if !input.xinput_connected[i] && frame < input.xinput_retry[i]  continue;   // an empty slot is slow to ask
+            if !controllers.xinput_connected[i] && frame < controllers.xinput_retry[i]  continue;   // an empty slot is slow to ask
             state: XINPUT_STATE;
-            if input.xinput_get(cast(u32) i, *state) != 0 {
-                if input.xinput_connected[i]  print("Xbox controller % removed\n", i + 1);
-                input.xinput_connected[i] = false;
-                input.xinput_retry[i] = frame + 120;
+            if controllers.xinput_get(cast(u32) i, *state) != 0 {
+                if controllers.xinput_connected[i]  print("Xbox controller % removed\n", i + 1);
+                controllers.xinput_connected[i] = false;
+                controllers.xinput_retry[i] = frame + 120;
                 continue;
             }
-            if !input.xinput_connected[i]  print("Xbox controller % connected\n", i + 1);
-            input.xinput_connected[i] = true;
+            if !controllers.xinput_connected[i]  print("Xbox controller % connected\n", i + 1);
+            controllers.xinput_connected[i] = true;
             x := state.buttons;
             p: u16;
             if x & 0x0001  p |= PAD_UP;
@@ -409,14 +409,14 @@ input_buttons :: () -> u16 {
             if state.left_trigger > 64   p |= PAD_L2;
             if state.right_trigger > 64  p |= PAD_R2;
             p |= stick_dpad(cast(float) state.lx / 32768, -cast(float) state.ly / 32768);
-            input.xinput_buttons |= p;
+            controllers.xinput_buttons |= p;
         }
-        b |= input.xinput_buttons;
+        b |= controllers.xinput_buttons;
     }
-    if input.pads.count {
-        lock(*input.lock);
-        for input.pads  b |= it.buttons;
-        unlock(*input.lock);
+    if controllers.pads.count {
+        lock(*controllers.lock);
+        for controllers.pads  b |= it.buttons;
+        unlock(*controllers.lock);
     }
     return b;
 }
