@@ -552,4 +552,3 @@ line_up_icons :: () {
     }
     files_changed();
 }
-

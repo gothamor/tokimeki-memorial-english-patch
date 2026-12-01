@@ -636,3 +636,29 @@ draw_etched :: (x0: float, x1: float, y: float) {
     draw_rect(.{x0, y, x1 - x0, line}, rgb(0xB4C1CD));
     draw_rect(.{x0, y + line, x1 - x0, line}, rgb(0xFFFFFF));
 }
+
+
+// --- Toolbars ---
+
+// A toolbar button, flat as Windows 95's: raised when the mouse is over
+// it, pressed in when clicked, grey when it can't be used.
+toolbar_button :: (r: Rect, label: string, icon: Icon_Kind, enabled: bool, id: u64) -> bool {
+    S := ui_scale();
+    clicked, a := interact(id, ifx enabled then r else Rect.{}, focusable = false);
+    down := enabled && a.press.value > 0.5;
+    if down  draw_bevel(r, sunken = true);
+    else if enabled && a.hover.value > 0.3  draw_bevel(r);
+    push := ifx down then 1 * S else 0.0;
+    old := global_alpha;
+    if !enabled  global_alpha *= 0.4;
+    draw_icon_glyph(icon, r.x + 15 * S + push, r.y + (r.h - 18 * S) / 2 + push, 18 * S);
+    global_alpha = old;
+    style := Text_Style.{font = .BOLD, size = 12.5 * S, color = ifx enabled then Desk.ink else Desk.ink_dim};
+    draw_text(label, r.x + 29 * S + push, r.y + (r.h - text_line_height(style)) / 2 + push, style);
+    return enabled && clicked;
+}
+
+toolbar_button_width :: (label: string) -> float {
+    S := ui_scale();
+    return text_width(label, Text_Style.{font = .BOLD, size = 12.5 * S}) + 38 * S;
+}

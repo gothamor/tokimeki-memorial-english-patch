@@ -1,0 +1,287 @@
+// The desktop's icons: selecting, dragging, opening, renaming in place,
+// and the keys of the desktop.
+
+// --- Icons ---
+
+icon_position :: (it: *Desk_Item) -> cx: float, top: float {
+    S := ui_scale();
+    p := it.place;
+    a := desk_area();
+    cx := ifx p.right then window_w - p.x * S else a.x + (p.x - STRIP_WIDTH) * S;
+    top := ifx p.bottom then a.y + a.h - p.y * S else p.y * S;
+    cx = clamp(cx, a.x + ICON_CELL_W * S / 2, a.x + a.w - ICON_CELL_W * S / 2);
+    top = clamp(top, a.y + 4 * S, a.y + a.h - ICON_CELL_H * S);
+    return cx, top;
+}
+
+// Keeps an icon's distance from the nearer edges, so it stays put when the
+// window is resized.
+set_icon_position :: (it: *Desk_Item, cx: float, top: float) {
+    S := ui_scale();
+    a := desk_area();
+    p: Icon_Place;
+    p.right = cx > window_w / 2.0;
+    p.bottom = top > a.y + a.h / 2;
+    p.x = ifx p.right then (window_w - cx) / S else (cx - a.x) / S + STRIP_WIDTH;
+    p.y = ifx p.bottom then (a.y + a.h - top) / S else top / S;
+    p.set = true;
+    it.place = p;
+}
+
+icon_cell :: (cx: float, top: float) -> Rect {
+    S := ui_scale();
+    return .{cx - ICON_CELL_W * S / 2, top, ICON_CELL_W * S, ICON_CELL_H * S};
+}
+
+// The icons: click to select (Ctrl+click adds), double-click to open, drag
+// to move (all the selected ones; onto the Trash to delete), a rubber band
+// on the bare desktop to select several; right-click for a menu. With the
+// desktop's keyboard: Delete, F2 (rename), Enter (open), Ctrl+A, the menu key.
+draw_desktop_icons :: () {
+    S := ui_scale();
+    files_load();
+    m_x, m_y := input.mouse_x, input.mouse_y;
+    live := desk_interactive() && !menu_is_open() && !desk.modal && !ui.blocked && input.mouse_inside;
+    covered := desk_covered(m_x, m_y);
+    on_desk := contains(desk_area(), m_x, m_y) && !covered;
+
+    hover: *Desk_Item;
+    if live && on_desk  for files.items {
+        if !item_on_desk(it)  continue;
+        cx, top := icon_position(it);
+        if contains(icon_cell(cx, top), m_x, m_y)  hover = it;
+    }
+    hover_uid := ifx hover then hover.uid else 0;
+    if hover_uid != desk.hover_item { desk.hover_item = hover_uid; desk.hover_since = ui.time; }
+
+    // The rename field takes clicks inside it; a click elsewhere ends it.
+    renaming := find_item(desk.renaming);
+    in_rename := renaming && contains(desk.rename_box, m_x, m_y);
+    if renaming && live && (input.mouse_pressed || input.right_pressed) && !in_rename  commit_rename();
+
+    if live && on_desk && input.mouse_pressed && !in_rename {
+        if hover {
+            double := desk.last_click_item == hover.uid && ui.time - desk.last_click_time < 0.45;
+            if input.ctrl  hover.selected = !hover.selected;
+            else if !hover.selected { deselect_all(); hover.selected = true; }
+            if double {
+                desk.last_click_item = 0;
+                cx, top := icon_position(hover);
+                for files.items  if it.selected && item_on_desk(it) { ix, itop := icon_position(it); open_item(it, .{ix - 17 * S, itop + 3 * S, 34 * S, 34 * S}); }
+            } else {
+                desk.last_click_item = hover.uid;
+                desk.last_click_time = ui.time;
+                desk.pressed_item = hover.uid;
+                desk.press_at = .{m_x, m_y};
+                desk.drag_last = desk.press_at;
+            }
+        } else {
+            if !input.ctrl  deselect_all();
+            desk.band = true;
+            desk.band_from = .{m_x, m_y};
+            desk.last_click_item = 0;
+        }
+    }
+    if live && on_desk && input.right_released && !in_rename {
+        if hover {
+            if !hover.selected { deselect_all(); hover.selected = true; }
+            menu_open(.ICON, hover.uid, m_x, m_y);
+        } else {
+            deselect_all();
+            menu_open(.DESKTOP, 0, m_x, m_y);
+        }
+    }
+
+    // Dragging the selected icons.
+    if desk.pressed_item {
+        if !input.mouse_down || !desk_interactive() {
+            if desk.dragging  drop_icons();
+            desk.pressed_item = 0;
+            desk.dragging = false;
+            desk.drop_trash = false;
+        } else {
+            if !desk.dragging && abs(m_x - desk.press_at.x) + abs(m_y - desk.press_at.y) > 5 * S {
+                desk.dragging = true;
+                for files.items  if it.selected  it.before_drag = it.place;
+            }
+            if desk.dragging {
+                dx, dy := m_x - desk.drag_last.x, m_y - desk.drag_last.y;
+                for files.items  if it.selected && item_on_desk(it) {
+                    cx, top := icon_position(it);
+                    set_icon_position(it, cx + dx, top + dy);
+                }
+                desk.drag_last = .{m_x, m_y};
+                desk.drop_trash = false;
+                for files.items  if it.kind == .TRASH && item_on_desk(it) && !it.selected {
+                    cx, top := icon_position(it);
+                    if contains(icon_cell(cx, top), m_x, m_y)  desk.drop_trash = true;
+                }
+            }
+        }
+    }
+
+    // The rubber band.
+    band: Rect;
+    if desk.band {
+        x0, y0 := min(desk.band_from.x, m_x), min(desk.band_from.y, m_y);
+        band = .{x0, y0, abs(m_x - desk.band_from.x), abs(m_y - desk.band_from.y)};
+        if !input.mouse_down  desk.band = false;
+        else if band.w + band.h > 3 * S  for files.items  if item_on_desk(it) {
+            cx, top := icon_position(it);
+            c := icon_cell(cx, top);
+            it.selected = c.x < band.x + band.w && c.x + c.w > band.x && c.y < band.y + band.h && c.y + c.h > band.y;
+        }
+    }
+
+    if desk.focus == 0 && desk_interactive() && !menu_is_open() && !desk.modal  desktop_keys();
+
+    // Drawn: the icons (the dragged ones last), the band.
+    for files.items  if item_on_desk(it) && !(desk.dragging && it.selected) {
+        cx, top := icon_position(it);
+        draw_desk_icon(cx, top, it, hovered = it == hover || (desk.drop_trash && it.kind == .TRASH));
+    }
+    if desk.dragging  for files.items  if item_on_desk(it) && it.selected {
+        cx, top := icon_position(it);
+        draw_desk_icon(cx, top, it, hovered = false, ghost = true);
+    }
+    if desk.band && band.w + band.h > 3 * S
+        draw_shape(.DASHED, band, .{fill = rgb(0xFFFFFF, 0.08), border = 1 * S, border_color = rgb(0xFFFFFF, 0.95), p1 = 3 * S});
+
+    if hover && !desk.dragging && !desk.pressed_item && ui.time - desk.hover_since > 0.7 && !renaming {
+        tip := item_tooltip(hover);
+        if tip.count { desk.tip = tip; desk.tip_x = m_x; desk.tip_y = m_y + 22 * S; }
+    }
+}
+
+// Dropped: on the Trash, they go to the Trash; anywhere else they snap to
+// the grid (or the icons are arranged again, with Auto Arrange).
+drop_icons :: () {
+    if desk.drop_trash {
+        for files.items  if it.selected && item_deletable(it)  it.place = it.before_drag;   // Undo puts them back where they were
+        n := trash_selected();
+        if !n  nat_say("Those can't go in the Trash. They're part of the computer!");
+    } else if files.display.auto_arrange {
+        arrange_icons(by_type = false, keep_order = true);
+    } else {
+        for files.items  if it.selected && item_on_desk(it) {
+            cx, top := icon_position(it);
+            col, row := nearest_free_cell(cx, top + 30 * ui_scale(), except = it);
+            place_at_cell(it, col, row);
+        }
+    }
+    files_changed();
+}
+
+desktop_keys :: () {
+    for k: 0..input.key_count - 1 {
+        key := input.keys[k];
+        if desk.renaming  return;
+        if key == {
+          case .DELETE; if selection_count()  trash_selected();
+          case .F2;
+            for files.items  if it.selected && item_on_desk(it) && item_renamable(it) && selection_count() == 1  start_rename(it);
+          case .ENTER;
+            for files.items  if it.selected && item_on_desk(it)  open_item(it, .{});
+          case .A; if input.ctrl  desk_do(.SELECT_ALL);
+          case .Z; if input.ctrl  undo_delete();
+          case .MENU;
+            first: *Desk_Item;
+            for files.items  if it.selected && item_on_desk(it) { first = it; break; }
+            if first { cx, top := icon_position(first); menu_open(.ICON, first.uid, cx, top + 40 * ui_scale()); }
+            else { a := desk_area(); menu_open(.DESKTOP, 0, a.x + a.w / 2, a.y + a.h / 2); }
+          case .ESCAPE; deselect_all();
+        }
+    }
+}
+
+// --- Renaming a note, in place ---
+
+start_rename :: (it: *Desk_Item) {
+    desk.renaming = it.uid;
+    desk.rename.multiline = false;
+    desk.rename.max = 120;
+    te_set(*desk.rename, it.name);
+    stem := ifx ends_with_nocase(it.name, ".txt") then it.name.count - 4 else it.name.count;
+    te_select(*desk.rename, 0, stem);   // the name without its extension, as Windows does
+    desk.focus = 0;
+}
+
+commit_rename :: () {
+    it := find_item(desk.renaming);
+    desk.renaming = 0;
+    if !it  return;
+    flush_item_windows(it.uid);
+    error := rename_note(it, te_string(*desk.rename));
+    if error.count {
+        desk_message(.ERROR, "Error Renaming File", error);
+        desk.renaming = it.uid;   // back to renaming once it's answered
+    }
+}
+
+cancel_rename :: () { desk.renaming = 0; }
+
+draw_desk_icon :: (cx: float, top: float, it: *Desk_Item, hovered: bool, ghost := false) {
+    S := ui_scale();
+    selected := it.selected && desk_interactive();
+    size := 34 * S;
+    old_alpha := global_alpha;
+    defer global_alpha = old_alpha;
+    if ghost  global_alpha *= 0.65;
+    if hovered && !selected  draw_rect(icon_cell(cx, top), rgb(0xFFFFFF, 0.14), 4 * S, border = 1 * S, border_color = rgb(0xFFFFFF, 0.3));
+    draw_icon_glyph(item_icon(it), cx, top + 3 * S, size);
+    if item_shortcut(it)  draw_shortcut_arrow(cx - size / 2, top + 3 * S + size - 11 * S, 11 * S);
+    if selected  draw_rect(.{cx - size / 2 - 2 * S, top + 1 * S, size + 4 * S, size + 4 * S}, rgb(0x1A66A8, 0.38), 3 * S);
+
+    style := Text_Style.{font = .BOLD, size = 11.5 * S, color = rgb(0xFFFFFF)};
+    ty := top + size + 9 * S;
+    lh := text_line_height(style);
+
+    // The rename field, in place of the label.
+    if desk.renaming == it.uid && !ghost {
+        e := *desk.rename;
+        field_style := style;
+        field_style.color = Desk.ink;
+        lines := te_layout(e, 1000 * S, field_style);
+        w := max(ICON_CELL_W * S - 8 * S, text_width(te_string(e), field_style) + 10 * S);
+        a := desk_area();
+        box := Rect.{clamp(cx - w / 2, a.x + 2 * S, a.x + a.w - w - 2 * S), ty - 2 * S, w, lh + 4 * S};   // kept on the screen
+        desk.rename_box = box;
+        draw_rect(box, rgb(0xFFFFFF), 0, border = 1 * S, border_color = Desk.ink);
+        origin_x := box.x + 5 * S;
+        te_mouse(e, box, lines, origin_x, box.y + 2 * S, lh, field_style);
+        if !desk.modal && !menu_is_open() {
+            r := te_keys(e, 1000 * S, field_style);
+            if r.enter  commit_rename();
+            else if r.escape  cancel_rename();
+            if desk.renaming && input.right_released && contains(box, input.mouse_x, input.mouse_y)  {}
+        }
+        {
+            push_clip(box);
+            te_draw(e, te_layout(e, 1000 * S, field_style), origin_x, box.y + 2 * S, lh, field_style, box, focused = true);
+        }
+        return;
+    }
+
+    // The label, wrapped onto two lines at most.
+    max_w := ICON_CELL_W * S - 6 * S;
+    lines := wrap_text(item_label(it), max_w, style);
+    if lines.count > 2  lines.count = 2;
+    if selected {
+        w := 0.0;
+        for lines  w = max(w, min(text_width(it, style), max_w));
+        r := Rect.{cx - w / 2 - 3 * S, ty - 1 * S, w + 6 * S, lh * lines.count + 2 * S};
+        draw_rect(r, Desk.aqua_dark);
+        if desk.focus == 0  draw_shape(.DASHED, inset(r, -1 * S), .{fill = TRANSPARENT, border = 1 * S, border_color = rgb(0xFFFFFF, 0.8), p1 = 3 * S});
+    }
+    for lines {
+        text := ellipsize_middle(it, max_w, style);
+        w := text_width(text, style);
+        y := ty + it_index * lh;
+        if !selected {
+            shadow := style;
+            shadow.color = rgb(0x0B3440, 0.75);
+            draw_text(text, cx - w / 2 + 1 * S, y + 1 * S, shadow);
+        }
+        draw_text(text, cx - w / 2, y, style);
+    }
+}

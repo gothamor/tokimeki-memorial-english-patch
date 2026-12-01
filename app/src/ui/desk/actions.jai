@@ -1,0 +1,200 @@
+// What things do on the desktop: every action of the icons, menus, buttons
+// and keys (desk_do), and what each icon opens.
+
+// --- What things do ---
+
+Desk_Action :: enum u8 {
+    NONE;
+    // The launcher's
+    DISC; EJECT; PLAY; BUILD; REBUILD; SAVES; CARD; PATCHER; WEB; SHUT_DOWN; CONFIRM_SHUT_DOWN;
+    // Desktop items
+    OPEN_ITEM; RENAME; DELETE; PROPERTIES; EMPTY_TRASH; RESTORE; DELETE_FOR_GOOD;
+    NEW_NOTE; NOTEPAD; PICTURES; MUSIC; MUSIC_EXTRACT;
+    ARRANGE_NAME; ARRANGE_TYPE; AUTO_ARRANGE; LINE_UP; REFRESH; UNDO_DELETE; DISPLAY_PROPERTIES; SELECT_ALL;
+    // Windows
+    WIN_RESTORE; WIN_MINIMIZE; WIN_MAXIMIZE; WIN_CLOSE;
+    CASCADE; TILE_H; TILE_V; MINIMIZE_ALL;
+    // Text
+    TEXT_UNDO; TEXT_CUT; TEXT_COPY; TEXT_PASTE; TEXT_DELETE; TEXT_SELECT_ALL;
+    NEW_NOTE_WINDOW; SAVE_NOTE;
+    SUBMENU;
+}
+
+// Does an action. `target`: an item's uid or a window's id; `from`: where a
+// window opens from; `at`: where on the desktop (a new note).
+desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_y := -1.0) {
+    busy := native_busy();
+    need_disc :: () #expand { nat_say("First I need your game: double-click the CD-ROM, or drop the disc image on me."); }
+    item := find_item(target);
+    w := desk_find(target);
+    if action == {
+      case .DISC;
+        if nat.build  nat_say("Not right now, I'm building! Let me finish first.");
+        else          nat_browse();
+      case .EJECT;
+        if nat.build || !nat.has_check  return;
+        disc_check_free(*nat.check);
+        nat.has_check = false;
+        free(nat.disc_path);
+        nat.disc_path = "";
+        save_settings();
+        native_go(.SELECT);
+        nat_say("Ejected! Put in a disc whenever you like.");
+      case .PLAY;
+        if nat.play                     nat_say("The game's already running, in its own window ♥");
+        else if nat.build               nat_say("Still building! Just a little longer.");
+        else if !nat.has_check          need_disc();
+        else if nat.state == .CURRENT   start_play();
+        else                            start_build();
+      case .BUILD; #through;
+      case .REBUILD;
+        if busy                 nat_say("Not right now, I'm busy! Let me finish first.");
+        else if !nat.has_check  need_disc();
+        else                    start_build(fresh = action == .REBUILD);
+      case .SAVES;   open_folder(nat.saves_dir);
+      case .CARD;
+        if nat.play  nat_say("The game is using the memory cards right now. Import one after you quit it.");
+        else if nat.dialog_task || app.dialog_task  window_focus_popup();
+        else nat.dialog_task = start_dialog_task(.CARD, "Choose a memory card file (.mcd, .mcr or .gme)", app.last_folder);
+      case .PATCHER; set_mode(.PATCH);
+      case .WEB;     open_url(PROJECT_URL);
+      case .SHUT_DOWN;
+        desk_message(.SHUT_DOWN, "Shut Down ときめき OS", "Are you sure you want to shut down?");
+      case .CONFIRM_SHUT_DOWN;
+        input.close_requested = true;
+
+      case .OPEN_ITEM;
+        if item  open_item(item, from);
+      case .RENAME;
+        if item && item_renamable(item)  start_rename(item);
+      case .DELETE;
+        trash_selected();
+      case .PROPERTIES;
+        if item  desk_open_window(.PROPERTIES, item.uid, from);
+      case .EMPTY_TRASH;
+        n := trash_count();
+        if n  desk_message(.EMPTY_TRASH, "Confirm Delete", tprint("Are you sure you want to delete % item% for good?\nThey can't be brought back.", n, ifx n == 1 then "" else "s"));
+      case .RESTORE;
+        if item  restore_item(item);
+      case .DELETE_FOR_GOOD;
+        if item  desk_message(.DELETE_FOR_GOOD, "Confirm Delete", tprint("Are you sure you want to delete \"%\" for good?", item_label(item)), item.uid);
+      case .NEW_NOTE;
+        x, y := at_x, at_y;
+        if x < 0 { a := desk_area(); x = a.x + a.w / 2; y = a.y + a.h / 2; }
+        it := create_note(x, y);
+        if it { deselect_all(); it.selected = true; desk.focus = 0; start_rename(it); }
+        else desk_message(.ERROR, "Error", "Couldn't create a note in the Desktop folder.");
+      case .NEW_NOTE_WINDOW;
+        // Notepad's New: a new note on the desktop (near the others), open at once.
+        a := desk_area();
+        it := create_note(a.x + a.w, a.y + a.h * 0.6);
+        if it  open_item(it, from);
+        else desk_message(.ERROR, "Error", "Couldn't create a note in the Desktop folder.");
+      case .SAVE_NOTE;
+        if w && w.kind == .NOTEPAD  notepad_save(w);
+      case .NOTEPAD;
+        memo: *Desk_Item;
+        for files.items  if it.kind == .NOTE && item_on_desk(it) && equal_nocase(it.name, "memo.txt")  memo = it;
+        if !memo  for files.items  if it.kind == .NOTE && item_on_desk(it) { memo = it; break; }
+        if memo  open_item(memo, from);
+        else desk_do(.NEW_NOTE);
+      case .PICTURES;
+        for files.items  if it.kind == .PHOTO && item_on_desk(it)  open_item(it, from);
+      case .MUSIC;
+        desk_open_window(.MUSIC, from = from);
+      case .MUSIC_EXTRACT;
+        music_extract_after(music_known_disc());
+        desk_open_window(.MUSIC, from = from);
+      case .ARRANGE_NAME; arrange_icons(by_type = false);
+      case .ARRANGE_TYPE; arrange_icons(by_type = true);
+      case .AUTO_ARRANGE;
+        files.display.auto_arrange = !files.display.auto_arrange;
+        if files.display.auto_arrange  arrange_icons(by_type = false, keep_order = true);
+        files_changed();
+      case .LINE_UP;      line_up_icons();
+      case .REFRESH;      files_refresh();
+      case .UNDO_DELETE;  undo_delete();
+      case .SELECT_ALL;   for files.items  if item_on_desk(it)  it.selected = true;
+      case .DISPLAY_PROPERTIES; desk_open_window(.DISPLAY, from = from);
+
+      case .WIN_RESTORE;
+        if !w  return;
+        if w.minimized  desk_restore(w);
+        else if w.kind == .LAUNCHER && window_maximized  window_toggle_maximize();
+        else w.maximized = false;
+      case .WIN_MINIMIZE; if w  desk_minimize(w);
+      case .WIN_MAXIMIZE;
+        if !w  return;
+        if w.minimized  desk_restore(w);
+        if !w.maximized  desk_toggle_maximize(w);
+      case .WIN_CLOSE;    if w  desk_close(w);
+      case .CASCADE;      desk_arrange_windows(tile = false);
+      case .TILE_H;       desk_arrange_windows(tile = true, vertical = false);
+      case .TILE_V;       desk_arrange_windows(tile = true, vertical = true);
+      case .MINIMIZE_ALL; desk_minimize_all();
+
+      case .TEXT_UNDO;       if w { te_undo(*w.edit); desk.focus = w.id; }
+      case .TEXT_CUT;        if w { te_cut(*w.edit); desk.focus = w.id; }
+      case .TEXT_COPY;       if w  te_copy(*w.edit);
+      case .TEXT_PASTE;      if w { te_paste(*w.edit); desk.focus = w.id; }
+      case .TEXT_DELETE;     if w { te_replace(*w.edit, ""); desk.focus = w.id; }
+      case .TEXT_SELECT_ALL; if w { te_select_all(*w.edit); desk.focus = w.id; }
+    }
+}
+
+// Double click (or Open): what each icon does.
+open_item :: (it: *Desk_Item, from: Rect) {
+    if it.kind == {
+      case .CDROM;  desk_do(.DISC);
+      case .APP;    desk_do(.PLAY);
+      case .SAVES;  desk_do(.SAVES);
+      case .CARD;   desk_do(.CARD);
+      case .PATCH;  desk_do(.PATCHER);
+      case .WEB;    desk_do(.WEB);
+      case .LETTER;
+        if !desk_find_kind(.LETTER)  nat_say("A love letter?! I won't read over your shoulder... Okay, maybe a little ♥");
+        desk_open_window(.LETTER, it.uid, from);
+      case .PHOTO;
+        if !desk_find_kind(.PHOTO)  nat_say("The Legendary Tree behind the school. They say a confession made under it lasts forever ♥");
+        desk_open_window(.PHOTO, it.uid, from);
+      case .TRASH;  desk_open_window(.TRASH, it.uid, from);
+      case .NOTE;   desk_open_window(.NOTEPAD, it.uid, from);
+      case .MUSIC;
+        if !desk_find_kind(.MUSIC) && music.lib.ok && music.current < 0  nat_say("The game's music! Double-click a piece to play it. My favourite is Spring ♥");
+        desk_open_window(.MUSIC, it.uid, from);
+    }
+}
+
+item_tooltip :: (it: *Desk_Item) -> string {
+    if it.kind == {
+      case .CDROM;
+        if nat.has_check  return "Tokimeki Memorial is in the drive. Open to choose another copy.";
+        return "Open to choose your game's disc image (.cue or .bin).";
+      case .APP;
+        if nat.has_check && nat.state == .CURRENT  return "Open to play Tokimeki Memorial.";
+        return "Open to build the PC version from your disc.";
+      case .SAVES;  return "Your memory cards. Open to see the folder.";
+      case .CARD;   return "Open to import a memory card file (.mcd, .mcr, .gme).";
+      case .PATCH;  return "Shortcut to the English disc patcher.";
+      case .WEB;    return "Shortcut to the project page.";
+      case .TRASH;
+        n := trash_count();
+        if !n  return "The Trash is empty.";
+        return tprint("% item% in the Trash.", n, ifx n == 1 then "" else "s");
+      case .NOTE;   return tprint("Text Document. Right-click for more.");
+      case .MUSIC;
+        if !music.lib.loaded  music_library_load(*music.lib);
+        if music.extract  return "Copying the music from your disc...";
+        if music.lib.ok  return "Open to listen to the game's music.";
+        return "The game's music comes from your disc: patch it or build the PC version first.";
+    }
+    return "";
+}
+
+deselect_all :: () { for files.items  it.selected = false; }
+
+selection_count :: () -> s64 {
+    n := 0;
+    for files.items  if it.selected && item_on_desk(it)  n += 1;
+    return n;
+}
