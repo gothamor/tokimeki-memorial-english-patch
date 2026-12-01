@@ -180,6 +180,39 @@ text), and `apps/` (one file per kind of window).
   no taskbar button. Free icon cells are found by distance, so icons kept
   at their distance from the right or bottom edge (between the grid's
   cells) are never overlapped; overlapping ones move apart at startup.
+- *Apps and settings* (2026-12-02, the plan's third phase, with the
+  optional Calculator, Heart Sweeper and system sounds). The start menu
+  is Windows 95's: the game's own items at the top, then Programs ▸
+  (Accessories ▸ Calculator, Notepad, Picture Viewer; Games ▸ Heart
+  Sweeper, Tokimeki Memorial; the Music Player, Exploring, the patcher),
+  Documents ▸ (the notes opened lately, `recent=` in `desktop.ini`),
+  Settings ▸ (Control Panel, Display, Taskbar), Find ▸ Files or Folders,
+  Help, Run…, Shut Down. Notepad has a Search menu: Find (Ctrl+F), Find
+  Next (F3), Replace (Ctrl+H), modeless as Windows' (`apps/find_text.jai`;
+  Match case, Up/Down, Replace All as one undo step; it opens under or
+  over its Notepad so the text found stays visible). The Control Panel
+  (`apps/control.jai`) opens property sheets with OK, Cancel and Apply:
+  Display (the earlier Display Properties), Game (the TV the game starts
+  with, the saves and build folders, Choose Disc, Rebuild), Date/Time (the
+  month with today, an analog clock, 12- or 24-hour clock for the
+  taskbar), Mouse (double-click speed, with a heart to test it), Taskbar
+  (show the clock), Sounds. Help Topics (`apps/help.jai`; F1 anywhere
+  opens the focused window's topic; every Help menu has it). Run…
+  (`apps/run.jai`): notepad [note], explorer, control, display, help,
+  find, music, tokimeki/play, calc, mines, `d:`, or a note or folder by
+  its path; anything else gets Windows' "Cannot find the file". Find:
+  All Files: by name and by the text in notes, results opened with a
+  double click. Calculator (`apps/calc.jai`): Windows 95's standard one,
+  by mouse or keys, memory, Copy/Paste. Heart Sweeper (`apps/mines.jai`):
+  Minesweeper in pink (broken hearts, love letters for flags, a face that
+  falls in love when it's cleared), three levels, best times kept. System
+  sounds (`sounds.jai`): a start chime, error and notice dings, the Trash
+  emptying, Shut Down; made in memory as WAVs and played with winmm's
+  `PlaySound`, so the Music Player's WASAPI output is never involved; off
+  in Control Panel ▸ Sounds, and never while the game runs. Shared
+  controls are in `look.jai` (checkbox, radio button, trackbar, property
+  sheet, text field, scrollbar). Find, Run and the file dialogs have no
+  taskbar button.
 - *It stays usable around the game* (reported 2026-12-02: after playing,
   files wouldn't open and things stopped working). Clicking Play
   minimized the window in the middle of a frame; Windows makes the client
@@ -550,7 +583,7 @@ dropped on the exe), plus developer flags:
 | `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
 | `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens) |
-| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As) |
+| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper); `sounds.jai` makes and plays the system sounds |
 | `app/src/music/` | The Music Player's library (`library.jai`, `titles.jai`), copy from the disc (`extract.jai`), playback thread (`player.jai`) and SEQ sequencer (`seq.jai`) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |

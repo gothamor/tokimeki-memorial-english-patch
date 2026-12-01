@@ -24,6 +24,9 @@ Desk_Action :: enum u8 {
     // A folder window's (target: the window)
     EX_OPEN; EX_CUT; EX_COPY; EX_PASTE; EX_DELETE; EX_RENAME; EX_PROPERTIES; EX_NEW_FOLDER; EX_NEW_NOTE;
     EX_VIEW_ICONS; EX_VIEW_LIST; EX_VIEW_DETAILS; EX_SELECT_ALL; EX_UP; EX_BACK;
+    // Phase 3's apps
+    FIND_TEXT; FIND_NEXT; REPLACE_TEXT; HELP_TOPICS; RUN; FIND_FILES; CALCULATOR; MINES;
+    MINES_NEW; MINES_BEGINNER; MINES_INTERMEDIATE; MINES_EXPERT; MINES_BEST; CALC_COPY; CALC_PASTE; TASKBAR_PROPERTIES;
     SUBMENU;
 }
 
@@ -69,6 +72,7 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .SHUT_DOWN;
         desk_message(.SHUT_DOWN, "Shut Down ときめき OS", "Are you sure you want to shut down?");
       case .CONFIRM_SHUT_DOWN;
+        play_system_sound(.SHUT_DOWN);
         input.close_requested = true;
 
       case .OPEN_ITEM;
@@ -93,7 +97,41 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .UNDO;    undo_last();
       case .EXPLORE; if item && item.kind == .FOLDER  open_explorer(.FOLDER, item.uid, from = from);
       case .MY_COMPUTER; open_explorer(.COMPUTER, from = from);
-      case .CONTROL_PANEL; desk_open_window(.DISPLAY, from = from);   // (Control Panel: Phase 3)
+      case .CONTROL_PANEL; desk_open_window(.CONTROL, from = from);
+      case .TASKBAR_PROPERTIES; open_panel(.TASKBAR, from);
+      case .FIND_TEXT;     if w && w.kind == .NOTEPAD  find_open(w, replace = false);
+      case .REPLACE_TEXT;  if w && w.kind == .NOTEPAD  find_open(w, replace = true);
+      case .FIND_NEXT;
+        if w && w.kind == .NOTEPAD {
+            if find_memory.what.count  find_next(w, report = true);
+            else find_open(w, replace = false);
+        }
+      case .HELP_TOPICS; open_help(help_topic_for(w), from);
+      case .RUN;         open_run();
+      case .FIND_FILES;  open_find();
+      case .CALCULATOR;  desk_open_window(.CALC, from = from);
+      case .MINES;       desk_open_window(.MINES, from = from);
+      case .MINES_NEW;   if w && w.kind == .MINES  mines_new(*w.mines);
+      case .MINES_BEGINNER; #through;
+      case .MINES_INTERMEDIATE; #through;
+      case .MINES_EXPERT;
+        if w && w.kind == .MINES {
+            mines_new(*w.mines, cast(s64) action - cast(s64) Desk_Action.MINES_BEGINNER);
+            fw, fh := mines_frame(*w.mines);
+            w.frame.w, w.frame.h = fw, fh;
+            w.home = desk_app_rect(w);
+        }
+      case .MINES_BEST;
+        b := files.display.mines_best;
+        line :: (i: s64) -> string #expand { return ifx b[i] then tprint("% seconds", b[i]) else "(none yet)"; }
+        desk_message(.INFO, "Best Times", tprint("Beginner:  %\nIntermediate:  %\nExpert:  %", line(0), line(1), line(2)));
+      case .CALC_COPY;  if w && w.kind == .CALC  os_clipboard_set_text(calc_shown(*w.calc));
+      case .CALC_PASTE;
+        if w && w.kind == .CALC {
+            text := os_clipboard_get_text();
+            defer free(text);
+            for i: 0..text.count - 1 { ch := text[i]; if (ch >= #char "0" && ch <= #char "9") || ch == #char "."  calc_key(*w.calc, string.{1, *text[i]}); }
+        }
       case .EX_OPEN; #through;
       case .EX_CUT; #through;
       case .EX_COPY; #through;

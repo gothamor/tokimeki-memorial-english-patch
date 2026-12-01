@@ -78,7 +78,7 @@ draw_desk_taskbar :: (area: Rect) {
     // The clock (the real one), with the date when hovered.
     clock_style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
     now := to_calendar(current_time_consensus(), .LOCAL);
-    clock := tprint("%:%", now.hour, formatInt(now.minute, minimum_digits = 2));
+    clock := clock_text(now, files.display.clock_24h);
     tray := Rect.{W - 74 * S, bar.y + 6 * S, 68 * S, bar.h - 11 * S};
     draw_bevel(tray, sunken = true, face = rgb(0xE4EAF0));
     // The tray's one icon: a heart, beating while the game runs.

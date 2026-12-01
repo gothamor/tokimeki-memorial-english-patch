@@ -12,7 +12,7 @@
 // the next menu.
 
 Menu_Context :: enum u8 { DESKTOP; ICON; WINDOW; TASKBAR; TEXT; START; TRASH_ITEM; BAR; EX_ITEM; EX_OTHER; EX_BACKGROUND; }
-Menu_Id :: enum u8 { MAIN; ARRANGE; NEW; PROGRAMS; DOCUMENTS; SETTINGS; FILE; EDIT; FORMAT; VIEW; HELP; }
+Menu_Id :: enum u8 { MAIN; ARRANGE; NEW; PROGRAMS; DOCUMENTS; SETTINGS; FILE; EDIT; FORMAT; VIEW; HELP; SEARCH; GAME; ACCESSORIES; GAMES; FIND; }
 
 Menu_Item :: struct {
     label:    string;
@@ -251,6 +251,8 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
         add("Tile Windows Vertically", .TILE_V);
         sep();
         add("Minimize All Windows", .MINIMIZE_ALL);
+        sep();
+        add("Properties", .TASKBAR_PROPERTIES);
 
       case .TEXT;
         w := target_win;
@@ -276,27 +278,40 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
       case .START;
         if id == {
           case .MAIN;
-            submenu("Programs", .PROGRAMS, .FOLDER, true);
-            submenu("Documents", .DOCUMENTS, .FOLDER_TEAL, true);
-            submenu("Settings", .SETTINGS, .MONITOR, true);
-            sep();
+            // The game's own, pinned at the top (as Windows puts programs there).
             add("Play Tokimeki Memorial", .PLAY, enabled = built && !busy, icon = .APP, has_icon = true);
             add(ifx built then "Rebuild the PC version" else "Build the PC version", ifx built then Desk_Action.REBUILD else .BUILD,
                 enabled = nat.has_check && !busy, icon = .FOLDER, has_icon = true);
             add("Choose a disc...", .DISC, enabled = !nat.build, icon = .CDROM, has_icon = true);
             add("Import memory card...", .CARD, enabled = !nat.play && !nat.dialog_task && !app.dialog_task, icon = .CARD, has_icon = true);
-            add("My Computer", .MY_COMPUTER, icon = .COMPUTER, has_icon = true);
+            sep();
+            submenu("Programs", .PROGRAMS, .FOLDER, true);
+            submenu("Documents", .DOCUMENTS, .FOLDER_TEAL, true);
+            submenu("Settings", .SETTINGS, .CONTROL, true);
+            submenu("Find", .FIND, .FIND, true);
+            add("Help", .HELP_TOPICS, icon = .HELP, has_icon = true);
+            add("Run...", .RUN, icon = .RUN, has_icon = true);
             sep();
             add("Shut Down...", .SHUT_DOWN, icon = .POWER, has_icon = true);
           case .PROGRAMS;
+            submenu("Accessories", .ACCESSORIES, .FOLDER, true);
+            submenu("Games", .GAMES, .FOLDER, true);
             add("ときめき.exe", .PLAY, enabled = nat.has_check && !busy, icon = .APP, has_icon = true);
+            add("Music Player", .MUSIC, icon = .MUSIC, has_icon = true);
+            add("Exploring", .MY_COMPUTER, icon = .COMPUTER, has_icon = true);
+            add("English Disc Patcher", .PATCHER, icon = .DISC, has_icon = true);
+            add("Internet", .WEB, icon = .WEB, has_icon = true);
+          case .ACCESSORIES;
+            add("Calculator", .CALCULATOR, icon = .CALC, has_icon = true);
             add("Notepad", .NOTEPAD, icon = .TEXT, has_icon = true);
             photo := false;
             for files.items  if it.kind == .PHOTO && item_on_desk(it)  photo = true;
             add("Picture Viewer", .PICTURES, enabled = photo, icon = .IMAGE, has_icon = true);
-            add("Music Player", .MUSIC, icon = .MUSIC, has_icon = true);
-            add("English Disc Patcher", .PATCHER, icon = .DISC, has_icon = true);
-            add("Internet", .WEB, icon = .WEB, has_icon = true);
+          case .GAMES;
+            add("Heart Sweeper", .MINES, icon = .GAME, has_icon = true);
+            add("Tokimeki Memorial", .PLAY, enabled = nat.has_check && !busy, icon = .APP, has_icon = true);
+          case .FIND;
+            add("Files or Folders...", .FIND_FILES, icon = .FIND, has_icon = true);
           case .DOCUMENTS;
             // The notes opened lately, newest first.
             n := 0;
@@ -309,9 +324,9 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             }
             if !n  add("(Empty)", .NONE, enabled = false);
           case .SETTINGS;
+            add("Control Panel", .CONTROL_PANEL, icon = .CONTROL, has_icon = true);
             add("Display...", .DISPLAY_PROPERTIES, icon = .MONITOR, has_icon = true);
-            add("Taskbar: Cascade Windows", .CASCADE);
-            add("Taskbar: Minimize All Windows", .MINIMIZE_ALL);
+            add("Taskbar...", .TASKBAR_PROPERTIES, icon = .KEYS, has_icon = true);
         }
     }
     return items;
@@ -604,7 +619,12 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
     }
     sep :: () #expand { array_add(*`items, .{action = .NONE}); }
     close :: () #expand { add("&Close", .WIN_CLOSE); }
-    about :: () #expand { title, _ := window_about(`w); add(tprint("&%", title), .ABOUT); }
+    about :: () #expand {
+        add("&Help Topics", .HELP_TOPICS, shortcut = "F1");
+        sep();
+        title, _ := window_about(`w);
+        add(tprint("&%", title), .ABOUT);
+    }
     if w.kind == {
       case .NOTEPAD;
         e := *w.edit;
@@ -627,6 +647,10 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
             sep();
             add("Select &All", .TEXT_SELECT_ALL, shortcut = "Ctrl+A");
             add("Time/&Date", .TIME_DATE, shortcut = "F5");
+          case .SEARCH;
+            add("&Find...", .FIND_TEXT, shortcut = "Ctrl+F");
+            add("Find &Next", .FIND_NEXT, shortcut = "F3");
+            add("&Replace...", .REPLACE_TEXT, shortcut = "Ctrl+H");
           case .FORMAT;
             add("&Word Wrap", .WORD_WRAP, check = xx ifx w.no_wrap then 0 else 1);
           case .HELP;
@@ -660,6 +684,34 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
       case .LETTER;
         if id == {
           case .FILE; close();
+          case .HELP; about();
+        }
+      case .CONTROL; #through;
+      case .FIND_FILES;
+        if id == {
+          case .FILE; close();
+          case .HELP; about();
+        }
+      case .CALC;
+        if id == {
+          case .EDIT;
+            add("&Copy", .CALC_COPY, shortcut = "Ctrl+C");
+            add("&Paste", .CALC_PASTE, shortcut = "Ctrl+V");
+          case .HELP; about();
+        }
+      case .MINES;
+        if id == {
+          case .GAME;
+            add("&New", .MINES_NEW, shortcut = "F2");
+            sep();
+            lv := mines_level(*w.mines);
+            add("&Beginner", .MINES_BEGINNER, check = xx ifx lv == 0 then 1 else 0);
+            add("&Intermediate", .MINES_INTERMEDIATE, check = xx ifx lv == 1 then 1 else 0);
+            add("&Expert", .MINES_EXPERT, check = xx ifx lv == 2 then 1 else 0);
+            sep();
+            add("Best &Times...", .MINES_BEST);
+            sep();
+            close();
           case .HELP; about();
         }
       case .EXPLORER;

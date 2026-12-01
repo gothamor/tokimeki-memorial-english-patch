@@ -8,9 +8,9 @@
 // Aqua (glossy gel title bars and buttons, white pinstripes, the throbbing
 // default button, the striped progress bar, the spinner).
 //
-// It works like a desktop too: desk_shell.jai (windows, icons, taskbar),
-// desk_menu.jai (menus), desk_files.jai (what's on it), desk_apps.jai (the
-// windows other than the launcher's). This file is how things look.
+// It works like a desktop too: wm.jai (windows), icons.jai, taskbar.jai,
+// menu.jai, fs.jai (what's on it), apps/ (each window's contents). This
+// file is how things look, and the small controls the windows share.
 
 Desk :: struct {
     wall_top    :: #run rgb(0xA4E6EE);
@@ -217,6 +217,75 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
         for l: 0..2  draw_rect(.{page.x + 3 * u, page.y + 4 * u + l * 4 * u, page.w - 6 * u, 1.5 * u}, rgb(0xB4C1CD));
       case .DELETE;
         draw_shape(.CROSS, .{cx - 11 * u, gy + 6 * u, 22 * u, 22 * u}, .{fill = rgb(0xC9343E), p1 = 3.5 * u});
+      case .HELP;
+        // A blue book with a question mark.
+        book := Rect.{gx + 7 * u, gy + 3 * u, size - 14 * u, size - 5 * u};
+        draw_shadow(book, 2 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
+        draw_rect(book, rgb(0x3A7BD5), 2 * u, fill_bottom = rgb(0x1E4F9A), border = 1 * u, border_color = rgb(0x12305E));
+        draw_rect(.{book.x + book.w - 5 * u, book.y + 2 * u, 3 * u, book.h - 4 * u}, rgb(0xF2F2E8));
+        draw_text_centered("?", book.x + book.w / 2 - 2 * u, book.y + 3 * u, Text_Style.{font = .HEAVY, size = 20 * u, color = rgb(0xFFE07A)});
+      case .RUN;
+        win := Rect.{gx + 3 * u, gy + 6 * u, size - 10 * u, size - 14 * u};
+        draw_rect(win, rgb(0xFFFFFF), 1 * u, border = 1.5 * u, border_color = rgb(0x5A6B7C));
+        draw_rect(.{win.x, win.y, win.w, 5 * u}, Desk.aqua_dark, 1 * u);
+        green := rgb(0x2E9E5B);
+        draw_rect(.{gx + 12 * u, gy + 21 * u, 12 * u, 5 * u}, green);
+        draw_shape(.TRIANGLE, .{gx + 22 * u, gy + 16 * u, 10 * u, 15 * u}, .{fill = green, rotation = -PI / 2});
+      case .FIND;
+        // A magnifying glass over a page.
+        page := Rect.{gx + 4 * u, gy + 2 * u, size - 14 * u, size - 8 * u};
+        draw_rect(page, rgb(0xFFFFFF), 1 * u, border = 1 * u, border_color = rgb(0x8193A4));
+        for l: 0..3  draw_rect(.{page.x + 3 * u, page.y + 5 * u + l * 4 * u, page.w - 6 * u, 1.5 * u}, rgb(0xC9D3DD));
+        draw_shape(.ROUND_RECT, .{gx + 24 * u, gy + 20 * u, 4 * u, 13 * u}, .{fill = rgb(0x5A4C3A), radius = 2 * u, rotation = 0.75});
+        draw_circle(gx + 19 * u, gy + 17 * u, 8 * u, rgb(0xDDEFFF, 0.6), border = 2.5 * u, border_color = rgb(0x3A4856));
+      case .CALC;
+        body := Rect.{gx + 7 * u, gy + 1 * u, size - 14 * u, size - 2 * u};
+        draw_shadow(body, 2 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
+        draw_rect(body, rgb(0xF2E9D6), 2 * u, fill_bottom = rgb(0xD5C7AB), border = 1 * u, border_color = rgb(0x8C7B6A));
+        draw_rect(.{body.x + 3 * u, body.y + 3 * u, body.w - 6 * u, 7 * u}, rgb(0xB8D8B0), 1 * u);
+        for k: 0..8  draw_rect(.{body.x + 3.5 * u + (k % 3) * 6.5 * u, body.y + 13 * u + (k / 3) * 6 * u, 4.5 * u, 4 * u}, ifx k == 8 then rgb(0xE8445E) else rgb(0x5A4C3A), 1 * u);
+      case .GAME;
+        board := Rect.{gx + 4 * u, gy + 4 * u, size - 8 * u, size - 8 * u};
+        draw_rect(board, rgb(0xF6D9E6), 2 * u, border = 1 * u, border_color = rgb(0xC9343E));
+        for k: 0..8  if k != 4  draw_rect(.{board.x + 2 * u + (k % 3) * 8.6 * u, board.y + 2 * u + (k / 3) * 8.6 * u, 7.6 * u, 7.6 * u}, ifx k % 2 then rgb(0xFBEFF4) else rgb(0xEDBCD0), 1 * u);
+        draw_shape(.HEART, .{cx - 6 * u, gy + 12 * u, 12 * u, 11 * u}, .{fill = rgb(0xE8445E)});
+      case .CLOCK;
+        draw_circle(cx + 1 * u, gy + 18 * u, 14 * u, rgb(0x05303D, 0.25));
+        draw_circle(cx, gy + 17 * u, 14 * u, rgb(0xFFFFFF), border = 2 * u, border_color = Desk.aqua_dark);
+        draw_rect(.{cx - 1 * u, gy + 8 * u, 2 * u, 10 * u}, Desk.ink);
+        draw_rect(.{cx - 1 * u, gy + 16 * u, 8 * u, 2 * u}, Desk.ink);
+        draw_circle(cx, gy + 17 * u, 1.6 * u, Desk.pink);
+      case .SOUND;
+        draw_rect(.{gx + 5 * u, gy + 12 * u, 7 * u, 10 * u}, rgb(0x3A4856), 1 * u);
+        draw_shape(.TRIANGLE, .{gx + 6 * u, gy + 6 * u, 13 * u, 22 * u}, .{fill = rgb(0x3A4856), rotation = PI / 2});
+        draw_circle(gx + 18 * u, gy + 17 * u, 6 * u, TRANSPARENT, border = 1.8 * u, border_color = Desk.aqua);
+        draw_circle(gx + 18 * u, gy + 17 * u, 11 * u, TRANSPARENT, border = 1.8 * u, border_color = rgb(0x2C8FD6, 0.6));
+        draw_rect(.{gx + 4 * u, gy + 4 * u, 14 * u, 26 * u}, Desk.face, 0);   // (the rings' left halves, hidden)
+        draw_rect(.{gx + 5 * u, gy + 12 * u, 7 * u, 10 * u}, rgb(0x3A4856), 1 * u);
+        draw_shape(.TRIANGLE, .{gx + 6 * u, gy + 6 * u, 13 * u, 22 * u}, .{fill = rgb(0x3A4856), rotation = PI / 2});
+      case .MOUSE;
+        m := Rect.{cx - 9 * u, gy + 6 * u, 18 * u, 26 * u};
+        draw_shadow(m, 9 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
+        draw_rect(m, rgb(0xF2E9D6), 9 * u, fill_bottom = rgb(0xD5C7AB), border = 1 * u, border_color = rgb(0x8C7B6A));
+        draw_rect(.{cx - 0.5 * u, m.y + 1 * u, 1 * u, 10 * u}, rgb(0x8C7B6A));
+        draw_rect(.{m.x + 2 * u, m.y + 11 * u, m.w - 4 * u, 1 * u}, rgb(0x8C7B6A));
+        draw_rect(.{cx - 1 * u, gy + 1 * u, 2 * u, 6 * u}, rgb(0x5A6B7C));
+      case .KEYS;
+        // A screen with its taskbar.
+        scr := Rect.{gx + 2 * u, gy + 5 * u, size - 4 * u, size - 12 * u};
+        draw_rect(scr, rgb(0x3EA6BD), 2 * u, border = 1.5 * u, border_color = rgb(0x3A4856));
+        draw_rect(.{scr.x + 1.5 * u, scr.y + scr.h - 7 * u, scr.w - 3 * u, 5.5 * u}, rgb(0xE4EAF0));
+        draw_rect(.{scr.x + 3 * u, scr.y + scr.h - 6 * u, 7 * u, 3.5 * u}, rgb(0xFFFFFF), 1 * u);
+        draw_heart_small(scr.x + 5 * u, scr.y + scr.h - 4.2 * u, 1.4 * u, rgb(0xE8445E));
+      case .GAMEPAD;
+        pad := Rect.{gx + 1 * u, gy + 9 * u, size - 2 * u, 17 * u};
+        draw_shadow(pad, 8 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
+        draw_rect(pad, rgb(0xC9CED6), 8 * u, fill_bottom = rgb(0x9AA3AF), border = 1 * u, border_color = rgb(0x4A5563));
+        draw_rect(.{pad.x + 5 * u, pad.y + 7 * u, 9 * u, 3 * u}, rgb(0x3A4856));
+        draw_rect(.{pad.x + 8 * u, pad.y + 4 * u, 3 * u, 9 * u}, rgb(0x3A4856));
+        draw_circle(pad.x + pad.w - 8 * u, pad.y + 6 * u, 2 * u, rgb(0xE8445E));
+        draw_circle(pad.x + pad.w - 4 * u, pad.y + 9.5 * u, 2 * u, rgb(0x2C8FD6));
+        draw_circle(pad.x + pad.w - 12 * u, pad.y + 9.5 * u, 2 * u, rgb(0x2E9E5B));
       case .CONTROL;
         draw_icon_glyph(.FOLDER, cx, gy, size);
         draw_monitor(cx + 3 * u, gy + 21 * u, 8 * u, 0);
@@ -727,6 +796,115 @@ draw_v_scrollbar :: (sb: Rect, scroll: *float, grab: *float, total: float, page:
         draw_bevel(thumb);
     }
     scroll.* = clamp(scroll.*, 0, max_scroll);
+}
+
+// --- Form controls (property sheets and dialogs) ---
+
+// A checkbox and its label. Returns true when clicked (the value flipped).
+desk_checkbox :: (x: float, y: float, w: float, label: string, value: *bool, salt: u64, enabled := true) -> bool {
+    S := ui_scale();
+    r := Rect.{x, y, w, 24 * S};
+    clicked, _ := interact(hash_id(label, salt), ifx enabled then r else Rect.{}, focusable = false);
+    if clicked  value.* = !value.*;
+    box := Rect.{r.x, r.y + 4 * S, 15 * S, 15 * S};
+    draw_field(box, ifx enabled then rgb(0xFFFFFF) else Desk.face);
+    style := Text_Style.{font = .BOLD, size = 12.5 * S, color = ifx enabled then Desk.ink else Desk.ink_dim};
+    if value.*  draw_shape(.CHECK, inset(box, 2.5 * S), .{fill = style.color, p1 = 1.2 * S});
+    draw_text(label, r.x + 22 * S, r.y + 3 * S, style);
+    return clicked;
+}
+
+// A radio button and its label. Returns true when clicked.
+desk_radio :: (x: float, y: float, w: float, label: string, selected: bool, salt: u64) -> bool {
+    S := ui_scale();
+    r := Rect.{x, y, w, 24 * S};
+    clicked, _ := interact(hash_id(label, salt), r, focusable = false);
+    cx, cy := r.x + 7.5 * S, r.y + 11.5 * S;
+    draw_circle(cx, cy, 7.5 * S, rgb(0xFFFFFF), border = 1 * S, border_color = Desk.shade);
+    if selected  draw_circle(cx, cy, 3.2 * S, Desk.ink);
+    draw_text(label, r.x + 22 * S, r.y + 3 * S, Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink});
+    return clicked;
+}
+
+// A trackbar (Windows 95's slider): a groove and a pointer, from lo to hi.
+// Returns true while it's being changed.
+desk_trackbar :: (r: Rect, value: *float, lo: float, hi: float, salt: u64, ticks := 7) -> bool {
+    S := ui_scale();
+    id := hash_id("track", salt);
+    interact(id, r, focusable = false);
+    groove := Rect.{r.x + 6 * S, r.y + r.h / 2 - 2 * S, r.w - 12 * S, 4 * S};
+    draw_bevel(groove, sunken = true, face = rgb(0xFFFFFF));
+    for k: 0..ticks - 1 {
+        tx := groove.x + groove.w * k / max(ticks - 1, 1);
+        draw_rect(.{tx, r.y + r.h - 5 * S, max(1.0, floor(S)), 5 * S}, Desk.ink_soft);
+    }
+    changing := ui.active_id == id && input.mouse_down;
+    if changing  value.* = lo + clamp((input.mouse_x - groove.x) / groove.w, 0, 1) * (hi - lo);
+    t := clamp((value.* - lo) / (hi - lo), 0, 1);
+    px := groove.x + groove.w * t;
+    thumb := Rect.{px - 6 * S, r.y + 2 * S, 12 * S, r.h - 10 * S};
+    draw_bevel(thumb);
+    return changing;
+}
+
+// A property sheet's page and its tabs; the current one is in front.
+// Returns the page's rect (inside its border).
+desk_property_sheet :: (body: Rect, tabs: [] string, current: *s32, salt: u64) -> Rect {
+    S := ui_scale();
+    page := Rect.{body.x + 8 * S, body.y + 30 * S, body.w - 16 * S, body.h - 80 * S};
+    draw_bevel(page);
+    style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
+    x := page.x;
+    front: Rect;
+    for label, i: tabs {
+        tw := text_width(label, style) + 24 * S;
+        tab := Rect.{x, page.y - 24 * S, tw, 26 * S};
+        if i == current.*  front = tab;
+        else {
+            back := Rect.{tab.x, tab.y + 3 * S, tab.w, tab.h - 3 * S};
+            draw_bevel(back);
+            clicked, _ := interact(hash_id(label, salt), back, focusable = false);
+            if clicked  current.* = cast(s32) i;
+            draw_label_centered(label, .{back.x, back.y, back.w, back.h - 3 * S}, style);
+        }
+        x += tw - 1 * S;
+    }
+    if front.w > 0 {
+        draw_bevel(.{front.x - 2 * S, front.y - 2 * S, front.w + 4 * S, front.h + 2 * S});
+        draw_rect(.{front.x - 1 * S, page.y - 1 * S, front.w + 2 * S, 3 * S}, Desk.face);
+        draw_label_centered(tabs[current.*], .{front.x, front.y - 2 * S, front.w, front.h}, style);
+    }
+    return page;
+}
+
+// OK, Cancel and Apply at a sheet's bottom right. Returns which was pressed.
+Sheet_Button :: enum u8 { NONE; OK; CANCEL; APPLY; }
+desk_sheet_buttons :: (body: Rect, changed: bool, salt: string) -> Sheet_Button {
+    S := ui_scale();
+    bw := 84 * S;
+    bx := body.x + body.w - 3 * (bw + 8 * S);
+    by := body.y + body.h - 40 * S;
+    if button("OK", .{bx, by, bw, 28 * S}, .GEL_SMALL, salt)  return .OK;
+    if button("Cancel", .{bx + bw + 8 * S, by, bw, 28 * S}, .GEL_SMALL, salt)  return .CANCEL;
+    if button("Apply", .{bx + 2 * (bw + 8 * S), by, bw, 28 * S}, .GEL_SMALL, salt, enabled = changed)  return .APPLY;
+    return .NONE;
+}
+
+// A single-line text field (the dialogs' boxes). Returns Enter/Esc.
+desk_text_field :: (e: *Text_Edit, r: Rect, focused: bool) -> Te_Keys_Result {
+    S := ui_scale();
+    style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
+    draw_field(r, rgb(0xFFFFFF));
+    lh := text_line_height(style);
+    lines := te_layout(e, 10000 * S, style);
+    oy := r.y + (r.h - lh) / 2;
+    if input.mouse_pressed && contains(r, input.mouse_x, input.mouse_y) && !ui.blocked  focused = true;
+    te_mouse(e, r, lines, r.x + 6 * S, oy, lh, style);
+    result: Te_Keys_Result;
+    if focused  result = te_keys(e, 10000 * S, style);
+    push_clip(inset(r, 2 * S));
+    te_draw(e, te_layout(e, 10000 * S, style), r.x + 6 * S, oy, lh, style, r, focused);
+    return result;
 }
 
 // --- Toolbars ---

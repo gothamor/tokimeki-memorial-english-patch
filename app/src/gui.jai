@@ -62,6 +62,13 @@
 #load "ui/desk/apps/music.jai";
 #load "ui/desk/apps/explorer.jai";
 #load "ui/desk/apps/file_dialog.jai";
+#load "ui/desk/apps/find_text.jai";
+#load "ui/desk/apps/control.jai";
+#load "ui/desk/apps/help.jai";
+#load "ui/desk/apps/run.jai";
+#load "ui/desk/apps/calc.jai";
+#load "ui/desk/apps/mines.jai";
+#load "ui/desk/sounds.jai";
 #load "music/library.jai";
 #load "music/titles.jai";
 #load "music/extract.jai";

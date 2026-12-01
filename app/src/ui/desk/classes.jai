@@ -3,7 +3,8 @@
 // means a Win_Kind, a row in WIN_CLASSES, and its cases below (and its
 // file in apps/).
 
-Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; EXPLORER; FILE_DIALOG; }
+Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; EXPLORER; FILE_DIALOG;
+                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; }
 
 Win_Class :: struct {
     kind:       Win_Kind;
@@ -29,20 +30,32 @@ WIN_CLASSES :: Win_Class.[
     .{kind = .MUSIC, key = "music", w = 480, h = 460, min_w = 400, min_h = 340},
     .{kind = .EXPLORER, key = "explorer", w = 560, h = 400, min_w = 340, min_h = 240},
     .{kind = .FILE_DIALOG, key = "file_dialog", w = 470, h = 360, resizable = false, status = false},
+    .{kind = .FIND_TEXT, key = "", w = 470, h = 178, resizable = false, status = false},
+    .{kind = .CONTROL, key = "control", w = 460, h = 330, min_w = 300, min_h = 220},
+    .{kind = .PANEL, key = "panel", w = 440, h = 470, resizable = false, status = false, per_item = true},
+    .{kind = .HELP, key = "help", w = 680, h = 470, min_w = 480, min_h = 300, status = false},
+    .{kind = .RUN, key = "", w = 420, h = 190, resizable = false, status = false},
+    .{kind = .FIND_FILES, key = "find", w = 560, h = 400, min_w = 460, min_h = 300},
+    .{kind = .CALC, key = "calc", w = 330, h = 330, resizable = false, status = false},
+    .{kind = .MINES, key = "mines", w = 236, h = 339, resizable = false, status = false},
 ];
 #assert WIN_CLASSES.count == #run enum_highest_value(Win_Kind) + 1;
 
 win_class :: (kind: Win_Kind) -> *Win_Class { return *WIN_CLASSES[cast(s64) kind]; }
 
 // Message boxes and the file dialogs: no taskbar button, no minimizing, not cascaded.
-is_dialog :: (kind: Win_Kind) -> bool { return kind == .MESSAGE || kind == .FILE_DIALOG; }
+is_dialog :: (kind: Win_Kind) -> bool { return kind == .MESSAGE || kind == .FILE_DIALOG || kind == .FIND_TEXT || kind == .RUN; }
 
 // A menu bar's menus: their labels (& before the mnemonic) and what's in them (menu.jai).
 Bar_Menu :: struct { label: string; id: Menu_Id; }
 
 window_menu_bar :: (w: *Desk_Win) -> [] Bar_Menu {
     if w.kind == {
-      case .NOTEPAD; return Bar_Menu.[.{"&File", .FILE}, .{"&Edit", .EDIT}, .{"F&ormat", .FORMAT}, .{"&Help", .HELP}];
+      case .NOTEPAD; return Bar_Menu.[.{"&File", .FILE}, .{"&Edit", .EDIT}, .{"&Search", .SEARCH}, .{"F&ormat", .FORMAT}, .{"&Help", .HELP}];
+      case .CONTROL; return Bar_Menu.[.{"&File", .FILE}, .{"&Help", .HELP}];
+      case .FIND_FILES; return Bar_Menu.[.{"&File", .FILE}, .{"&Help", .HELP}];
+      case .CALC;    return Bar_Menu.[.{"&Edit", .EDIT}, .{"&Help", .HELP}];
+      case .MINES;   return Bar_Menu.[.{"&Game", .GAME}, .{"&Help", .HELP}];
       case .PHOTO;   return Bar_Menu.[.{"&File", .FILE}, .{"&View", .VIEW}, .{"&Help", .HELP}];
       case .TRASH;   return Bar_Menu.[.{"&File", .FILE}, .{"&Edit", .EDIT}, .{"&Help", .HELP}];
       case .LETTER;  return Bar_Menu.[.{"&File", .FILE}, .{"&Help", .HELP}];
@@ -69,6 +82,14 @@ window_title :: (w: *Desk_Win) -> string {
       case .MUSIC;      return music_window_title();
       case .EXPLORER;   return explore_title(w);
       case .FILE_DIALOG; return ifx w.dlg_save then "Save As" else "Open";
+      case .FIND_TEXT;  return ifx w.dlg_save then "Replace" else "Find";
+      case .CONTROL;    return "Control Panel";
+      case .PANEL;      return panel_title(w);
+      case .HELP;       return "Help Topics: ときめき OS Help";
+      case .RUN;        return "Run";
+      case .FIND_FILES; return "Find: All Files";
+      case .CALC;       return "Calculator";
+      case .MINES;      return "Heart Sweeper";
     }
     return "";
 }
@@ -83,6 +104,14 @@ window_icon :: (w: *Desk_Win) -> Icon_Kind {
       case .DISPLAY;    return .MONITOR;
       case .MUSIC;      return .MUSIC;
       case .EXPLORER;   return explore_icon(w);
+      case .CONTROL;    return .CONTROL;
+      case .PANEL;      return PANEL_ICONS[panel_of(w)];
+      case .HELP;       return .HELP;
+      case .RUN;        return .RUN;
+      case .FIND_FILES; return .FIND;
+      case .FIND_TEXT;  return .FIND;
+      case .CALC;       return .CALC;
+      case .MINES;      return .GAME;
     }
     return .APP;
 }
@@ -101,6 +130,8 @@ window_status :: (w: *Desk_Win, r: Rect) -> string, string {
         return tprint("% object%", n, ifx n == 1 then "" else "s"), "Trash";
       case .MUSIC;   a, b := music_window_status(); return a, b;
       case .EXPLORER; a, b := explore_status(w); return a, b;
+      case .CONTROL;  return tprint("% objects", PANEL_NAMES.count), "";
+      case .FIND_FILES; return find_files_status(w), "";
     }
     return "", "";
 }
@@ -118,6 +149,14 @@ draw_window_body :: (w: *Desk_Win, body: Rect, active: bool) {
       case .MUSIC;      draw_music(w, body, active);
       case .EXPLORER;   draw_explorer(w, body, active);
       case .FILE_DIALOG; draw_file_dialog(w, body);
+      case .FIND_TEXT;  draw_find_text(w, body, active);
+      case .CONTROL;    draw_control_panel(w, body, active);
+      case .PANEL;      draw_panel(w, body);
+      case .HELP;       draw_help(w, body, active);
+      case .RUN;        draw_run(w, body, active);
+      case .FIND_FILES; draw_find_files(w, body, active);
+      case .CALC;       draw_calculator(w, body, active);
+      case .MINES;      draw_mines(w, body, active);
     }
 }
 
@@ -128,6 +167,10 @@ window_about :: (w: *Desk_Win) -> title: string, text: string {
       case .PHOTO;   return "About Picture Viewer", "Picture Viewer\nVersion 1.0 for ときめき OS\n\nShows tree.jpg, a photo of the Legendary Tree on its hill behind Kirameki High.";
       case .TRASH;   return "About the Trash", "Trash\nfor ときめき OS\n\nWhat you delete waits here until you empty it. Restore puts it back on the desktop.";
       case .LETTER;  return "About Letter", "Letter\nfor ときめき OS\n\nIt was in your shoe locker. Nobody signed it.";
+      case .CONTROL; return "About Control Panel", "Control Panel\nfor ときめき OS\n\nEach icon opens a page of settings.";
+      case .FIND_FILES; return "About Find", "Find: All Files\nfor ときめき OS\n\nLooks for notes and folders on the desktop by their name and by what's written in them.";
+      case .CALC;    return "About Calculator", "Calculator\nVersion 4.00 for ときめき OS\n\nFor working out how many weeks are left until graduation.";
+      case .MINES;   return "About Heart Sweeper", "Heart Sweeper\nVersion 1.0 for ときめき OS\n\nOpen every square without a broken heart. Right-click to mark one with a love letter.";
       case .EXPLORER; return "About Exploring", "Exploring\nVersion 4.00 for ときめき OS\n\nShows the folders on your desktop, the game's disc (read-only) and your memory cards.";
     }
     return "About", "ときめき OS";

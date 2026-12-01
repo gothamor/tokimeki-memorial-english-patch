@@ -59,6 +59,7 @@ Display_Settings :: struct {
     clock_24h:    bool = true;
     show_clock:   bool = true;
     double_click: float = 0.45;   // seconds between the clicks of a double click
+    mines_best:   [3] s32;        // Heart Sweeper's best times (seconds; 0: none)
 }
 
 Undo_Kind :: enum u8 { DELETE; RENAME; MOVE; COPY; NEW; }
@@ -302,6 +303,8 @@ files_load :: () {
               case "clock_24h";    d.clock_24h = number() != 0;
               case "show_clock";   d.show_clock = number() != 0;
               case "double_click"; v, _ := string_to_float(value); d.double_click = clamp(v, 0.2, 0.9);
+              case "mines_best";
+                for part, i: split(value, ",",, allocator = temp)  if i < 3 { v, _ := string_to_int(part); d.mines_best[i] = cast(s32) max(v, 0); }
               case "icon";         read_icon_record(value);
               case "trash";        read_trash_record(value);
               case "window";       read_window_record(value);
@@ -418,6 +421,7 @@ files_ini_text :: () -> string {
                          cast(s32) it.trashed, cast(s32) it.gone, it.trashed_at);
     }
     for files.recent  print_to_builder(*b, "recent=%\n", it);
+    print_to_builder(*b, "mines_best=%,%,%\n", d.mines_best[0], d.mines_best[1], d.mines_best[2]);
     window_memory_lines(*b);
     return builder_to_string(*b,, temp);
 }
@@ -711,6 +715,7 @@ delete_for_good :: (it: *Desk_Item) {
 }
 
 empty_trash :: () {
+    if trash_count()  play_system_sound(.EMPTY_TRASH);
     victims: [..] *Desk_Item;
     victims.allocator = temp;
     for files.items  if it.trashed  array_add(*victims, it);

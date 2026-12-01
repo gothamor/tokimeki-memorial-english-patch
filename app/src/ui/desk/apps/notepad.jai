@@ -69,8 +69,11 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
             if input.keys[k] == .S  notepad_save(w);
             if input.keys[k] == .N  desk_do(.NEW_NOTE_WINDOW, from = w.rect);
             if input.keys[k] == .O  file_dialog_open(w, save = false);
+            if input.keys[k] == .F  find_open(w, replace = false);
+            if input.keys[k] == .H  find_open(w, replace = true);
         }
         for k: 0..input.key_count - 1  if input.keys[k] == .F5  te_replace(e, time_date_text());
+        for k: 0..input.key_count - 1  if input.keys[k] == .F3  desk_do(.FIND_NEXT, w.id);
         te_keys(e, wrap_w, style);
         for k: 0..input.key_count - 1  if input.keys[k] == .MENU {
             lines := te_layout(e, wrap_w, style);

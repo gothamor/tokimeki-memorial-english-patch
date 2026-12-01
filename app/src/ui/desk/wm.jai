@@ -61,7 +61,11 @@ Desk_Win :: struct {
     sel:        [..] s64;          // its selected entries (entry_key)
     last_click: s64;
     menu_entry: s64;
-    dlg_save:   bool;              // a file dialog: Save As (else Open)
+    dlg_save:   bool;              // a file dialog: Save As (else Open); Find: Replace
+    edit2:      Text_Edit;         // a second text box (Replace with, Containing text)
+    crt:        s32;               // the Game panel's TV, before Apply
+    calc:       Calc_State;
+    mines:      Mines_State;
 }
 
 desk: struct {
@@ -199,6 +203,7 @@ desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
 
 desk_free_window :: (w: *Desk_Win) {
     te_free(*w.edit);
+    te_free(*w.edit2);
     free(w.loc_path);
     for w.history  free(it.path);
     array_free(w.history);
@@ -355,6 +360,8 @@ app_request_close :: () -> bool {
 // A Windows 95 message box. It's modal: nothing else takes the mouse or
 // the keyboard until it's answered.
 desk_message :: (kind: Msg_Kind, title: string, text: string, target := 0) {
+    if kind == .ERROR  play_system_sound(.ERROR);
+    else if kind == .INFO  play_system_sound(.NOTICE);
     w := desk_new_window(.MESSAGE);
     w.msg = kind;
     w.msg_title = copy_string(title);
@@ -755,7 +762,9 @@ read_window_record :: (value: string) {
 // menu with that mnemonic.
 desk_window_keys :: () {
     w := desk_find(desk.focus);
-    if !w || menu.open || desk.modal  return;
+    if menu.open || desk.modal  return;
+    for k: 0..input.key_count - 1  if input.keys[k] == .F1 { open_help(help_topic_for(w)); return; }
+    if !w  return;
     bars := window_menu_bar(w);
     if !bars.count  return;
     open_first := false;
