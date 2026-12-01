@@ -28,7 +28,8 @@ ui: struct {
     hand_target:  Rect;      // where the pointing hand goes
     hand_target_set: bool;
     any_hot:      bool;
-    text_capture: bool;      // a text field has the keyboard (last frame): keys type, not navigate
+    keyboard_taken: bool;    // the desktop, a menu or a text field has the keyboard (last frame): keys don't navigate the widgets
+    ibeam:        bool;      // the mouse is over a text field this frame
 };
 
 hash_id :: (s: string, salt: u64 = 0) -> u64 {
@@ -50,6 +51,7 @@ ui_begin_frame :: (dt: float) {
     ui.time += dt;
     ui.scale = ui_scale();
     ui.any_hot = false;
+    ui.ibeam = false;
     ui.hot_id = 0;
     ui.hand_target_set = false;
     ui.activate_id = 0;
@@ -58,7 +60,7 @@ ui_begin_frame :: (dt: float) {
     array_reset_keeping_memory(*ui.focus_order);
 
     order := ui.last_focus_order;
-    if !ui.text_capture  for k: 0..input.key_count - 1 {
+    if !ui.keyboard_taken  for k: 0..input.key_count - 1 {
         key := input.keys[k];
         if key == .TAB || key == .RIGHT || key == .LEFT || key == .DOWN || key == .UP {
             if !order.count  continue;
@@ -79,6 +81,7 @@ ui_begin_frame :: (dt: float) {
 ui_end_frame :: () {
     if !input.mouse_down  ui.active_id = 0;
     chrome_cursor_hand = ui.any_hot;
+    chrome_cursor_ibeam = ui.ibeam;
 }
 
 // Shared hover/press/click logic. Returns clicked, and updates the springs.

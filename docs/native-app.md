@@ -45,62 +45,88 @@ functional", 2026-12-01):
   The title bar and footer are drawn in two inks, cut at the divider:
   brown over the pink, navy over the desktop.
 
-**The desktop works** (desk.jai, the `desk` state), only while the PC
-side is open:
-- Icons: a click selects one, a double click opens it, dragging moves it
-  (anywhere on the desktop; an icon dropped in the right or bottom half
-  keeps its distance from that edge when the window is resized), a click
-  on the bare desktop clears the selection, and hovering one shows a
-  tooltip. Each does something: the CD-ROM (labelled TOKIMEKI with a disc
-  in it once one is chosen) opens the file picker, ときめき.exe plays (or
-  builds), save-data opens the saves folder, Memory Card imports a card,
-  English Patch opens the patcher side, homepage the project page;
-  love-letter, tree.jpg and memo.txt open windows of their own (below);
-  the Trash makes the launcher say something in the chat.
-- Windows opened from the desktop (`app/src/ui/desk_apps.jai`), each
-  zooming out of its icon:
-  - *love-letter - Letter*: the letter on pink ruled stationery with
-    petals and a heart seal ("...I'll be waiting for you under the
-    Legendary Tree").
-  - *tree.jpg - Picture Viewer*: a photo of the Legendary Tree on its hill
-    behind the school, drawn from shapes (no image file), with petals
-    drifting past and a camera's '95 date stamp; it scales with the window.
-  - *memo.txt - Notepad*: a text editor. Typing (any character the window
-    receives as WM_CHAR, UTF-8 inside), Enter, Tab (four spaces),
-    Backspace, Delete, the arrows, Home/End, Ctrl+V (paste); a click
-    places the cursor; word wrap, the wheel and a Windows 95 scrollbar
-    (arrows, dragged thumb); "Ln, Col" and the save state in the status
-    bar. It's kept in `memo.txt` beside `settings.ini`
-    (`%APPDATA%\TokimekiPatcher`), written on a worker 0.8 s after the
-    typing stops, at once when it's closed, and at exit; the first time it
-    has a short to-do list. While it has the keyboard (it's the active
-    window and was clicked last; `ui.text_capture`), keys type instead of
-    moving the focus, and Esc and Ctrl+O do nothing. The screenshot
-    harness doesn't save it.
-- The start menu has every action: play, build or rebuild, choose a disc,
-  import a memory card, the saves folder, Notepad, the patcher, the
-  project page, and Shut Down (quits). While it's open it alone takes the mouse; a click
-  elsewhere or Esc closes it.
-- Windows (`desk.wins`, `desk.order` back to front): all move by their
-  title bars (kept where the title bar can still be grabbed); a click
-  raises a window and makes it active (a blue title bar); the mouse
-  belongs to the topmost window under it (`desk.owner`), so widgets of the
-  windows behind it don't react. Every window has a taskbar button
-  (the launcher's with its name, the others an icon with the title as a
-  tooltip): it restores a minimized window, raises one behind, and
-  minimizes the active one, as Windows 95's did. Title buttons: minimize
-  (into the taskbar, with the zoom), maximize, close. For the launcher,
-  maximize (and a double click on its title) maximizes the real window
-  and close goes back to the split screen; the other windows maximize to
-  fill the desktop and close for good. The pointing hand shows only while
-  the launcher is the active window.
+**The desktop works like a real one** (the user asked for it to feel "as
+real and as solid as a real desktop", then for right-click menus "like a
+real OS", 2026-12-01). Only while the PC side is open. Files:
+`desk.jai` (the look), `desk_shell.jai` (windows, icons, taskbar,
+keyboard, what actions do), `desk_menu.jai` (menus), `desk_files.jai`
+(what's on the desktop), `desk_apps.jai` (the windows other than the
+launcher's), `text_edit.jai` (editable text).
+
+- *A desktop folder.* Notes are real files:
+  `%APPDATA%\TokimekiPatcher\Desktop\*.txt` (`memo.txt` the first time;
+  the earlier version's `memo.txt` beside `settings.ini` is moved in), the
+  Trash is `...\Trash\`, and `desktop.ini` keeps each icon's place, what's
+  in the Trash, and the display settings (written on a worker 0.5 s after a
+  change, and at exit). The other icons are built in. Notes copied into
+  the folder from Explorer appear on Refresh; notes deleted outside
+  disappear. In the screenshot harness nothing is read or written.
+- *Icons.* Click selects, Ctrl+click adds, a rubber band on the bare
+  desktop selects several; double-click opens; dragging moves all the
+  selected ones and snaps them to the grid (78 px cells), and dropping
+  them on the Trash deletes them (built-in ones refuse). Icons keep their
+  distance from the nearer edges when the window is resized. With the
+  desktop focused: Delete, F2 (rename), Enter (open), Ctrl+A, Ctrl+Z
+  (Undo Delete), the menu key. What each opens: the CD-ROM (TOKIMEKI with
+  a disc in it) the file picker, ときめき.exe plays or builds, save-data
+  the saves folder, Memory Card the card import, English Patch the
+  patcher side, homepage the project page, love-letter and tree.jpg their
+  windows, notes Notepad, the Trash its window (its icon shows paper when
+  it isn't empty).
+- *Renaming* happens in place (F2, the menu, or right after New): the
+  name without `.txt` is selected, Enter keeps it, Esc cancels, a click
+  elsewhere keeps it. Bad characters, a name already used or a failed
+  rename get a Windows 95 error box, then renaming goes on.
+- *Right-click menus* (`desk_menu.jai`, Windows 95 style: up to three
+  levels, submenus on hover or with the arrow keys, flipped to stay on the
+  screen and above the taskbar, embossed grey when disabled, the default
+  in bold, shortcuts at the right, a quick slide open; Up/Down, Right/Left,
+  Enter, Esc; a click elsewhere closes):
+  - the desktop: Arrange Icons ▸ (by Name, by Type, Auto Arrange ✓),
+    Line up Icons, Refresh, Undo Delete, New ▸ Text Document, Properties
+    (Display Properties);
+  - an icon: Open (bold), then per icon Choose Another Disc / Eject
+    (CD-ROM), Build or Rebuild (ときめき.exe), Import Memory Card
+    (save-data), Empty Trash (the Trash); Delete, Rename, Properties;
+  - a title bar (right-click, or click its heart) and a taskbar button:
+    Restore, Minimize, Maximize, Close;
+  - the taskbar: Cascade Windows, Tile Windows Horizontally/Vertically,
+    Minimize All Windows;
+  - a note's text: Undo, Cut, Copy, Paste, Delete, Select All;
+  - an item in the Trash: Restore, Delete (for good), Properties.
+- *The start menu* is the same kind of menu with a banner: Programs ▸
+  (ときめき.exe, Notepad, Picture Viewer, English Disc Patcher,
+  Internet), Documents ▸ (the notes, the letter, the photo), Settings ▸
+  (Display), the launcher's actions, and Shut Down..., which asks first.
+- *Windows* (`desk.wins`, back to front; any number): each moves by its
+  title bar, comes to the front and takes the keyboard when clicked, has
+  a taskbar button (they share the room, titles when there's space; a
+  click restores, raises or minimizes, as Windows 95's do), and minimizes
+  and restores with the zoom. Windows other than the launcher maximize to
+  fill the desktop. The mouse belongs to the topmost window under it, so
+  the widgets of windows behind don't react. Message boxes are modal: a
+  click elsewhere makes them flash; Enter is yes (OK), Esc no.
+- *The windows:* the launcher and its chat; love-letter; tree.jpg in a
+  picture viewer; Notepad, one window per note (word wrap, a selection
+  with the mouse, Shift and double clicks, Ctrl+A/C/X/V, Windows 95's
+  one-step Undo that undoes itself, the wheel and a scrollbar; saved 0.8 s
+  after typing stops, when closed, renamed or deleted, and at exit);
+  Properties sheets (type, location, size and date for notes, the disc,
+  the build, the folders); the Trash (Restore, Delete, Empty Trash, with
+  confirmation); Display Properties (five wallpapers including Windows'
+  classic teal, scanlines, the refresh band, Auto Arrange, Restore Default
+  Icons; a monitor previews it; OK, Cancel, Apply).
+- *The keyboard goes to what has the focus*: the launcher's widgets
+  (Tab, Enter, Esc back to the split screen) only while the launcher is
+  focused; otherwise a menu, a message box, the rename field, the desktop
+  or the focused window (`ui.keyboard_taken`). Text fields show the I-beam
+  cursor.
 - The tray's heart beats while the game runs; hovering the clock shows the
-  date (and that the game is running).
-- In a short window the chat tucks under the launcher's bottom edge; in a
-  narrow one (under 900 px) the taskbar button shows only its icon and the
-  footer leaves out the patch id.
-- Hit tests made before the windows are drawn (the icons) use last frame's
-  window rects (`desk.last_window` and the others).
+  date. In a short window the chat tucks under the launcher's bottom edge;
+  in a narrow one (under 900 px) the footer leaves out the patch id and the
+  taskbar's buttons shrink to icons.
+- Hit tests made before the windows are drawn (the icons) use last
+  frame's window rects (`Desk_Win.last`).
 
 **Elements slide in from their side** (`slide_in`, `app.open_time`): when
 a side opens, its card slides in from that side (the patcher's from the
@@ -315,7 +341,7 @@ dropped on the exe), plus developer flags:
 | `app/src/patch/` | The engine, portable, no UI: `crc32.jai` (slicing-by-8, `crc32_combine`), `sector.jai` (EDC/ECC, a port of `cd.py`), `bundle.jai`, `disc.jai` (cue parsing, identification, messages), `engine.jai` (copy + patch + verify), `patch.jai` (loads them and embeds the bundle) |
 | `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
-| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens), `desk.jai` (the PC side's desktop: its look, icons, taskbar, start menu and windows), `desk_apps.jai` (the letter, the photo, the notepad) |
+| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens), `desk.jai` (the PC side's desktop: its look), `desk_shell.jai` (windows, icons, taskbar, keyboard, actions), `desk_menu.jai` (menus), `desk_files.jai` (the desktop folder), `desk_apps.jai` (letter, photo, Notepad, Properties, Trash, Display Properties, message boxes), `text_edit.jai` (editable text) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |

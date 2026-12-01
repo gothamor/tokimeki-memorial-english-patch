@@ -385,7 +385,7 @@ app_shutdown :: () {
         while !patch_job_finished(*app.job)  Sleep(5);
     }
     native_shutdown();
-    notepad_flush();
+    desk_flush();
     while app.settings_task && !task_finished(app.settings_task)  Sleep(2);
 }
 
@@ -424,15 +424,14 @@ app_frame :: (dt: float) {
         }
     }
 
-    if !ui.text_capture  for k: 0..input.key_count - 1 {
+    if !ui.keyboard_taken  for k: 0..input.key_count - 1 {
         key := input.keys[k];
         if key == .O && input.ctrl {
             if app.mode == .PATCH && app.screen != .PATCHING  browse_for_disc();
             else if app.mode == .NATIVE && !native_busy()   nat_browse();
         }
         if key == .ESCAPE {
-            if desk.start_open  desk.start_open = false;
-            else if app.mode == .PATCH {
+            if app.mode == .PATCH {
                 if app.screen == .READY || app.screen == .DONE || app.screen == .FAILED { go(.SELECT); set_error("", ""); }
                 else if app.screen == .SELECT  set_mode(.SPLIT);
             } else if app.mode == .NATIVE {
@@ -509,8 +508,8 @@ app_frame :: (dt: float) {
         draw_desk_backdrop(right);
     }
 
-    // While the start menu is open, it alone takes the mouse.
-    ui.blocked = desk.start_open;
+    // While a menu is open, it alone takes the mouse.
+    ui.blocked = menu_is_open();
     draw_side(.PATCH, left, open_l, open_r);
     draw_side(.NATIVE, right, open_r, open_l);
     ui.blocked = false;
@@ -604,7 +603,7 @@ draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
 
 // An open side: the card with its screen, the title tab, the version tag
 // and the dialogue box, centered in `area` (the PC side's are windows on
-// its desktop: draw_native_windows, desk.jai). Each slides in from `dir` in
+// its desktop: draw_native_windows, desk_shell.jai). Each slides in from `dir` in
 // turn: the card, its contents, the dialogue box, the version tag.
 draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: float) {
     if side == .NATIVE { draw_native_windows(area, alpha, since, dir); return; }

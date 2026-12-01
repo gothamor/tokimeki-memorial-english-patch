@@ -42,7 +42,11 @@
 #load "ui/widgets.jai";
 #load "ui/scan.jai";
 #load "ui/tasks.jai";
+#load "ui/text_edit.jai";
 #load "ui/desk.jai";
+#load "ui/desk_files.jai";
+#load "ui/desk_shell.jai";
+#load "ui/desk_menu.jai";
 #load "ui/desk_apps.jai";
 #load "ui/native_side.jai";
 #load "ui/app.jai";

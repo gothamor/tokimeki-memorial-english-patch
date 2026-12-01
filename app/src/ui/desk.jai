@@ -8,11 +8,9 @@
 // Aqua (glossy gel title bars and buttons, white pinstripes, the throbbing
 // default button, the striped progress bar, the spinner).
 //
-// It behaves like a desktop, too: icons can be selected, dragged and
-// opened (each does something real: choose the disc, play, open the saves
-// folder, import a memory card, go to the patcher...), the start menu has
-// every action, windows move by their title bars and minimize into the
-// taskbar, and the clock is the real time.
+// It works like a desktop too: desk_shell.jai (windows, icons, taskbar),
+// desk_menu.jai (menus), desk_files.jai (what's on it), desk_apps.jai (the
+// windows other than the launcher's). This file is how things look.
 
 Desk :: struct {
     wall_top    :: #run rgb(0xA4E6EE);
@@ -58,293 +56,7 @@ lerp_rect :: (a: Rect, b: Rect, t: float) -> Rect {
     return .{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.w + (b.w - a.w) * t, a.h + (b.h - a.h) * t};
 }
 
-// --- What the desktop does ---
-
-Desk_Action :: enum u8 { NONE; DISC; PLAY; BUILD; REBUILD; SAVES; CARD; PATCHER; WEB; SHUT_DOWN; LETTER; PHOTO; NOTEPAD; TRASH; }
-
-Icon_Kind :: enum u8 { CDROM; APP; FOLDER; FOLDER_TEAL; IMAGE; TEXT; MUSIC; MAIL; TRASH; CARD; DISC; WEB; POWER; }
-
-Desk_Icon :: struct {
-    label:    string;
-    kind:     Icon_Kind;
-    action:   Desk_Action;
-    shortcut: bool;    // the little arrow
-    corner:   bool;    // starts at the bottom right (stacked upwards)
-}
-
-DESK_ICONS :: Desk_Icon.[
-    .{"CD-ROM (D:)",   .CDROM,       .DISC,    false, false},
-    .{"ときめき.exe",   .APP,         .PLAY,    false, false},
-    .{"save-data",     .FOLDER_TEAL, .SAVES,   false, false},
-    .{"Memory Card",   .CARD,        .CARD,    false, false},
-    .{"English Patch", .DISC,        .PATCHER, true,  false},
-    .{"homepage",      .WEB,         .WEB,     true,  false},
-    .{"love-letter",   .MAIL,        .LETTER,  false, false},
-    .{"tree.jpg",      .IMAGE,       .PHOTO,   false, false},
-    .{"memo.txt",      .TEXT,        .NOTEPAD, false, true},
-    .{"Trash",         .TRASH,       .TRASH,   false, true},
-];
-ICON_COUNT :: 10;
-#assert DESK_ICONS.count == ICON_COUNT;
-
-ICON_CELL_W :: 78.0;
-ICON_CELL_H :: 74.0;   // the glyph and two lines of label
-ICON_ROW    :: 78.0;
-
-Desk_Offset :: struct { x, y: float; }
-
-// Where an icon sits, in logical pixels: its cell's center from the left
-// (or the right) edge, and its top from the top (or the taskbar).
-Icon_Place :: struct { x, y: float; right, bottom: bool; }
-
-desk: struct {
-    open:          float;    // how far the PC side is open (0..1), for the footer
-
-    icons_placed:  bool;
-    icons:         [ICON_COUNT] Icon_Place;
-    selected:      s64 = -1;
-    pressed:       s64 = -1;
-    dragging:      bool;
-    grab:          Desk_Offset;     // physical pixels
-    press_at:      Desk_Offset;
-    last_click:    s64 = -1;
-    last_click_time: float;
-    hover:         s64 = -1;
-    hover_since:   float;
-
-    tip:           string;          // temporary: this frame's tooltip
-    tip_x, tip_y:  float;
-
-    start_open:    bool;
-    start_anim:    float;
-    start_button:  Rect;
-
-    title_click_time: float;
-    title_click_id: u64;
-
-    // The windows, and their order, back to front.
-    wins:          [WIN_COUNT] Desk_Win;
-    order:         [WIN_COUNT] Win = .[Win.CHAT, Win.LAUNCHER, Win.LETTER, Win.PHOTO, Win.NOTEPAD];
-    owner:         s64 = -1;        // the window under the mouse (the topmost), -1 for none
-
-    // Windows 95's zoom: outlines flying between a window and its button
-    // (or the icon it was opened from). `zoom_in`: the window appears at the end.
-    zoom_t:        float = 1;
-    zoom_from:     Rect;
-    zoom_to:       Rect;
-    zoom_win:      Win;
-    zoom_in:       bool;
-
-    footer_left:   float;           // where the footer line may start (after the taskbar's buttons)
-    note_rect, last_note, last_menu: Rect;
-}
-
-// The desktop's windows: the launcher and its chat (always open), and the
-// ones opened from the desktop (desk_apps.jai).
-Win :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; }
-WIN_COUNT :: 5;
-APP_WINDOWS :: Win.[.LETTER, .PHOTO, .NOTEPAD];
-
-Desk_Win :: struct {
-    open:      bool;
-    minimized: bool;          // the chat goes with the launcher
-    maximized: bool;          // fills the desktop (the launcher maximizes the real window instead)
-    offset:    Desk_Offset;   // moved from where it's laid out (logical pixels)
-    rect:      Rect;          // this frame (zero when not drawn)
-    last:      Rect;          // last frame's, for hit tests made before the windows are drawn
-    home:      Rect;          // where it is, even while minimized
-    task:      Rect;          // its taskbar button
-}
-
-dwin :: (w: Win) -> *Desk_Win { return *desk.wins[cast(s64) w]; }
-
-desk_interactive :: () -> bool { return app.mode == .NATIVE && app.split_fade < 0.01; }
-
-desk_visible :: (w: Win) -> bool {
-    if w == .CHAT  return desk_visible(.LAUNCHER);
-    d := dwin(w);
-    if !d.open || d.minimized  return false;
-    if desk.zoom_t < 1 && desk.zoom_in && desk.zoom_win == w  return false;
-    return true;
-}
-
-// The topmost window shown (the active one).
-desk_top :: () -> Win {
-    top := Win.LAUNCHER;
-    for desk.order  if desk_visible(it)  top = it;
-    return top;
-}
-
-desk_raise :: (w: Win) {
-    k := 0;
-    for desk.order  if it == w  k = it_index;
-    for k..WIN_COUNT - 2  desk.order[it] = desk.order[it + 1];
-    desk.order[WIN_COUNT - 1] = w;
-}
-
-desk_window_under :: (x: float, y: float) -> s64 {
-    under := -1;
-    for desk.order  if desk_visible(it) && contains(dwin(it).last, x, y)  under = cast(s64) it;
-    return under;
-}
-
-// The start of a frame: last frame's windows become the hit-test shapes,
-// the topmost one under the mouse owns it, and a click raises it.
-desk_begin_frame :: () {
-    for * desk.wins { it.last = it.rect; it.rect = .{}; }
-    dwin(.LAUNCHER).open = true;
-    dwin(.CHAT).open = true;
-    desk.last_note = desk.note_rect;
-    desk.note_rect = .{};
-    desk.tip = "";
-    notepad_poll();
-    if !desk_interactive() {
-        desk.start_open = false;
-        desk.pressed = -1;
-        desk.dragging = false;
-        desk.owner = -1;
-        notepad.focus = false;
-        ui.text_capture = false;
-        return;
-    }
-    desk.owner = desk_window_under(input.mouse_x, input.mouse_y);
-    if input.mouse_pressed && !desk.start_open {
-        if desk.owner >= 0  desk_raise(cast(Win) desk.owner);
-        // The keyboard goes to the notepad while it's the window clicked last.
-        notepad.focus = desk.owner == cast(s64) Win.NOTEPAD;
-    }
-}
-
-// Something covers this point (a window, the note, the menu, the taskbar).
-desk_covered :: (x: float, y: float) -> bool {
-    S := ui_scale();
-    if y >= window_h - TASKBAR_H * S  return true;
-    if desk_window_under(x, y) >= 0 || contains(desk.last_note, x, y)  return true;
-    if desk.start_open && contains(desk.last_menu, x, y)  return true;
-    return false;
-}
-
-desk_reset_for_open :: () {
-    dwin(.LAUNCHER).minimized = false;
-    desk.zoom_t = 1;
-    desk.start_open = false;
-}
-
-desk_zoom :: (w: Win, from: Rect, to: Rect, zoom_in: bool) {
-    desk.zoom_win = w;
-    desk.zoom_from = from;
-    desk.zoom_to = to;
-    desk.zoom_in = zoom_in;
-    desk.zoom_t = ifx reduced_motion || from.w <= 0 || to.w <= 0 then 1.0 else 0.0;
-}
-
-desk_minimize :: (w: Win) {
-    if w == .CHAT  w = .LAUNCHER;
-    d := dwin(w);
-    if d.minimized  return;
-    d.minimized = true;
-    desk_zoom(w, d.home, d.task, false);
-    if w == .NOTEPAD  notepad.focus = false;
-}
-
-desk_restore :: (w: Win) {
-    if w == .CHAT  w = .LAUNCHER;
-    d := dwin(w);
-    if !d.minimized  return;
-    d.minimized = false;
-    desk_raise(w);
-    desk_zoom(w, d.task, d.home, true);
-    if w == .NOTEPAD  notepad.focus = true;
-}
-
-// Opens one of the desktop's windows (or brings it back), zooming out of
-// `from` (the icon, or the start button).
-desk_open_window :: (w: Win, from: Rect) {
-    d := dwin(w);
-    if d.open && d.minimized { desk_restore(w); return; }
-    if d.open { desk_raise(w); if w == .NOTEPAD  notepad.focus = true; return; }
-    d.open = true;
-    d.maximized = false;
-    desk_raise(w);
-    d.home = desk_app_rect(w);
-    desk_zoom(w, from, d.home, true);
-    if w == .NOTEPAD  notepad_open();
-}
-
-desk_close_window :: (w: Win) {
-    d := dwin(w);
-    d.open = false;
-    d.minimized = false;
-    if w == .NOTEPAD  notepad_close();
-}
-
-// A taskbar button clicked: restore its window, raise it, or (when it's
-// already the active one) minimize it, as Windows 95 does.
-desk_task_click :: (w: Win) {
-    d := dwin(w);
-    top := desk_top();
-    if d.minimized  desk_restore(w);
-    else if top == w || (w == .LAUNCHER && top == .CHAT)  desk_minimize(w);
-    else { desk_raise(w); if w == .NOTEPAD  notepad.focus = true; }
-}
-
-desk_do :: (action: Desk_Action, from := Rect.{}) {
-    busy := native_busy();
-    if action == {
-      case .DISC;
-        if busy  nat_say("Not right now, I'm busy! Let me finish first.");
-        else     nat_browse();
-      case .PLAY;
-        if nat.play                     nat_say("The game's already running, in its own window ♥");
-        else if nat.build               nat_say("Still building! Just a little longer.");
-        else if !nat.has_check          nat_say("First I need your game: double-click the CD-ROM, or drop the disc image on me.");
-        else if nat.state == .CURRENT   start_play();
-        else                            start_build();
-      case .BUILD; #through;
-      case .REBUILD;
-        if busy                 nat_say("Not right now, I'm busy! Let me finish first.");
-        else if !nat.has_check  nat_say("First I need your game: double-click the CD-ROM, or drop the disc image on me.");
-        else                    start_build(fresh = action == .REBUILD);
-      case .SAVES;
-        open_folder(nat.saves_dir);
-      case .CARD;
-        if !nat.dialog_task && !app.dialog_task
-            nat.dialog_task = start_dialog_task(.CARD, "Choose a memory card file (.mcd, .mcr or .gme)", app.last_folder);
-      case .PATCHER;   set_mode(.PATCH);
-      case .WEB;       open_url(PROJECT_URL);
-      case .SHUT_DOWN; input.closing = true;
-      case .LETTER;
-        if !dwin(.LETTER).open  nat_say("A love letter?! I won't read over your shoulder... Okay, maybe a little ♥");
-        desk_open_window(.LETTER, from);
-      case .PHOTO;
-        if !dwin(.PHOTO).open  nat_say("The Legendary Tree behind the school. They say a confession made under it lasts forever ♥");
-        desk_open_window(.PHOTO, from);
-      case .NOTEPAD;   desk_open_window(.NOTEPAD, from);
-      case .TRASH;     nat_say("The trash is empty. I keep this desktop tidy!");
-    }
-}
-
-icon_tooltip :: (i: s64) -> string {
-    if DESK_ICONS[i].action == {
-      case .DISC;
-        if nat.has_check  return "Tokimeki Memorial is in the drive. Open to choose another copy.";
-        return "Open to choose your game's disc image (.cue or .bin).";
-      case .PLAY;
-        if nat.has_check && nat.state == .CURRENT  return "Open to play Tokimeki Memorial.";
-        return "Open to build the PC version from your disc.";
-      case .SAVES;   return "Your memory cards. Open to see the folder.";
-      case .CARD;    return "Open to import a memory card file (.mcd, .mcr, .gme).";
-      case .PATCHER; return "Shortcut to the English disc patcher.";
-      case .WEB;     return "Shortcut to the project page.";
-      case .NOTEPAD; return "Your notes. They're kept when you close the app.";
-    }
-    return "";
-}
-
-icon_label :: (i: s64) -> string {
-    if DESK_ICONS[i].kind == .CDROM && nat.has_check  return "TOKIMEKI (D:)";
-    return DESK_ICONS[i].label;
-}
+Icon_Kind :: enum u8 { CDROM; APP; FOLDER; FOLDER_TEAL; IMAGE; TEXT; MUSIC; MAIL; TRASH; TRASH_FULL; CARD; DISC; WEB; POWER; MONITOR; }
 
 // --- The desktop ---
 
@@ -357,8 +69,10 @@ draw_desk_backdrop :: (area: Rect) {
     H := cast(float) window_h;
     old_alpha := global_alpha;
     defer global_alpha = old_alpha;
-    draw_rect(area, Desk.wall_top, fill_bottom = Desk.wall_bottom);
+    paper := WALLPAPERS[files.display.wallpaper];
+    draw_rect(area, rgb(paper.top), fill_bottom = rgb(paper.bottom));
     global_alpha = app.intro_backdrop;
+    if !paper.art { global_alpha = old_alpha; draw_desktop_icons(); return; }
 
     // The wallpaper: line art in pale cyan. A glare, rings like a logo's
     // with the game's name across them, a big heart, long sweeping curves.
@@ -380,8 +94,8 @@ draw_desk_backdrop :: (area: Rect) {
     draw_text_centered("forever with you", rx, ry + 30 * S, small);
 
     // The monitor: scanlines, a slow bright band rolling down, dark corners.
-    draw_shape(.SCANLINES, area, .{fill = TRANSPARENT, border_color = rgb(0x0B4E5E, 0.14), p1 = 3 * S});
-    if !reduced_motion {
+    if files.display.scanlines  draw_shape(.SCANLINES, area, .{fill = TRANSPARENT, border_color = rgb(0x0B4E5E, 0.14), p1 = 3 * S});
+    if !reduced_motion && files.display.band {
         band_h := 110 * S;
         by := fraction(t * 0.06) * (H + band_h * 2) - band_h;
         draw_rect(.{area.x, by, area.w, band_h / 2}, rgb(0xFFFFFF, 0), fill_bottom = rgb(0xFFFFFF, 0.07));
@@ -391,164 +105,6 @@ draw_desk_backdrop :: (area: Rect) {
                .{fill = TRANSPARENT, border = 150 * S, border_color = rgb(0x05303D, 0.30), radius = 120 * S, softness = 110 * S});
 
     draw_desktop_icons();
-}
-
-// The area icons may be in.
-desk_area :: () -> Rect {
-    S := ui_scale();
-    caption := CAPTION_HEIGHT * S;
-    return .{STRIP_WIDTH * S, caption, window_w - STRIP_WIDTH * S, window_h - caption - TASKBAR_H * S};
-}
-
-place_icons :: () {
-    S := ui_scale();
-    rows := max(1, cast(s64) ((desk_area().h / S - 16) / ICON_ROW));
-    n := 0;
-    corners := 0;
-    for DESK_ICONS  if it.corner  corners += 1;
-    c := 0;
-    for DESK_ICONS {
-        if it.corner {
-            desk.icons[it_index] = .{ICON_CELL_W / 2 + 6, (corners - c) * ICON_ROW + 6, true, true};
-            c += 1;
-            continue;
-        }
-        column := n / rows;
-        row := n % rows;
-        desk.icons[it_index] = .{STRIP_WIDTH + 8 + ICON_CELL_W / 2 + column * ICON_CELL_W, CAPTION_HEIGHT + 8 + row * ICON_ROW, false, false};
-        n += 1;
-    }
-    desk.icons_placed = true;
-}
-
-icon_position :: (i: s64) -> cx: float, top: float {
-    S := ui_scale();
-    p := desk.icons[i];
-    a := desk_area();
-    cx := ifx p.right then window_w - p.x * S else p.x * S;
-    top := ifx p.bottom then a.y + a.h - p.y * S else p.y * S;
-    cx = clamp(cx, a.x + ICON_CELL_W * S / 2, a.x + a.w - ICON_CELL_W * S / 2);
-    top = clamp(top, a.y + 4 * S, a.y + a.h - ICON_CELL_H * S);
-    return cx, top;
-}
-
-set_icon_position :: (i: s64, cx: float, top: float) {
-    S := ui_scale();
-    a := desk_area();
-    p: Icon_Place;
-    p.right = cx > window_w / 2.0;
-    p.bottom = top > a.y + a.h / 2;
-    p.x = (ifx p.right then window_w - cx else cx) / S;
-    p.y = (ifx p.bottom then a.y + a.h - top else top) / S;
-    desk.icons[i] = p;
-}
-
-icon_cell :: (cx: float, top: float) -> Rect {
-    S := ui_scale();
-    return .{cx - ICON_CELL_W * S / 2, top, ICON_CELL_W * S, ICON_CELL_H * S};
-}
-
-// Icons: a click selects one, a double click opens it, dragging moves it,
-// a click on the bare desktop clears the selection; hovering a while shows
-// what it does.
-draw_desktop_icons :: () {
-    S := ui_scale();
-    if !desk.icons_placed  place_icons();
-    m_x, m_y := input.mouse_x, input.mouse_y;
-    live := desk_interactive() && !desk.start_open && !ui.blocked && input.mouse_inside;
-
-    hover := -1;
-    if live && !desk_covered(m_x, m_y) {
-        for 0..ICON_COUNT - 1 {
-            cx, top := icon_position(it);
-            if contains(icon_cell(cx, top), m_x, m_y)  hover = it;
-        }
-    }
-    if hover != desk.hover { desk.hover = hover; desk.hover_since = ui.time; }
-
-    if live && input.mouse_pressed && !desk_covered(m_x, m_y) && contains(desk_area(), m_x, m_y) {
-        if hover >= 0 {
-            double := desk.last_click == hover && ui.time - desk.last_click_time < 0.45;
-            desk.selected = hover;
-            if double {
-                desk.last_click = -1;
-                desk.pressed = -1;
-                cx, top := icon_position(hover);
-                desk_do(DESK_ICONS[hover].action, .{cx - 17 * S, top + 3 * S, 34 * S, 34 * S});
-            } else {
-                desk.last_click = hover;
-                desk.last_click_time = ui.time;
-                desk.pressed = hover;
-                cx, top := icon_position(hover);
-                desk.grab = .{m_x - cx, m_y - top};
-                desk.press_at = .{m_x, m_y};
-            }
-        } else {
-            desk.selected = -1;
-            desk.last_click = -1;
-        }
-    }
-    if desk.pressed >= 0 {
-        if !input.mouse_down || !desk_interactive() {
-            desk.pressed = -1;
-            desk.dragging = false;
-        } else {
-            if !desk.dragging && abs(m_x - desk.press_at.x) + abs(m_y - desk.press_at.y) > 5 * S  desk.dragging = true;
-            if desk.dragging  set_icon_position(desk.pressed, m_x - desk.grab.x, m_y - desk.grab.y);
-        }
-    }
-
-    for 0..ICON_COUNT - 1 {
-        if desk.dragging && it == desk.pressed  continue;
-        cx, top := icon_position(it);
-        draw_desk_icon(cx, top, it, hovered = it == hover);
-    }
-    if desk.dragging && desk.pressed >= 0 {
-        cx, top := icon_position(desk.pressed);
-        draw_desk_icon(cx, top, desk.pressed, hovered = true);
-    }
-
-    if hover >= 0 && !desk.dragging && desk.pressed < 0 && ui.time - desk.hover_since > 0.7 {
-        tip := icon_tooltip(hover);
-        if tip.count { desk.tip = tip; desk.tip_x = m_x; desk.tip_y = m_y + 22 * S; }
-    }
-}
-
-draw_desk_icon :: (cx: float, top: float, i: s64, hovered: bool) {
-    S := ui_scale();
-    icon := DESK_ICONS[i];
-    selected := desk.selected == i && desk_interactive();
-    size := 34 * S;
-    if hovered && !selected  draw_rect(icon_cell(cx, top), rgb(0xFFFFFF, 0.14), 4 * S, border = 1 * S, border_color = rgb(0xFFFFFF, 0.3));
-    draw_icon_glyph(icon.kind, cx, top + 3 * S, size);
-    if icon.shortcut  draw_shortcut_arrow(cx - size / 2, top + 3 * S + size - 11 * S, 11 * S);
-    if selected  draw_rect(.{cx - size / 2 - 2 * S, top + 1 * S, size + 4 * S, size + 4 * S}, rgb(0x1A66A8, 0.38), 3 * S);
-
-    // The label, wrapped onto two lines at most.
-    style := Text_Style.{font = .BOLD, size = 11.5 * S, color = rgb(0xFFFFFF)};
-    max_w := ICON_CELL_W * S - 6 * S;
-    lines := wrap_text(icon_label(i), max_w, style);
-    if lines.count > 2  lines.count = 2;
-    lh := text_line_height(style);
-    ty := top + size + 9 * S;
-    if selected {
-        w := 0.0;
-        for lines  w = max(w, min(text_width(it, style), max_w));
-        r := Rect.{cx - w / 2 - 3 * S, ty - 1 * S, w + 6 * S, lh * lines.count + 2 * S};
-        draw_rect(r, Desk.aqua_dark);
-        draw_shape(.DASHED, inset(r, -1 * S), .{fill = TRANSPARENT, border = 1 * S, border_color = rgb(0xFFFFFF, 0.8), p1 = 3 * S});
-    }
-    for lines {
-        text := ellipsize_middle(it, max_w, style);
-        w := text_width(text, style);
-        y := ty + it_index * lh;
-        if !selected {
-            shadow := style;
-            shadow.color = rgb(0x0B3440, 0.75);
-            draw_text(text, cx - w / 2 + 1 * S, y + 1 * S, shadow);
-        }
-        draw_text(text, cx - w / 2, y, style);
-    }
 }
 
 // An icon's picture in a `size` square whose top is at `gy`.
@@ -614,7 +170,15 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
             draw_shape(.ROUND_RECT, .{sx - flap / 2, env.y + env.h * 0.27, flap, 1.2 * u}, .{fill = rgb(0x8C7B6A), rotation = ifx side then -0.62 else 0.62});
         }
         draw_shape(.HEART, .{cx - 5 * u, env.y + env.h * 0.42, 10 * u, 9.2 * u}, .{fill = rgb(0xFF6A8B), fill_bottom = rgb(0xE8445E)});
-      case .TRASH;
+      case .MONITOR;
+        draw_monitor(cx, gy + size * 0.5, 14 * u, 0);
+      case .TRASH; #through;
+      case .TRASH_FULL;
+        if kind == .TRASH_FULL {
+            // Crumpled paper sticking out.
+            draw_shape(.ROUND_RECT, .{gx + 9 * u, gy + 1 * u, 9 * u, 11 * u}, .{fill = rgb(0xFFFFFF), border = 1 * u, border_color = rgb(0x8C9BAA), radius = 2 * u, rotation = -0.4});
+            draw_shape(.ROUND_RECT, .{gx + 17 * u, gy + 2 * u, 9 * u, 10 * u}, .{fill = rgb(0xFFF3B8), border = 1 * u, border_color = rgb(0x8C9BAA), radius = 2 * u, rotation = 0.35});
+        }
         body := Rect.{gx + 7 * u, gy + 9 * u, size - 14 * u, size - 10 * u};
         draw_shadow(body, 2 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
         draw_rect(body, rgb(0xE7EDF2), 2 * u, fill_bottom = rgb(0xB9C6D2), border = 1 * u, border_color = rgb(0x5A6B7C));
@@ -662,204 +226,6 @@ draw_shortcut_arrow :: (x: float, y: float, s: float) {
     k := s / 11;
     draw_shape(.TRIANGLE, .{cx - 1 * k, cy - 4.5 * k, 5 * k, 5 * k}, .{fill = Desk.ink, rotation = -PI * 0.75});
     draw_shape(.ROUND_RECT, .{cx - 3.5 * k, cy - 0.25 * k, 5.5 * k, 1.5 * k}, .{fill = Desk.ink, rotation = -PI / 4});
-}
-
-// --- The taskbar ---
-
-// Along the bottom: the start button, a button for the launcher's window,
-// the footer's line (draw_footer), and the tray with the clock (its heart
-// beats while the game runs). Drawn over the windows, as a taskbar is.
-draw_desk_taskbar :: (area: Rect) {
-    S := ui_scale();
-    W := cast(float) window_w;
-    H := cast(float) window_h;
-    line := max(1.0, floor(S));
-    live := desk_interactive();
-    bar := Rect.{area.x, H - TASKBAR_H * S, area.w, TASKBAR_H * S};
-    draw_rect(bar, rgb(0xF0F4F8, 0.97), fill_bottom = rgb(0xD0DAE3, 0.97));
-    draw_rect(.{bar.x, bar.y, bar.w, line}, Desk.shade);
-    draw_rect(.{bar.x, bar.y + line, bar.w, line}, rgb(0xFFFFFF));
-
-    // Start.
-    start := Rect.{STRIP_WIDTH * S + 5 * S, bar.y + 5 * S, 86 * S, bar.h - 9 * S};
-    desk.start_button = start;
-    clicked, a := interact(hash_id("desk-start"), ifx live then start else Rect.{}, focusable = false);
-    if clicked { desk.start_open = !desk.start_open; if desk.start_open  desk.start_anim = 0; }
-    down := desk.start_open || a.press.value > 0.5;
-    draw_bevel(start, sunken = down);
-    push := ifx down then 1 * S else 0.0;
-    draw_heart_small(start.x + 15 * S + push, start.y + start.h / 2 + push, 6.5 * S, rgb(0xE8445E));
-    start_style := Text_Style.{font = .HEAVY, size = 14 * S, color = Desk.ink};
-    draw_text("start", start.x + 27 * S + push, start.y + (start.h - text_line_height(start_style)) / 2 + push, start_style);
-
-    // A button for each window: pressed in while it's the active one. The
-    // launcher's has its name (unless the window is narrow); the others
-    // only their icon, with the name as a tooltip.
-    x := start.x + start.w + 6 * S;
-    top := desk_top();
-    task_button :: (w: Win, r: Rect, kind: Icon_Kind, title: string, with_label: bool) #expand {
-        d := dwin(w);
-        d.task = r;
-        if w == .LAUNCHER  dwin(.CHAT).task = r;
-        active := app.mode == .NATIVE && desk_visible(w) && (top == w || (w == .LAUNCHER && top == .CHAT));
-        clicked, a := interact(hash_id(title, hash_id("desk-task")), ifx `live then r else Rect.{}, focusable = false);
-        if clicked  desk_task_click(w);
-        down := active || a.press.value > 0.5;
-        draw_bevel(r, sunken = down, face = ifx active then rgb(0xF4F7FA) else Desk.face);
-        if with_label {
-            draw_icon_glyph(kind, r.x + 14 * `S, r.y + (r.h - 16 * `S) / 2, 16 * `S);
-            style := Text_Style.{font = ifx active then .HEAVY else .BOLD, size = 12.5 * `S, color = Desk.ink};
-            draw_text(ellipsize_middle(title, r.w - 34 * `S, style), r.x + 26 * `S, r.y + (r.h - text_line_height(style)) / 2, style);
-        } else {
-            draw_icon_glyph(kind, r.x + r.w / 2, r.y + (r.h - 16 * `S) / 2, 16 * `S);
-            if a.hover.value > 0.5 { desk.tip = title; desk.tip_x = r.x; desk.tip_y = r.y - 30 * `S; }
-        }
-    }
-    compact := desk_compact();
-    task_button(.LAUNCHER, .{x, start.y, ifx compact then start.h + 8 * S else 150 * S, start.h}, .APP, "ときめき.exe", !compact);
-    x += dwin(.LAUNCHER).task.w + 4 * S;
-    for w: APP_WINDOWS {
-        if !dwin(w).open  continue;
-        kind := ifx w == .LETTER then Icon_Kind.MAIL else ifx w == .PHOTO then Icon_Kind.IMAGE else .TEXT;
-        task_button(w, .{x, start.y, start.h + 8 * S, start.h}, kind, desk_app_title(w), false);
-        x += start.h + 8 * S + 4 * S;
-    }
-    desk.footer_left = x + 6 * S;
-
-    // The clock (the real one), with the date when hovered.
-    clock_style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
-    now := to_calendar(current_time_consensus(), .LOCAL);
-    clock := tprint("%:%", now.hour, formatInt(now.minute, minimum_digits = 2));
-    tray := Rect.{W - 74 * S, bar.y + 6 * S, 68 * S, bar.h - 11 * S};
-    draw_bevel(tray, sunken = true, face = rgb(0xE4EAF0));
-    // The tray's one icon: a heart, beating while the game runs.
-    beat := ifx nat.play && !reduced_motion then 1 + 0.25 * max(0.0, sin(ui.time * 6)) else 1.0;
-    draw_heart_small(tray.x + 12 * S, tray.y + tray.h / 2, 4.5 * S * beat, ifx nat.play then rgb(0xE8445E) else Desk.pink);
-    tw := text_width(clock, clock_style);
-    draw_text(clock, tray.x + tray.w - tw - 8 * S, tray.y + (tray.h - text_line_height(clock_style)) / 2, clock_style);
-    _, clock_anim := interact(hash_id("desk-clock"), ifx live then tray else Rect.{}, focusable = false);
-    if clock_anim.hover.value > 0.5 {
-        DAYS :: string.["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-        MONTHS :: string.["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-        desk.tip = tprint("%, % %, %", DAYS[now.day_of_week_starting_at_0], MONTHS[now.month_starting_at_0], now.day_of_month_starting_at_0 + 1, now.year);
-        if nat.play  desk.tip = tprint("Tokimeki Memorial is running  ·  %", desk.tip);
-        desk.tip_x = W - 8 * S;
-        desk.tip_y = bar.y - 30 * S;
-    }
-}
-
-// The footer line's right end on the PC side: before the clock.
-desk_footer_right :: () -> float { return window_w - 84 * ui_scale(); }
-
-// A narrow window: the taskbar's button shows only its icon, and the
-// footer leaves out the patch's id.
-desk_compact :: () -> bool { return window_w / ui_scale() < 900; }
-
-// --- On top of everything: the start menu, the tooltip, the zoom ---
-
-Start_Item :: struct { label: string; kind: Icon_Kind; action: Desk_Action; enabled := true; }
-
-draw_desk_overlay :: () {
-    S := ui_scale();
-    W := cast(float) window_w;
-    H := cast(float) window_h;
-    dt := ui.dt;
-
-    // Windows 95's minimize: outlines flying between the window and its button.
-    if desk.zoom_t < 1 {
-        desk.zoom_t = min(1.0, desk.zoom_t + dt / 0.24);
-        for k: 0..2 {
-            e := ease_in_out(clamp(desk.zoom_t * 1.3 - k * 0.15, 0, 1));
-            r := lerp_rect(desk.zoom_from, desk.zoom_to, e);
-            draw_rect(r, TRANSPARENT, 2 * S, border = 2 * S, border_color = rgb(0x1C2A3A, 0.7 - k * 0.2));
-        }
-    }
-
-    if desk.start_open && desk_interactive()  draw_start_menu();
-    else desk.last_menu = .{};
-
-    if desk.tip.count {
-        style := Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink};
-        w := text_width(desk.tip, style) + 14 * S;
-        h := text_line_height(style) + 8 * S;
-        x := clamp(desk.tip_x, 4 * S, W - w - 4 * S);
-        if desk.tip_x > W - 20 * S  x = W - w - 6 * S;
-        y := clamp(desk.tip_y, CAPTION_HEIGHT * S, H - h - 4 * S);
-        r := Rect.{x, y, w, h};
-        draw_shadow(r, 0, 4 * S, rgb(0x05303D, 0.3), 2 * S);
-        draw_rect(r, Desk.tooltip, 0, border = 1 * S, border_color = Desk.ink);
-        draw_text(desk.tip, r.x + 7 * S, r.y + 4 * S, style);
-    }
-}
-
-draw_start_menu :: () {
-    S := ui_scale();
-    H := cast(float) window_h;
-    desk.start_anim = min(1.0, desk.start_anim + ui.dt / (ifx reduced_motion then 0.01 else 0.16));
-    e := ease_out_cubic(desk.start_anim);
-
-    built := nat.has_check && nat.state == .CURRENT;
-    busy := native_busy();
-    items: [..] Start_Item;
-    items.allocator = temp;
-    array_add(*items, .{"Play Tokimeki Memorial", .APP, .PLAY, built && !busy});
-    array_add(*items, .{ifx built then "Rebuild the PC version" else "Build the PC version", .FOLDER, ifx built then Desk_Action.REBUILD else .BUILD, nat.has_check && !busy});
-    array_add(*items, .{"Choose a disc...", .CDROM, .DISC, !busy});
-    array_add(*items, .{"Import memory card...", .CARD, .CARD, !nat.dialog_task && !app.dialog_task});
-    array_add(*items, .{"Saves folder", .FOLDER_TEAL, .SAVES, true});
-    array_add(*items, .{"Notepad", .TEXT, .NOTEPAD, true});
-    array_add(*items, .{"", .APP, .NONE, false});
-    array_add(*items, .{"English disc patcher", .DISC, .PATCHER, true});
-    array_add(*items, .{"Project page", .WEB, .WEB, true});
-    array_add(*items, .{"", .APP, .NONE, false});
-    array_add(*items, .{"Shut Down", .POWER, .SHUT_DOWN, true});
-
-    item_h := 32 * S;
-    sep_h := 9 * S;
-    banner_w := 28 * S;
-    w := 250 * S;
-    h := 6 * S;
-    for items  h += ifx it.action == .NONE then sep_h else item_h;
-    bottom := H - TASKBAR_H * S + 2 * S;
-    menu := Rect.{desk.start_button.x - 1 * S, bottom - h + (1 - e) * h, w, h};
-    desk.last_menu = menu;
-
-    push_clip(.{0, 0, xx window_w, bottom - 2 * S});
-    draw_shadow(menu, 0, 10 * S, rgb(0x05303D, 0.35), 3 * S);
-    draw_bevel(menu, face = Desk.face);
-    // The banner down the side, its name reading upwards.
-    banner := Rect.{menu.x + 3 * S, menu.y + 3 * S, banner_w, menu.h - 6 * S};
-    draw_rect(banner, rgb(0x1A66A8), fill_bottom = rgb(0xE8558F));
-    draw_rect(.{banner.x + banner.w * 0.5, banner.y, banner.w * 0.5, banner.h}, rgb(0xFFFFFF, 0.08));
-    name := Text_Style.{font = .HEAVY, size = 15 * S, color = rgb(0xFFFFFF), tracking = 1 * S};
-    label := "ときめき OS";
-    lw := text_width(label, name);
-    draw_text_rotated(label, banner.x + banner.w / 2, banner.y + banner.h - lw / 2 - 10 * S, name, -PI / 2);
-
-    y := menu.y + 3 * S;
-    x := banner.x + banner.w + 2 * S;
-    iw := menu.x + menu.w - 3 * S - x;
-    m_x, m_y := input.mouse_x, input.mouse_y;
-    for items {
-        if it.action == .NONE {
-            draw_etched(x + 4 * S, x + iw - 4 * S, y + sep_h / 2 - 1 * S);
-            y += sep_h;
-            continue;
-        }
-        r := Rect.{x, y, iw, item_h};
-        hovered := e > 0.99 && contains(r, m_x, m_y);
-        if hovered && it.enabled  draw_rect(r, Desk.aqua_dark, 0, fill_bottom = rgb(0x2C8FD6));
-        draw_icon_glyph(it.kind, r.x + 18 * S, r.y + (r.h - 22 * S) / 2, 22 * S);
-        style := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx !it.enabled then Desk.ink_dim else ifx hovered then rgb(0xFFFFFF) else Desk.ink};
-        draw_text(it.label, r.x + 38 * S, r.y + (r.h - text_line_height(style)) / 2, style);
-        if hovered && it.enabled && input.mouse_released {
-            desk.start_open = false;
-            desk_do(it.action, desk.start_button);
-        }
-        y += item_h;
-    }
-    // A click anywhere else closes it (and does nothing else).
-    if input.mouse_pressed && !contains(menu, m_x, m_y) && !contains(desk.start_button, m_x, m_y)  desk.start_open = false;
 }
 
 // --- Frames ---
@@ -916,14 +282,15 @@ draw_gel :: (r: Rect, radius: float, top: Color, bottom: Color, edge: Color, glo
     draw_rect(gloss, rgb(0xFFFFFF, 0.82), gloss_r, fill_bottom = rgb(0xFFFFFF, 0.12));
 }
 
-Title_Button :: enum s8 { NONE :: -1; CLOSE :: 0; MAXIMIZE; MINIMIZE; }
+Title_Button :: enum s8 { NONE :: -1; CLOSE :: 0; MAXIMIZE; MINIMIZE; MENU; }
 
 // A window: a bevelled frame, a gel title bar (blue when it's the active
 // window) with the app's heart, its title and three square buttons, white
 // pinstriped paper, and a status bar with two sunken panels. The title bar
 // moves the window (`drag`). Returns its content rect (its height is the
 // window's minus the insets) and the title button clicked.
-draw_desk_window :: (card: Rect, title: string, status: string, status_right: string, active: bool, id: string, drag: *Desk_Offset, maximized: *bool = null) -> Rect, Title_Button {
+draw_desk_window :: (card: Rect, title: string, status: string, status_right: string, active: bool, id: string, drag: *Desk_Offset,
+                      maximized: *bool = null, has_status := true, close_only := false) -> Rect, Title_Button {
     S := ui_scale();
     line := max(1.0, floor(S));
     draw_shadow(card, 8 * S, 22 * S, rgb(0x05303D, 0.42), 10 * S);
@@ -932,12 +299,13 @@ draw_desk_window :: (card: Rect, title: string, status: string, status_right: st
 
     f := DESK_FRAME * S;
     bar := Rect.{card.x + f, card.y + f, card.w - 2 * f, DESK_TITLE * S};
-    pressed := draw_title_gel(bar, title, active, id, drag, buttons = true, maximized = maximized);
+    pressed := draw_title_gel(bar, title, active, id, drag, buttons = true, maximized = maximized, close_only = close_only);
 
-    body := desk_body(card);
+    body := desk_body(card, has_status);
     draw_field(body);
     draw_shape(.SCANLINES, inset(body, 2 * line), .{fill = TRANSPARENT, border_color = Desk.stripe, p1 = 4 * S});
 
+    if !has_status  return .{card.x + DESK_SIDE * S, card.y + DESK_TOP * S, card.w - 2 * DESK_SIDE * S, card.h - (DESK_TOP + DESK_PAD + DESK_FRAME) * S}, pressed;
     sb := Rect.{card.x + f, card.y + card.h - f - DESK_STATUS * S, card.w - 2 * f, DESK_STATUS * S};
     right_w := ifx status_right.count then 120 * S else 0.0;
     gap := 3 * S;
@@ -954,37 +322,46 @@ draw_desk_window :: (card: Rect, title: string, status: string, status_right: st
 }
 
 // The paper of a window (between its title bar and status bar).
-desk_body :: (card: Rect) -> Rect {
+desk_body :: (card: Rect, has_status := true) -> Rect {
     S := ui_scale();
     f := DESK_FRAME * S;
     top := f + DESK_TITLE * S + 2 * S;
-    return .{card.x + f, card.y + top, card.w - 2 * f, card.h - top - f - DESK_STATUS * S - 2 * S};
+    status := ifx has_status then DESK_STATUS * S + 2 * S else 0.0;
+    return .{card.x + f, card.y + top, card.w - 2 * f, card.h - top - f - status};
 }
 
-draw_title_gel :: (bar: Rect, title: string, active: bool, id := "", drag: *Desk_Offset = null, buttons := false, maximized: *bool = null) -> Title_Button {
+draw_title_gel :: (bar: Rect, title: string, active: bool, id := "", drag: *Desk_Offset = null, buttons := false, maximized: *bool = null, close_only := false) -> Title_Button {
     S := ui_scale();
     if active  draw_gel(bar, 4 * S, rgb(0x3E97DE), rgb(0xA6DCF8), rgb(0x1E6AA8, 0.9));
     else       draw_gel(bar, 4 * S, rgb(0xA9B7C4), rgb(0xE1E8EE), rgb(0x8193A4, 0.9), glow = 0.6);
-    // The app's icon: a heart on a little white badge.
+    // The app's icon: a heart on a little white badge. Clicking it, or a
+    // right click on the bar, opens the window's menu.
     ic := bar.h / 2;
     draw_circle(bar.x + 6 * S + ic * 0.62, bar.y + ic, ic * 0.62, rgb(0xFFFFFF, 0.95), border = 1 * S, border_color = rgb(0x1E6AA8, 0.5));
     draw_heart_small(bar.x + 6 * S + ic * 0.62, bar.y + ic + 0.5 * S, ic * 0.36, rgb(0xE8445E));
+    result := Title_Button.NONE;
+    if id.count {
+        icon_r := Rect.{bar.x + 6 * S, bar.y, ic * 1.24, bar.h};
+        icon_clicked, _ := interact(hash_id(id, hash_id("desk-sysmenu")), icon_r, focusable = false);
+        if icon_clicked  result = .MENU;
+        if !ui.blocked && input.mouse_inside && input.right_released && contains(bar, input.mouse_x, input.mouse_y)  result = .MENU;
+    }
     style := Text_Style.{font = .HEAVY, size = 13.5 * S * bar.h / (DESK_TITLE * S), color = rgb(0xFFFFFF)};
     shadow := style;
     shadow.color = ifx active then rgb(0x0B3E66, 0.55) else rgb(0x3A4856, 0.4);
     bw := bar.h - 10 * S;
-    buttons_w := ifx buttons then 3 * bw + 2 * 2 * S + 8 * S else 0.0;
+    count := ifx close_only then 1 else 3;
+    buttons_w := ifx buttons then count * bw + (count - 1) * 2 * S + 8 * S else 0.0;
     text := ellipsize_middle(title, bar.w - 2 * ic - 14 * S - buttons_w, style);
     tx := bar.x + 2 * ic + 8 * S;
     ty := bar.y + (bar.h - text_line_height(style)) / 2;
     draw_text(text, tx + 1 * S, ty + 1 * S, shadow);
     draw_text(text, tx, ty, style);
 
-    if drag || maximized  desk_title_drag(.{bar.x, bar.y, bar.w - buttons_w, bar.h}, hash_id(id, hash_id("desk-title")), drag, maximized);
+    if drag || maximized  desk_title_drag(.{bar.x + ic * 1.3 + 6 * S, bar.y, bar.w - buttons_w - ic * 1.3 - 6 * S, bar.h}, hash_id(id, hash_id("desk-title")), drag, maximized);
 
     // Close, maximize, minimize: Windows 95's square buttons.
-    result := Title_Button.NONE;
-    if buttons  for k: 0..2 {
+    if buttons  for k: 0..count - 1 {
         r := Rect.{bar.x + bar.w - 5 * S - (k + 1) * bw - k * 2 * S, bar.y + 5 * S, bw, bar.h - 10 * S};
         clicked, a := interact(hash_id(tprint("%", k), hash_id(id, hash_id("desk-button"))), r, focusable = false);
         down := a.press.value > 0.5;
@@ -1038,133 +415,9 @@ desk_place :: (base: Rect, offset: *Desk_Offset) -> Rect {
     return r;
 }
 
-// The PC side's windows: the launcher, its chat window, and the note with
-// the version stuck on the desktop beside where the launcher opens. Each
-// slides in from the right in turn (`since`, `dir`; see slide_in).
-draw_native_windows :: (area: Rect, alpha: float, since: float, dir: float) {
-    S := ui_scale();
-    dt := ui.dt;
-    caption := CAPTION_HEIGHT * S;
-    footer_h := (TASKBAR_H + 6) * S;
-    gap := 18 * S;
-    card_w := min(area.w - 2 * 40 * S, CARD_MAX_WIDTH * S);
-    show_note := area.w - card_w >= 2 * 100 * S;
-    if show_note  card_w = min(card_w, area.w - 2 * 104 * S);
-
-    distance := area.w * 0.6;
-    card_dx, card_sa := slide_in(since, 0.04, dir, distance);
-    inner_dx, inner_sa := slide_in(since, 0.16, dir, 110 * S);
-    dlg_dx, dlg_sa := slide_in(since, 0.11, dir, distance);
-    tag_dx, tag_sa := slide_in(since, 0.22, dir, distance * 0.6);
-
-    dialogue_h := dialogue_height(card_w, nat.dialogue);
-    spring_update(*nat.panel_height, dt, 220, 26);
-    card_h := nat.panel_height.value + (DESK_TOP + DESK_BOTTOM) * S;
-    stack_h := 10 * S + card_h + gap + dialogue_h;
-    room := area.h - caption - footer_h;
-    top := caption + max(8 * S, (room - stack_h) / 2) + 10 * S;
-    if stack_h > room { top = caption + 4 * S; gap = 6 * S; }
-    base := Rect.{area.x + (area.w - card_w) / 2, top, card_w, card_h};
-    card := desk_place(base, *dwin(.LAUNCHER).offset);
-    card.x += card_dx;
-    card.y += intro.card_dy;
-    // In a short window the chat tucks under the launcher's bottom edge.
-    chat_y := min(base.y + card_h + gap, area.h - footer_h - dialogue_h);
-    chat := desk_place(.{base.x, chat_y, card_w, dialogue_h}, *dwin(.CHAT).offset);
-    chat.x += dlg_dx;
-    chat.y += intro.dlg_dy;
-    dwin(.LAUNCHER).home = card;
-    dwin(.CHAT).home = chat;
-    for w: APP_WINDOWS  if dwin(w).open  dwin(w).home = desk_app_rect(w);
-
-    // The note is on the desktop: it stays when the windows move or minimize.
-    if show_note {
-        global_alpha = intro.tag_a * alpha * tag_sa;
-        note_card := Rect.{base.x + tag_dx + intro.tag_dx, base.y, base.w, base.h};
-        desk.note_rect = draw_desk_version_tag(note_card);
-    }
-
-    // The windows, back to front. The mouse belongs to the topmost one under
-    // it (desk.owner): the others' widgets don't see it.
-    front := desk_top();
-    was_blocked := ui.blocked;
-    for w: desk.order {
-        if !desk_visible(w)  continue;
-        ui.blocked = was_blocked || (desk.owner >= 0 && desk.owner != cast(s64) w);
-        if w == {
-          case .LAUNCHER; draw_launcher_window(card, alpha * card_sa, inner_dx, inner_sa, active = front == .LAUNCHER);
-          case .CHAT;     draw_chat_window(chat, alpha * dlg_sa, active = front == .CHAT);
-          case;
-            r := dwin(w).home;
-            r.x += card_dx;
-            global_alpha = intro.card_a * alpha * card_sa;
-            draw_app_window(w, r, active = front == w);
-        }
-    }
-    ui.blocked = was_blocked;
-    global_alpha = 1;
-    ui.text_capture = notepad.focus && desk_visible(.NOTEPAD) && front == .NOTEPAD;
-}
-
-draw_launcher_window :: (card: Rect, alpha: float, inner_dx: float, inner_sa: float, active: bool) {
-    S := ui_scale();
-    card_a := intro.card_a * alpha;
-    global_alpha = card_a;
-    was_blocked := ui.blocked;
-    right := tprint("% cores", processor_count());
-    inner, pressed := draw_desk_window(card, tprint("ときめき.exe  -  %", native_tab_label()), native_status_text(), right, active, "main", *dwin(.LAUNCHER).offset);
-    dwin(.LAUNCHER).rect = card;
-    if pressed == {
-      case .CLOSE;    set_mode(.SPLIT);
-      case .MAXIMIZE; window_toggle_maximize();
-      case .MINIMIZE; desk_minimize(.LAUNCHER);
-    }
-
-    // Content, sliding with the screen transition (and in after the window).
-    transition := nat.transition;
-    phase := ifx transition < 0.5 then transition * 2 else (transition - 0.5) * 2;
-    content_alpha: float;
-    offset: float;
-    if transition >= 1 { content_alpha = 1; offset = 0; }
-    else if transition < 0.5 { content_alpha = 1 - ease_in_out(phase); offset = -26 * S * ease_in_out(phase); }
-    else { content_alpha = ease_out_cubic(phase); offset = 26 * S * (1 - ease_out_cubic(phase)); }
-    if reduced_motion  offset = 0;
-    content := Rect.{inner.x + offset + inner_dx, inner.y, inner.w, 0};
-
-    ui.blocked = ui.blocked || transition < 0.5 || card_a * inner_sa < 0.9;
-    global_alpha = content_alpha * card_a * inner_sa;
-    used: float;
-    {
-        push_clip(inset(desk_body(card), 2 * S));
-        used = native_screen(content);
-    }
-    if !active  ui.hand_target_set = false;   // the hand points only into the active window
-    global_alpha = card_a;
-    ui.blocked = was_blocked;
-    nat.panel_height.target = used;
-}
-
-draw_chat_window :: (r: Rect, alpha: float, active: bool) {
-    global_alpha = intro.dlg_a * alpha;
-    draw_desk_chat(r, "Launcher", nat.dialogue, nat.dialogue_start, active);
-    dwin(.CHAT).rect = r;
-}
-
-native_status_text :: () -> string {
-    if nat.shown_screen == {
-      case .SELECT;   return ifx nat.check_task then "Checking the disc..." else "Waiting for your game";
-      case .BUILD;    return ifx nat.state == .OUT_OF_DATE then "game.dll: out of date" else "game.dll: not built yet";
-      case .BUILDING; return ifx nat.build then tprint("Building... %1%2", cast(s64) (build_fraction(nat.build) * 100), "%") else "Building...";
-      case .PLAY;     return "Ready";
-      case .PLAYING;  return "Running";
-      case .FAILED;   return "Error";
-    }
-    return "";
-}
-
 // The dialogue box as a little chat window: the speaker's name in pink,
 // the line typing itself out, and a blinking text cursor.
-draw_desk_chat :: (r: Rect, speaker_name: string, dialogue: string, start: float, active: bool) {
+draw_desk_chat :: (w: *Desk_Win, r: Rect, speaker_name: string, dialogue: string, start: float, active: bool) -> Title_Button {
     S := ui_scale();
     line := max(1.0, floor(S));
     draw_shadow(r, 8 * S, 18 * S, rgb(0x05303D, 0.4), 8 * S);
@@ -1172,7 +425,7 @@ draw_desk_chat :: (r: Rect, speaker_name: string, dialogue: string, start: float
     draw_rect(inset(r, line), TRANSPARENT, 5 * S, border = line, border_color = rgb(0xFFFFFF, 0.95));
     f := DESK_FRAME * S;
     bar := Rect.{r.x + f, r.y + f, r.w - 2 * f, 22 * S};
-    draw_title_gel(bar, tprint("Chat  -  %", speaker_name), active, "chat", *dwin(.CHAT).offset);
+    pressed := draw_title_gel(bar, tprint("Chat  -  %", speaker_name), active, "chat", *w.offset);
     body := Rect.{r.x + f, bar.y + bar.h + 2 * S, r.w - 2 * f, r.h - (bar.y + bar.h + 2 * S - r.y) - f};
     draw_field(body);
     draw_shape(.SCANLINES, inset(body, 2 * line), .{fill = TRANSPARENT, border_color = Desk.stripe, p1 = 4 * S});
@@ -1208,6 +461,7 @@ draw_desk_chat :: (r: Rect, speaker_name: string, dialogue: string, start: float
     done := reveal < 0 || reveal >= total;
     blink := ifx done && !reduced_motion then (ifx sin(ui.time * 6) > 0 then 1.0 else 0.0) else 1.0;
     if blink > 0  draw_rect(.{cursor_x + 3 * S, cursor_y + 2 * S, 1.6 * S, text_line_height(text_style) - 3 * S}, Desk.ink);
+    return pressed;
 }
 
 // The version, on a sticky note stuck to the desktop beside the window.

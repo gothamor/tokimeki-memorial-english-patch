@@ -4,7 +4,7 @@
 // and a few shell helpers. A Linux or macOS port provides the same
 // procedures and `Input` fields.
 
-Key :: enum u8 { NONE; TAB; ENTER; SPACE; ESCAPE; LEFT; RIGHT; UP; DOWN; O; F5; BACKSPACE; DELETE; HOME; END; V; }
+Key :: enum u8 { NONE; TAB; ENTER; SPACE; ESCAPE; LEFT; RIGHT; UP; DOWN; O; F5; BACKSPACE; DELETE; HOME; END; V; A; C; X; Z; F2; MENU; }
 
 Input :: struct {
     mouse_x, mouse_y:   float;     // physical pixels, client area
@@ -12,6 +12,8 @@ Input :: struct {
     mouse_down:         bool;
     mouse_pressed:      bool;      // this frame
     mouse_released:     bool;      // this frame
+    right_pressed:      bool;      // the right button, this frame
+    right_released:     bool;
     shift, ctrl:        bool;
     keys:               [16] Key;  // pressed this frame
     key_count:          s64;
@@ -42,6 +44,7 @@ chrome_caption_height: float;
 chrome_buttons: [8] Rect;
 chrome_button_count: s64;
 chrome_cursor_hand: bool;          // pointing hand over clickable things
+chrome_cursor_ibeam: bool;         // the text cursor over a text field (wins over the hand)
 
 // Called whenever the window needs a frame right away (resize, paint).
 window_frame_callback: () -> ();
@@ -112,7 +115,7 @@ SM_CYFRAME_ :: 33;
 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 :: cast(*void) -4;
 TIMER_ID :: 1;
 
-frame_cursor_arrow, frame_cursor_hand: HCURSOR;
+frame_cursor_arrow, frame_cursor_hand, frame_cursor_ibeam: HCURSOR;
 in_size_move: bool;
 saved_context: #Context;
 
@@ -126,6 +129,7 @@ window_create :: (title: string, logical_w: s32, logical_h: s32) -> bool {
     instance := GetModuleHandleW(null);
     frame_cursor_arrow = LoadCursorW(null, xx IDC_ARROW);
     frame_cursor_hand = LoadCursorW(null, xx IDC_HAND);
+    frame_cursor_ibeam = LoadCursorW(null, xx 32513);   // IDC_IBEAM
     class_name := utf8_to_wide("TokimekiPatcherWindow");
     wc: WNDCLASSEXW;
     wc.cbSize = size_of(WNDCLASSEXW);
@@ -228,6 +232,8 @@ window_pump :: (wait: bool, timeout_ms: u32 = 0xFFFFFFFF) {
 input_end_frame :: () {
     input.mouse_pressed = false;
     input.mouse_released = false;
+    input.right_pressed = false;
+    input.right_released = false;
     input.key_count = 0;
     input.text_count = 0;
     input.wheel = 0;
@@ -363,7 +369,7 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
 
       case WM_SETCURSOR;
         if (lparam & 0xFFFF) == HTCLIENT_ {
-            SetCursor(ifx chrome_cursor_hand then frame_cursor_hand else frame_cursor_arrow);
+            SetCursor(ifx chrome_cursor_ibeam then frame_cursor_ibeam else ifx chrome_cursor_hand then frame_cursor_hand else frame_cursor_arrow);
             return true, 1;
         }
 
@@ -391,6 +397,25 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
         input.mouse_pressed = true;
         input.mouse_x = lx(lparam);
         input.mouse_y = ly(lparam);
+        return true, 0;
+
+      case 0x0204; #through;   // WM_RBUTTONDOWN
+      case 0x0206;              // WM_RBUTTONDBLCLK
+        input.mouse_inside = true;
+        input.right_pressed = true;
+        input.mouse_x = lx(lparam);
+        input.mouse_y = ly(lparam);
+        return true, 0;
+
+      case 0x0205;              // WM_RBUTTONUP
+        input.mouse_inside = true;
+        input.right_released = true;
+        input.mouse_x = lx(lparam);
+        input.mouse_y = ly(lparam);
+        return true, 0;
+
+      case 0x007B;              // WM_CONTEXTMENU: from the keyboard (the menu key, Shift+F10)
+        if lparam == -1 || (lparam & 0xFFFFFFFF) == 0xFFFFFFFF  push_key(.MENU);
         return true, 0;
 
       case WM_LBUTTONUP;
@@ -421,6 +446,11 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
           case 0x24;      push_key(.HOME);
           case 0x23;      push_key(.END);
           case 0x56;      push_key(.V);
+          case 0x41;      push_key(.A);
+          case 0x43;      push_key(.C);
+          case 0x58;      push_key(.X);
+          case 0x5A;      push_key(.Z);
+          case 0x71;      push_key(.F2);
         }
         return true, 0;
 
