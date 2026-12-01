@@ -111,8 +111,8 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
         add(ifx target_item.kind == .APP then "Open (Play)" else "Open", .OPEN_ITEM, bold = true);
         if target_item.kind == {
           case .CDROM;
-            add("Choose Another Disc...", .DISC, enabled = !busy);
-            add("Eject", .EJECT, enabled = nat.has_check && !busy);
+            add("Choose Another Disc...", .DISC, enabled = !nat.build);
+            add("Eject", .EJECT, enabled = nat.has_check && !nat.build);
           case .APP;
             add(ifx built then "Rebuild" else "Build", ifx built then Desk_Action.REBUILD else .BUILD, enabled = nat.has_check && !busy);
           case .SAVES;
@@ -175,8 +175,8 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             add("Play Tokimeki Memorial", .PLAY, enabled = built && !busy, icon = .APP, has_icon = true);
             add(ifx built then "Rebuild the PC version" else "Build the PC version", ifx built then Desk_Action.REBUILD else .BUILD,
                 enabled = nat.has_check && !busy, icon = .FOLDER, has_icon = true);
-            add("Choose a disc...", .DISC, enabled = !busy, icon = .CDROM, has_icon = true);
-            add("Import memory card...", .CARD, enabled = !nat.dialog_task && !app.dialog_task, icon = .CARD, has_icon = true);
+            add("Choose a disc...", .DISC, enabled = !nat.build, icon = .CDROM, has_icon = true);
+            add("Import memory card...", .CARD, enabled = !nat.play && !nat.dialog_task && !app.dialog_task, icon = .CARD, has_icon = true);
             add("Saves folder", .SAVES, icon = .FOLDER_TEAL, has_icon = true);
             sep();
             add("Shut Down...", .SHUT_DOWN, icon = .POWER, has_icon = true);

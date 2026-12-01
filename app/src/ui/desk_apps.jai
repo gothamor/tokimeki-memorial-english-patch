@@ -18,7 +18,7 @@ draw_app_window :: (w: *Desk_Win, r: Rect, active: bool) {
         right = tprint("Zoom %1%2", cast(s64) (img.w / S / 640 * 100 + 0.5), "%");
       case .NOTEPAD;
         status = tprint("Ln %, Col %", w.scroll_line + 1, w.scroll_column + 1);
-        right = ifx w.dirty || w.save || w.edit.changed then "Saving..." else ifx files.folder.count then "Saved" else "Not saved";
+        right = ifx w.save then "Saving..." else ifx w.modified || w.edit.changed then "Modified" else ifx files.folder.count then "Saved" else "Not saved";
       case .TRASH;
         n := trash_count();
         status = tprint("% object%", n, ifx n == 1 then "" else "s");
@@ -45,7 +45,7 @@ draw_app_window :: (w: *Desk_Win, r: Rect, active: bool) {
       case .DISPLAY;    draw_display(w, body);
       case .MESSAGE;    draw_message(w, body);
     }
-    if pressed == .CLOSE && message  answer_message(w, false);
+    if pressed == .CLOSE && message  answer_message(w, .CANCEL);
     else handle_title(w, pressed);
 }
 
@@ -215,38 +215,78 @@ draw_legendary_tree :: (r: Rect) {
 
 // --- Notepad ---
 
-// Saves a moment after the typing stops, on a worker (like settings.ini).
+// A note is saved only when asked (Save, Ctrl+S, or answering Yes when it
+// closes), as in Notepad. Editing marks it modified (a * in its title).
 notepad_poll :: (w: *Desk_Win) {
-    if w.edit.changed { w.edit.changed = false; w.dirty = true; w.edited_at = ui.time; }
-    if w.dirty && !w.save && ui.time - w.edited_at > 0.8  notepad_save(w, wait = false);
+    if w.edit.changed { w.edit.changed = false; w.modified = true; }
 }
 
-notepad_save :: (w: *Desk_Win, wait: bool) {
+// Saves it, on a worker (like settings.ini); `wait` writes it now (closing).
+notepad_save :: (w: *Desk_Win, wait := false) {
     it := find_item(w.item);
-    w.dirty = false;
     if !it  return;
+    notepad_wait(w);
+    w.edit.changed = false;
+    w.modified = false;
     if !files.folder.count { free(it.memory); it.memory = copy_string(te_string(*w.edit)); return; }
     if wait  write_entire_file(note_path(it), te_string(*w.edit));
     else     w.save = start_settings_task(note_path(it), te_string(*w.edit));
 }
 
-// Now (closing it, renaming or moving its file, quitting).
-notepad_save_now :: (w: *Desk_Win) {
+// Its save still being written, finished.
+notepad_wait :: (w: *Desk_Win) {
     while w.save && !task_finished(w.save)  Sleep(2);
     if w.save { free_settings_task(w.save); w.save = null; }
-    if w.edit.changed { w.edit.changed = false; w.dirty = true; }
-    if w.dirty  notepad_save(w, wait = true);
 }
 
-// At exit: every open note, and desktop.ini.
+// At exit: saves still being written, and desktop.ini.
 desk_flush :: () {
-    for desk.wins  if it.kind == .NOTEPAD && !it.closed  notepad_save_now(it);
+    for desk.wins  if it.kind == .NOTEPAD  notepad_wait(it);
     files_flush();
 }
 
-draw_notepad :: (w: *Desk_Win, body: Rect, active: bool) {
+// A toolbar button, flat as Windows 95's: raised when the mouse is over
+// it, pressed in when clicked, grey when it can't be used.
+toolbar_button :: (r: Rect, label: string, icon: Icon_Kind, enabled: bool, id: u64) -> bool {
     S := ui_scale();
+    clicked, a := interact(id, ifx enabled then r else Rect.{}, focusable = false);
+    down := enabled && a.press.value > 0.5;
+    if down  draw_bevel(r, sunken = true);
+    else if enabled && a.hover.value > 0.3  draw_bevel(r);
+    push := ifx down then 1 * S else 0.0;
+    old := global_alpha;
+    if !enabled  global_alpha *= 0.4;
+    draw_icon_glyph(icon, r.x + 15 * S + push, r.y + (r.h - 18 * S) / 2 + push, 18 * S);
+    global_alpha = old;
+    style := Text_Style.{font = .BOLD, size = 12.5 * S, color = ifx enabled then Desk.ink else Desk.ink_dim};
+    draw_text(label, r.x + 29 * S + push, r.y + (r.h - text_line_height(style)) / 2 + push, style);
+    return enabled && clicked;
+}
+
+toolbar_button_width :: (label: string) -> float {
+    S := ui_scale();
+    return text_width(label, Text_Style.{font = .BOLD, size = 12.5 * S}) + 38 * S;
+}
+
+draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
+    S := ui_scale();
+    body := window_body;
     line_px := max(1.0, floor(S));
+
+    // The toolbar: New and Save.
+    bar := Rect.{body.x, body.y, body.w, 34 * S};
+    draw_rect(bar, Desk.face);
+    draw_etched(bar.x, bar.x + bar.w, bar.y + bar.h - 2 * line_px);
+    tools := hash_id(tprint("np-tools%", w.id));
+    bx := bar.x + 4 * S;
+    nw := toolbar_button_width("New");
+    if toolbar_button(.{bx, bar.y + 3 * S, nw, bar.h - 8 * S}, "New", .TEXT, true, hash_id("new", tools))  desk_do(.NEW_NOTE_WINDOW, from = w.rect);
+    bx += nw + 2 * S;
+    sw := toolbar_button_width("Save");
+    if toolbar_button(.{bx, bar.y + 3 * S, sw, bar.h - 8 * S}, "Save", .FLOPPY, w.modified || w.edit.changed, hash_id("save", tools))  notepad_save(w);
+    body.y += bar.h;
+    body.h -= bar.h;
+    draw_field(body, rgb(0xFFFFFF));
     view_all := inset(body, 2 * line_px);
     sb_w := 17 * S;
     view := Rect.{view_all.x, view_all.y, view_all.w - sb_w, view_all.h};
@@ -258,7 +298,11 @@ draw_notepad :: (w: *Desk_Win, body: Rect, active: bool) {
     e := *w.edit;
 
     focused := active && desk.focus == w.id && !desk.modal && !menu_is_open();
-    if focused {
+    if focused && ui.time > w.opened_at {
+        for k: 0..input.key_count - 1  if input.ctrl {
+            if input.keys[k] == .S  notepad_save(w);
+            if input.keys[k] == .N  desk_do(.NEW_NOTE_WINDOW, from = w.rect);
+        }
         te_keys(e, text_r.w, style);
         for k: 0..input.key_count - 1  if input.keys[k] == .MENU {
             lines := te_layout(e, text_r.w, style);
@@ -469,7 +513,7 @@ draw_trash :: (w: *Desk_Win, body: Rect, active: bool) {
         draw_text(label, cx - lw / 2, ly, style);
     }
     // Delete with the keyboard deletes the selected one for good (after asking).
-    if active && desk.focus == w.id && !desk.modal && !menu_is_open()  for k: 0..input.key_count - 1 {
+    if active && desk.focus == w.id && !desk.modal && !menu_is_open() && ui.time > w.opened_at  for k: 0..input.key_count - 1 {
         if input.keys[k] == .DELETE && w.selected  desk_do(.DELETE_FOR_GOOD, w.selected);
         if input.keys[k] == .ENTER && w.selected  restore_item(find_item(w.selected));
     }
@@ -600,32 +644,54 @@ draw_message :: (w: *Desk_Win, body: Rect) {
         if !para.count  y += 19 * S;
     }
 
+    // The buttons each question has; Enter picks the first, Esc cancels.
+    Choice :: struct { label: string; answer: Answer; };
+    choices: [] Choice;
+    if w.msg == {
+      case .ERROR;           choices = Choice.[.{"OK", .CANCEL}];
+      case .SHUT_DOWN;       choices = Choice.[.{"Shut Down", .YES}, .{"Cancel", .CANCEL}];
+      case .SAVE_CHANGES;    choices = Choice.[.{"Yes", .YES}, .{"No", .NO}, .{"Cancel", .CANCEL}];
+      case .SAVE_ON_EXIT;    choices = Choice.[.{"Save All", .YES}, .{"Don't Save", .NO}, .{"Cancel", .CANCEL}];
+      case;                  choices = Choice.[.{"Yes", .YES}, .{"No", .CANCEL}];
+    }
     salt := tprint("msg%", w.id);
     bw := 88 * S;
+    for choices  bw = max(bw, text_width(it.label, Text_Style.{font = .BOLD, size = 13 * S}) + 28 * S);
+    gap := 10 * S;
     by := body.y + body.h - 42 * S;
-    if question {
-        yes_label := ifx w.msg == .SHUT_DOWN then "Shut Down" else "Yes";
-        bx := body.x + (body.w - 2 * bw - 10 * S) / 2;
-        if button(yes_label, .{bx, by, bw, 28 * S}, .GEL_SMALL, salt)  answer_message(w, true);
-        if button(ifx w.msg == .SHUT_DOWN then "Cancel" else "No", .{bx + bw + 10 * S, by, bw, 28 * S}, .GEL_SMALL, salt)  answer_message(w, false);
-    } else {
-        if button("OK", .{body.x + (body.w - bw) / 2, by, bw, 28 * S}, .GEL_SMALL, salt)  answer_message(w, false);
+    bx := body.x + (body.w - choices.count * bw - (choices.count - 1) * gap) / 2;
+    for choices {
+        if button(it.label, .{bx, by, bw, 28 * S}, .GEL_SMALL, salt)  answer_message(w, it.answer);
+        bx += bw + gap;
     }
-    // Enter answers yes (or OK), Esc no.
-    if desk.modal == w.id  for k: 0..input.key_count - 1 {
-        if input.keys[k] == .ENTER   answer_message(w, question);
-        if input.keys[k] == .ESCAPE  answer_message(w, false);
+    if desk.modal == w.id && ui.time > w.opened_at  for k: 0..input.key_count - 1 {
+        if input.keys[k] == .ENTER   answer_message(w, choices[0].answer);
+        if input.keys[k] == .ESCAPE  answer_message(w, .CANCEL);
     }
 }
 
-answer_message :: (w: *Desk_Win, yes: bool) {
+answer_message :: (w: *Desk_Win, answer: Answer) {
     if w.closed  return;
     w.closed = true;
     if desk.modal == w.id  desk.modal = 0;
-    if !yes  return;
     if w.msg == {
-      case .EMPTY_TRASH;     empty_trash();
-      case .DELETE_FOR_GOOD; it := find_item(w.msg_target); if it  delete_for_good(it);
-      case .SHUT_DOWN;       desk_do(.CONFIRM_SHUT_DOWN);
+      case .EMPTY_TRASH;     if answer == .YES  empty_trash();
+      case .DELETE_FOR_GOOD; if answer == .YES { it := find_item(w.msg_target); if it  delete_for_good(it); }
+      case .SHUT_DOWN;       if answer == .YES  desk_do(.CONFIRM_SHUT_DOWN);
+      case .SAVE_CHANGES;
+        note := desk_find(w.msg_target);
+        if !note || answer == .CANCEL  return;
+        if answer == .YES  notepad_save(note, wait = true);
+        note.modified = false;
+        note.edit.changed = false;
+        desk_close(note);
+      case .SAVE_ON_EXIT;
+        if answer == .CANCEL  return;
+        for desk.wins  if it.kind == .NOTEPAD && !it.closed {
+            if answer == .YES && (it.modified || it.edit.changed)  notepad_save(it, wait = true);
+            it.modified = false;
+            it.edit.changed = false;
+        }
+        input.closing = true;
     }
 }

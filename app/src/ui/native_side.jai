@@ -96,7 +96,7 @@ nat_checking_slowly :: () -> bool {
 }
 
 nat_pick_path :: (path: string) {
-    if !app.bundle_ok || native_busy()  return;
+    if !app.bundle_ok || nat.build  return;   // (while the game runs, another disc can be chosen for next time)
     if nat.check_task {
         free(nat.queued_pick);
         nat.queued_pick = copy_string(path);
@@ -106,7 +106,7 @@ nat_pick_path :: (path: string) {
 }
 
 nat_browse :: () {
-    if nat.dialog_task || app.dialog_task  return;
+    if nat.dialog_task || app.dialog_task { window_focus_popup(); return; }   // one's open already: bring it forward
     nat.dialog_task = start_dialog_task(.DISC, "Choose the game's .cue file", app.last_folder);
 }
 
@@ -168,7 +168,10 @@ native_check_finished :: (t: *Native_Check_Task) {
             app.last_folder = copy_string(nat.check.disc.folder);
         }
         save_settings();
-        if nat.state == .CURRENT {
+        if nat.play {
+            // The game is still running: the screen stays; it's for next time.
+            nat_say("Got it! That's the disc for next time.");
+        } else if nat.state == .CURRENT {
             native_go(.PLAY);
             nat_say("All set! Press Play whenever you're ready ♥");
         } else {
@@ -398,7 +401,7 @@ poll_play :: () {
         native_failed("The game stopped unexpectedly", tprint("%\n(The whole report is in %.)", text, t.log_path));
         nat_say("Oh no, the game stopped. Your saves are written as you go, so you can pick up again.");
     } else {
-        native_go(.PLAY);
+        native_go(ifx !nat.has_check then Native_Screen.SELECT else ifx nat.state == .CURRENT then Native_Screen.PLAY else .BUILD);
         nat_say("Welcome back! Your saves are kept on the memory cards in the saves folder.");
     }
     for t.args  free(it);
@@ -515,7 +518,7 @@ native_escape :: () -> bool {
 }
 
 native_drop :: (path: string) {
-    if native_busy()  return;
+    if nat.build  return;
     nat_pick_path(path);
 }
 

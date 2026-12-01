@@ -418,7 +418,7 @@ app_frame :: (dt: float) {
                 set_mode(.PATCH);
                 pick_path(input.dropped);
             }
-        } else if !nat.dialog_task && !native_busy() {
+        } else if !nat.dialog_task && !nat.build {
             set_mode(.NATIVE);
             native_drop(input.dropped);
         }
@@ -428,7 +428,7 @@ app_frame :: (dt: float) {
         key := input.keys[k];
         if key == .O && input.ctrl {
             if app.mode == .PATCH && app.screen != .PATCHING  browse_for_disc();
-            else if app.mode == .NATIVE && !native_busy()   nat_browse();
+            else if app.mode == .NATIVE && !nat.build        nat_browse();
         }
         if key == .ESCAPE {
             if app.mode == .PATCH {
@@ -849,7 +849,7 @@ draw_seam :: (x: float, split: float) {
 }
 
 browse_for_disc :: () {
-    if app.dialog_task  return;
+    if app.dialog_task || nat.dialog_task { window_focus_popup(); return; }   // one's open already: bring it forward
     app.dialog_task = start_dialog_task(.DISC, "Choose the game's .cue file", app.last_folder);
 }
 
@@ -1031,7 +1031,7 @@ draw_title_bar :: (divider_x: float) {
     chrome_buttons[0] = close;
     chrome_buttons[1] = minimize;
     chrome_button_count = 2;
-    if button("close", close, .CHROME_CLOSE)  input.closing = true;
+    if button("close", close, .CHROME_CLOSE)  input.close_requested = true;
     if button("minimize", minimize, .CHROME)  window_minimize();
 }
 

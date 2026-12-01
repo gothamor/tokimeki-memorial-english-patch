@@ -16,8 +16,14 @@ GetDpiForWindow_ :: (hwnd: HWND) -> u32 #foreign user32_game "GetDpiForWindow";
 SetProcessDpiAwarenessContext_ :: (value: *void) -> BOOL #foreign user32_game "SetProcessDpiAwarenessContext";
 GetWindowLongPtrW :: (hwnd: HWND, index: s32) -> s64 #foreign user32_game;
 SetForegroundWindow :: (hwnd: HWND) -> BOOL #foreign user32_game;
+AllowSetForegroundWindow_ :: (pid: u32) -> BOOL #foreign user32_game "AllowSetForegroundWindow";
 GetKeyState_ :: (vk: s32) -> s16 #foreign user32_game "GetKeyState";
 #scope_export
+
+// Ending: the game is in front, and Windows only lets the process in front
+// hand the foreground on. Allowing it lets the launcher (which started the
+// game) come back to the front by itself, without tricks.
+game_allow_foreground :: () { AllowSetForegroundWindow_(0xFFFF_FFFF); }   // ASFW_ANY
 
 Game_Window :: struct {
     hwnd:        HWND;

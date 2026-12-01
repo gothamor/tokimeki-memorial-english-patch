@@ -109,13 +109,43 @@ launcher's), `text_edit.jai` (editable text).
 - *The windows:* the launcher and its chat; love-letter; tree.jpg in a
   picture viewer; Notepad, one window per note (word wrap, a selection
   with the mouse, Shift and double clicks, Ctrl+A/C/X/V, Windows 95's
-  one-step Undo that undoes itself, the wheel and a scrollbar; saved 0.8 s
-  after typing stops, when closed, renamed or deleted, and at exit);
+  one-step Undo that undoes itself, the wheel and a scrollbar; a toolbar
+  with New (a new note on the desktop, open at once) and Save. Nothing
+  is saved by itself (the user asked for no autosave, 2026-12-02): Save
+  or Ctrl+S writes the file (on a worker), Ctrl+N is New; while there are
+  unsaved changes the title has a * and the status bar says Modified;
+  closing the note asks "Do you want to save the changes?" (Yes, No,
+  Cancel), and closing the app (its close button, Alt+F4, Shut Down) asks
+  once for all of them (Save All, Don't Save, Cancel; `app_request_close`,
+  `input.close_requested`). A note sent to the Trash while open stays
+  open (Save then writes into the Trash); deleted for good, its window
+  closes);
   Properties sheets (type, location, size and date for notes, the disc,
   the build, the folders); the Trash (Restore, Delete, Empty Trash, with
   confirmation); Display Properties (five wallpapers including Windows'
   classic teal, scanlines, the refresh band, Auto Arrange, Restore Default
   Icons; a monitor previews it; OK, Cancel, Apply).
+- *It stays usable around the game* (reported 2026-12-02: after playing,
+  files wouldn't open and things stopped working). Clicking Play
+  minimized the window in the middle of a frame; Windows makes the client
+  area 0x0 at once, so the rest of that frame laid the desktop out at
+  that size and stored it (every window's place clamped into nothing,
+  text wrapped at no width). Now `window_minimize` is carried out between
+  frames (`window_apply_requests`), no frame runs at 0x0, and `desk_place`
+  only stores a clamped place on a desktop of a real size. Losing the
+  mouse or the keyboard (minimized, another window activated, capture
+  taken: `WM_CAPTURECHANGED`, `WM_NCACTIVATE`) releases the button and the
+  modifiers, so nothing stays pressed (playing from the icon's double
+  click minimized it with the button down). The game, about to end,
+  allows the launcher to take the foreground (`game_allow_foreground`,
+  AllowSetForegroundWindow). Activating the window while a file picker
+  is open brings the picker forward (`WM_ACTIVATE`, GetLastActivePopup),
+  and asking for another picker does too. While the game runs, the
+  launcher and its desktop keep working: another disc can be chosen (for
+  next time; the screen stays on Playing until it ends, then shows the
+  screen that disc needs); only building, playing again and importing a
+  memory card wait. A window opened by a key doesn't get that key
+  (`Desk_Win.opened_at`).
 - *The keyboard goes to what has the focus*: the launcher's widgets
   (Tab, Enter, Esc back to the split screen) only while the launcher is
   focused; otherwise a menu, a message box, the rename field, the desktop

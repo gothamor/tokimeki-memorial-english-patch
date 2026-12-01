@@ -4,7 +4,7 @@
 // and a few shell helpers. A Linux or macOS port provides the same
 // procedures and `Input` fields.
 
-Key :: enum u8 { NONE; TAB; ENTER; SPACE; ESCAPE; LEFT; RIGHT; UP; DOWN; O; F5; BACKSPACE; DELETE; HOME; END; V; A; C; X; Z; F2; MENU; }
+Key :: enum u8 { NONE; TAB; ENTER; SPACE; ESCAPE; LEFT; RIGHT; UP; DOWN; O; F5; BACKSPACE; DELETE; HOME; END; V; A; C; X; Z; F2; MENU; S; N; }
 
 Input :: struct {
     mouse_x, mouse_y:   float;     // physical pixels, client area
@@ -28,6 +28,7 @@ Input :: struct {
     dropped:            string;    // full path of a file just dropped, "" if none
 
     closing:            bool;
+    close_requested:    bool;      // the window's close button, Alt+F4: the app may ask first (app_request_close)
     focused:            bool = true;
 }
 
@@ -240,7 +241,24 @@ input_end_frame :: () {
     input.dropped = "";
 }
 
-window_minimize :: () { ShowWindow(window_handle, SW_MINIMIZE); }
+// Minimizing is done between frames (window_apply_requests): done at once,
+// the rest of the frame would run with a 0x0 window, and the UI laid out
+// at that size (window positions, text wrapped at no width) stayed wrong
+// when it came back.
+window_minimize :: () { minimize_requested = true; }
+minimize_requested: bool;
+
+window_apply_requests :: () {
+    if minimize_requested { minimize_requested = false; ShowWindow(window_handle, SW_MINIMIZE); }
+}
+
+// When the window loses the mouse or the keyboard (minimized, another
+// window activated, capture taken), nothing may stay pressed.
+window_release_input :: () {
+    input.mouse_down = false;
+    input.shift = false;
+    input.ctrl = false;
+}
 window_toggle_maximize :: () { ShowWindow(window_handle, cast(s32) ifx IsZoomed(window_handle) then SW_RESTORE else SW_MAXIMIZE); }
 window_close :: () { PostMessageW(window_handle, WM_CLOSE, 0, 0); }
 
@@ -314,6 +332,7 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
       case WM_NCACTIVATE;
         // Stops the default frame from being drawn over ours on focus change.
         input.focused = wparam != 0;
+        if !wparam  window_release_input();
         if window_frame_callback  window_frame_callback();
         return true, 1;
 
@@ -329,9 +348,24 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
         SetWindowPos(hwnd, null, r.left, r.top, r.right - r.left, r.bottom - r.top, 0x0004 | 0x0010 /* NOZORDER|NOACTIVATE */);
         return true, 0;
 
+      case 0x0215;   // WM_CAPTURECHANGED: another window took the mouse
+        if cast(HWND) lparam != hwnd  input.mouse_down = false;
+        return true, 0;
+
+      case WM_ACTIVATE_;
+        // A file picker (owned by this window, run on a worker) is open:
+        // activating the window brings it to the front instead, as a modal
+        // dialog's owner does.
+        if (wparam & 0xFFFF) != 0 {
+            popup := GetLastActivePopup(hwnd);
+            if popup && popup != hwnd && IsWindowVisible(popup)  SetForegroundWindow(popup);
+        }
+        return false, 0;
+
       case WM_SIZE;
         last_size_time = seconds_since_init();
         update_size();
+        if window_minimized { window_release_input(); input.mouse_inside = false; }
         renderer_resize(window_w, window_h);
         if !window_minimized && window_frame_callback {
             window_live_resize = true;
@@ -451,6 +485,8 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
           case 0x58;      push_key(.X);
           case 0x5A;      push_key(.Z);
           case 0x71;      push_key(.F2);
+          case 0x53;      push_key(.S);
+          case 0x4E;      push_key(.N);
         }
         return true, 0;
 
@@ -481,7 +517,7 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
         return true, 0;
 
       case WM_CLOSE;
-        input.closing = true;
+        input.close_requested = true;   // the app may ask first (unsaved notes)
         return true, 0;
 
       case WM_DESTROY;
@@ -570,6 +606,8 @@ drop_target_vtable := Drop_Target_VTable.{
 };
 
 SetForegroundWindow :: (hwnd: HWND) -> BOOL #foreign user32x;
+GetLastActivePopup  :: (hwnd: HWND) -> HWND #foreign user32x;
+IsWindowVisible     :: (hwnd: HWND) -> BOOL #foreign user32x;
 BringWindowToTop    :: (hwnd: HWND) -> BOOL #foreign user32x;
 IsHungAppWindow     :: (hwnd: HWND) -> BOOL #foreign user32x;
 AttachThreadInput   :: (attach: u32, attach_to: u32, on: BOOL) -> BOOL #foreign user32x;
@@ -683,6 +721,12 @@ open_url :: (url: string) { start_shell_request(.OPEN_URL, url); }
 
 // Opens a folder in Explorer, creating it first if needed.
 open_folder :: (path: string) { start_shell_request(.OPEN_FOLDER, path); }
+
+// A file picker already open (it's owned by the window): brings it forward.
+window_focus_popup :: () {
+    popup := GetLastActivePopup(window_handle);
+    if popup && popup != window_handle && IsWindowVisible(popup)  SetForegroundWindow(popup);
+}
 
 window_restore :: () {
     if IsIconic(window_handle)  ShowWindow(window_handle, SW_RESTORE);

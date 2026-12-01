@@ -61,7 +61,7 @@ startup_time: float64;
 first_frame_ms: float64 = -1;
 
 frame :: () {
-    if in_frame || window_minimized  return;
+    if in_frame || window_minimized || window_w <= 0 || window_h <= 0  return;
     in_frame = true;
     defer in_frame = false;
     now := seconds_since_init();
@@ -72,6 +72,7 @@ frame :: () {
     renderer_frame(draw_list, Theme.backdrop_top, ui.time, vsync = !window_resizing());
     input_end_frame();
     reset_temporary_storage();
+    window_apply_requests();   // a minimize asked for during the frame
     if first_frame_ms < 0  first_frame_ms = (seconds_since_init() - startup_time) * 1000;
 }
 
@@ -125,7 +126,7 @@ main :: () {
             window_pump(wait = false);
             // Closing while the driver loads: quit now (the loader thread
             // ends with the process).
-            if input.closing { DestroyWindow(window_handle); exit(0); }
+            if input.closing || input.close_requested { DestroyWindow(window_handle); exit(0); }
             Sleep(1);
         }
         phase_mark("D3D11 device");
@@ -157,6 +158,11 @@ main :: () {
         else if renderer_occluded() window_pump(wait = true, 250);    // completely covered: check 4 times a second
         else if app_is_calm()      window_pump(wait = true, 25);      // ambient drift: ~40 fps
         else                       window_pump(wait = false);         // anything moving: every vblank
+        if input.close_requested {
+            // The close button, Alt+F4, the taskbar's Close: unsaved notes are asked about first.
+            input.close_requested = false;
+            if app_request_close()  input.closing = true;
+        }
         if input.closing  break;
         if window_minimized {
             // Not drawn, but finished work is still collected: the game

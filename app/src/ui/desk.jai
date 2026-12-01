@@ -56,7 +56,7 @@ lerp_rect :: (a: Rect, b: Rect, t: float) -> Rect {
     return .{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.w + (b.w - a.w) * t, a.h + (b.h - a.h) * t};
 }
 
-Icon_Kind :: enum u8 { CDROM; APP; FOLDER; FOLDER_TEAL; IMAGE; TEXT; MUSIC; MAIL; TRASH; TRASH_FULL; CARD; DISC; WEB; POWER; MONITOR; }
+Icon_Kind :: enum u8 { CDROM; APP; FOLDER; FOLDER_TEAL; IMAGE; TEXT; MUSIC; MAIL; TRASH; TRASH_FULL; CARD; DISC; WEB; POWER; MONITOR; FLOPPY; }
 
 // --- The desktop ---
 
@@ -172,6 +172,16 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
         draw_shape(.HEART, .{cx - 5 * u, env.y + env.h * 0.42, 10 * u, 9.2 * u}, .{fill = rgb(0xFF6A8B), fill_bottom = rgb(0xE8445E)});
       case .MONITOR;
         draw_monitor(cx, gy + size * 0.5, 14 * u, 0);
+      case .FLOPPY;
+        // A 3.5" floppy disk: its shutter, and a label (with a heart).
+        disk := Rect.{gx + 4 * u, gy + 3 * u, size - 8 * u, size - 6 * u};
+        draw_shadow(disk, 2 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
+        draw_rect(disk, rgb(0x3E6FB8), 2 * u, fill_bottom = rgb(0x26508F), border = 1 * u, border_color = rgb(0x173764));
+        draw_rect(.{disk.x + disk.w * 0.25, disk.y, disk.w * 0.5, disk.h * 0.34}, rgb(0xD5DCE4), 1 * u, fill_bottom = rgb(0xA9B4C0));
+        draw_rect(.{disk.x + disk.w * 0.52, disk.y + 2 * u, disk.w * 0.12, disk.h * 0.26}, rgb(0x3E6FB8));
+        label := Rect.{disk.x + disk.w * 0.14, disk.y + disk.h * 0.48, disk.w * 0.72, disk.h * 0.46};
+        draw_rect(label, rgb(0xFFFFFF), 1 * u);
+        draw_heart_small(label.x + label.w / 2, label.y + label.h / 2, 3.5 * u, Desk.pink);
       case .TRASH; #through;
       case .TRASH_FULL;
         if kind == .TRASH_FULL {
@@ -410,8 +420,12 @@ desk_place :: (base: Rect, offset: *Desk_Offset) -> Rect {
     r := base;
     r.x = clamp(base.x + offset.x * S, a.x - r.w + 120 * S, a.x + a.w - 120 * S);
     r.y = clamp(base.y + offset.y * S, a.y, a.y + a.h - (DESK_TITLE + DESK_FRAME + 6) * S);
-    offset.x = (r.x - base.x) / S;
-    offset.y = (r.y - base.y) / S;
+    // Kept as clamped (so a drag past the edge doesn't need undoing), but
+    // only on a desktop of a real size: never from a window being minimized.
+    if a.w > 300 * S && a.h > 200 * S {
+        offset.x = (r.x - base.x) / S;
+        offset.y = (r.y - base.y) / S;
+    }
     return r;
 }
 

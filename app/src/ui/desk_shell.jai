@@ -14,7 +14,9 @@ ICON_CELL_H :: 74.0;   // the glyph and two lines of label
 
 Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; }
 
-Msg_Kind :: enum u8 { NONE; ERROR; EMPTY_TRASH; DELETE_FOR_GOOD; SHUT_DOWN; }
+Msg_Kind :: enum u8 { NONE; ERROR; EMPTY_TRASH; DELETE_FOR_GOOD; SHUT_DOWN; SAVE_CHANGES; SAVE_ON_EXIT; }
+
+Answer :: enum u8 { CANCEL; YES; NO; }
 
 Desk_Win :: struct {
     id:        s64;
@@ -34,8 +36,7 @@ Desk_Win :: struct {
     scroll:    float;
     grab:      float;          // the scrollbar's thumb, grabbed here
     scroll_line, scroll_column: s64;   // the caret's, for the status bar
-    dirty:     bool;           // edited since the last save started
-    edited_at: float;
+    modified:  bool;           // the note has changes not saved yet (Save, Ctrl+S)
     save:      *Settings_Task;
 
     selected:  s64;            // the Trash window's selected item (uid)
@@ -44,6 +45,8 @@ Desk_Win :: struct {
     msg_title: string;         // heap
     msg_text:  string;         // heap
     msg_target: s64;
+
+    opened_at: float;          // the frame it opened in: that frame's keys (the Enter that opened it) aren't its
 
     display:   Display_Settings;   // Display Properties: the settings being tried
 }
@@ -138,6 +141,7 @@ desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
     w.kind = kind;
     w.item = item;
     w.edit.multiline = true;
+    w.opened_at = ui.time;
     size_w, size_h := 400.0, 300.0;
     for DEFAULT_SIZES  if it.kind == kind { size_w = it.w; size_h = it.h; }
     // Cascaded from the middle, each new one a step down and right.
@@ -226,7 +230,17 @@ desk_toggle_maximize :: (w: *Desk_Win) {
 desk_close :: (w: *Desk_Win) {
     if w.kind == .LAUNCHER { set_mode(.SPLIT); return; }
     if w.kind == .CHAT  return;
-    if w.kind == .NOTEPAD  notepad_save_now(w);
+    if w.kind == .NOTEPAD {
+        notepad_wait(w);
+        if w.edit.changed { w.edit.changed = false; w.modified = true; }
+        if w.modified {
+            // As Notepad asks.
+            it := find_item(w.item);
+            desk_raise(w);
+            desk_message(.SAVE_CHANGES, "Notepad", tprint("The text in \"%\" has changed.\n\nDo you want to save the changes?", ifx it then it.name else "Untitled"), w.id);
+            return;
+        }
+    }
     w.closed = true;
     if desk.modal == w.id  desk.modal = 0;
     if desk.focus == w.id  desk.focus = -1;
@@ -261,17 +275,37 @@ desk_task_click :: (w: *Desk_Win) {
     else { desk_raise(w); desk.focus = w.id; }
 }
 
-// The windows showing a desktop item: saved and closed (it's going to the Trash).
+// The windows showing a desktop item, closed: it's gone (deleted for good,
+// or deleted outside). Unsaved changes go with it, as they would.
 close_item_windows :: (uid: s64) {
     for desk.wins  if it.item == uid && !it.closed && (it.kind == .NOTEPAD || it.kind == .PROPERTIES) {
-        if it.kind == .NOTEPAD  notepad_save_now(it);
+        if it.kind == .NOTEPAD  notepad_wait(it);
         it.closed = true;
     }
 }
 
-// Waits for the notes of this item to be saved (before it's renamed or moved).
+// Before an item's file is renamed or moved: its saves still being written finish first.
 flush_item_windows :: (uid: s64) {
-    for desk.wins  if it.item == uid && it.kind == .NOTEPAD && !it.closed  notepad_save_now(it);
+    for desk.wins  if it.item == uid && it.kind == .NOTEPAD && !it.closed  notepad_wait(it);
+}
+
+// Closing the app (its close button, Alt+F4, the taskbar, Shut Down):
+// notes with unsaved changes are asked about first. Returns true when it
+// may close now.
+app_request_close :: () -> bool {
+    unsaved := 0;
+    for desk.wins  if it.kind == .NOTEPAD && !it.closed {
+        if it.edit.changed { it.edit.changed = false; it.modified = true; }
+        if it.modified  unsaved += 1;
+    }
+    if !unsaved  return true;
+    asking := desk_find(desk.modal);
+    if asking && asking.msg == .SAVE_ON_EXIT { desk_raise(asking); return false; }
+    if window_minimized  window_restore();
+    set_mode(.NATIVE);
+    desk_message(.SAVE_ON_EXIT, "Notepad", tprint("% note% unsaved changes.\n\nSave before closing?",
+                 unsaved, ifx unsaved == 1 then " has" else "s have"));
+    return false;
 }
 
 // A Windows 95 message box. It's modal: nothing else takes the mouse or
@@ -419,6 +453,7 @@ Desk_Action :: enum u8 {
     CASCADE; TILE_H; TILE_V; MINIMIZE_ALL;
     // Text
     TEXT_UNDO; TEXT_CUT; TEXT_COPY; TEXT_PASTE; TEXT_DELETE; TEXT_SELECT_ALL;
+    NEW_NOTE_WINDOW; SAVE_NOTE;
     SUBMENU;
 }
 
@@ -431,10 +466,10 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
     w := desk_find(target);
     if action == {
       case .DISC;
-        if busy  nat_say("Not right now, I'm busy! Let me finish first.");
-        else     nat_browse();
+        if nat.build  nat_say("Not right now, I'm building! Let me finish first.");
+        else          nat_browse();
       case .EJECT;
-        if busy || !nat.has_check  return;
+        if nat.build || !nat.has_check  return;
         disc_check_free(*nat.check);
         nat.has_check = false;
         free(nat.disc_path);
@@ -455,14 +490,15 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         else                    start_build(fresh = action == .REBUILD);
       case .SAVES;   open_folder(nat.saves_dir);
       case .CARD;
-        if !nat.dialog_task && !app.dialog_task
-            nat.dialog_task = start_dialog_task(.CARD, "Choose a memory card file (.mcd, .mcr or .gme)", app.last_folder);
+        if nat.play  nat_say("The game is using the memory cards right now. Import one after you quit it.");
+        else if nat.dialog_task || app.dialog_task  window_focus_popup();
+        else nat.dialog_task = start_dialog_task(.CARD, "Choose a memory card file (.mcd, .mcr or .gme)", app.last_folder);
       case .PATCHER; set_mode(.PATCH);
       case .WEB;     open_url(PROJECT_URL);
       case .SHUT_DOWN;
-        desk_message(.SHUT_DOWN, "Shut Down ときめき OS", "Are you sure you want to shut down?\nNotes and settings are saved first.");
+        desk_message(.SHUT_DOWN, "Shut Down ときめき OS", "Are you sure you want to shut down?");
       case .CONFIRM_SHUT_DOWN;
-        input.closing = true;
+        input.close_requested = true;
 
       case .OPEN_ITEM;
         if item  open_item(item, from);
@@ -485,6 +521,14 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         it := create_note(x, y);
         if it { deselect_all(); it.selected = true; desk.focus = 0; start_rename(it); }
         else desk_message(.ERROR, "Error", "Couldn't create a note in the Desktop folder.");
+      case .NEW_NOTE_WINDOW;
+        // Notepad's New: a new note on the desktop (near the others), open at once.
+        a := desk_area();
+        it := create_note(a.x + a.w, a.y + a.h * 0.6);
+        if it  open_item(it, from);
+        else desk_message(.ERROR, "Error", "Couldn't create a note in the Desktop folder.");
+      case .SAVE_NOTE;
+        if w && w.kind == .NOTEPAD  notepad_save(w);
       case .NOTEPAD;
         memo: *Desk_Item;
         for files.items  if it.kind == .NOTE && item_on_desk(it) && equal_nocase(it.name, "memo.txt")  memo = it;
@@ -971,7 +1015,7 @@ window_title :: (w: *Desk_Win) -> string {
       case .PHOTO;      return "tree.jpg - Picture Viewer";
       case .NOTEPAD;
         it := find_item(w.item);
-        return tprint("% - Notepad", ifx it then it.name else "Untitled");
+        return tprint("%1% - Notepad", ifx w.modified || w.edit.changed then "*" else "", ifx it then it.name else "Untitled");
       case .PROPERTIES;
         it := find_item(w.item);
         return tprint("% Properties", ifx it then item_label(it) else "");

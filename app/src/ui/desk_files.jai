@@ -360,7 +360,8 @@ trash_selected :: () -> s64 {
 trash_item :: (it: *Desk_Item, stamp: s64) {
     it.selected = false;
     if it.kind == .NOTE {
-        close_item_windows(it.uid);
+        // An open Notepad stays open: saving then writes into the Trash.
+        flush_item_windows(it.uid);
         if files.folder.count {
             name := unique_note_name("trash", it.name);
             if !file_move(note_path(it), path_combine(trash_dir(), name))  return;
@@ -375,6 +376,7 @@ trash_item :: (it: *Desk_Item, stamp: s64) {
 restore_item :: (it: *Desk_Item) {
     if !it.trashed  return;
     if it.kind == .NOTE && files.folder.count {
+        flush_item_windows(it.uid);
         name := unique_note_name("desktop", it.name);
         if !file_move(note_path(it), path_combine(desktop_dir(), name))  return;
         free(it.name);

@@ -225,7 +225,7 @@ runtime_frame_hook :: () {
         r.screen.next_tick = 0;   // pace from now on
     }
     update_pads();
-    if r.screen.quit { memcards_flush(now = true); spu_write_wav(); ExitProcess(0); }
+    if r.screen.quit { memcards_flush(now = true); spu_write_wav(); game_allow_foreground(); ExitProcess(0); }
     if r.max_frames && r.libetc.vblanks >= r.max_frames {
         memcards_flush(now = true);
         spu_write_wav();
@@ -304,6 +304,7 @@ runtime_play :: () {
     // The game thread writes changed memory cards at its next frame and ends
     // the process; give it a moment.
     runtime.screen.quit = true;
+    game_allow_foreground();
     WaitForSingleObject(thread, 3000);
     ExitProcess(0);
 }
