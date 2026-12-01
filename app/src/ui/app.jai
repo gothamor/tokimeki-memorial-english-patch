@@ -429,6 +429,12 @@ app_frame :: (dt: float) {
         }
     }
 
+    // Alt+F4: on the PC side's desktop it closes the active window (with
+    // none, Shut Down asks), as on a desktop; elsewhere it closes the app.
+    for k: 0..input.key_count - 1  if input.keys[k] == .F4 && input.alt {
+        if desk_interactive()  desk_alt_f4();
+        else input.close_requested = true;
+    }
     if !ui.keyboard_taken  for k: 0..input.key_count - 1 {
         key := input.keys[k];
         if key == .O && input.ctrl {

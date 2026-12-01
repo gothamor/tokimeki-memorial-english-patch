@@ -6,6 +6,8 @@ notepad_poll :: (w: *Desk_Win) {
     if w.edit.changed { w.edit.changed = false; w.modified = true; }
 }
 
+notepad_modified :: (w: *Desk_Win) -> bool { return w.modified || w.edit.changed; }
+
 // Saves it, on a worker (like settings.ini); `wait` writes it now (closing).
 notepad_save :: (w: *Desk_Win, wait := false) {
     it := find_item(w.item);
@@ -45,7 +47,7 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
     if toolbar_button(.{bx, bar.y + 3 * S, nw, bar.h - 8 * S}, "New", .TEXT, true, hash_id("new", tools))  desk_do(.NEW_NOTE_WINDOW, from = w.rect);
     bx += nw + 2 * S;
     sw := toolbar_button_width("Save");
-    if toolbar_button(.{bx, bar.y + 3 * S, sw, bar.h - 8 * S}, "Save", .FLOPPY, w.modified || w.edit.changed, hash_id("save", tools))  notepad_save(w);
+    if toolbar_button(.{bx, bar.y + 3 * S, sw, bar.h - 8 * S}, "Save", .FLOPPY, notepad_modified(w), hash_id("save", tools))  notepad_save(w);
     body.y += bar.h;
     body.h -= bar.h;
     draw_field(body, rgb(0xFFFFFF));
@@ -58,6 +60,8 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
     pad := 8 * S;
     text_r := Rect.{view.x + pad, view.y + pad * 0.6, view.w - 2 * pad, view.h - pad * 1.2};
     e := *w.edit;
+    // Word Wrap off: lines as long as they are, the view following the caret sideways.
+    wrap_w := ifx w.no_wrap then 1000000.0 else text_r.w;
 
     focused := active && desk.focus == w.id && !desk.modal && !menu_is_open();
     if focused && ui.time > w.opened_at {
@@ -65,15 +69,16 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
             if input.keys[k] == .S  notepad_save(w);
             if input.keys[k] == .N  desk_do(.NEW_NOTE_WINDOW, from = w.rect);
         }
-        te_keys(e, text_r.w, style);
+        for k: 0..input.key_count - 1  if input.keys[k] == .F5  te_replace(e, time_date_text());
+        te_keys(e, wrap_w, style);
         for k: 0..input.key_count - 1  if input.keys[k] == .MENU {
-            lines := te_layout(e, text_r.w, style);
+            lines := te_layout(e, wrap_w, style);
             li := te_line_of(lines, e.caret);
-            menu_open(.TEXT, w.id, text_r.x + te_x_of(e, lines, e.caret, style), text_r.y + (li + 1) * lh - w.scroll);
+            menu_open(.TEXT, w.id, text_r.x - w.scroll_x + te_x_of(e, lines, e.caret, style), text_r.y + (li + 1) * lh - w.scroll);
         }
     }
-    lines := te_layout(e, text_r.w, style);
-    te_mouse(e, view, lines, text_r.x, text_r.y - w.scroll, lh, style);
+    lines := te_layout(e, wrap_w, style);
+    te_mouse(e, view, lines, text_r.x - w.scroll_x, text_r.y - w.scroll, lh, style);
     over := !ui.blocked && input.mouse_inside && contains(view, input.mouse_x, input.mouse_y);
     if over && input.wheel != 0  w.scroll -= input.wheel * 3 * lh;
     if over && input.right_released  menu_open(.TEXT, w.id, input.mouse_x, input.mouse_y);
@@ -88,6 +93,11 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
         cy := li * lh;
         if cy < w.scroll  w.scroll = cy;
         if cy + lh > w.scroll + text_r.h  w.scroll = cy + lh - text_r.h;
+        if w.no_wrap {
+            cx := te_x_of(e, lines, e.caret, style);
+            if cx < w.scroll_x  w.scroll_x = max(0.0, cx - text_r.w * 0.25);
+            if cx > w.scroll_x + text_r.w - 4 * S  w.scroll_x = cx - text_r.w * 0.75;
+        } else w.scroll_x = 0;
         e.moved = false;
     }
 
@@ -124,5 +134,5 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
     w.scroll = clamp(w.scroll, 0, max_scroll);
 
     push_clip(view);
-    te_draw(e, lines, text_r.x, text_r.y - w.scroll, lh, style, view, focused);
+    te_draw(e, lines, text_r.x - w.scroll_x, text_r.y - w.scroll, lh, style, view, focused);
 }

@@ -1,7 +1,7 @@
-// The PC side's desktop at work (its look is desk.jai): the windows and
-// their order, the icons (desk_files.jai has what they are), the taskbar,
-// the keyboard, and what each action does. Menus are desk_menu.jai; the
-// windows other than the launcher's are desk_apps.jai.
+// The desktop's windows: their order, focus and the mouse, opening,
+// closing, minimizing and maximizing, resizing by their edges, the places
+// they remember (desktop.ini), and the frame around each (title bar, menu
+// bar, status bar). What each kind of window is: classes.jai.
 
 Desk_Offset :: struct { x, y: float; }
 
@@ -12,9 +12,7 @@ Icon_Place :: struct { x, y: float; right, bottom: bool; set: bool; }
 ICON_CELL_W :: 78.0;
 ICON_CELL_H :: 74.0;   // the glyph and two lines of label
 
-Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; }
-
-Msg_Kind :: enum u8 { NONE; ERROR; EMPTY_TRASH; DELETE_FOR_GOOD; SHUT_DOWN; SAVE_CHANGES; SAVE_ON_EXIT; }
+Msg_Kind :: enum u8 { NONE; ERROR; INFO; EMPTY_TRASH; DELETE_FOR_GOOD; SHUT_DOWN; SAVE_CHANGES; SAVE_ON_EXIT; }
 
 Answer :: enum u8 { CANCEL; YES; NO; }
 
@@ -33,8 +31,12 @@ Desk_Win :: struct {
     task:      Rect;           // its taskbar button
 
     edit:      Text_Edit;      // the notepad's text
+    no_wrap:   bool;           // Format > Word Wrap off
+    scroll_x:  float;          // (then it scrolls sideways)
+    zoom:      float;          // the picture viewer's (0 = fit the window)
     scroll:    float;
     grab:      float;          // the scrollbar's thumb, grabbed here
+    grab_x:    float;          // (the picture viewer: where a pan was grabbed)
     scroll_line, scroll_column: s64;   // the caret's, for the status bar
     modified:  bool;           // the note has changes not saved yet (Save, Ctrl+S)
     save:      *Settings_Task;
@@ -96,6 +98,18 @@ desk: struct {
     zoom_in:       bool;
 
     footer_left:   float;          // where the footer line may start (after the taskbar's buttons)
+
+    // Resizing a window by an edge or a corner.
+    resizing:      s64;            // the window
+    resize_edges:  u8;             // RESIZE_LEFT | ...
+    resize_from:   Rect;           // its rect when the drag began (physical)
+    resize_mouse:  Desk_Offset;
+
+    memory:        [..] Win_Memory; // each kind's last place and size (desktop.ini)
+    last_area:     Rect;           // the desktop's size last frame (icons re-flow when it changes)
+    typed:         [32] u8;        // typing an icon's name
+    type_len:      s64;
+    type_time:     float;
     note_rect, last_note: Rect;
     cascade_launcher: bool;        // Cascade Windows: put the launcher and the chat in the cascade too
 }
@@ -128,11 +142,6 @@ desk_find_kind :: (kind: Win_Kind, item := -1) -> *Desk_Win {
     return null;
 }
 
-DEFAULT_SIZES :: struct { kind: Win_Kind; w, h: float; }.[
-    .{.LETTER, 440, 440}, .{.PHOTO, 540, 450}, .{.NOTEPAD, 480, 380}, .{.PROPERTIES, 360, 430},
-    .{.TRASH, 500, 360}, .{.DISPLAY, 470, 500}, .{.MESSAGE, 400, 190}, .{.MUSIC, 480, 460},
-];
-
 desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
     S := ui_scale();
     w := New(Desk_Win);
@@ -142,19 +151,29 @@ desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
     w.item = item;
     w.edit.multiline = true;
     w.opened_at = ui.time;
-    size_w, size_h := 400.0, 300.0;
-    for DEFAULT_SIZES  if it.kind == kind { size_w = it.w; size_h = it.h; }
-    // Cascaded from the middle, each new one a step down and right.
+    c := win_class(kind);
     a := desk_area();
-    step := 0;
-    for desk.wins  if !it.closed && it.kind != .LAUNCHER && it.kind != .CHAT && it.kind != .MESSAGE  step += 1;
-    step %= 6;
     aw, ah := a.w / S, a.h / S;
-    size_w = min(size_w, aw - 20);
-    size_h = min(size_h, ah - 10);
-    shift := (step - 2) * 26.0;
-    if kind == .MESSAGE  shift = 0;
-    w.frame = .{clamp((aw - size_w) / 2 + shift, 0, aw - size_w), clamp((ah - size_h) / 2 + shift - 10, 0, ah - size_h), size_w, size_h};
+    size_w := min(c.w, aw - 20);
+    size_h := min(c.h, ah - 10);
+    // Where this kind was last; else cascaded from the middle, a step down
+    // and right for each window already open.
+    m := window_memory(c.key);
+    if m && c.resizable { size_w = min(max(m.frame.w, c.min_w), aw); size_h = min(max(m.frame.h, c.min_h), ah); }
+    if m && kind != .MESSAGE {
+        w.frame = .{clamp(m.frame.x, 0, max(aw - size_w, 0)), clamp(m.frame.y, 0, max(ah - size_h, 0)), size_w, size_h};
+        w.maximized = m.maximized && c.resizable;
+        // Not right on top of another of its kind.
+        for desk.wins  if it.kind == kind && !it.closed && abs(it.frame.x - w.frame.x) < 4 && abs(it.frame.y - w.frame.y) < 4 {
+            w.frame.x = min(w.frame.x + 26, max(aw - size_w, 0));
+            w.frame.y = min(w.frame.y + 26, max(ah - size_h, 0));
+        }
+    } else {
+        step := 0;
+        for desk.wins  if !it.closed && it.kind != .LAUNCHER && it.kind != .CHAT && it.kind != .MESSAGE  step += 1;
+        shift := ifx kind == .MESSAGE then 0.0 else ((step % 6) - 2) * 26.0;
+        w.frame = .{clamp((aw - size_w) / 2 + shift, 0, aw - size_w), clamp((ah - size_h) / 2 + shift - 10, 0, ah - size_h), size_w, size_h};
+    }
     array_add(*desk.wins, w);
     desk.focus = w.id;
     return w;
@@ -223,8 +242,9 @@ desk_restore :: (w: *Desk_Win) {
 
 desk_toggle_maximize :: (w: *Desk_Win) {
     if w.kind == .LAUNCHER { window_toggle_maximize(); return; }
-    if w.kind == .CHAT || w.kind == .MESSAGE  return;
+    if !win_class(w.kind).resizable  return;
     w.maximized = !w.maximized;
+    remember_window(w);
 }
 
 desk_close :: (w: *Desk_Win) {
@@ -242,6 +262,7 @@ desk_close :: (w: *Desk_Win) {
             return;
         }
     }
+    remember_window(w);
     w.closed = true;
     if desk.modal == w.id  desk.modal = 0;
     if desk.focus == w.id  desk.focus = -1;
@@ -249,7 +270,7 @@ desk_close :: (w: *Desk_Win) {
 
 // Opens one of the desktop's windows (or brings it forward), zooming out of `from`.
 desk_open_window :: (kind: Win_Kind, item := 0, from := Rect.{}) -> *Desk_Win {
-    w := desk_find_kind(kind, ifx kind == .NOTEPAD || kind == .PROPERTIES then item else -1);
+    w := desk_find_kind(kind, ifx win_class(kind).per_item then item else -1);
     if w {
         if w.minimized  desk_restore(w);
         else { desk_raise(w); desk.focus = w.id; }
@@ -356,8 +377,8 @@ desk_arrange_windows :: (tile: bool, vertical := false) {
     for list {
         k := it_index + 2;
         it.offset = .{};
-        size_w, size_h := it.frame.w, it.frame.h;
-        for d: DEFAULT_SIZES  if d.kind == it.kind { size_w = min(d.w, aw - 20); size_h = min(d.h, ah - 10); }
+        c := win_class(it.kind);
+        size_w, size_h := min(c.w, aw - 20), min(c.h, ah - 10);
         it.frame = .{min(12 + k * 28.0, aw - size_w), min(8 + k * 28.0, ah - size_h), size_w, size_h};
         desk_raise(it);
     }
@@ -395,6 +416,7 @@ desk_begin_frame :: () {
         i += 1;
     }
     for desk.wins { it.last = it.rect; it.rect = .{}; }
+    desk_track_places();
     desk.last_note = desk.note_rect;
     desk.note_rect = .{};
     desk.tip = "";
@@ -417,10 +439,12 @@ desk_begin_frame :: () {
         desk.owner = ifx desk.owner == desk.modal then desk.modal else -1;
         return;
     }
+    desk_resize_frame();
     if (input.mouse_pressed || input.right_pressed) && !menu_is_open() {
         if under { desk_raise(under); desk.focus = under.id; }
         else if contains(desk_area(), input.mouse_x, input.mouse_y)  desk.focus = 0;
     }
+    desk_window_keys();
 }
 
 // Something covers this point (a window, the note, the taskbar).
@@ -439,39 +463,6 @@ desk_end_frame :: () {
     ui.keyboard_taken = desk_interactive() && (menu_is_open() || desk.modal != 0 || desk.renaming != 0 || !launcher_focused);
 }
 
-
-window_title :: (w: *Desk_Win) -> string {
-    if w.kind == {
-      case .LAUNCHER;   return "ときめき.exe";
-      case .CHAT;       return "Chat - Launcher";
-      case .LETTER;     return "love-letter - Letter";
-      case .PHOTO;      return "tree.jpg - Picture Viewer";
-      case .NOTEPAD;
-        it := find_item(w.item);
-        return tprint("%1% - Notepad", ifx w.modified || w.edit.changed then "*" else "", ifx it then it.name else "Untitled");
-      case .PROPERTIES;
-        it := find_item(w.item);
-        return tprint("% Properties", ifx it then item_label(it) else "");
-      case .TRASH;      return "Trash";
-      case .DISPLAY;    return "Display Properties";
-      case .MESSAGE;    return w.msg_title;
-      case .MUSIC;      return music_window_title();
-    }
-    return "";
-}
-
-window_icon :: (w: *Desk_Win) -> Icon_Kind {
-    if w.kind == {
-      case .LETTER;     return .MAIL;
-      case .PHOTO;      return .IMAGE;
-      case .NOTEPAD;    return .TEXT;
-      case .PROPERTIES; it := find_item(w.item); return ifx it then item_icon(it) else .TEXT;
-      case .TRASH;      return ifx trash_count() then Icon_Kind.TRASH_FULL else .TRASH;
-      case .DISPLAY;    return .MONITOR;
-      case .MUSIC;      return .MUSIC;
-    }
-    return .APP;
-}
 
 // --- On top of everything: the zoom, the menus, the tooltip ---
 
@@ -518,4 +509,246 @@ handle_title :: (w: *Desk_Win, pressed: Title_Button) {
       case .MINIMIZE; desk_minimize(w);
       case .MENU;     menu_open(.WINDOW, w.id, input.mouse_x, input.mouse_y);
     }
+}
+
+// --- The frame around a window opened on the desktop ---
+
+// Its title bar (with the buttons its kind has), its menu bar, its contents
+// and its status bar.
+draw_app_window :: (w: *Desk_Win, r: Rect, active: bool) {
+    S := ui_scale();
+    c := win_class(w.kind);
+    bars := window_menu_bar(w);
+    has_menu := bars.count > 0;
+    status, right := window_status(w, r);
+    // A message box flashes when clicked around.
+    lit := active;
+    if w.kind == .MESSAGE && ui.time < desk.flash_until  lit = cast(s64) (ui.time * 12) % 2 == 0;
+    _, pressed := draw_desk_window(r, window_title(w), status, right, lit, tprint("win%", w.id),
+                                   ifx w.maximized then null else *w.offset, ifx c.resizable then *w.maximized else null,
+                                   has_status = c.status, close_only = !c.resizable, has_menu = has_menu);
+    w.rect = r;
+    if has_menu  draw_menu_bar(w, bars, menu_bar_rect(r));
+    draw_window_body(w, desk_body(r, c.status, has_menu), active);
+    if pressed == .CLOSE && w.kind == .MESSAGE  answer_message(w, .CANCEL);
+    else handle_title(w, pressed);
+}
+
+menu_bar_rect :: (r: Rect) -> Rect {
+    S := ui_scale();
+    f := DESK_FRAME * S;
+    return .{r.x + f, r.y + f + DESK_TITLE * S + 1 * S, r.w - 2 * f, DESK_MENUBAR * S};
+}
+
+// A menu bar: its menus' names, each opening its menu (menu.jai) when
+// clicked; the mouse moving along an open bar opens the others.
+draw_menu_bar :: (w: *Desk_Win, bars: [] Bar_Menu, bar: Rect) {
+    S := ui_scale();
+    draw_rect(bar, Desk.face);
+    style := Text_Style.{font = .BOLD, size = 13 * S, color = Desk.ink};
+    x := bar.x + 2 * S;
+    open_here := menu.open && menu.ctx == .BAR && menu.target == w.id;
+    m_x, m_y := input.mouse_x, input.mouse_y;
+    for b, i: bars {
+        label, _ := mnemonic_split(b.label);
+        r := Rect.{x, bar.y + 1 * S, text_width(label, style) + 16 * S, bar.h - 2 * S};
+        if i < menu.bar_rects.count && open_here  menu.bar_rects[i] = r;
+        hovered := !ui.blocked && input.mouse_inside && contains(r, m_x, m_y);
+        if open_here && menu.bar_index == i  draw_bevel(r, sunken = true, face = Desk.face);
+        else if hovered && !menu.open  draw_bevel(r, face = Desk.face);
+        draw_mnemonic(b.label, r.x + 8 * S, r.y + (r.h - text_line_height(style)) / 2, style);
+        if hovered && input.mouse_pressed && !menu.open  menu_open_bar(w, i, r);
+        x += r.w;
+    }
+}
+
+// --- Resizing by the edges ---
+
+RESIZE_LEFT   :: 1;
+RESIZE_RIGHT  :: 2;
+RESIZE_TOP    :: 4;
+RESIZE_BOTTOM :: 8;
+RESIZE_BAND   :: 5.0;   // logical pixels each side of the frame's edge
+
+// Which edges of a window the mouse is on (the topmost window there).
+resize_edges_at :: (w: *Desk_Win, x: float, y: float) -> u8 {
+    S := ui_scale();
+    r := w.last;
+    band := RESIZE_BAND * S;
+    if !contains(inset(r, -band), x, y)  return 0;
+    edges: u8;
+    if x < r.x + band  edges |= RESIZE_LEFT;
+    if x >= r.x + r.w - band  edges |= RESIZE_RIGHT;
+    if y < r.y + band  edges |= RESIZE_TOP;
+    if y >= r.y + r.h - band  edges |= RESIZE_BOTTOM;
+    // The corners are easier to catch: a little further along each edge.
+    corner := 16 * S;
+    if edges & (RESIZE_LEFT | RESIZE_RIGHT) {
+        if y < r.y + corner  edges |= RESIZE_TOP;
+        if y >= r.y + r.h - corner  edges |= RESIZE_BOTTOM;
+    }
+    if edges & (RESIZE_TOP | RESIZE_BOTTOM) {
+        if x < r.x + corner  edges |= RESIZE_LEFT;
+        if x >= r.x + r.w - corner  edges |= RESIZE_RIGHT;
+    }
+    return edges;
+}
+
+edges_cursor :: (edges: u8) -> Cursor_Kind {
+    lr := (edges & (RESIZE_LEFT | RESIZE_RIGHT)) != 0;
+    tb := (edges & (RESIZE_TOP | RESIZE_BOTTOM)) != 0;
+    if lr && tb {
+        nwse := ((edges & RESIZE_LEFT) != 0 && (edges & RESIZE_TOP) != 0) || ((edges & RESIZE_RIGHT) != 0 && (edges & RESIZE_BOTTOM) != 0);
+        return ifx nwse then Cursor_Kind.SIZE_NWSE else .SIZE_NESW;
+    }
+    if lr  return .SIZE_WE;
+    return .SIZE_NS;
+}
+
+// The resize cursor on an edge; a press there starts a resize (and the
+// press is used up, so nothing under the edge also gets it).
+desk_resize_frame :: () {
+    S := ui_scale();
+    m_x, m_y := input.mouse_x, input.mouse_y;
+    if desk.resizing {
+        w := desk_find(desk.resizing);
+        if !w || !input.mouse_down { desk.resizing = 0; if w  remember_window(w); return; }
+        ui.cursor = edges_cursor(desk.resize_edges);
+        c := win_class(w.kind);
+        a := desk_area();
+        r := desk.resize_from;
+        dx, dy := m_x - desk.resize_mouse.x, m_y - desk.resize_mouse.y;
+        min_w, min_h := c.min_w * S, c.min_h * S;
+        e := desk.resize_edges;
+        if e & RESIZE_RIGHT   r.w = max(min_w, desk.resize_from.w + dx);
+        if e & RESIZE_BOTTOM  r.h = max(min_h, desk.resize_from.h + dy);
+        if e & RESIZE_LEFT  { r.w = max(min_w, desk.resize_from.w - dx); r.x = desk.resize_from.x + desk.resize_from.w - r.w; }
+        if e & RESIZE_TOP   { r.h = max(min_h, desk.resize_from.h - dy); r.y = desk.resize_from.y + desk.resize_from.h - r.h; }
+        // Kept on the desktop.
+        if r.x < a.x { r.w -= a.x - r.x; r.x = a.x; }
+        if r.y < a.y { r.h -= a.y - r.y; r.y = a.y; }
+        r.w = min(r.w, a.x + a.w - r.x);
+        r.h = min(r.h, a.y + a.h - r.y);
+        w.frame = .{(r.x - a.x) / S, (r.y - a.y) / S, r.w / S, r.h / S};
+        w.offset = .{};
+        return;
+    }
+    if menu.open || desk.modal || !input.mouse_inside  return;
+    // The topmost window whose edge band is under the mouse.
+    target: *Desk_Win;
+    edges: u8;
+    for desk.wins {
+        if !desk_visible(it)  continue;
+        if contains(it.last, m_x, m_y) { target = null; edges = 0; }   // inside a window in front: not the edge of one behind
+        e := resize_edges_at(it, m_x, m_y);
+        if e && win_class(it.kind).resizable && !it.maximized && it.last.w > 0 { target = it; edges = e; }
+    }
+    if !target  return;
+    ui.cursor = edges_cursor(edges);
+    if input.mouse_pressed {
+        desk.resizing = target.id;
+        desk.resize_edges = edges;
+        desk.resize_from = target.last;
+        desk.resize_mouse = .{m_x, m_y};
+        desk_raise(target);
+        desk.focus = target.id;
+        input.mouse_pressed = false;   // used: no title drag, no click below
+    }
+}
+
+// --- Where each kind of window was ---
+
+Win_Memory :: struct {
+    key:       string;   // heap
+    frame:     Rect;     // logical, from the desktop's corner (the launcher and chat: their offset in x, y)
+    maximized: bool;
+}
+
+window_memory :: (key: string) -> *Win_Memory {
+    if !key.count  return null;
+    for * desk.memory  if it.key == key  return it;
+    return null;
+}
+
+set_window_memory :: (key: string, frame: Rect, maximized: bool) {
+    if !key.count  return;
+    m := window_memory(key);
+    if !m { m = array_add(*desk.memory); m.key = copy_string(key); }
+    if m.frame.x == frame.x && m.frame.y == frame.y && m.frame.w == frame.w && m.frame.h == frame.h && m.maximized == maximized  return;
+    m.frame = frame;
+    m.maximized = maximized;
+    files_changed();
+}
+
+// A window's place and size now, kept for the next one of its kind.
+remember_window :: (w: *Desk_Win) {
+    S := ui_scale();
+    c := win_class(w.kind);
+    if !c.key.count || w.kind == .MESSAGE  return;
+    if w.kind == .LAUNCHER || w.kind == .CHAT { set_window_memory(c.key, .{w.offset.x, w.offset.y, 0, 0}, false); return; }
+    a := desk_area();
+    r := ifx w.last.w > 0 then w.last else w.home;
+    if r.w <= 0 || a.w < 300 * S  return;
+    frame := Rect.{(r.x - a.x) / S, (r.y - a.y) / S, r.w / S, r.h / S};
+    if w.maximized {
+        // Maximized: its size from before is what's kept.
+        m := window_memory(c.key);
+        frame = ifx m then m.frame else w.frame;
+    }
+    set_window_memory(c.key, frame, w.maximized);
+}
+
+// Each frame: the open windows' places are kept once the mouse lets go
+// (after a move or a resize).
+desk_track_places :: () {
+    if input.mouse_down || desk.resizing  return;
+    for desk.wins  if !it.closed && !it.minimized && (it.last.w > 0 || it.kind == .LAUNCHER)  remember_window(it);
+}
+
+// desktop.ini's window=<key>|x|y|w|h|maximized lines.
+window_memory_lines :: (b: *String_Builder) {
+    for desk.memory  print_to_builder(b, "window=%|%|%|%|%|%\n", it.key, it.frame.x, it.frame.y, it.frame.w, it.frame.h, cast(s32) it.maximized);
+}
+
+read_window_record :: (value: string) {
+    parts := split(value, "|",, allocator = temp);
+    if parts.count < 6  return;
+    f: [4] float;
+    for k: 0..3 { v, _ := string_to_float(parts[k + 1]); f[k] = v; }
+    m, _ := string_to_int(parts[5]);
+    set_window_memory(parts[0], .{f[0], f[1], f[2], f[3]}, m != 0);
+    // The launcher and chat start where they were left.
+    if parts[0] == "launcher" && desk.launcher  desk.launcher.offset = .{f[0], f[1]};
+    if parts[0] == "chat" && desk.chat  desk.chat.offset = .{f[0], f[1]};
+}
+
+// --- Keys for the windows ---
+
+// Alt (alone) and F10 open the focused window's menu bar, Alt+letter the
+// menu with that mnemonic.
+desk_window_keys :: () {
+    w := desk_find(desk.focus);
+    if !w || menu.open || desk.modal  return;
+    bars := window_menu_bar(w);
+    if !bars.count  return;
+    open_first := false;
+    for k: 0..input.key_count - 1  if input.keys[k] == .ALT || input.keys[k] == .F10  open_first = true;
+    if input.alt_char {
+        for b, i: bars {
+            _, letter := mnemonic_split(b.label);
+            if letter == input.alt_char { menu_open_bar(w, i, .{}, keyboard = true); return; }
+        }
+    }
+    if open_first  menu_open_bar(w, 0, .{}, keyboard = true);
+}
+
+// Alt+F4: the active window closes; with none (or only the launcher), Shut
+// Down asks, as on a desktop.
+desk_alt_f4 :: () {
+    if menu.open { menu_close(); return; }
+    modal := desk_find(desk.modal);
+    if modal { answer_message(modal, .CANCEL); return; }
+    top := desk_top();
+    if top && top.kind != .LAUNCHER && top.kind != .CHAT && desk.focus == top.id { desk_close(top); return; }
+    desk_do(.SHUT_DOWN);
 }

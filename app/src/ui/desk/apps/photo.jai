@@ -1,6 +1,7 @@
 // --- The photo of the Legendary Tree ---
 
 // The picture, 4:3, fitted into the viewer.
+// The picture, 4:3, fitted into the viewer.
 photo_rect :: (body: Rect) -> Rect {
     S := ui_scale();
     a := inset(body, 16 * S);
@@ -10,11 +11,46 @@ photo_rect :: (body: Rect) -> Rect {
     return .{a.x + (a.w - w) / 2, a.y + (a.h - h) / 2, w, h};
 }
 
-draw_photo :: (body: Rect) {
+// The zoom shown: 1 is the picture's own 640 × 480 (in logical pixels).
+photo_zoom :: (w: *Desk_Win, body: Rect) -> float {
+    if w.zoom > 0  return w.zoom;
+    return photo_rect(body).w / (640 * ui_scale());
+}
+
+photo_current_zoom :: (w: *Desk_Win) -> float {
+    c := win_class(w.kind);
+    return photo_zoom(w, desk_body(ifx w.last.w > 0 then w.last else w.home, c.status, true));
+}
+
+photo_set_zoom :: (w: *Desk_Win, zoom: float) { w.zoom = clamp(zoom, 0.1, 8); }
+
+// The viewer: the picture at its zoom (fitted by default), dragged to look
+// around when it's bigger than the window; the wheel and + / - zoom.
+draw_photo :: (w: *Desk_Win, body: Rect) {
     S := ui_scale();
     push_clip(body);
     draw_rect(body, rgb(0x4C5864), fill_bottom = rgb(0x36404A));
     img := photo_rect(body);
+    if w.zoom > 0 {
+        iw, ih := 640 * S * w.zoom, 480 * S * w.zoom;
+        // Panned (w.scroll_x, w.scroll) within what's beyond the window.
+        max_x, max_y := max(0.0, (iw - body.w) / 2 + 16 * S), max(0.0, (ih - body.h) / 2 + 16 * S);
+        w.scroll_x = clamp(w.scroll_x, -max_x, max_x);
+        w.scroll = clamp(w.scroll, -max_y, max_y);
+        img = .{body.x + (body.w - iw) / 2 + w.scroll_x, body.y + (body.h - ih) / 2 + w.scroll, iw, ih};
+    }
+    over := !ui.blocked && input.mouse_inside && contains(body, input.mouse_x, input.mouse_y);
+    if over && input.wheel != 0  photo_set_zoom(w, photo_zoom(w, body) * (ifx input.wheel > 0 then 1.15 else 1 / 1.15));
+    id := hash_id(tprint("photo%", w.id));
+    _, a := interact(id, ifx over && w.zoom > 0 then body else Rect.{}, focusable = false);
+    if ui.active_id == id && input.mouse_down {
+        if !input.mouse_pressed { w.scroll_x += input.mouse_x - w.grab_x; w.scroll += input.mouse_y - w.grab; }
+        w.grab_x, w.grab = input.mouse_x, input.mouse_y;
+    }
+    if desk.focus == w.id && !menu.open && !desk.modal  for k: 0..input.text_count - 1 {
+        if input.text[k] == #char "+" || input.text[k] == #char "="  photo_set_zoom(w, photo_zoom(w, body) * 1.25);
+        if input.text[k] == #char "-"  photo_set_zoom(w, photo_zoom(w, body) / 1.25);
+    }
     draw_shadow(img, 0, 12 * S, rgb(0x000000, 0.5), 4 * S);
     draw_legendary_tree(img);
 }

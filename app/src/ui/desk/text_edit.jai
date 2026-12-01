@@ -302,7 +302,7 @@ te_keys :: (e: *Text_Edit, width: float, style: Text_Style) -> Te_Keys_Result {
 te_mouse :: (e: *Text_Edit, area: Rect, lines: [] Te_Line, origin_x: float, origin_y: float, lh: float, style: Text_Style) {
     m_x, m_y := input.mouse_x, input.mouse_y;
     over := !ui.blocked && input.mouse_inside && contains(area, m_x, m_y);
-    if over  ui.ibeam = true;
+    if over  ui.cursor = .IBEAM;
     hit :: () -> s64 #expand {
         li := clamp(cast(s64) floor((m_y - origin_y) / lh), 0, lines.count - 1);
         return te_offset_at(e, lines[li], m_x - origin_x, style);

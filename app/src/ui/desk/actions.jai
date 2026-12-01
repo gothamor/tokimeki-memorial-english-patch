@@ -16,7 +16,9 @@ Desk_Action :: enum u8 {
     CASCADE; TILE_H; TILE_V; MINIMIZE_ALL;
     // Text
     TEXT_UNDO; TEXT_CUT; TEXT_COPY; TEXT_PASTE; TEXT_DELETE; TEXT_SELECT_ALL;
-    NEW_NOTE_WINDOW; SAVE_NOTE;
+    NEW_NOTE_WINDOW; SAVE_NOTE; TIME_DATE; WORD_WRAP;
+    // The apps' menu bars
+    ABOUT; ZOOM_IN; ZOOM_OUT; ZOOM_FIT; ZOOM_ACTUAL; TRASH_RESTORE; TRASH_DELETE; TRASH_PROPERTIES;
     SUBMENU;
 }
 
@@ -139,7 +141,28 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .TEXT_PASTE;      if w { te_paste(*w.edit); desk.focus = w.id; }
       case .TEXT_DELETE;     if w { te_replace(*w.edit, ""); desk.focus = w.id; }
       case .TEXT_SELECT_ALL; if w { te_select_all(*w.edit); desk.focus = w.id; }
+      case .TIME_DATE;       if w { te_replace(*w.edit, time_date_text()); desk.focus = w.id; }
+      case .WORD_WRAP;       if w { w.no_wrap = !w.no_wrap; w.scroll_x = 0; w.edit.moved = true; }
+
+      case .ABOUT;
+        if w { title, text := window_about(w); desk_message(.INFO, title, text); }
+      case .ZOOM_IN;     if w  photo_set_zoom(w, photo_current_zoom(w) * 1.25);
+      case .ZOOM_OUT;    if w  photo_set_zoom(w, photo_current_zoom(w) / 1.25);
+      case .ZOOM_FIT;    if w  w.zoom = 0;
+      case .ZOOM_ACTUAL; if w  w.zoom = 1;
+      case .TRASH_RESTORE;    if w { it := find_item(w.selected); if it  restore_item(it); }
+      case .TRASH_DELETE;     if w && w.selected  desk_do(.DELETE_FOR_GOOD, w.selected);
+      case .TRASH_PROPERTIES; if w && w.selected  desk_open_window(.PROPERTIES, w.selected, from);
     }
+}
+
+// Notepad's Time/Date (F5): "1:45 AM 12/2/2026", as Windows 95's.
+time_date_text :: () -> string {
+    c := to_calendar(current_time_consensus(), .LOCAL);
+    hour := c.hour % 12;
+    if hour == 0  hour = 12;
+    return tprint("%:% % %/%/%", hour, formatInt(c.minute, minimum_digits = 2), ifx c.hour < 12 then "AM" else "PM",
+                  c.month_starting_at_0 + 1, c.day_of_month_starting_at_0 + 1, c.year);
 }
 
 // Double click (or Open): what each icon does.

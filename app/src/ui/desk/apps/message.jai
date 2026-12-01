@@ -11,12 +11,15 @@ message_height :: (w: *Desk_Win) -> float {
 draw_message :: (w: *Desk_Win, body: Rect) {
     S := ui_scale();
     draw_rect(body, Desk.face);
-    // The icon: a question, or an error.
+    // The icon: information, a question, or an error.
     ic := Rect.{body.x + 20 * S, body.y + 18 * S, 34 * S, 34 * S};
     cx, cy := rect_center(ic);
-    question := w.msg != .ERROR;
+    question := w.msg != .ERROR && w.msg != .INFO;
     draw_circle(cx + 1.5 * S, cy + 2 * S, 17 * S, rgb(0x05303D, 0.25));
-    if question {
+    if w.msg == .INFO {
+        draw_circle(cx, cy, 17 * S, rgb(0xFFFFFF), border = 1.5 * S, border_color = rgb(0x1A66A8));
+        draw_text_centered("i", cx, cy - 14 * S, Text_Style.{font = .HEAVY, size = 22 * S, color = rgb(0x1A66A8)});
+    } else if question {
         draw_circle(cx, cy, 17 * S, rgb(0xFFFFFF), border = 1.5 * S, border_color = rgb(0x1A66A8));
         draw_text_centered("?", cx, cy - 14 * S, Text_Style.{font = .HEAVY, size = 22 * S, color = rgb(0x1A66A8)});
     } else {
@@ -35,7 +38,8 @@ draw_message :: (w: *Desk_Win, body: Rect) {
     Choice :: struct { label: string; answer: Answer; };
     choices: [] Choice;
     if w.msg == {
-      case .ERROR;           choices = Choice.[.{"OK", .CANCEL}];
+      case .ERROR; #through;
+      case .INFO;            choices = Choice.[.{"OK", .CANCEL}];
       case .SHUT_DOWN;       choices = Choice.[.{"Shut Down", .YES}, .{"Cancel", .CANCEL}];
       case .SAVE_CHANGES;    choices = Choice.[.{"Yes", .YES}, .{"No", .NO}, .{"Cancel", .CANCEL}];
       case .SAVE_ON_EXIT;    choices = Choice.[.{"Save All", .YES}, .{"Don't Save", .NO}, .{"Cancel", .CANCEL}];

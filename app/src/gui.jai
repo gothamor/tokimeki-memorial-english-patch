@@ -45,13 +45,13 @@
 #load "ui/desk/look.jai";
 #load "ui/desk/text_edit.jai";
 #load "ui/desk/fs.jai";
+#load "ui/desk/classes.jai";
 #load "ui/desk/wm.jai";
 #load "ui/desk/actions.jai";
 #load "ui/desk/icons.jai";
 #load "ui/desk/taskbar.jai";
 #load "ui/desk/menu.jai";
 #load "ui/desk/launcher.jai";
-#load "ui/desk/apps/dispatch.jai";
 #load "ui/desk/apps/letter.jai";
 #load "ui/desk/apps/photo.jai";
 #load "ui/desk/apps/notepad.jai";

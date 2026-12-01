@@ -40,6 +40,7 @@ icon_cell :: (cx: float, top: float) -> Rect {
 draw_desktop_icons :: () {
     S := ui_scale();
     files_load();
+    reflow_icons();
     m_x, m_y := input.mouse_x, input.mouse_y;
     live := desk_interactive() && !menu_is_open() && !desk.modal && !ui.blocked && input.mouse_inside;
     covered := desk_covered(m_x, m_y);
@@ -190,7 +191,96 @@ desktop_keys :: () {
             if first { cx, top := icon_position(first); menu_open(.ICON, first.uid, cx, top + 40 * ui_scale()); }
             else { a := desk_area(); menu_open(.DESKTOP, 0, a.x + a.w / 2, a.y + a.h / 2); }
           case .ESCAPE; deselect_all();
+          case .LEFT;  select_toward(-1, 0);
+          case .RIGHT; select_toward(1, 0);
+          case .UP;    select_toward(0, -1);
+          case .DOWN;  select_toward(0, 1);
         }
+    }
+    // Typing selects the icon whose name starts with what's typed (the
+    // letters typed within a second make up the name).
+    if input.text_count && !input.ctrl {
+        if ui.time - desk.type_time > 1  desk.type_len = 0;
+        desk.type_time = ui.time;
+        for i: 0..input.text_count - 1  if desk.type_len < desk.typed.count { desk.typed[desk.type_len] = input.text[i]; desk.type_len += 1; }
+        prefix := string.{desk.type_len, desk.typed.data};
+        // The same letter again goes to the next icon starting with it.
+        same := true;
+        for i: 1..desk.type_len - 1  if desk.typed[i] != desk.typed[0]  same = false;
+        if same  prefix = slice(prefix, 0, 1);
+        list := icons_in_reading_order();
+        current := -1;
+        for list  if it.selected  current = it_index;
+        start := ifx same then current + 1 else max(current, 0);   // a longer name may still be the one selected
+        for k: 0..list.count - 1 {
+            i := (start + k) % list.count;
+            if begins_with_nocase(item_label(list[i]), prefix) {
+                deselect_all();
+                list[i].selected = true;
+                break;
+            }
+        }
+    }
+}
+
+// The icons left to right, top to bottom (as they're read).
+icons_in_reading_order :: () -> [..] *Desk_Item {
+    list: [..] *Desk_Item;
+    list.allocator = temp;
+    for files.items  if item_on_desk(it)  array_add(*list, it);
+    quick_sort(list, (a: *Desk_Item, b: *Desk_Item) -> s64 {
+        ax, at := icon_position(a);
+        bx, bt := icon_position(b);
+        if abs(at - bt) > 20  return ifx at < bt then -1 else 1;
+        return ifx ax < bx then -1 else ifx ax > bx then 1 else 0;
+    });
+    return list;
+}
+
+// The arrow keys: the nearest icon that way (from the selected one, or the first).
+select_toward :: (dx: float, dy: float) {
+    current: *Desk_Item;
+    for files.items  if it.selected && item_on_desk(it) { current = it; break; }
+    if !current {
+        list := icons_in_reading_order();
+        if list.count { list[0].selected = true; }
+        return;
+    }
+    cx, ct := icon_position(current);
+    best: *Desk_Item;
+    best_d := FLOAT32_MAX;
+    for files.items {
+        if it == current || !item_on_desk(it)  continue;
+        x, t := icon_position(it);
+        along := (x - cx) * dx + (t - ct) * dy;
+        if along < 10  continue;
+        across := abs((x - cx) * dy) + abs((t - ct) * dx);
+        d := along + across * 2;
+        if d < best_d { best_d = d; best = it; }
+    }
+    if best { deselect_all(); best.selected = true; }
+}
+
+// When the desktop gets smaller, icons pushed onto the same spot move to
+// free ones (as Windows lines them up again).
+reflow_icons :: () {
+    a := desk_area();
+    if a.w == desk.last_area.w && a.h == desk.last_area.h  return;
+    desk.last_area = a;
+    if a.w < 300 || a.h < 200  return;
+    taken: [..] Desk_Offset;
+    taken.allocator = temp;
+    for files.items {
+        if !item_on_desk(it) || !it.place.set  continue;
+        cx, top := icon_position(it);
+        col, row := cell_of(cx, top);
+        clash := false;
+        for taken  if cast(s64) it.x == col && cast(s64) it.y == row  clash = true;
+        if clash {
+            col, row = nearest_free_cell(cx, top + 30 * ui_scale(), except = it);
+            place_at_cell(it, col, row);
+        }
+        array_add(*taken, .{cast(float) col, cast(float) row});
     }
 }
 

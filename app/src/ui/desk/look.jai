@@ -36,6 +36,7 @@ Desk :: struct {
 DESK_FRAME  :: 4.0;
 DESK_TITLE  :: 30.0;
 DESK_STATUS :: 24.0;
+DESK_MENUBAR :: 23.0;   // a menu bar under the title bar
 DESK_PAD    :: 18.0;
 DESK_TOP    :: DESK_FRAME + DESK_TITLE + 2 + DESK_PAD;
 DESK_SIDE   :: 24.0;
@@ -300,7 +301,7 @@ Title_Button :: enum s8 { NONE :: -1; CLOSE :: 0; MAXIMIZE; MINIMIZE; MENU; }
 // moves the window (`drag`). Returns its content rect (its height is the
 // window's minus the insets) and the title button clicked.
 draw_desk_window :: (card: Rect, title: string, status: string, status_right: string, active: bool, id: string, drag: *Desk_Offset,
-                      maximized: *bool = null, has_status := true, close_only := false) -> Rect, Title_Button {
+                      maximized: *bool = null, has_status := true, close_only := false, has_menu := false) -> Rect, Title_Button {
     S := ui_scale();
     line := max(1.0, floor(S));
     draw_shadow(card, 8 * S, 22 * S, rgb(0x05303D, 0.42), 10 * S);
@@ -311,7 +312,7 @@ draw_desk_window :: (card: Rect, title: string, status: string, status_right: st
     bar := Rect.{card.x + f, card.y + f, card.w - 2 * f, DESK_TITLE * S};
     pressed := draw_title_gel(bar, title, active, id, drag, buttons = true, maximized = maximized, close_only = close_only);
 
-    body := desk_body(card, has_status);
+    body := desk_body(card, has_status, has_menu);
     draw_field(body);
     draw_shape(.SCANLINES, inset(body, 2 * line), .{fill = TRANSPARENT, border_color = Desk.stripe, p1 = 4 * S});
 
@@ -332,10 +333,10 @@ draw_desk_window :: (card: Rect, title: string, status: string, status_right: st
 }
 
 // The paper of a window (between its title bar and status bar).
-desk_body :: (card: Rect, has_status := true) -> Rect {
+desk_body :: (card: Rect, has_status := true, has_menu := false) -> Rect {
     S := ui_scale();
     f := DESK_FRAME * S;
-    top := f + DESK_TITLE * S + 2 * S;
+    top := f + DESK_TITLE * S + 2 * S + (ifx has_menu then DESK_MENUBAR * S + 1 * S else 0.0);
     status := ifx has_status then DESK_STATUS * S + 2 * S else 0.0;
     return .{card.x + f, card.y + top, card.w - 2 * f, card.h - top - f - status};
 }
@@ -661,4 +662,30 @@ toolbar_button :: (r: Rect, label: string, icon: Icon_Kind, enabled: bool, id: u
 toolbar_button_width :: (label: string) -> float {
     S := ui_scale();
     return text_width(label, Text_Style.{font = .BOLD, size = 12.5 * S}) + 38 * S;
+}
+
+// --- Labels with a mnemonic: "&File" is File with the F underlined (Alt+F) ---
+
+// The label without its &, and the mnemonic letter (lower case; 0 if none).
+mnemonic_split :: (label: string) -> string, u8 {
+    i := find_index_from_left(label, #char "&");
+    if i < 0 || i + 1 >= label.count  return label, 0;
+    shown := tprint("%1%2", slice(label, 0, i), slice(label, i + 1, label.count - i - 1));
+    c := label[i + 1];
+    if c >= #char "A" && c <= #char "Z"  c += 32;
+    return shown, c;
+}
+
+// Draws it with the mnemonic underlined. Returns the width.
+draw_mnemonic :: (label: string, x: float, y: float, style: Text_Style, underline := true) -> float {
+    S := ui_scale();
+    i := find_index_from_left(label, #char "&");
+    shown, _ := mnemonic_split(label);
+    w := draw_text(shown, x, y, style);
+    if underline && i >= 0 && i + 1 < label.count {
+        before := text_width(slice(shown, 0, i), style);
+        letter := text_width(slice(shown, i, 1), style);
+        draw_rect(.{x + before, y + text_line_height(style) - 2 * S, letter, max(1.0, floor(S))}, style.color);
+    }
+    return w;
 }

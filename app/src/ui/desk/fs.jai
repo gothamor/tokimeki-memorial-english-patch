@@ -184,6 +184,7 @@ files_load :: () {
               case "band";         files.display.band = number() != 0;
               case "auto_arrange"; files.display.auto_arrange = number() != 0;
               case "icon";         read_icon_record(value);
+              case "window";       read_window_record(value);
             }
         }
         free(text);
@@ -268,6 +269,7 @@ files_ini_text :: () -> string {
         print_to_builder(*b, "icon=%|%|%|%|%|%|%|%\n", key, it.place.x, it.place.y, cast(s32) it.place.right, cast(s32) it.place.bottom,
                          cast(s32) it.trashed, cast(s32) it.gone, it.trashed_at);
     }
+    window_memory_lines(*b);
     return builder_to_string(*b,, temp);
 }
 

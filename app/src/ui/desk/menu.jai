@@ -6,10 +6,13 @@
 // moment, or with the arrow keys). Items can be disabled (embossed grey),
 // checked, the default (bold), and show their keyboard shortcut. The menu
 // takes the mouse and the keyboard while it's open: Up/Down, Right/Left
-// (submenus), Enter, Esc; a click anywhere else closes it.
+// (submenus), Enter, Esc, or an item's underlined letter; a click anywhere
+// else closes it. Windows' menu bars (File, Edit...) open the same menus
+// under their names; along an open bar, the mouse or Left/Right move to
+// the next menu.
 
-Menu_Context :: enum u8 { DESKTOP; ICON; WINDOW; TASKBAR; TEXT; START; TRASH_ITEM; }
-Menu_Id :: enum u8 { MAIN; ARRANGE; NEW; PROGRAMS; DOCUMENTS; SETTINGS; }
+Menu_Context :: enum u8 { DESKTOP; ICON; WINDOW; TASKBAR; TEXT; START; TRASH_ITEM; BAR; }
+Menu_Id :: enum u8 { MAIN; ARRANGE; NEW; PROGRAMS; DOCUMENTS; SETTINGS; FILE; EDIT; FORMAT; VIEW; HELP; }
 
 Menu_Item :: struct {
     label:    string;
@@ -41,6 +44,9 @@ menu: struct {
     levels:     [3] Menu_Level;
     depth:      s64;
     opened_at:  float;
+    keys_from:  float;        // keys count from the frame after it opened
+    bar_index:  s64;          // a menu bar's: which of its menus is open
+    bar_rects:  [8] Rect;     // where its menus' names are (draw_menu_bar)
 }
 
 MENU_ITEM_H :: 24.0;
@@ -58,9 +64,49 @@ menu_open :: (ctx: Menu_Context, target: s64, x: float, y: float) {
     menu.depth = 1;
     menu.levels[0] = .{id = .MAIN, opened_at = ui.time};
     menu.opened_at = ui.time;
+    menu.keys_from = ui.time;   // the keys of this frame opened it: they aren't its
 }
 
 menu_close :: () { menu.open = false; menu.depth = 0; }
+
+// A window's menu bar: its `index`th menu, under its name. From the
+// keyboard (Alt, F10, Alt+letter) the first item is picked.
+menu_open_bar :: (w: *Desk_Win, index: s64, r: Rect, keyboard := false) {
+    bars := window_menu_bar(w);
+    if index < 0 || index >= bars.count  return;
+    menu_open(.BAR, w.id, r.x, r.y + r.h);
+    menu.bar_index = index;
+    menu.levels[0].id = bars[index].id;
+    if keyboard { menu.levels[0].hot = 0; menu.opened_at -= 1; }
+    menu_bar_layout(w);
+}
+
+// Where a window's menu names are (the same layout as draw_menu_bar).
+menu_bar_layout :: (w: *Desk_Win) {
+    S := ui_scale();
+    bars := window_menu_bar(w);
+    bar := menu_bar_rect(ifx w.last.w > 0 then w.last else w.home);
+    style := Text_Style.{font = .BOLD, size = 13 * S};
+    x := bar.x + 2 * S;
+    for b, i: bars {
+        if i >= menu.bar_rects.count  break;
+        label, _ := mnemonic_split(b.label);
+        menu.bar_rects[i] = .{x, bar.y + 1 * S, text_width(label, style) + 16 * S, bar.h - 2 * S};
+        x += menu.bar_rects[i].w;
+    }
+}
+
+// Switches an open menu bar to its `index`th menu (wrapping around).
+menu_bar_switch :: (index: s64, keyboard: bool) {
+    w := desk_find(menu.target);
+    if !w { menu_close(); return; }
+    bars := window_menu_bar(w);
+    if !bars.count  return;
+    index = (index + bars.count) % bars.count;
+    menu.bar_index = index;
+    menu.depth = 1;
+    menu.levels[0] = .{id = bars[index].id, opened_at = ui.time, hot = ifx keyboard then 0 else -1};
+}
 
 // --- What's in each menu ---
 
@@ -79,6 +125,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
     built := nat.has_check && nat.state == .CURRENT;
     target_item := find_item(menu.target);
     target_win := desk_find(menu.target);
+    if menu.ctx == .BAR && target_win  return bar_menu_items(target_win, id);
 
     if menu.ctx == {
       case .DESKTOP;
@@ -212,8 +259,10 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
 menu_do :: (item: Menu_Item) {
     target := menu.target;
     x, y := menu.x, menu.y;
+    bar := menu.ctx == .BAR;
     menu_close();
     from := Rect.{x - 8, y - 8, 16, 16};
+    if bar { w := desk_find(target); if w  from = w.last; }
     if item.payload  target = item.payload;
     desk_do(item.action, target, from, x, y);
 }
@@ -226,7 +275,8 @@ menu_width :: (items: [] Menu_Item) -> float {
     w := 150 * S;
     for items {
         if it.action == .NONE && !it.label.count  continue;
-        lw := text_width(it.label, label) + 30 * S + 24 * S;
+        shown, _ := mnemonic_split(it.label);
+        lw := text_width(shown, label) + 30 * S + 24 * S;
         if it.shortcut.count  lw += text_width(it.shortcut, label) + 28 * S;
         if it.action == .SUBMENU  lw += 18 * S;
         w = max(w, lw);
@@ -265,7 +315,16 @@ draw_menus :: () {
         w := menu_width(items) + (ifx start && k == 0 then MENU_BANNER * S else 0.0);
         h := menu_height(items);
         if k == 0 {
-            if start {
+            if menu.ctx == .BAR {
+                // Under its name in the menu bar.
+                anchor := menu.bar_rects[clamp(menu.bar_index, 0, menu.bar_rects.count - 1)];
+                x := anchor.x;
+                y := anchor.y + anchor.h;
+                if x + w > W - 2 * S  x = max(2 * S, W - 2 * S - w);
+                L.up = y + h > bottom;
+                if L.up  y = max(CAPTION_HEIGHT * S, anchor.y - h);
+                L.rect = .{x, y, w, h};
+            } else if start {
                 L.rect = .{menu.x - 1 * S, bottom + 2 * S - h, w, h};
                 L.up = true;
             } else {
@@ -315,13 +374,42 @@ draw_menus :: () {
                 menu.levels[over_level + 1] = .{id = it.sub, opened_at = ui.time, hot = 0};
             } else if it.enabled && it.action != .NONE { menu_do(it); return; }
         }
+    } else if menu.ctx == .BAR && bar_hit(m_x, m_y) >= 0 {
+        // Along the menu bar: the menu under the mouse opens; a click on the
+        // open one's name closes it.
+        j := bar_hit(m_x, m_y);
+        if input.mouse_pressed && j == menu.bar_index && ui.time > menu.opened_at { menu_close(); return; }   // (not the press that opened it)
+        if j != menu.bar_index  menu_bar_switch(j, keyboard = false);
     } else if (input.mouse_pressed || input.right_pressed) && !(start && contains(desk.start_button, m_x, m_y)) {
         menu_close();
         return;
     }
 
+    // An item's underlined letter (typed, or with Alt) picks it.
+    letters: [65] u8;
+    n_letters := 0;
+    for i: 0..input.text_count - 1  if n_letters < 64 { letters[n_letters] = input.text[i]; n_letters += 1; }
+    if input.alt_char { letters[n_letters] = input.alt_char; n_letters += 1; }
+    if ui.time <= menu.keys_from  n_letters = 0;
+    for li: 0..n_letters - 1 {
+        c := letters[li];
+        if c >= #char "A" && c <= #char "Z"  c += 32;
+        k := menu.depth - 1;
+        items := level_items[k];
+        for it, i: items {
+            _, letter := mnemonic_split(it.label);
+            if !letter || letter != c || !it.enabled  continue;
+            if it.action == .SUBMENU && menu.depth < 3 {
+                menu.levels[k].hot = i;
+                menu.depth += 1;
+                menu.levels[k + 1] = .{id = it.sub, opened_at = ui.time, hot = 0};
+            } else if it.action != .SUBMENU { menu_do(it); return; }
+            break;
+        }
+    }
+
     // The keyboard.
-    for i: 0..input.key_count - 1 {
+    if ui.time > menu.keys_from  for i: 0..input.key_count - 1 {
         key := input.keys[i];
         k := menu.depth - 1;
         L := *menu.levels[k];
@@ -345,8 +433,12 @@ draw_menus :: () {
             if L.hot >= 0 && items[L.hot].action == .SUBMENU && items[L.hot].enabled && menu.depth < 3 {
                 menu.depth += 1;
                 menu.levels[k + 1] = .{id = items[L.hot].sub, opened_at = ui.time, hot = 0};
-            }
-          case .LEFT;  if menu.depth > 1  menu.depth -= 1;
+            } else if menu.ctx == .BAR  menu_bar_switch(menu.bar_index + 1, keyboard = true);
+          case .LEFT;
+            if menu.depth > 1  menu.depth -= 1;
+            else if menu.ctx == .BAR  menu_bar_switch(menu.bar_index - 1, keyboard = true);
+          case .ALT; #through;
+          case .F10;  menu_close(); return;
           case .ESCAPE; #through;
           case .MENU;
             if menu.depth > 1  menu.depth -= 1;
@@ -399,13 +491,13 @@ draw_menus :: () {
             if it.check == 1  draw_shape(.CHECK, .{ir.x + 7 * S, ir.y + ir.h / 2 - 6 * S, 12 * S, 12 * S}, .{fill = style.color, p1 = 1.2 * S});
             if it.check == 2  draw_circle(ir.x + 13 * S, ir.y + ir.h / 2, 3 * S, style.color);
             draw_label :: (text: string, x: float) #expand {
-                if `it.enabled { draw_text(text, x, `ty, `style); return; }
+                if `it.enabled { draw_mnemonic(text, x, `ty, `style); return; }
                 // Disabled: Windows 95's embossed grey.
                 s := `style;
                 s.color = rgb(0xFFFFFF);
-                draw_text(text, x + 1 * `S, `ty + 1 * `S, s);
+                draw_mnemonic(text, x + 1 * `S, `ty + 1 * `S, s);
                 s.color = rgb(0x8E9DAC);
-                draw_text(text, x, `ty, s);
+                draw_mnemonic(text, x, `ty, s);
             }
             draw_label(it.label, tx);
             if it.shortcut.count {
@@ -431,4 +523,82 @@ item_rect :: (L: *Menu_Level, items: [] Menu_Item, index: s64, banner: bool) -> 
         y += h;
     }
     return .{x, y, w, 0};
+}
+
+// Which of the open menu bar's names is at a point (-1: none).
+bar_hit :: (x: float, y: float) -> s64 {
+    w := desk_find(menu.target);
+    if !w  return -1;
+    n := min(window_menu_bar(w).count, menu.bar_rects.count);
+    for i: 0..n - 1  if contains(menu.bar_rects[i], x, y)  return i;
+    return -1;
+}
+
+// The menus of the windows' menu bars.
+bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
+    items: [..] Menu_Item;
+    items.allocator = temp;
+    add :: (label: string, action: Desk_Action, enabled := true, shortcut := "", check: u8 = 0, bold := false) #expand {
+        array_add(*`items, .{label = label, action = action, enabled = enabled, shortcut = shortcut, check = check, bold = bold});
+    }
+    sep :: () #expand { array_add(*`items, .{action = .NONE}); }
+    close :: () #expand { add("&Close", .WIN_CLOSE); }
+    about :: () #expand { add(tprint("&About %", ifx `w.kind == .TRASH then "the Trash" else ifx `w.kind == .PHOTO then "Picture Viewer" else ifx `w.kind == .LETTER then "Letter" else "Notepad"), .ABOUT); }
+    if w.kind == {
+      case .NOTEPAD;
+        e := *w.edit;
+        sel := te_has_selection(e);
+        if id == {
+          case .FILE;
+            add("&New", .NEW_NOTE_WINDOW, shortcut = "Ctrl+N");
+            add("&Save", .SAVE_NOTE, enabled = notepad_modified(w), shortcut = "Ctrl+S");
+            sep();
+            close();
+          case .EDIT;
+            add("&Undo", .TEXT_UNDO, enabled = e.has_undo, shortcut = "Ctrl+Z");
+            sep();
+            add("Cu&t", .TEXT_CUT, enabled = sel, shortcut = "Ctrl+X");
+            add("&Copy", .TEXT_COPY, enabled = sel, shortcut = "Ctrl+C");
+            add("&Paste", .TEXT_PASTE, shortcut = "Ctrl+V");
+            add("De&lete", .TEXT_DELETE, enabled = sel, shortcut = "Del");
+            sep();
+            add("Select &All", .TEXT_SELECT_ALL, shortcut = "Ctrl+A");
+            add("Time/&Date", .TIME_DATE, shortcut = "F5");
+          case .FORMAT;
+            add("&Word Wrap", .WORD_WRAP, check = xx ifx w.no_wrap then 0 else 1);
+          case .HELP;
+            about();
+        }
+      case .PHOTO;
+        if id == {
+          case .FILE; close();
+          case .VIEW;
+            add("Zoom &In", .ZOOM_IN, shortcut = "+");
+            add("Zoom &Out", .ZOOM_OUT, shortcut = "-");
+            sep();
+            add("&Fit to Window", .ZOOM_FIT, check = xx ifx w.zoom == 0 then 2 else 0);
+            add("&Actual Size", .ZOOM_ACTUAL, check = xx ifx w.zoom == 1 then 2 else 0);
+          case .HELP; about();
+        }
+      case .TRASH;
+        sel := find_item(w.selected);
+        if id == {
+          case .FILE;
+            add("&Empty Trash", .EMPTY_TRASH, enabled = trash_count() > 0);
+            sep();
+            close();
+          case .EDIT;
+            add("&Restore", .TRASH_RESTORE, enabled = sel != null);
+            add("&Delete", .TRASH_DELETE, enabled = sel != null, shortcut = "Del");
+            sep();
+            add("P&roperties", .TRASH_PROPERTIES, enabled = sel != null);
+          case .HELP; about();
+        }
+      case .LETTER;
+        if id == {
+          case .FILE; close();
+          case .HELP; about();
+        }
+    }
+    return items;
 }

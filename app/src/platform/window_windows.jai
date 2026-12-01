@@ -4,7 +4,7 @@
 // and a few shell helpers. A Linux or macOS port provides the same
 // procedures and `Input` fields.
 
-Key :: enum u8 { NONE; TAB; ENTER; SPACE; ESCAPE; LEFT; RIGHT; UP; DOWN; O; F5; BACKSPACE; DELETE; HOME; END; V; A; C; X; Z; F2; MENU; S; N; }
+Key :: enum u8 { NONE; TAB; ENTER; SPACE; ESCAPE; LEFT; RIGHT; UP; DOWN; O; F5; BACKSPACE; DELETE; HOME; END; V; A; C; X; Z; F2; MENU; S; N; F4; F10; ALT; F1; F3; PAGE_UP; PAGE_DOWN; F; H; W; }
 
 Input :: struct {
     mouse_x, mouse_y:   float;     // physical pixels, client area
@@ -14,7 +14,9 @@ Input :: struct {
     mouse_released:     bool;      // this frame
     right_pressed:      bool;      // the right button, this frame
     right_released:     bool;
-    shift, ctrl:        bool;
+    shift, ctrl, alt:   bool;
+    alt_char:           u8;        // Alt+letter this frame (lower case): a menu's mnemonic
+    alt_alone:          bool;      // Alt went down with no other key yet: its release activates the menu bar
     keys:               [16] Key;  // pressed this frame
     key_count:          s64;
     text:               [64] u8;   // typed this frame (UTF-8, from WM_CHAR)
@@ -44,8 +46,8 @@ window_maximized: bool;
 chrome_caption_height: float;
 chrome_buttons: [8] Rect;
 chrome_button_count: s64;
-chrome_cursor_hand: bool;          // pointing hand over clickable things
-chrome_cursor_ibeam: bool;         // the text cursor over a text field (wins over the hand)
+Cursor_Kind :: enum u8 { ARROW; HAND; IBEAM; SIZE_WE; SIZE_NS; SIZE_NWSE; SIZE_NESW; }
+chrome_cursor: Cursor_Kind;        // set by the UI each frame: the hand over clickable things, the I-beam over text, arrows on window edges
 
 // Called whenever the window needs a frame right away (resize, paint).
 window_frame_callback: () -> ();
@@ -116,7 +118,7 @@ SM_CYFRAME_ :: 33;
 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 :: cast(*void) -4;
 TIMER_ID :: 1;
 
-frame_cursor_arrow, frame_cursor_hand, frame_cursor_ibeam: HCURSOR;
+frame_cursors: [7] HCURSOR;   // by Cursor_Kind
 in_size_move: bool;
 saved_context: #Context;
 
@@ -128,9 +130,9 @@ window_create :: (title: string, logical_w: s32, logical_h: s32) -> bool {
     OleInitialize(null);
 
     instance := GetModuleHandleW(null);
-    frame_cursor_arrow = LoadCursorW(null, xx IDC_ARROW);
-    frame_cursor_hand = LoadCursorW(null, xx IDC_HAND);
-    frame_cursor_ibeam = LoadCursorW(null, xx 32513);   // IDC_IBEAM
+    for id, i: u32.[32512, 32649, 32513, 32644, 32645, 32642, 32643]   // IDC_ARROW, HAND, IBEAM, SIZEWE, SIZENS, SIZENWSE, SIZENESW
+        frame_cursors[i] = LoadCursorW(null, xx id);
+    frame_cursor_arrow := frame_cursors[0];
     class_name := utf8_to_wide("TokimekiPatcherWindow");
     wc: WNDCLASSEXW;
     wc.cbSize = size_of(WNDCLASSEXW);
@@ -236,6 +238,7 @@ input_end_frame :: () {
     input.right_pressed = false;
     input.right_released = false;
     input.key_count = 0;
+    input.alt_char = 0;
     input.text_count = 0;
     input.wheel = 0;
     input.dropped = "";
@@ -403,7 +406,7 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
 
       case WM_SETCURSOR;
         if (lparam & 0xFFFF) == HTCLIENT_ {
-            SetCursor(ifx chrome_cursor_ibeam then frame_cursor_ibeam else ifx chrome_cursor_hand then frame_cursor_hand else frame_cursor_arrow);
+            SetCursor(frame_cursors[chrome_cursor]);
             return true, 1;
         }
 
@@ -461,10 +464,45 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
         input.mouse_y = ly(lparam);
         return true, 0;
 
+      case 0x0104;   // WM_SYSKEYDOWN: with Alt held (or F10)
+        input.ctrl = GetKeyState(VK_CONTROL) < 0;
+        input.shift = GetKeyState(0x10) < 0;
+        input.alt = (lparam & (1 << 29)) != 0;
+        if wparam == 0x12 { input.alt_alone = (lparam & (1 << 30)) == 0 || input.alt_alone; return true, 0; }   // Alt itself
+        input.alt_alone = false;
+        if wparam == 0x73 { push_key(.F4); return true, 0; }     // Alt+F4: the app decides (app_frame)
+        if wparam == 0x79 { push_key(.F10); return true, 0; }    // F10: the menu bar
+        return false, 0;
+
+      case 0x0105;   // WM_SYSKEYUP
+        if wparam == 0x12 {
+            if input.alt_alone  push_key(.ALT);   // Alt pressed and released alone: the menu bar
+            input.alt_alone = false;
+            input.alt = false;
+            return true, 0;
+        }
+        return false, 0;
+
+      case 0x0106;   // WM_SYSCHAR: Alt+letter, a menu's mnemonic (no beep)
+        c := cast(u32) wparam;
+        if c >= #char "A" && c <= #char "Z"  c += 32;
+        if c < 128  input.alt_char = xx c;
+        return true, 0;
+
       case WM_KEYDOWN;
         input.ctrl = GetKeyState(VK_CONTROL) < 0;
         input.shift = GetKeyState(0x10) < 0;
+        input.alt = false;
+        input.alt_alone = false;
         if wparam == {
+          case 0x70;      push_key(.F1);
+          case 0x72;      push_key(.F3);
+          case 0x73;      push_key(.F4);
+          case 0x21;      push_key(.PAGE_UP);
+          case 0x22;      push_key(.PAGE_DOWN);
+          case 0x46;      push_key(.F);
+          case 0x48;      push_key(.H);
+          case 0x57;      push_key(.W);
           case VK_TAB;    push_key(.TAB);
           case VK_RETURN; push_key(.ENTER);
           case VK_SPACE;  push_key(.SPACE);

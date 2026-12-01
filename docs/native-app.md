@@ -125,6 +125,24 @@ launcher's), `text_edit.jai` (editable text).
   confirmation); Display Properties (five wallpapers including Windows'
   classic teal, scanlines, the refresh band, Auto Arrange, Restore Default
   Icons; a monitor previews it; OK, Cancel, Apply).
+- *Windows behave like windows* (2026-12-02, the "mini OS" plan's first
+  phase; the code is in `app/src/ui/desk/`, each kind of window described
+  once in `classes.jai`: its sizes, menu bar, title, icon, status bar and
+  contents). Resizable kinds size from any edge or corner (resize cursors,
+  minimum sizes; `wm.jai` "Resizing by the edges"). Each kind remembers
+  where it was and how big (`window=` lines in `desktop.ini`; the launcher
+  and chat their offsets). Notepad, the picture viewer, the Trash and the
+  letter have menu bars (File, Edit, Format, View, Help) with underlined
+  letters: Alt alone or F10 opens the first menu, Alt+letter a menu, a
+  letter an item; Left/Right move along the bar, as does the mouse. Help >
+  About shows an About box. Notepad: Word Wrap (off, the view follows the
+  cursor sideways) and Time/Date (F5). The picture viewer zooms (View, the
+  wheel, + and -) and is dragged around when bigger than its window.
+  Alt+F4 closes the active window; with none (or the launcher), Shut Down
+  asks, as on a desktop; off the PC side it closes the app. On the
+  desktop the arrows move the selection and typing selects an icon by its
+  name (the same letter again, the next one); icons pushed together when
+  the window shrinks move to free cells.
 - *It stays usable around the game* (reported 2026-12-02: after playing,
   files wouldn't open and things stopped working). Clicking Play
   minimized the window in the middle of a frame; Windows makes the client
