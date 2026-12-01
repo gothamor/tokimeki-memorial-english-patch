@@ -12,7 +12,7 @@ Icon_Place :: struct { x, y: float; right, bottom: bool; set: bool; }
 ICON_CELL_W :: 78.0;
 ICON_CELL_H :: 74.0;   // the glyph and two lines of label
 
-Msg_Kind :: enum u8 { NONE; ERROR; INFO; EMPTY_TRASH; DELETE_FOR_GOOD; SHUT_DOWN; SAVE_CHANGES; SAVE_ON_EXIT; }
+Msg_Kind :: enum u8 { NONE; ERROR; INFO; EMPTY_TRASH; DELETE_FOR_GOOD; SHUT_DOWN; SAVE_CHANGES; SAVE_ON_EXIT; REPLACE_FILE; }
 
 Answer :: enum u8 { CANCEL; YES; NO; }
 
@@ -51,6 +51,17 @@ Desk_Win :: struct {
     opened_at: float;          // the frame it opened in: that frame's keys (the Enter that opened it) aren't its
 
     display:   Display_Settings;   // Display Properties: the settings being tried
+
+    // A folder window (explorer.jai).
+    loc:        Explore_Loc;
+    loc_uid:    s64;
+    loc_path:   string;            // heap
+    view:       Explore_View;
+    history:    [..] Explore_Place;   // Back
+    sel:        [..] s64;          // its selected entries (entry_key)
+    last_click: s64;
+    menu_entry: s64;
+    dlg_save:   bool;              // a file dialog: Save As (else Open)
 }
 
 desk: struct {
@@ -112,6 +123,13 @@ desk: struct {
     type_time:     float;
     note_rect, last_note: Rect;
     cascade_launcher: bool;        // Cascade Windows: put the launcher and the chat in the cascade too
+
+    clip:          [..] s64;       // files cut or copied (uids)
+    clip_cut:      bool;
+    drag:          Drag_State;     // files dragged from a folder window, and where they'd drop
+    drop_folder:   s64;            // the desktop's icons dragged over a folder icon
+    rename_window: s64;            // the folder window the rename field is in (0: the desktop)
+    rename_from:   float;          // its keys count from the frame after it began
 }
 
 desk_interactive :: () -> bool { return app.mode == .NATIVE && app.split_fade < 0.01; }
@@ -170,8 +188,8 @@ desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
         }
     } else {
         step := 0;
-        for desk.wins  if !it.closed && it.kind != .LAUNCHER && it.kind != .CHAT && it.kind != .MESSAGE  step += 1;
-        shift := ifx kind == .MESSAGE then 0.0 else ((step % 6) - 2) * 26.0;
+        for desk.wins  if !it.closed && it.kind != .LAUNCHER && it.kind != .CHAT && !is_dialog(it.kind)  step += 1;
+        shift := ifx is_dialog(kind) then 0.0 else ((step % 6) - 2) * 26.0;
         w.frame = .{clamp((aw - size_w) / 2 + shift, 0, aw - size_w), clamp((ah - size_h) / 2 + shift - 10, 0, ah - size_h), size_w, size_h};
     }
     array_add(*desk.wins, w);
@@ -181,6 +199,10 @@ desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
 
 desk_free_window :: (w: *Desk_Win) {
     te_free(*w.edit);
+    free(w.loc_path);
+    for w.history  free(it.path);
+    array_free(w.history);
+    array_free(w.sel);
     free(w.msg_title);
     free(w.msg_text);
     free(w);
@@ -225,7 +247,7 @@ desk_zoom :: (w: *Desk_Win, from: Rect, to: Rect, zoom_in: bool) {
 
 desk_minimize :: (w: *Desk_Win) {
     if w.kind == .CHAT  w = desk.launcher;
-    if w.minimized || w.kind == .MESSAGE  return;
+    if w.minimized || is_dialog(w.kind)  return;
     w.minimized = true;
     desk_zoom(w, w.home, w.task, false);
     if desk.focus == w.id  desk.focus = -1;
@@ -360,7 +382,7 @@ desk_arrange_windows :: (tile: bool, vertical := false) {
     a := desk_area();
     list: [..] *Desk_Win;
     list.allocator = temp;
-    for desk.wins  if !it.closed && it.kind != .LAUNCHER && it.kind != .CHAT && it.kind != .MESSAGE { it.minimized = false; it.maximized = false; array_add(*list, it); }
+    for desk.wins  if !it.closed && it.kind != .LAUNCHER && it.kind != .CHAT && !is_dialog(it.kind) { it.minimized = false; it.maximized = false; array_add(*list, it); }
     aw, ah := a.w / S, a.h / S;
     if tile {
         n := list.count;
@@ -385,7 +407,7 @@ desk_arrange_windows :: (tile: bool, vertical := false) {
 }
 
 desk_minimize_all :: () {
-    for desk.wins  if desk_visible(it) && it.kind != .CHAT && it.kind != .MESSAGE  { it.minimized = true; }
+    for desk.wins  if desk_visible(it) && it.kind != .CHAT && !is_dialog(it.kind)  { it.minimized = true; }
     desk.focus = 0;
 }
 
@@ -426,13 +448,17 @@ desk_begin_frame :: () {
         desk.pressed_item = 0;
         desk.dragging = false;
         desk.band = false;
+        desk.drag.pending = false;
+        desk.drag.active = false;
         desk.owner = 0;
         ui.keyboard_taken = false;
         return;
     }
     under := desk_window_under(input.mouse_x, input.mouse_y);
     desk.owner = ifx under then under.id else 0;
+    drag_frame();
     if desk.modal && !desk_find(desk.modal)  desk.modal = 0;
+    file_dialog_modal();
     if desk.modal {
         // Only the message box: a click anywhere else makes it flash.
         if (input.mouse_pressed || input.right_pressed) && desk.owner != desk.modal  desk.flash_until = ui.time + 0.45;
@@ -482,10 +508,11 @@ draw_desk_overlay :: () {
         }
     }
 
+    if desk_interactive()  draw_drag_ghost();
     if desk_interactive()  draw_menus();
     else menu_close();
 
-    if desk.tip.count && !menu_is_open() {
+    if desk.tip.count && !menu_is_open() && !desk.drag.active {
         style := Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink};
         w := text_width(desk.tip, style) + 14 * S;
         h := text_line_height(style) + 8 * S;
@@ -523,7 +550,7 @@ draw_app_window :: (w: *Desk_Win, r: Rect, active: bool) {
     status, right := window_status(w, r);
     // A message box flashes when clicked around.
     lit := active;
-    if w.kind == .MESSAGE && ui.time < desk.flash_until  lit = cast(s64) (ui.time * 12) % 2 == 0;
+    if desk.modal == w.id && ui.time < desk.flash_until  lit = cast(s64) (ui.time * 12) % 2 == 0;
     _, pressed := draw_desk_window(r, window_title(w), status, right, lit, tprint("win%", w.id),
                                    ifx w.maximized then null else *w.offset, ifx c.resizable then *w.maximized else null,
                                    has_status = c.status, close_only = !c.resizable, has_menu = has_menu);
@@ -684,7 +711,7 @@ set_window_memory :: (key: string, frame: Rect, maximized: bool) {
 remember_window :: (w: *Desk_Win) {
     S := ui_scale();
     c := win_class(w.kind);
-    if !c.key.count || w.kind == .MESSAGE  return;
+    if !c.key.count || is_dialog(w.kind)  return;
     if w.kind == .LAUNCHER || w.kind == .CHAT { set_window_memory(c.key, .{w.offset.x, w.offset.y, 0, 0}, false); return; }
     a := desk_area();
     r := ifx w.last.w > 0 then w.last else w.home;

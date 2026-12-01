@@ -43,7 +43,7 @@ draw_desk_taskbar :: (area: Rect) {
     room := max(0.0, desk_footer_right() - 12 * S - shortest - 8 * S - x);
     tasks: [..] *Desk_Win;
     tasks.allocator = temp;
-    for desk.wins  if !it.closed && it.kind != .CHAT && it.kind != .MESSAGE  array_add(*tasks, it);
+    for desk.wins  if !it.closed && it.kind != .CHAT && !is_dialog(it.kind)  array_add(*tasks, it);
     // In the order they were opened (by id), as a taskbar keeps them.
     quick_sort(tasks, (a: *Desk_Win, b: *Desk_Win) -> s64 { return a.id - b.id; });
     gap := 4 * S;

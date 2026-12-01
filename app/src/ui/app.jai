@@ -423,6 +423,8 @@ app_frame :: (dt: float) {
                 set_mode(.PATCH);
                 pick_path(input.dropped);
             }
+        } else if app.mode == .NATIVE && desk_drop_file(input.dropped, input.drag_x, input.drag_y) {
+            // (a note, or a memory card: the desktop took it)
         } else if !nat.dialog_task && !nat.build {
             set_mode(.NATIVE);
             native_drop(input.dropped);

@@ -62,7 +62,7 @@ draw_desktop_icons :: () {
 
     if live && on_desk && input.mouse_pressed && !in_rename {
         if hover {
-            double := desk.last_click_item == hover.uid && ui.time - desk.last_click_time < 0.45;
+            double := desk.last_click_item == hover.uid && ui.time - desk.last_click_time < files.display.double_click;
             if input.ctrl  hover.selected = !hover.selected;
             else if !hover.selected { deselect_all(); hover.selected = true; }
             if double {
@@ -100,6 +100,7 @@ draw_desktop_icons :: () {
             desk.pressed_item = 0;
             desk.dragging = false;
             desk.drop_trash = false;
+            desk.drop_folder = 0;
         } else {
             if !desk.dragging && abs(m_x - desk.press_at.x) + abs(m_y - desk.press_at.y) > 5 * S {
                 desk.dragging = true;
@@ -113,9 +114,12 @@ draw_desktop_icons :: () {
                 }
                 desk.drag_last = .{m_x, m_y};
                 desk.drop_trash = false;
-                for files.items  if it.kind == .TRASH && item_on_desk(it) && !it.selected {
+                desk.drop_folder = 0;
+                if !covered  for files.items  if (it.kind == .TRASH || it.kind == .FOLDER) && item_on_desk(it) && !it.selected {
                     cx, top := icon_position(it);
-                    if contains(icon_cell(cx, top), m_x, m_y)  desk.drop_trash = true;
+                    if !contains(icon_cell(cx, top), m_x, m_y)  continue;
+                    if it.kind == .TRASH  desk.drop_trash = true;
+                    else desk.drop_folder = it.uid;
                 }
             }
         }
@@ -134,12 +138,24 @@ draw_desktop_icons :: () {
         }
     }
 
+    if desk.drag.active && on_desk && !desk.modal {
+        under: *Desk_Item;
+        for files.items  if item_on_desk(it) && !being_dragged(it) {
+            cx, top := icon_position(it);
+            if contains(icon_cell(cx, top), m_x, m_y)  under = it;
+        }
+        if under && under.kind == .TRASH  drag_target(0, 0, trash = true);
+        else if under && under.kind == .FOLDER  drag_target(0, under.uid);
+        else drag_target(0, 0);
+    }
+
     if desk.focus == 0 && desk_interactive() && !menu_is_open() && !desk.modal  desktop_keys();
 
     // Drawn: the icons (the dragged ones last), the band.
     for files.items  if item_on_desk(it) && !(desk.dragging && it.selected) {
         cx, top := icon_position(it);
-        draw_desk_icon(cx, top, it, hovered = it == hover || (desk.drop_trash && it.kind == .TRASH));
+        target := desk.drag.valid && desk.drag.window == 0 && ((desk.drag.trash && it.kind == .TRASH) || (!desk.drag.trash && desk.drag.folder == it.uid));
+        draw_desk_icon(cx, top, it, hovered = it == hover || target || (desk.drop_trash && it.kind == .TRASH) || desk.drop_folder == it.uid);
     }
     if desk.dragging  for files.items  if item_on_desk(it) && it.selected {
         cx, top := icon_position(it);
@@ -157,10 +173,29 @@ draw_desktop_icons :: () {
 // Dropped: on the Trash, they go to the Trash; anywhere else they snap to
 // the grid (or the icons are arranged again, with Auto Arrange).
 drop_icons :: () {
-    if desk.drop_trash {
+    uids: [..] s64;
+    uids.allocator = temp;
+    for files.items  if it.selected && item_on_desk(it)  array_add(*uids, it.uid);
+    back_where_they_were :: () { for files.items  if it.selected && item_on_desk(it)  it.place = it.before_drag; }
+    under := desk_window_under(input.mouse_x, input.mouse_y);
+    into := 0;
+    if desk.drop_folder  into = desk.drop_folder;
+    else if desk.drag.last_valid && desk.drag.last_window && desk.drag.last_window == desk.owner && !desk.drag.last_trash  into = -1;
+    if desk.drop_trash || (under && under.kind == .TRASH) || (desk.drag.last_valid && desk.drag.last_trash && desk.drag.last_window == desk.owner && desk.owner > 0) {
         for files.items  if it.selected && item_deletable(it)  it.place = it.before_drag;   // Undo puts them back where they were
         n := trash_selected();
         if !n  nat_say("Those can't go in the Trash. They're part of the computer!");
+    } else if into {
+        // Into a folder (its icon, or a folder window): files go, the rest stay where they were.
+        back_where_they_were();
+        folder := ifx into > 0 then into else desk.drag.last_folder;
+        if input.ctrl  copy_items(uids, folder);
+        else {
+            n := move_items(uids, folder);
+            if !n  nat_say("Only files and folders go in folders. The rest belong on the desktop!");
+        }
+    } else if under {
+        back_where_they_were();   // dropped on a window that takes nothing
     } else if files.display.auto_arrange {
         arrange_icons(by_type = false, keep_order = true);
     } else {
@@ -184,7 +219,11 @@ desktop_keys :: () {
           case .ENTER;
             for files.items  if it.selected && item_on_desk(it)  open_item(it, .{});
           case .A; if input.ctrl  desk_do(.SELECT_ALL);
-          case .Z; if input.ctrl  undo_delete();
+          case .Z; if input.ctrl  undo_last();
+          case .C; if input.ctrl  desk_do(.COPY);
+          case .X; if input.ctrl  desk_do(.CUT);
+          case .V; if input.ctrl  desk_do(.PASTE);
+          case .F5; files_refresh();
           case .MENU;
             first: *Desk_Item;
             for files.items  if it.selected && item_on_desk(it) { first = it; break; }
@@ -268,32 +307,38 @@ reflow_icons :: () {
     if a.w == desk.last_area.w && a.h == desk.last_area.h  return;
     desk.last_area = a;
     if a.w < 300 || a.h < 200  return;
-    taken: [..] Desk_Offset;
-    taken.allocator = temp;
+    S := ui_scale();
+    kept: [..] *Desk_Item;
+    kept.allocator = temp;
     for files.items {
         if !item_on_desk(it) || !it.place.set  continue;
         cx, top := icon_position(it);
-        col, row := cell_of(cx, top);
         clash := false;
-        for taken  if cast(s64) it.x == col && cast(s64) it.y == row  clash = true;
+        for other: kept {
+            ox, otop := icon_position(other);
+            if abs(ox - cx) < GRID_X * S * 0.75 && abs(otop - top) < GRID_Y * S * 0.75  clash = true;
+        }
         if clash {
-            col, row = nearest_free_cell(cx, top + 30 * ui_scale(), except = it);
+            col, row := nearest_free_cell(cx, top + 30 * S, except = it);
             place_at_cell(it, col, row);
         }
-        array_add(*taken, .{cast(float) col, cast(float) row});
+        array_add(*kept, it);
     }
 }
 
 // --- Renaming a note, in place ---
 
-start_rename :: (it: *Desk_Item) {
+start_rename :: (it: *Desk_Item, in_window := 0) {
     desk.renaming = it.uid;
+    desk.rename_window = in_window;
+    desk.rename_from = ui.time;
     desk.rename.multiline = false;
     desk.rename.max = 120;
     te_set(*desk.rename, it.name);
-    stem := ifx ends_with_nocase(it.name, ".txt") then it.name.count - 4 else it.name.count;
+    dot := find_index_from_right(it.name, #char ".");
+    stem := ifx it.kind != .FOLDER && dot > 0 then dot else it.name.count;
     te_select(*desk.rename, 0, stem);   // the name without its extension, as Windows does
-    desk.focus = 0;
+    desk.focus = in_window;
 }
 
 commit_rename :: () {
@@ -301,7 +346,7 @@ commit_rename :: () {
     desk.renaming = 0;
     if !it  return;
     flush_item_windows(it.uid);
-    error := rename_note(it, te_string(*desk.rename));
+    error := rename_item(it, te_string(*desk.rename));
     if error.count {
         desk_message(.ERROR, "Error Renaming File", error);
         desk.renaming = it.uid;   // back to renaming once it's answered
@@ -327,28 +372,8 @@ draw_desk_icon :: (cx: float, top: float, it: *Desk_Item, hovered: bool, ghost :
     lh := text_line_height(style);
 
     // The rename field, in place of the label.
-    if desk.renaming == it.uid && !ghost {
-        e := *desk.rename;
-        field_style := style;
-        field_style.color = Desk.ink;
-        lines := te_layout(e, 1000 * S, field_style);
-        w := max(ICON_CELL_W * S - 8 * S, text_width(te_string(e), field_style) + 10 * S);
-        a := desk_area();
-        box := Rect.{clamp(cx - w / 2, a.x + 2 * S, a.x + a.w - w - 2 * S), ty - 2 * S, w, lh + 4 * S};   // kept on the screen
-        desk.rename_box = box;
-        draw_rect(box, rgb(0xFFFFFF), 0, border = 1 * S, border_color = Desk.ink);
-        origin_x := box.x + 5 * S;
-        te_mouse(e, box, lines, origin_x, box.y + 2 * S, lh, field_style);
-        if !desk.modal && !menu_is_open() {
-            r := te_keys(e, 1000 * S, field_style);
-            if r.enter  commit_rename();
-            else if r.escape  cancel_rename();
-            if desk.renaming && input.right_released && contains(box, input.mouse_x, input.mouse_y)  {}
-        }
-        {
-            push_clip(box);
-            te_draw(e, te_layout(e, 1000 * S, field_style), origin_x, box.y + 2 * S, lh, field_style, box, focused = true);
-        }
+    if desk.renaming == it.uid && !desk.rename_window && !ghost {
+        draw_rename_field(it, cx, ty, style);
         return;
     }
 

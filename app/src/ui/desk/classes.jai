@@ -3,7 +3,7 @@
 // means a Win_Kind, a row in WIN_CLASSES, and its cases below (and its
 // file in apps/).
 
-Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; }
+Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; EXPLORER; FILE_DIALOG; }
 
 Win_Class :: struct {
     kind:       Win_Kind;
@@ -27,10 +27,15 @@ WIN_CLASSES :: Win_Class.[
     .{kind = .DISPLAY, key = "display", w = 470, h = 500, resizable = false, status = false},
     .{kind = .MESSAGE, key = "", w = 400, h = 190, resizable = false, status = false},
     .{kind = .MUSIC, key = "music", w = 480, h = 460, min_w = 400, min_h = 340},
+    .{kind = .EXPLORER, key = "explorer", w = 560, h = 400, min_w = 340, min_h = 240},
+    .{kind = .FILE_DIALOG, key = "file_dialog", w = 470, h = 360, resizable = false, status = false},
 ];
 #assert WIN_CLASSES.count == #run enum_highest_value(Win_Kind) + 1;
 
 win_class :: (kind: Win_Kind) -> *Win_Class { return *WIN_CLASSES[cast(s64) kind]; }
+
+// Message boxes and the file dialogs: no taskbar button, no minimizing, not cascaded.
+is_dialog :: (kind: Win_Kind) -> bool { return kind == .MESSAGE || kind == .FILE_DIALOG; }
 
 // A menu bar's menus: their labels (& before the mnemonic) and what's in them (menu.jai).
 Bar_Menu :: struct { label: string; id: Menu_Id; }
@@ -41,6 +46,7 @@ window_menu_bar :: (w: *Desk_Win) -> [] Bar_Menu {
       case .PHOTO;   return Bar_Menu.[.{"&File", .FILE}, .{"&View", .VIEW}, .{"&Help", .HELP}];
       case .TRASH;   return Bar_Menu.[.{"&File", .FILE}, .{"&Edit", .EDIT}, .{"&Help", .HELP}];
       case .LETTER;  return Bar_Menu.[.{"&File", .FILE}, .{"&Help", .HELP}];
+      case .EXPLORER; return Bar_Menu.[.{"&File", .FILE}, .{"&Edit", .EDIT}, .{"&View", .VIEW}, .{"&Help", .HELP}];
     }
     return .[];
 }
@@ -61,6 +67,8 @@ window_title :: (w: *Desk_Win) -> string {
       case .DISPLAY;    return "Display Properties";
       case .MESSAGE;    return w.msg_title;
       case .MUSIC;      return music_window_title();
+      case .EXPLORER;   return explore_title(w);
+      case .FILE_DIALOG; return ifx w.dlg_save then "Save As" else "Open";
     }
     return "";
 }
@@ -74,6 +82,7 @@ window_icon :: (w: *Desk_Win) -> Icon_Kind {
       case .TRASH;      return ifx trash_count() then Icon_Kind.TRASH_FULL else .TRASH;
       case .DISPLAY;    return .MONITOR;
       case .MUSIC;      return .MUSIC;
+      case .EXPLORER;   return explore_icon(w);
     }
     return .APP;
 }
@@ -91,6 +100,7 @@ window_status :: (w: *Desk_Win, r: Rect) -> string, string {
         n := trash_count();
         return tprint("% object%", n, ifx n == 1 then "" else "s"), "Trash";
       case .MUSIC;   a, b := music_window_status(); return a, b;
+      case .EXPLORER; a, b := explore_status(w); return a, b;
     }
     return "", "";
 }
@@ -106,6 +116,8 @@ draw_window_body :: (w: *Desk_Win, body: Rect, active: bool) {
       case .DISPLAY;    draw_display(w, body);
       case .MESSAGE;    draw_message(w, body);
       case .MUSIC;      draw_music(w, body, active);
+      case .EXPLORER;   draw_explorer(w, body, active);
+      case .FILE_DIALOG; draw_file_dialog(w, body);
     }
 }
 
@@ -116,6 +128,7 @@ window_about :: (w: *Desk_Win) -> title: string, text: string {
       case .PHOTO;   return "About Picture Viewer", "Picture Viewer\nVersion 1.0 for ときめき OS\n\nShows tree.jpg, a photo of the Legendary Tree on its hill behind Kirameki High.";
       case .TRASH;   return "About the Trash", "Trash\nfor ときめき OS\n\nWhat you delete waits here until you empty it. Restore puts it back on the desktop.";
       case .LETTER;  return "About Letter", "Letter\nfor ときめき OS\n\nIt was in your shoe locker. Nobody signed it.";
+      case .EXPLORER; return "About Exploring", "Exploring\nVersion 4.00 for ときめき OS\n\nShows the folders on your desktop, the game's disc (read-only) and your memory cards.";
     }
     return "About", "ときめき OS";
 }

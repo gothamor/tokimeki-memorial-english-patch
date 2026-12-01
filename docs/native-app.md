@@ -47,20 +47,26 @@ functional", 2026-12-01):
 
 **The desktop works like a real one** (the user asked for it to feel "as
 real and as solid as a real desktop", then for right-click menus "like a
-real OS", 2026-12-01). Only while the PC side is open. Files:
-`desk.jai` (the look), `desk_shell.jai` (windows, icons, taskbar,
-keyboard, what actions do), `desk_menu.jai` (menus), `desk_files.jai`
-(what's on the desktop), `desk_apps.jai` (the windows other than the
-launcher's), `text_edit.jai` (editable text).
+real OS", 2026-12-01). Only while the PC side is open. Files, in
+`app/src/ui/desk/`: `look.jai` (the look, icons' glyphs, the shared
+scrollbar and toolbar buttons), `wm.jai` (windows, focus, resizing,
+menu bars), `classes.jai` (each kind of window in one place),
+`actions.jai` (what everything does), `icons.jai` (the desktop's icons),
+`taskbar.jai`, `menu.jai`, `fs.jai` (what's on the desktop: files,
+folders, the Trash, undo), `launcher.jai`, `text_edit.jai` (editable
+text), and `apps/` (one file per kind of window).
 
-- *A desktop folder.* Notes are real files:
-  `%APPDATA%\TokimekiPatcher\Desktop\*.txt` (`memo.txt` the first time;
-  the earlier version's `memo.txt` beside `settings.ini` is moved in), the
-  Trash is `...\Trash\`, and `desktop.ini` keeps each icon's place, what's
-  in the Trash, and the display settings (written on a worker 0.5 s after a
-  change, and at exit). The other icons are built in. Notes copied into
-  the folder from Explorer appear on Refresh; notes deleted outside
-  disappear. In the screenshot harness nothing is read or written.
+- *A desktop folder.* Notes and folders are real files:
+  `%APPDATA%\TokimekiPatcher\Desktop\` and its subfolders (`memo.txt`
+  the first time; the earlier version's `memo.txt` beside `settings.ini`
+  is moved in), the Trash is `...\Trash\`, and `desktop.ini` keeps each
+  desktop icon's place (`icon=`), where each deleted thing came from
+  (`trash=`, so Restore puts it back in its folder), the recent documents
+  (`recent=`), the windows' places and the settings (written on a worker
+  0.5 s after a change, and at exit). The other icons are built in. Files
+  added or removed in the folder from Windows' Explorer show on Refresh
+  (F5); `.txt` files are notes, other files show as files that nothing
+  here opens. In the screenshot harness nothing is read or written.
 - *Icons.* Click selects, Ctrl+click adds, a rubber band on the bare
   desktop selects several; double-click opens; dragging moves all the
   selected ones and snaps them to the grid (78 px cells), and dropping
@@ -143,6 +149,37 @@ launcher's), `text_edit.jai` (editable text).
   desktop the arrows move the selection and typing selects an icon by its
   name (the same letter again, the next one); icons pushed together when
   the window shrinks move to free cells.
+- *Files and folders* (2026-12-02, the plan's second phase). New ▸
+  Folder (desktop, folder windows), folders inside folders. My Computer
+  (a built-in icon, and Start ▸ My Computer) opens a folder window
+  (`apps/explorer.jai`): the Desktop folder, the CD-ROM, save-data, the
+  Control Panel and the Trash. Folder windows have Back and Up, an
+  address bar, Large Icons / List / Details (size, type, modified), a
+  toolbar (Cut, Copy, Paste, Delete) and File/Edit/View/Help menus;
+  right-click menus for items and for the background (View, Paste, Undo,
+  New, Properties); keys: Enter, Backspace (up), Alt+Left (back), arrows,
+  Delete, F2, F5, Ctrl+A/C/X/V/Z. Files and folders are dragged between
+  the desktop, folder icons, folder windows and the Trash (Ctrl copies;
+  the built-in icons stay on the desktop); dragged from a window, a ghost
+  follows the mouse. Cut/Copy/Paste on the desktop and in windows; a copy
+  beside its original is "Copy of …". Undo (the last 20: delete, rename,
+  move, copy, new) on the desktop's menu, the Edit menus and Ctrl+Z. A
+  folder sent to the Trash takes what's in it; Restore puts it back where
+  it was. The CD-ROM with a disc browses the disc's real files read-only
+  (its ISO 9660 directory, read on a worker with the native port's
+  `iso_list`; the window's title is the disc's volume name); without one
+  it asks for the disc as before. save-data lists the memory cards;
+  opening one lists its saves (`card_file_names`). Notepad's File menu has
+  Open… and Save As… (`apps/file_dialog.jai`): Windows 95's dialogs, Look
+  in / Save in with Up, the folders and text documents, a file name,
+  "not found" and "replace it?"; Save As writes the note's text to the
+  new file and the Notepad then shows that one. A `.txt` dropped from
+  Windows onto the desktop, a folder icon or a folder window is copied in
+  (on a worker); a memory card file (`.mcd`, `.mcr`, `.gme`) is imported
+  into card 1; a disc image goes to the launcher as before. Dialogs have
+  no taskbar button. Free icon cells are found by distance, so icons kept
+  at their distance from the right or bottom edge (between the grid's
+  cells) are never overlapped; overlapping ones move apart at startup.
 - *It stays usable around the game* (reported 2026-12-02: after playing,
   files wouldn't open and things stopped working). Clicking Play
   minimized the window in the middle of a frame; Windows makes the client
@@ -512,7 +549,8 @@ dropped on the exe), plus developer flags:
 | `app/src/patch/` | The engine, portable, no UI: `crc32.jai` (slicing-by-8, `crc32_combine`), `sector.jai` (EDC/ECC, a port of `cd.py`), `bundle.jai`, `disc.jai` (cue parsing, identification, messages), `engine.jai` (copy + patch + verify), `patch.jai` (loads them and embeds the bundle) |
 | `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
-| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens), `desk.jai` (the PC side's desktop: its look), `desk_shell.jai` (windows, icons, taskbar, keyboard, actions), `desk_menu.jai` (menus), `desk_files.jai` (the desktop folder), `desk_apps.jai` (letter, photo, Notepad, Properties, Trash, Display Properties, message boxes), `desk_music.jai` (the Music Player's window), `text_edit.jai` (editable text) |
+| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens) |
+| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As) |
 | `app/src/music/` | The Music Player's library (`library.jai`, `titles.jai`), copy from the disc (`extract.jai`), playback thread (`player.jai`) and SEQ sequencer (`seq.jai`) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |

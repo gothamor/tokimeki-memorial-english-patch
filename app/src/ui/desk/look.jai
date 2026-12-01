@@ -57,7 +57,8 @@ lerp_rect :: (a: Rect, b: Rect, t: float) -> Rect {
     return .{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.w + (b.w - a.w) * t, a.h + (b.h - a.h) * t};
 }
 
-Icon_Kind :: enum u8 { CDROM; APP; FOLDER; FOLDER_TEAL; IMAGE; TEXT; MUSIC; MAIL; TRASH; TRASH_FULL; CARD; DISC; WEB; POWER; MONITOR; FLOPPY; }
+Icon_Kind :: enum u8 { CDROM; APP; FOLDER; FOLDER_TEAL; IMAGE; TEXT; MUSIC; MAIL; TRASH; TRASH_FULL; CARD; DISC; WEB; POWER; MONITOR; FLOPPY; COMPUTER; FILE; CONTROL; HELP; RUN; FIND; CALC; GAME; CLOCK; SOUND; MOUSE; KEYS; GAMEPAD;
+                       BACK; UP; CUT; COPY; PASTE; DELETE; }
 
 // --- The desktop ---
 
@@ -173,6 +174,58 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
         draw_shape(.HEART, .{cx - 5 * u, env.y + env.h * 0.42, 10 * u, 9.2 * u}, .{fill = rgb(0xFF6A8B), fill_bottom = rgb(0xE8445E)});
       case .MONITOR;
         draw_monitor(cx, gy + size * 0.5, 14 * u, 0);
+      case .COMPUTER;
+        // A beige 90s computer: the case under the monitor.
+        box := Rect.{gx + 3 * u, gy + 22 * u, size - 6 * u, 9 * u};
+        draw_shadow(box, 2 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
+        draw_rect(box, rgb(0xF2E9D6), 2 * u, fill_bottom = rgb(0xD5C7AB), border = 1 * u, border_color = rgb(0x8C7B6A));
+        draw_rect(.{box.x + 4 * u, box.y + 3.5 * u, box.w * 0.4, 1.5 * u}, rgb(0x5A4C3A));
+        draw_circle(box.x + box.w - 5 * u, box.y + box.h / 2, 1.3 * u, rgb(0x4CD964));
+        draw_monitor(cx, gy + 10 * u, 11 * u, 0);
+      // The toolbars' small glyphs.
+      case .BACK; #through;
+      case .UP;
+        green := rgb(0x2E9E5B);
+        cy := gy + 17 * u;
+        if kind == .BACK {
+            draw_shape(.TRIANGLE, .{gx + 3 * u, cy - 9 * u, 14 * u, 18 * u}, .{fill = green, rotation = PI / 2});
+            draw_rect(.{gx + 14 * u, cy - 4 * u, 16 * u, 8 * u}, green, 1 * u);
+        } else {
+            draw_icon_glyph(.FOLDER, cx, gy + 4 * u, size * 0.85);
+            draw_shape(.TRIANGLE, .{cx - 7 * u, gy, 14 * u, 11 * u}, .{fill = green, rotation = PI});
+            draw_rect(.{cx - 3 * u, gy + 9 * u, 6 * u, 10 * u}, green);
+        }
+      case .CUT;
+        // Scissors: two blades crossing, two red rings.
+        blade := rgb(0x8193A4);
+        draw_shape(.ROUND_RECT, .{cx - 2 * u, gy + 1 * u, 4 * u, 22 * u}, .{fill = blade, radius = 2 * u, rotation = 0.4});
+        draw_shape(.ROUND_RECT, .{cx - 2 * u, gy + 1 * u, 4 * u, 22 * u}, .{fill = blade, radius = 2 * u, rotation = -0.4});
+        draw_circle(cx - 6 * u, gy + 26 * u, 4.5 * u, TRANSPARENT, border = 2.5 * u, border_color = rgb(0xC9343E));
+        draw_circle(cx + 6 * u, gy + 26 * u, 4.5 * u, TRANSPARENT, border = 2.5 * u, border_color = rgb(0xC9343E));
+      case .COPY;
+        for k: 0..1 {
+            page := Rect.{gx + 5 * u + k * 9 * u, gy + 3 * u + k * 8 * u, 16 * u, 20 * u};
+            draw_rect(page, rgb(0xFFFFFF), 1 * u, border = 1.5 * u, border_color = rgb(0x5A6B7C));
+            for l: 0..2  draw_rect(.{page.x + 3 * u, page.y + 5 * u + l * 4 * u, page.w - 6 * u, 1.5 * u}, rgb(0xB4C1CD));
+        }
+      case .PASTE;
+        board := Rect.{gx + 6 * u, gy + 4 * u, size - 12 * u, size - 6 * u};
+        draw_rect(board, rgb(0xC08A4A), 2 * u, border = 1.5 * u, border_color = rgb(0x7A5228));
+        draw_rect(.{cx - 5 * u, gy + 1 * u, 10 * u, 6 * u}, rgb(0x8193A4), 1.5 * u);
+        page := Rect.{board.x + 4 * u, board.y + 6 * u, board.w - 8 * u, board.h - 9 * u};
+        draw_rect(page, rgb(0xFFFFFF), 0, border = 1 * u, border_color = rgb(0x8193A4));
+        for l: 0..2  draw_rect(.{page.x + 3 * u, page.y + 4 * u + l * 4 * u, page.w - 6 * u, 1.5 * u}, rgb(0xB4C1CD));
+      case .DELETE;
+        draw_shape(.CROSS, .{cx - 11 * u, gy + 6 * u, 22 * u, 22 * u}, .{fill = rgb(0xC9343E), p1 = 3.5 * u});
+      case .CONTROL;
+        draw_icon_glyph(.FOLDER, cx, gy, size);
+        draw_monitor(cx + 3 * u, gy + 21 * u, 8 * u, 0);
+      case .FILE;
+        page := Rect.{gx + 6 * u, gy + 1 * u, size - 12 * u, size - 2 * u};
+        draw_shadow(page, 1 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
+        draw_rect(page, rgb(0xFFFFFF), 1 * u, border = 1 * u, border_color = rgb(0x5A6B7C));
+        draw_rect(.{page.x + 4 * u, page.y + page.h * 0.42, page.w - 8 * u, page.h * 0.3}, rgb(0xE4EAF0), 1 * u, border = 1 * u, border_color = rgb(0xB4C1CD));
+        draw_heart_small(page.x + page.w / 2, page.y + page.h * 0.57, 3 * u, rgb(0xB4C1CD));
       case .FLOPPY;
         // A 3.5" floppy disk: its shutter, and a label (with a heart).
         disk := Rect.{gx + 4 * u, gy + 3 * u, size - 8 * u, size - 6 * u};
@@ -638,6 +691,43 @@ draw_etched :: (x0: float, x1: float, y: float) {
     draw_rect(.{x0, y + line, x1 - x0, line}, rgb(0xFFFFFF));
 }
 
+
+// --- A scrollbar (Windows 95's: arrows, the dotted track, the thumb) ---
+
+draw_v_scrollbar :: (sb: Rect, scroll: *float, grab: *float, total: float, page: float, step: float, salt: u64) {
+    S := ui_scale();
+    line_px := max(1.0, floor(S));
+    sb_w := sb.w;
+    up := Rect.{sb.x, sb.y, sb_w, sb_w};
+    down := Rect.{sb.x, sb.y + sb.h - sb_w, sb_w, sb_w};
+    track := Rect.{sb.x, sb.y + sb_w, sb_w, sb.h - 2 * sb_w};
+    max_scroll := max(0.0, total - page);
+    draw_shape(.CHECKER, track, .{fill = rgb(0xFFFFFF), fill_bottom = rgb(0xD6DEE5), p1 = line_px});
+    for arrow: 0..1 {
+        r := ifx arrow then down else up;
+        clicked, a := interact(hash_id(ifx arrow then "down" else "up", salt), r, focusable = false);
+        if clicked  scroll.* += (ifx arrow then 1.0 else -1.0) * step;
+        pressed := a.press.value > 0.5;
+        draw_bevel(r, sunken = pressed);
+        g := r.w * 0.22;
+        cx, cy := rect_center(r);
+        draw_shape(.TRIANGLE, .{cx - g + (ifx pressed then line_px else 0.0), cy - g * 0.6, 2 * g, 1.2 * g}, .{fill = Desk.ink, rotation = ifx arrow then 0.0 else PI});
+    }
+    if max_scroll > 0 {
+        th := max(18 * S, track.h * page / total);
+        id := hash_id("thumb", salt);
+        scroll.* = clamp(scroll.*, 0, max_scroll);
+        ty := track.y + (track.h - th) * scroll.* / max_scroll;
+        thumb := Rect.{track.x, ty, sb_w, th};
+        interact(id, thumb, focusable = false);
+        if ui.active_id == id && input.mouse_down {
+            if input.mouse_pressed  grab.* = input.mouse_y - ty;
+            else scroll.* = (input.mouse_y - grab.* - track.y) / max(track.h - th, 1) * max_scroll;
+        }
+        draw_bevel(thumb);
+    }
+    scroll.* = clamp(scroll.*, 0, max_scroll);
+}
 
 // --- Toolbars ---
 

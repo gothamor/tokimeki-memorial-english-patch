@@ -31,7 +31,6 @@ draw_message :: (w: *Desk_Win, body: Rect) {
     tw := body.w - 90 * S;
     for para: split(w.msg_text, "\n",, allocator = temp) {
         for wrap_text(para, tw, style) { draw_text(it, body.x + 72 * S, y, style); y += 19 * S; }
-        if !para.count  y += 19 * S;
     }
 
     // The buttons each question has; Enter picks the first, Esc cancels.
@@ -76,6 +75,9 @@ answer_message :: (w: *Desk_Win, answer: Answer) {
         note.modified = false;
         note.edit.changed = false;
         desk_close(note);
+      case .REPLACE_FILE;
+        dialog := desk_find(w.msg_target);
+        if dialog && answer == .YES  file_dialog_replace(dialog);
       case .SAVE_ON_EXIT;
         if answer == .CANCEL  return;
         for desk.wins  if it.kind == .NOTEPAD && !it.closed {

@@ -37,13 +37,28 @@ draw_properties :: (w: *Desk_Win, body: Rect) {
         `y += max(1, lines.count) * 18 * `S + 8 * `S;
     }
     row("Type:", item_type_name(it));
-    location := ifx it.trashed then "Trash" else "Desktop";
-    if it.kind == .NOTE && files.folder.count  location = ifx it.trashed then trash_dir() else desktop_dir();
-    row("Location:", location);
+    if item_is_file(it) {
+        if files.folder.count  row("Location:", ifx it.trashed then trash_dir() else folder_path(it.parent));
+        else row("Location:", ifx it.trashed then "Trash" else "Desktop");
+        if it.trashed  row("Deleted from:", ifx it.origin.count then tprint("Desktop\\%", replace(it.origin, "/", "\\",, temp)) else "Desktop");
+    } else row("Location:", ifx it.trashed then "Trash" else "Desktop");
     if it.kind == {
+      case .FOLDER;
+        n_files, n_folders := 0, 0;
+        bytes: s64;
+        for other: files.items  if other != it && item_alive(other) && inside(other.uid, it.uid) {
+            if other.kind == .FOLDER  n_folders += 1;
+            else { n_files += 1; item_stat(other); bytes += other.size; }
+        }
+        row("Size:", tprint("% byte%", bytes, ifx bytes == 1 then "" else "s"));
+        row("Contains:", tprint("% File%, % Folder%", n_files, ifx n_files == 1 then "" else "s", n_folders, ifx n_folders == 1 then "" else "s"));
+      case .COMPUTER;
+        row("System:", "ときめき OS 4.00");
+        row("Disc:", ifx nat.has_check then tprint("% (D:)", disc_volume_label()) else "No disc in the drive");
+      case .FILE; #through;
       case .NOTE;
         if files.folder.count {
-            modtime, size, ok := file_modtime_and_size(note_path(it));
+            modtime, size, ok := file_modtime_and_size(item_path(it));
             if ok {
                 row("Size:", tprint("% byte%", size, ifx size == 1 then "" else "s"));
                 row("Modified:", format_time(modtime));

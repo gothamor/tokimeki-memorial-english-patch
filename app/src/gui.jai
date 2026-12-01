@@ -60,6 +60,8 @@
 #load "ui/desk/apps/display.jai";
 #load "ui/desk/apps/message.jai";
 #load "ui/desk/apps/music.jai";
+#load "ui/desk/apps/explorer.jai";
+#load "ui/desk/apps/file_dialog.jai";
 #load "music/library.jai";
 #load "music/titles.jai";
 #load "music/extract.jai";

@@ -16,9 +16,14 @@ Desk_Action :: enum u8 {
     CASCADE; TILE_H; TILE_V; MINIMIZE_ALL;
     // Text
     TEXT_UNDO; TEXT_CUT; TEXT_COPY; TEXT_PASTE; TEXT_DELETE; TEXT_SELECT_ALL;
-    NEW_NOTE_WINDOW; SAVE_NOTE; TIME_DATE; WORD_WRAP;
+    NEW_NOTE_WINDOW; SAVE_NOTE; TIME_DATE; WORD_WRAP; OPEN_NOTE; SAVE_NOTE_AS;
     // The apps' menu bars
     ABOUT; ZOOM_IN; ZOOM_OUT; ZOOM_FIT; ZOOM_ACTUAL; TRASH_RESTORE; TRASH_DELETE; TRASH_PROPERTIES;
+    // Files and folders
+    NEW_FOLDER; CUT; COPY; PASTE; UNDO; EXPLORE; MY_COMPUTER; CONTROL_PANEL; SAVES_IN_WINDOWS;
+    // A folder window's (target: the window)
+    EX_OPEN; EX_CUT; EX_COPY; EX_PASTE; EX_DELETE; EX_RENAME; EX_PROPERTIES; EX_NEW_FOLDER; EX_NEW_NOTE;
+    EX_VIEW_ICONS; EX_VIEW_LIST; EX_VIEW_DETAILS; EX_SELECT_ALL; EX_UP; EX_BACK;
     SUBMENU;
 }
 
@@ -53,7 +58,8 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         if busy                 nat_say("Not right now, I'm busy! Let me finish first.");
         else if !nat.has_check  need_disc();
         else                    start_build(fresh = action == .REBUILD);
-      case .SAVES;   open_folder(nat.saves_dir);
+      case .SAVES;   open_explorer(.SAVES, from = from);
+      case .SAVES_IN_WINDOWS; open_folder(nat.saves_dir);
       case .CARD;
         if nat.play  nat_say("The game is using the memory cards right now. Import one after you quit it.");
         else if nat.dialog_task || app.dialog_task  window_focus_popup();
@@ -71,6 +77,39 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         if item && item_renamable(item)  start_rename(item);
       case .DELETE;
         trash_selected();
+      case .NEW_FOLDER;
+        x, y := at_x, at_y;
+        if x < 0 { a := desk_area(); x = a.x + a.w / 2; y = a.y + a.h / 2; }
+        it := create_item(.FOLDER, 0, x, y);
+        if it { deselect_all(); it.selected = true; desk.focus = 0; start_rename(it); }
+        else desk_message(.ERROR, "Error", "Couldn't create a folder in the Desktop folder.");
+      case .CUT; #through;
+      case .COPY;
+        uids: [..] s64;
+        uids.allocator = temp;
+        for files.items  if it.selected && item_on_desk(it) && item_is_file(it)  array_add(*uids, it.uid);
+        clip_set(uids, cut = action == .CUT);
+      case .PASTE;   clip_paste(0, at_x, at_y);
+      case .UNDO;    undo_last();
+      case .EXPLORE; if item && item.kind == .FOLDER  open_explorer(.FOLDER, item.uid, from = from);
+      case .MY_COMPUTER; open_explorer(.COMPUTER, from = from);
+      case .CONTROL_PANEL; desk_open_window(.DISPLAY, from = from);   // (Control Panel: Phase 3)
+      case .EX_OPEN; #through;
+      case .EX_CUT; #through;
+      case .EX_COPY; #through;
+      case .EX_PASTE; #through;
+      case .EX_DELETE; #through;
+      case .EX_RENAME; #through;
+      case .EX_PROPERTIES; #through;
+      case .EX_NEW_FOLDER; #through;
+      case .EX_NEW_NOTE; #through;
+      case .EX_VIEW_ICONS; #through;
+      case .EX_VIEW_LIST; #through;
+      case .EX_VIEW_DETAILS; #through;
+      case .EX_SELECT_ALL; #through;
+      case .EX_UP; #through;
+      case .EX_BACK;
+        if w && w.kind == .EXPLORER  explore_action(action, w, from);
       case .PROPERTIES;
         if item  desk_open_window(.PROPERTIES, item.uid, from);
       case .EMPTY_TRASH;
@@ -94,6 +133,8 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         else desk_message(.ERROR, "Error", "Couldn't create a note in the Desktop folder.");
       case .SAVE_NOTE;
         if w && w.kind == .NOTEPAD  notepad_save(w);
+      case .OPEN_NOTE;    if w && w.kind == .NOTEPAD  file_dialog_open(w, save = false);
+      case .SAVE_NOTE_AS; if w && w.kind == .NOTEPAD  file_dialog_open(w, save = true);
       case .NOTEPAD;
         memo: *Desk_Item;
         for files.items  if it.kind == .NOTE && item_on_desk(it) && equal_nocase(it.name, "memo.txt")  memo = it;
@@ -115,7 +156,7 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         files_changed();
       case .LINE_UP;      line_up_icons();
       case .REFRESH;      files_refresh();
-      case .UNDO_DELETE;  undo_delete();
+      case .UNDO_DELETE;  undo_last();
       case .SELECT_ALL;   for files.items  if item_on_desk(it)  it.selected = true;
       case .DISPLAY_PROPERTIES; desk_open_window(.DISPLAY, from = from);
 
@@ -168,9 +209,15 @@ time_date_text :: () -> string {
 // Double click (or Open): what each icon does.
 open_item :: (it: *Desk_Item, from: Rect) {
     if it.kind == {
-      case .CDROM;  desk_do(.DISC);
+      case .COMPUTER; open_explorer(.COMPUTER, from = from);
+      case .CDROM;
+        if nat.has_check  open_explorer(.DISC, from = from);
+        else desk_do(.DISC);
+      case .FOLDER; open_explorer(.FOLDER, it.uid, from = from);
+      case .FILE;
+        desk_message(.INFO, it.name, tprint("There's no program on ときめき OS that opens this file.\n\nIt's in the Desktop folder: %", item_path(it)));
       case .APP;    desk_do(.PLAY);
-      case .SAVES;  desk_do(.SAVES);
+      case .SAVES;  desk_do(.SAVES, from = from);
       case .CARD;   desk_do(.CARD);
       case .PATCH;  desk_do(.PATCHER);
       case .WEB;    desk_do(.WEB);
@@ -181,7 +228,7 @@ open_item :: (it: *Desk_Item, from: Rect) {
         if !desk_find_kind(.PHOTO)  nat_say("The Legendary Tree behind the school. They say a confession made under it lasts forever ♥");
         desk_open_window(.PHOTO, it.uid, from);
       case .TRASH;  desk_open_window(.TRASH, it.uid, from);
-      case .NOTE;   desk_open_window(.NOTEPAD, it.uid, from);
+      case .NOTE;   desk_open_window(.NOTEPAD, it.uid, from); note_opened(it);
       case .MUSIC;
         if !desk_find_kind(.MUSIC) && music.lib.ok && music.current < 0  nat_say("The game's music! Double-click a piece to play it. My favourite is Spring ♥");
         desk_open_window(.MUSIC, it.uid, from);
@@ -190,13 +237,17 @@ open_item :: (it: *Desk_Item, from: Rect) {
 
 item_tooltip :: (it: *Desk_Item) -> string {
     if it.kind == {
+      case .COMPUTER; return "Your desktop, the CD-ROM, your memory cards and the Control Panel.";
+      case .FOLDER;
+        n := folder_children(it.uid).count;
+        return ifx n then tprint("File Folder: % item%.", n, ifx n == 1 then "" else "s") else "File Folder (empty).";
       case .CDROM;
-        if nat.has_check  return "Tokimeki Memorial is in the drive. Open to choose another copy.";
+        if nat.has_check  return "Tokimeki Memorial is in the drive. Open to see the disc's files.";
         return "Open to choose your game's disc image (.cue or .bin).";
       case .APP;
         if nat.has_check && nat.state == .CURRENT  return "Open to play Tokimeki Memorial.";
         return "Open to build the PC version from your disc.";
-      case .SAVES;  return "Your memory cards. Open to see the folder.";
+      case .SAVES;  return "Your memory cards. Open to see what's on them.";
       case .CARD;   return "Open to import a memory card file (.mcd, .mcr, .gme).";
       case .PATCH;  return "Shortcut to the English disc patcher.";
       case .WEB;    return "Shortcut to the project page.";

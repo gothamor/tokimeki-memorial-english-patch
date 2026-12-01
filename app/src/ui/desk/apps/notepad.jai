@@ -68,6 +68,7 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
         for k: 0..input.key_count - 1  if input.ctrl {
             if input.keys[k] == .S  notepad_save(w);
             if input.keys[k] == .N  desk_do(.NEW_NOTE_WINDOW, from = w.rect);
+            if input.keys[k] == .O  file_dialog_open(w, save = false);
         }
         for k: 0..input.key_count - 1  if input.keys[k] == .F5  te_replace(e, time_date_text());
         te_keys(e, wrap_w, style);
@@ -102,36 +103,7 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
     }
 
     // The scrollbar: arrows, the dotted track and the thumb (dragged to scroll).
-    sb := Rect.{view.x + view.w, view.y, sb_w, view.h};
-    up := Rect.{sb.x, sb.y, sb_w, sb_w};
-    down := Rect.{sb.x, sb.y + sb.h - sb_w, sb_w, sb_w};
-    track := Rect.{sb.x, sb.y + sb_w, sb_w, sb.h - 2 * sb_w};
-    draw_shape(.CHECKER, track, .{fill = rgb(0xFFFFFF), fill_bottom = rgb(0xD6DEE5), p1 = line_px});
-    salt := hash_id(tprint("np%", w.id));
-    for arrow: 0..1 {
-        r := ifx arrow then down else up;
-        clicked, a := interact(hash_id(ifx arrow then "down" else "up", salt), r, focusable = false);
-        if clicked  w.scroll += (ifx arrow then 1.0 else -1.0) * lh;
-        pressed := a.press.value > 0.5;
-        draw_bevel(r, sunken = pressed);
-        g := r.w * 0.22;
-        cx, cy := rect_center(r);
-        draw_shape(.TRIANGLE, .{cx - g + (ifx pressed then line_px else 0.0), cy - g * 0.6, 2 * g, 1.2 * g}, .{fill = Desk.ink, rotation = ifx arrow then 0.0 else PI});
-    }
-    if max_scroll > 0 {
-        th := max(18 * S, track.h * text_r.h / total);
-        id := hash_id("thumb", salt);
-        w.scroll = clamp(w.scroll, 0, max_scroll);
-        ty := track.y + (track.h - th) * w.scroll / max_scroll;
-        thumb := Rect.{track.x, ty, sb_w, th};
-        interact(id, thumb, focusable = false);
-        if ui.active_id == id && input.mouse_down {
-            if input.mouse_pressed  w.grab = input.mouse_y - ty;
-            else w.scroll = (input.mouse_y - w.grab - track.y) / max(track.h - th, 1) * max_scroll;
-        }
-        draw_bevel(thumb);
-    }
-    w.scroll = clamp(w.scroll, 0, max_scroll);
+    draw_v_scrollbar(.{view.x + view.w, view.y, sb_w, view.h}, *w.scroll, *w.grab, total, text_r.h, lh, hash_id(tprint("np%", w.id)));
 
     push_clip(view);
     te_draw(e, lines, text_r.x - w.scroll_x, text_r.y - w.scroll, lh, style, view, focused);

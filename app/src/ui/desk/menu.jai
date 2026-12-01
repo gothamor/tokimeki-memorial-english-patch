@@ -11,7 +11,7 @@
 // under their names; along an open bar, the mouse or Left/Right move to
 // the next menu.
 
-Menu_Context :: enum u8 { DESKTOP; ICON; WINDOW; TASKBAR; TEXT; START; TRASH_ITEM; BAR; }
+Menu_Context :: enum u8 { DESKTOP; ICON; WINDOW; TASKBAR; TEXT; START; TRASH_ITEM; BAR; EX_ITEM; EX_OTHER; EX_BACKGROUND; }
 Menu_Id :: enum u8 { MAIN; ARRANGE; NEW; PROGRAMS; DOCUMENTS; SETTINGS; FILE; EDIT; FORMAT; VIEW; HELP; }
 
 Menu_Item :: struct {
@@ -136,7 +136,8 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             sep();
             add("Refresh", .REFRESH);
             sep();
-            add("Undo Delete", .UNDO_DELETE, enabled = can_undo_delete(), shortcut = "Ctrl+Z");
+            add("Paste", .PASTE, enabled = can_paste(), shortcut = "Ctrl+V");
+            add(ifx undo_label().count then undo_label() else "Undo", .UNDO, enabled = can_undo_delete(), shortcut = "Ctrl+Z");
             sep();
             submenu("New", .NEW);
             sep();
@@ -147,6 +148,8 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             sep();
             add("Auto Arrange", .AUTO_ARRANGE, check = xx ifx files.display.auto_arrange then 1 else 0);
           case .NEW;
+            add("Folder", .NEW_FOLDER, icon = .FOLDER, has_icon = true);
+            sep();
             add("Text Document", .NEW_NOTE, icon = .TEXT, has_icon = true);
         }
 
@@ -155,8 +158,12 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
         n := selection_count();
         deletable := false;
         for files.items  if it.selected && item_on_desk(it) && item_deletable(it)  deletable = true;
+        files_selected := false;
+        for files.items  if it.selected && item_on_desk(it) && item_is_file(it)  files_selected = true;
         add(ifx target_item.kind == .APP then "Open (Play)" else "Open", .OPEN_ITEM, bold = true);
         if target_item.kind == {
+          case .FOLDER;
+            add("Explore", .EXPLORE);
           case .CDROM;
             add("Choose Another Disc...", .DISC, enabled = !nat.build);
             add("Eject", .EJECT, enabled = nat.has_check && !nat.build);
@@ -164,24 +171,76 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             add(ifx built then "Rebuild" else "Build", ifx built then Desk_Action.REBUILD else .BUILD, enabled = nat.has_check && !busy);
           case .SAVES;
             add("Import Memory Card...", .CARD);
+            add("Open in Windows", .SAVES_IN_WINDOWS);
           case .MUSIC;
             add("Copy the Music from the Disc", .MUSIC_EXTRACT, enabled = !music.lib.ok && !music.extract && music_known_disc().count > 0 && !busy);
           case .TRASH;
             add("Empty Trash", .EMPTY_TRASH, enabled = trash_count() > 0);
         }
         sep();
+        add("Cut", .CUT, enabled = files_selected, shortcut = "Ctrl+X");
+        add("Copy", .COPY, enabled = files_selected, shortcut = "Ctrl+C");
+        sep();
         add("Delete", .DELETE, enabled = deletable, shortcut = "Del");
         add("Rename", .RENAME, enabled = n == 1 && item_renamable(target_item), shortcut = "F2");
         sep();
         add("Properties", .PROPERTIES);
 
+      case .EX_ITEM;
+        w := target_win;
+        if !w  return items;
+        sel := explore_selection(w);
+        first := ifx sel.count then find_item(sel[0]) else null;
+        any_file, any_deletable := false, false;
+        for sel { item := find_item(it); if item && item_is_file(item)  any_file = true; if item && item_deletable(item)  any_deletable = true; }
+        add(ifx first && first.kind == .APP then "Open (Play)" else "Open", .EX_OPEN, bold = true);
+        if first && first.kind == .FOLDER  add("Explore", .EXPLORE, payload = first.uid);
+        sep();
+        add("Cut", .EX_CUT, enabled = any_file, shortcut = "Ctrl+X");
+        add("Copy", .EX_COPY, enabled = any_file, shortcut = "Ctrl+C");
+        sep();
+        add("Delete", .EX_DELETE, enabled = any_deletable, shortcut = "Del");
+        add("Rename", .EX_RENAME, enabled = sel.count == 1 && first && item_renamable(first), shortcut = "F2");
+        sep();
+        add("Properties", .EX_PROPERTIES);
+
+      case .EX_OTHER;
+        add("Open", .EX_OPEN, bold = true);
+        sep();
+        add("Properties", .EX_PROPERTIES);
+
+      case .EX_BACKGROUND;
+        w := target_win;
+        if !w  return items;
+        if id == {
+          case .MAIN;
+            submenu("View", .VIEW);
+            sep();
+            add("Refresh", .REFRESH);
+            sep();
+            add("Paste", .EX_PASTE, enabled = can_paste(), shortcut = "Ctrl+V");
+            add(ifx undo_label().count then undo_label() else "Undo", .UNDO, enabled = can_undo_delete(), shortcut = "Ctrl+Z");
+            sep();
+            submenu("New", .NEW);
+            sep();
+            add("Properties", .EX_PROPERTIES);
+          case .VIEW;
+            add("Large Icons", .EX_VIEW_ICONS, check = xx ifx w.view == .ICONS then 2 else 0);
+            add("List", .EX_VIEW_LIST, check = xx ifx w.view == .LIST then 2 else 0);
+            add("Details", .EX_VIEW_DETAILS, check = xx ifx w.view == .DETAILS then 2 else 0);
+          case .NEW;
+            add("Folder", .EX_NEW_FOLDER, icon = .FOLDER, has_icon = true);
+            sep();
+            add("Text Document", .EX_NEW_NOTE, icon = .TEXT, has_icon = true);
+        }
+
       case .WINDOW;
         w := target_win;
         if !w  return items;
-        can_max := w.kind != .CHAT && w.kind != .MESSAGE;
+        can_max := w.kind != .CHAT && !is_dialog(w.kind);
         maximized := ifx w.kind == .LAUNCHER then window_maximized else w.maximized;
         add("Restore", .WIN_RESTORE, enabled = w.minimized || (can_max && maximized));
-        add("Minimize", .WIN_MINIMIZE, enabled = !w.minimized && w.kind != .MESSAGE);
+        add("Minimize", .WIN_MINIMIZE, enabled = !w.minimized && !is_dialog(w.kind));
         add("Maximize", .WIN_MAXIMIZE, enabled = can_max && !maximized);
         sep();
         add(ifx w.kind == .LAUNCHER then "Close (back to the start)" else "Close", .WIN_CLOSE, enabled = w.kind != .CHAT, bold = true);
@@ -226,7 +285,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
                 enabled = nat.has_check && !busy, icon = .FOLDER, has_icon = true);
             add("Choose a disc...", .DISC, enabled = !nat.build, icon = .CDROM, has_icon = true);
             add("Import memory card...", .CARD, enabled = !nat.play && !nat.dialog_task && !app.dialog_task, icon = .CARD, has_icon = true);
-            add("Saves folder", .SAVES, icon = .FOLDER_TEAL, has_icon = true);
+            add("My Computer", .MY_COMPUTER, icon = .COMPUTER, has_icon = true);
             sep();
             add("Shut Down...", .SHUT_DOWN, icon = .POWER, has_icon = true);
           case .PROGRAMS;
@@ -239,11 +298,13 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             add("English Disc Patcher", .PATCHER, icon = .DISC, has_icon = true);
             add("Internet", .WEB, icon = .WEB, has_icon = true);
           case .DOCUMENTS;
+            // The notes opened lately, newest first.
             n := 0;
-            for files.items {
-                if !item_on_desk(it) || (it.kind != .NOTE && it.kind != .LETTER && it.kind != .PHOTO)  continue;
-                if n >= 12  break;
-                add(item_label(it), .OPEN_ITEM, icon = item_icon(it), has_icon = true, payload = it.uid);
+            for path: files.recent {
+                doc := item_at(path);
+                if !doc  continue;
+                if n >= 10  break;
+                add(item_label(doc), .OPEN_ITEM, icon = item_icon(doc), has_icon = true, payload = doc.uid);
                 n += 1;
             }
             if !n  add("(Empty)", .NONE, enabled = false);
@@ -543,7 +604,7 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
     }
     sep :: () #expand { array_add(*`items, .{action = .NONE}); }
     close :: () #expand { add("&Close", .WIN_CLOSE); }
-    about :: () #expand { add(tprint("&About %", ifx `w.kind == .TRASH then "the Trash" else ifx `w.kind == .PHOTO then "Picture Viewer" else ifx `w.kind == .LETTER then "Letter" else "Notepad"), .ABOUT); }
+    about :: () #expand { title, _ := window_about(`w); add(tprint("&%", title), .ABOUT); }
     if w.kind == {
       case .NOTEPAD;
         e := *w.edit;
@@ -551,7 +612,9 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
         if id == {
           case .FILE;
             add("&New", .NEW_NOTE_WINDOW, shortcut = "Ctrl+N");
+            add("&Open...", .OPEN_NOTE, shortcut = "Ctrl+O");
             add("&Save", .SAVE_NOTE, enabled = notepad_modified(w), shortcut = "Ctrl+S");
+            add("Save &As...", .SAVE_NOTE_AS);
             sep();
             close();
           case .EDIT;
@@ -597,6 +660,39 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
       case .LETTER;
         if id == {
           case .FILE; close();
+          case .HELP; about();
+        }
+      case .EXPLORER;
+        sel := explore_selection(w);
+        is_folder := w.loc == .FOLDER;
+        if id == {
+          case .FILE;
+            add("&Open", .EX_OPEN, enabled = w.sel.count > 0, bold = true);
+            sep();
+            add("New &Folder", .EX_NEW_FOLDER, enabled = is_folder);
+            add("New &Text Document", .EX_NEW_NOTE, enabled = is_folder);
+            sep();
+            add("&Delete", .EX_DELETE, enabled = sel.count > 0);
+            add("Rena&me", .EX_RENAME, enabled = sel.count == 1);
+            add("P&roperties", .EX_PROPERTIES);
+            sep();
+            close();
+          case .EDIT;
+            add(ifx undo_label().count then tprint("&%", undo_label()) else "&Undo", .UNDO, enabled = can_undo_delete(), shortcut = "Ctrl+Z");
+            sep();
+            add("Cu&t", .EX_CUT, enabled = sel.count > 0, shortcut = "Ctrl+X");
+            add("&Copy", .EX_COPY, enabled = sel.count > 0, shortcut = "Ctrl+C");
+            add("&Paste", .EX_PASTE, enabled = is_folder && can_paste(), shortcut = "Ctrl+V");
+            sep();
+            add("Select &All", .EX_SELECT_ALL, shortcut = "Ctrl+A");
+          case .VIEW;
+            add("Lar&ge Icons", .EX_VIEW_ICONS, check = xx ifx w.view == .ICONS then 2 else 0);
+            add("&List", .EX_VIEW_LIST, check = xx ifx w.view == .LIST then 2 else 0);
+            add("&Details", .EX_VIEW_DETAILS, check = xx ifx w.view == .DETAILS then 2 else 0);
+            sep();
+            add("&Back", .EX_BACK, enabled = w.history.count > 0, shortcut = "Alt+Left");
+            add("&Up One Level", .EX_UP, enabled = explore_can_up(w), shortcut = "Backspace");
+            add("&Refresh", .REFRESH, shortcut = "F5");
           case .HELP; about();
         }
     }
