@@ -18,23 +18,89 @@ button) and a "Guide" dialogue box across both. The side under the mouse
 leans out a little.
 
 **Two looks** (the user asked for the PC side to be "completely different,
-still Tokimeki, more technology", 2026-11-30):
+still Tokimeki, more technology", 2026-11-30, then for "a pseudo PC" in the
+style of the PC backgrounds of Chaos;Head, after Windows 95 and the first
+Aqua, "as real and as solid as a real desktop, almost verging on
+functional", 2026-12-01):
 - *The patcher* keeps the game's look: the pink title backdrop with its
   lettering, falling petals, wooden frames around green panels, gold
   buttons, the game's dialogue box.
-- *The PC side* is Tokimeki at night on a computer (`app/src/ui/tech.jai`):
-  an indigo sky with twinkling stars and four-pointed sparkles, a pastel
-  sun at the right edge sinking into the horizon, a neon pink grid floor
-  running towards the viewer (the `GRID` shape), little hearts rising
-  instead of petals; glass "app windows" (`draw_tech_window`) with a pink
-  title bar ("ときめき.exe · Ready to play"), scanlines (`SCANLINES`) and
-  cyan HUD corner brackets; pink-to-violet neon buttons (`NEON`,
-  `NEON_SMALL`); a chat-style dialogue box with a name tag, a `>` prompt
-  and a blinking cursor; an LED version panel; keycaps for the controls, a
-  segmented display switch, an LED progress bar (one segment per C file)
-  with a build log of checked steps, and a heartbeat line while playing.
+- *The PC side* is a make-believe late-90s desktop seen close up on the
+  monitor (`app/src/ui/desk.jai`): a pale cyan wallpaper with scanlines, a
+  slow bright band rolling down and dark corners, its line art (rings with
+  "TOKIMEKI MEMORIAL" across them, a big heart, long curves); desktop icons
+  down the left and a Trash at the bottom right; a taskbar with a start
+  button, a button for the launcher's window, the footer line and a tray
+  with the real clock. Windows (`draw_desk_window`) mix Windows 95 (a
+  bevelled frame, square title buttons, a status bar with sunken panels,
+  sunken list boxes and check boxes, the dotted focus rectangle, the
+  minimize "zoom" outlines, a start menu with a side banner, yellow
+  tooltips) with the first Aqua (glossy gel title bars, blue when active
+  and grey when not; white pinstriped paper; a pink gel default button
+  that throbs (`GEL`) and clear gel buttons (`GEL_SMALL`); the segmented
+  control; the striped progress bar; the spinner). The dialogue box is a
+  chat window ("Chat - Launcher") with a text cursor; the version is on a
+  sticky note stuck to the desktop; the controls are beige keycaps; the
+  heartbeat runs on a little dark monitor while the game plays.
   The title bar and footer are drawn in two inks, cut at the divider:
-  dark over the pink, light over the sky.
+  brown over the pink, navy over the desktop.
+
+**The desktop works** (desk.jai, the `desk` state), only while the PC
+side is open:
+- Icons: a click selects one, a double click opens it, dragging moves it
+  (anywhere on the desktop; an icon dropped in the right or bottom half
+  keeps its distance from that edge when the window is resized), a click
+  on the bare desktop clears the selection, and hovering one shows a
+  tooltip. Each does something: the CD-ROM (labelled TOKIMEKI with a disc
+  in it once one is chosen) opens the file picker, ときめき.exe plays (or
+  builds), save-data opens the saves folder, Memory Card imports a card,
+  English Patch opens the patcher side, homepage the project page;
+  love-letter, tree.jpg and memo.txt open windows of their own (below);
+  the Trash makes the launcher say something in the chat.
+- Windows opened from the desktop (`app/src/ui/desk_apps.jai`), each
+  zooming out of its icon:
+  - *love-letter - Letter*: the letter on pink ruled stationery with
+    petals and a heart seal ("...I'll be waiting for you under the
+    Legendary Tree").
+  - *tree.jpg - Picture Viewer*: a photo of the Legendary Tree on its hill
+    behind the school, drawn from shapes (no image file), with petals
+    drifting past and a camera's '95 date stamp; it scales with the window.
+  - *memo.txt - Notepad*: a text editor. Typing (any character the window
+    receives as WM_CHAR, UTF-8 inside), Enter, Tab (four spaces),
+    Backspace, Delete, the arrows, Home/End, Ctrl+V (paste); a click
+    places the cursor; word wrap, the wheel and a Windows 95 scrollbar
+    (arrows, dragged thumb); "Ln, Col" and the save state in the status
+    bar. It's kept in `memo.txt` beside `settings.ini`
+    (`%APPDATA%\TokimekiPatcher`), written on a worker 0.8 s after the
+    typing stops, at once when it's closed, and at exit; the first time it
+    has a short to-do list. While it has the keyboard (it's the active
+    window and was clicked last; `ui.text_capture`), keys type instead of
+    moving the focus, and Esc and Ctrl+O do nothing. The screenshot
+    harness doesn't save it.
+- The start menu has every action: play, build or rebuild, choose a disc,
+  import a memory card, the saves folder, Notepad, the patcher, the
+  project page, and Shut Down (quits). While it's open it alone takes the mouse; a click
+  elsewhere or Esc closes it.
+- Windows (`desk.wins`, `desk.order` back to front): all move by their
+  title bars (kept where the title bar can still be grabbed); a click
+  raises a window and makes it active (a blue title bar); the mouse
+  belongs to the topmost window under it (`desk.owner`), so widgets of the
+  windows behind it don't react. Every window has a taskbar button
+  (the launcher's with its name, the others an icon with the title as a
+  tooltip): it restores a minimized window, raises one behind, and
+  minimizes the active one, as Windows 95's did. Title buttons: minimize
+  (into the taskbar, with the zoom), maximize, close. For the launcher,
+  maximize (and a double click on its title) maximizes the real window
+  and close goes back to the split screen; the other windows maximize to
+  fill the desktop and close for good. The pointing hand shows only while
+  the launcher is the active window.
+- The tray's heart beats while the game runs; hovering the clock shows the
+  date (and that the game is running).
+- In a short window the chat tucks under the launcher's bottom edge; in a
+  narrow one (under 900 px) the taskbar button shows only its icon and the
+  footer leaves out the patch id.
+- Hit tests made before the windows are drawn (the icons) use last frame's
+  window rects (`desk.last_window` and the others).
 
 **Elements slide in from their side** (`slide_in`, `app.open_time`): when
 a side opens, its card slides in from that side (the patcher's from the
@@ -249,7 +315,7 @@ dropped on the exe), plus developer flags:
 | `app/src/patch/` | The engine, portable, no UI: `crc32.jai` (slicing-by-8, `crc32_combine`), `sector.jai` (EDC/ECC, a port of `cd.py`), `bundle.jai`, `disc.jai` (cue parsing, identification, messages), `engine.jai` (copy + patch + verify), `patch.jai` (loads them and embeds the bundle) |
 | `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
-| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens), `tech.jai` (the PC side's look) |
+| `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens), `desk.jai` (the PC side's desktop: its look, icons, taskbar, start menu and windows), `desk_apps.jai` (the letter, the photo, the notepad) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |
@@ -311,8 +377,9 @@ function per instance:
   lilac to blue across each) with a white glint along the middle, fixed by
   the light (they only turn a little as the disc gently tilts); a clear plastic hub
   whose printed marks turn as it spins; a real hole;
-- scanlines (1-pixel lines every p1 px, drifting) and a floor grid in
-  perspective, scrolling towards the viewer (the PC side, `tech.jai`);
+- scanlines (1-pixel lines every p1 px, drifting: the PC side's monitor
+  and pinstripes, `desk.jai`) and a floor grid in perspective, scrolling
+  towards the viewer (unused since the desktop look);
 - moving stripes (the progress bar), checker (the version tag's border),
   marching dashed border (drop zone, focus ring);
 - or samples the SDF font atlas (with outline and weight).

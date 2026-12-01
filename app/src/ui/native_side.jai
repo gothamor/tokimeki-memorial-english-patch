@@ -536,29 +536,28 @@ native_screen :: (c: Rect) -> float {
 // The chosen disc, with Change (shared by BUILD and PLAY).
 native_disc_header :: (c: Rect, y: float, line: string) -> float {
     S := ui_scale();
-    title := Text_Style.{font = .HEAVY, size = 19 * S, color = Tech.text};
-    sub := Text_Style.{font = .BOLD, size = 13 * S, color = Tech.text_soft};
+    title := Text_Style.{font = .HEAVY, size = 19 * S, color = Desk.ink};
+    sub := Text_Style.{font = .BOLD, size = 13 * S, color = Desk.ink_soft};
     cx := c.x + 34 * S;
     cy := y + 32 * S;
-    // The disc in a turning HUD ring.
-    ring := 39 * S;
-    draw_shape(.DASHED, .{cx - ring, cy - ring, 2 * ring, 2 * ring}, .{fill = TRANSPARENT, border = 1.5 * S, border_color = rgb(0x7DE8FF, 0.6),
-                                                                       radius = ring, p1 = 9 * S, p2 = ifx reduced_motion then 0.0 else 0.4});
+    // The disc in a little sunken tray.
+    tray := Rect.{cx - 36 * S, cy - 36 * S, 72 * S, 72 * S};
+    draw_field(tray, rgb(0xE9EFF4));
     draw_disc(cx, cy, 30 * S, spin = ui.time * 0.8);
     tx := c.x + 88 * S;
-    change := Rect.{c.x + c.w - 92 * S, y + 16 * S, 92 * S, 32 * S};
+    change := Rect.{c.x + c.w - 92 * S, y + 16 * S, 92 * S, 30 * S};
     draw_text(ellipsize_middle("Tokimeki Memorial ~forever with you~", change.x - tx - 12 * S, title), tx, y + 4 * S, title);
     badge := Rect.{tx, y + 36 * S, 22 * S, 22 * S};
-    draw_circle(badge.x + 11 * S, badge.y + 11 * S, 11 * S, Tech.mint);
-    draw_shape(.CHECK, inset(badge, 5 * S), .{fill = rgb(0x0E2A2A), p1 = 1.3 * S});
+    draw_circle(badge.x + 11 * S, badge.y + 11 * S, 11 * S, rgb(0x4CBF7A));
+    draw_shape(.CHECK, inset(badge, 5 * S), .{fill = rgb(0xFFFFFF), p1 = 1.3 * S});
     draw_text(ellipsize_middle(line, change.x - tx - 44 * S, sub), tx + 30 * S, y + 37 * S, sub);
-    if button("Change", change, .NEON_SMALL, "native-disc") { native_go(.SELECT); nat_set_error("", ""); nat_say("Sure, pick another copy."); }
+    if button("Change", change, .GEL_SMALL, "native-disc") { native_go(.SELECT); nat_set_error("", ""); nat_say("Sure, pick another copy."); }
     y += 86 * S;
-    // A divider: a line fading out at both ends, with a little heart in the middle.
+    // An etched divider with a little heart in the middle.
     mid := c.x + c.w / 2;
-    draw_rect(.{c.x, y - 0.5 * S, c.w / 2 - 12 * S, 1 * S}, rgb(0x7DE8FF, 0.3));
-    draw_rect(.{mid + 12 * S, y - 0.5 * S, c.w / 2 - 12 * S, 1 * S}, rgb(0x7DE8FF, 0.3));
-    draw_heart_small(mid, y, 5 * S, Tech.pink);
+    draw_etched(c.x, mid - 12 * S, y - 1 * S);
+    draw_etched(mid + 12 * S, c.x + c.w, y - 1 * S);
+    draw_heart_small(mid, y, 5 * S, Desk.pink);
     return y + 20 * S;
 }
 
@@ -568,21 +567,15 @@ disc_line :: () -> string {
     return tprint("% (%)", name, kind);
 }
 
-// A small capital heading, in cyan with wide letter spacing.
-tech_heading :: (text: string, x: float, y: float) {
-    S := ui_scale();
-    draw_text(text, x, y, Text_Style.{font = .HEAVY, size = 11.5 * S, color = rgb(0x7DE8FF, 0.85), tracking = 1.8 * S});
-}
-
-// A step of the build checklist: its mark, a title and a note.
+// A step of the build checklist: its check box, a title and a note.
 checklist_row :: (c: Rect, y: float, state: Step_State, title: string, note: string) -> float {
     S := ui_scale();
-    draw_step_mark(c.x + 12 * S, y + 11 * S, state);
-    draw_text(title, c.x + 36 * S, y, Text_Style.{font = .HEAVY, size = 15 * S, color = Tech.text});
-    note_style := Text_Style.{font = .BOLD, size = 13 * S, color = Tech.text_soft};
-    lines := wrap_text(note, c.w - 36 * S, note_style);
+    draw_step_mark(c.x + 10 * S, y + 10 * S, state);
+    draw_text(title, c.x + 30 * S, y, Text_Style.{font = .HEAVY, size = 15 * S, color = Desk.ink});
+    note_style := Text_Style.{font = .BOLD, size = 13 * S, color = Desk.ink_soft};
+    lines := wrap_text(note, c.w - 30 * S, note_style);
     lh := text_line_height(note_style) * 1.08;
-    for lines  draw_text(it, c.x + 36 * S, y + 22 * S + it_index * lh, note_style);
+    for lines  draw_text(it, c.x + 30 * S, y + 22 * S + it_index * lh, note_style);
     return 22 * S + lines.count * lh + 12 * S;
 }
 
@@ -590,8 +583,8 @@ native_screen_build :: (c: Rect) -> float {
     S := ui_scale();
     y := native_disc_header(c, c.y, disc_line());
 
-    tech_heading("SETUP", c.x, y);
-    y += 22 * S;
+    desk_heading("SETUP", c.x, y, c.x + c.w);
+    y += 24 * S;
     tools_note := ifx nat.tools_download > 0
         then tprint("clang and lld from llvm-mingw, % MB, fetched once and checked", (nat.tools_download + 524287) / 1048576)
         else "Installed: clang and lld";
@@ -602,14 +595,14 @@ native_screen_build :: (c: Rect) -> float {
     y += checklist_row(c, y, .TODO, "The game for this PC", game_note);
 
     bw := min(330 * S, c.w);
-    go_button := Rect.{c.x + (c.w - bw) / 2, y + 6 * S, bw, 52 * S};
+    go_button := Rect.{c.x + (c.w - bw) / 2, y + 6 * S, bw, 48 * S};
     label := ifx nat.state == .OUT_OF_DATE then "Update the PC version ♥" else "Build the PC version ♥";
-    if button(label, go_button, .NEON, "native")  start_build();
+    if button(label, go_button, .GEL, "native")  start_build();
     if !ui.focus_visible  ui.focus_id = hash_id(label, hash_id("native"));
     if !ui.hand_target_set { ui.hand_target = go_button; ui.hand_target_set = true; }
-    y += 72 * S;
+    y += 68 * S;
     hint := ifx nat.tools_download > 0 then "About a minute, plus the download. Only needed once." else "About a minute. Only needed once.";
-    draw_text_centered(hint, c.x + c.w / 2, y, Text_Style.{font = .BOLD, size = 12 * S, color = Tech.text_dim});
+    draw_text_centered(hint, c.x + c.w / 2, y, Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink_dim});
     y += 18 * S;
     return y - c.y;
 }
@@ -621,16 +614,16 @@ native_screen_building :: (c: Rect) -> float {
     if !j  return 120 * S;
     p := *j.progress;
     progress := build_fraction(j);
-    tech_heading("BUILDING", c.x, y);
+    desk_heading("BUILDING", c.x, y);
     y += 18 * S;
-    draw_text("The PC version", c.x, y, Text_Style.{font = .HEAVY, size = 21 * S, color = Tech.text});
-    pct := Text_Style.{font = .HEAVY, size = 32 * S, color = Tech.cyan, outline = 0.16, outline_color = rgb(0x7DE8FF, 0.3)};
+    draw_text("The PC version", c.x, y, Text_Style.{font = .HEAVY, size = 21 * S, color = Desk.ink});
+    pct := Text_Style.{font = .HEAVY, size = 30 * S, color = Desk.aqua_dark};
     p_text := tprint("%1%2", cast(s64) (progress * 100), "%");
-    draw_text(p_text, c.x + c.w - text_width(p_text, pct), y - 12 * S, pct);
+    draw_text(p_text, c.x + c.w - text_width(p_text, pct), y - 10 * S, pct);
     y += 38 * S;
-    y += draw_led_bar(.{c.x, y, c.w, 16 * S}, progress, ifx p.total > 0 then cast(s64) p.total else 32) + 20 * S;
+    y += draw_aqua_progress(.{c.x, y, c.w, 18 * S}, progress) + 18 * S;
 
-    // The log: every step with its mark.
+    // The log: every step, in a list box, the running one highlighted.
     Step :: struct { stage: Build_Stage; text: string; }
     steps: [..] Step;
     steps.allocator = temp;
@@ -640,22 +633,28 @@ native_screen_building :: (c: Rect) -> float {
     array_add(*steps, .{.WRITING, "Write it out as C"});
     array_add(*steps, .{.COMPILING, ifx p.total > 0 && p.stage >= .COMPILING then tprint("Compile it  (% of % pieces)", min(p.done, p.total), p.total) else "Compile it"});
     array_add(*steps, .{.LINKING, "Put game.dll together"});
+    row_h := 26 * S;
+    list := Rect.{c.x, y, c.w, steps.count * row_h + 8 * S};
+    draw_field(list, rgb(0xFFFFFF));
+    ry := list.y + 4 * S;
     for steps {
         state := ifx p.stage > it.stage then Step_State.DONE else ifx p.stage == it.stage then Step_State.RUNNING else .TODO;
-        color := ifx state == .RUNNING then Tech.text else ifx state == .DONE then Tech.text_soft else Tech.text_dim;
-        draw_step_mark(c.x + 12 * S, y + 11 * S, state);
-        draw_text(it.text, c.x + 34 * S, y + 1 * S, Text_Style.{font = ifx state == .RUNNING then .HEAVY else .BOLD, size = 14 * S, color = color});
-        y += 28 * S;
+        row := Rect.{list.x + 3 * S, ry, list.w - 6 * S, row_h};
+        if state == .RUNNING  draw_rect(row, Desk.aqua_dark, 0, fill_bottom = Desk.aqua);
+        color := ifx state == .RUNNING then rgb(0xFFFFFF) else ifx state == .DONE then Desk.ink else Desk.ink_dim;
+        draw_step_mark(row.x + 14 * S, row.y + row_h / 2, state, on_dark = state == .RUNNING);
+        draw_text(it.text, row.x + 32 * S, row.y + 4 * S, Text_Style.{font = ifx state == .RUNNING then .HEAVY else .BOLD, size = 14 * S, color = color});
+        ry += row_h;
     }
-    y += 8 * S;
+    y += list.h + 12 * S;
 
-    info := Text_Style.{font = .BOLD, size = 12.5 * S, color = Tech.text_dim};
+    info := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink_soft};
     elapsed := cast(s64) task_age(j);
-    status := ifx p.cancel then "Stopping..." else tprint("% cores  ·  %:%", processor_count(), elapsed / 60, formatInt(elapsed % 60, minimum_digits = 2));
+    status := ifx p.cancel then "Stopping..." else tprint("Time so far  %:%", elapsed / 60, formatInt(elapsed % 60, minimum_digits = 2));
     draw_text(status, c.x, y + 7 * S, info);
-    cancel := Rect.{c.x + c.w - 110 * S, y, 110 * S, 32 * S};
-    if button("Cancel", cancel, .NEON_SMALL, "build") && nat.build  nat.build.progress.cancel = 1;
-    y += 36 * S;
+    cancel := Rect.{c.x + c.w - 110 * S, y, 110 * S, 30 * S};
+    if button("Cancel", cancel, .GEL_SMALL, "build") && nat.build  nat.build.progress.cancel = 1;
+    y += 34 * S;
     return y - c.y;
 }
 
@@ -680,38 +679,45 @@ native_screen_play :: (c: Rect) -> float {
     y := native_disc_header(c, c.y, tprint("Built for this PC  ·  %", path_name(nat.disc_path)));
     label_w := 96 * S;
 
-    // Display: the CRT presets, as a segmented switch.
-    tech_heading("DISPLAY", c.x, y + 9 * S);
-    seg_style := Text_Style.{font = .HEAVY, size = 13 * S, color = Tech.text_soft};
-    box := Rect.{c.x + label_w, y, min(c.w - label_w, 380 * S), 34 * S};
-    draw_rect(box, rgb(0x0C1035, 0.8), box.h / 2, border = 1.5 * S, border_color = rgb(0x7DE8FF, 0.45));
-    sw := (box.w - 6 * S) / CRT_LABELS.count;
+    // Display: the CRT presets, as Aqua's segmented control.
+    desk_heading("DISPLAY", c.x, y + 9 * S);
+    seg_style := Text_Style.{font = .BOLD, size = 13 * S, color = Desk.ink};
+    box := Rect.{c.x + label_w, y + 2 * S, min(c.w - label_w, 380 * S), 30 * S};
+    draw_shadow(box, box.h / 2, 4 * S, rgb(0x1A3A50, 0.18), 1 * S);
+    draw_gel(box, box.h / 2, rgb(0xD3DDE6), rgb(0xFFFFFF), rgb(0x7F93A6));
+    sw := box.w / CRT_LABELS.count;
     for CRT_LABELS {
-        r := Rect.{box.x + 3 * S + it_index * sw, box.y + 3 * S, sw, box.h - 6 * S};
+        r := Rect.{box.x + it_index * sw, box.y, sw, box.h};
         clicked, a := interact(hash_id(it, hash_id("crt")), r);
         selected := nat.crt == it_index;
         if selected {
-            draw_shape(.ROUND_RECT, inset(r, -3 * S), .{fill = rgb(0xFF7EB6, 0.3), radius = r.h / 2 + 3 * S, softness = 8 * S});
-            draw_rect(r, rgb(0xFF8CC4), r.h / 2, fill_bottom = rgb(0xA762EC));
+            {
+                // The selected segment: blue gel, cut to the control's pill.
+                push_clip(r);
+                draw_gel(box, box.h / 2, rgb(0x2F8ADB), rgb(0x9CD4FA), rgb(0x1F6FB3));
+            }
             s := seg_style;
+            s.font = .HEAVY;
             s.color = rgb(0xFFFFFF);
             draw_label_centered(it, r, s);
         } else {
-            if a.hover.value > 0.01  draw_rect(r, rgb(0x7DE8FF, 0.12 * a.hover.value), r.h / 2);
-            s := seg_style;
-            s.color = mix(Tech.text_soft, Tech.text, a.hover.value);
-            draw_label_centered(it, r, s);
+            if a.hover.value > 0.01 {
+                push_clip(r);
+                draw_rect(box, rgb(0x2C8FD6, 0.12 * a.hover.value), box.h / 2);
+            }
+            draw_label_centered(it, r, seg_style);
         }
+        if it_index > 0  draw_rect(.{r.x, box.y + 1 * S, 1 * S, box.h - 2 * S}, rgb(0x7F93A6, 0.7));
         if a.focus.value > 0.01 {
-            ring := inset(r, -3 * S);
-            draw_shape(.DASHED, ring, .{fill = TRANSPARENT, border = 2 * S, border_color = rgb(0x7DE8FF, a.focus.value), radius = ring.h / 2, p1 = 8 * S, p2 = 1.5});
+            ring := inset(r, 3 * S);
+            draw_shape(.DASHED, ring, .{fill = TRANSPARENT, border = 1.2 * S, border_color = rgb(0x1C2A3A, a.focus.value), radius = ring.h / 2, p1 = 3 * S});
         }
         if clicked && !selected { nat.crt = cast(s32) it_index; save_settings(); }
     }
-    y += 50 * S;
+    y += 48 * S;
 
     // Controls, as keycaps.
-    tech_heading("CONTROLS", c.x, y + 7 * S);
+    desk_heading("CONTROLS", c.x, y + 7 * S);
     KEYS :: struct { key: string; what: string; }.[
         .{"Arrows", "Move"}, .{"C", "Confirm"}, .{"X", "Back"}, .{"Enter", "Start"},
         .{"F11", "Fullscreen"}, .{"F4", "Display"}, .{"Esc", "Settings"},
@@ -726,15 +732,15 @@ native_screen_play :: (c: Rect) -> float {
         x += draw_keycap(x, y, it.key, it.what) + 16 * S;
     }
     y += 34 * S;
-    draw_text("Gamepads work too: Xbox, DualShock 4, DualSense, Switch Pro.", c.x + label_w, y, Text_Style.{font = .BOLD, size = 12.5 * S, color = Tech.text_dim});
+    draw_text("Gamepads work too: Xbox, DualShock 4, DualSense, Switch Pro.", c.x + label_w, y, Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink_dim});
     y += 32 * S;
 
     bw := min(300 * S, c.w);
-    play := Rect.{c.x + (c.w - bw) / 2, y, bw, 56 * S};
-    if button("Play ♥", play, .NEON, "native")  start_play();
+    play := Rect.{c.x + (c.w - bw) / 2, y, bw, 50 * S};
+    if button("Play ♥", play, .GEL, "native")  start_play();
     if !ui.focus_visible  ui.focus_id = hash_id("Play ♥", hash_id("native"));
     if !ui.hand_target_set { ui.hand_target = play; ui.hand_target_set = true; }
-    y += 74 * S;
+    y += 68 * S;
 
     // Smaller actions.
     small := Text_Style.{font = .BOLD, size = 13 * S};
@@ -744,23 +750,22 @@ native_screen_play :: (c: Rect) -> float {
     x = c.x + (c.w - total) / 2;
     for names {
         w := text_width(it, small) + 28 * S;
-        if button(it, .{x, y, w, 32 * S}, .NEON_SMALL, "native-actions") {
-            if it_index == 0 && !nat.dialog_task && !app.dialog_task
-                nat.dialog_task = start_dialog_task(.CARD, "Choose a memory card file (.mcd, .mcr or .gme)", app.last_folder);
-            else if it_index == 1  open_folder(nat.saves_dir);
-            else if it_index == 2  start_build(fresh = true);
+        if button(it, .{x, y, w, 30 * S}, .GEL_SMALL, "native-actions") {
+            if it_index == 0       desk_do(.CARD);
+            else if it_index == 1  desk_do(.SAVES);
+            else if it_index == 2  desk_do(.REBUILD);
         }
         x += w + 12 * S;
     }
-    y += 44 * S;
+    y += 42 * S;
     if nat.note.count {
-        draw_text_centered(nat.note, c.x + c.w / 2, y, Text_Style.{font = .BOLD, size = 12.5 * S, color = Tech.mint});
+        draw_text_centered(nat.note, c.x + c.w / 2, y, Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.green});
         y += 22 * S;
     }
     #if LAUNCHER_DEBUG_BUILD {
         // Developers only: the game's native code is unoptimized in this exe.
         warning := "Debug build of the launcher: the game will run slowly. Build it without \"- debug\" to play.";
-        draw_text_centered(warning, c.x + c.w / 2, y, Text_Style.{font = .BOLD, size = 12.5 * S, color = rgb(0xFFE36E)});
+        draw_text_centered(warning, c.x + c.w / 2, y, Text_Style.{font = .BOLD, size = 12.5 * S, color = rgb(0xB06A00)});
         y += 22 * S;
     }
     return y - c.y;
@@ -771,20 +776,20 @@ native_screen_playing :: (c: Rect) -> float {
     y := c.y;
     cx := c.x + c.w / 2;
     label := "NOW PLAYING";
-    heading := Text_Style.{font = .HEAVY, size = 12 * S, color = Tech.cyan, tracking = 2.4 * S};
+    heading := Text_Style.{font = .HEAVY, size = 12 * S, color = Desk.aqua_dark, tracking = 2.4 * S};
     draw_text_centered(label, cx, y, heading);
     blink := ifx reduced_motion then 1.0 else 0.5 + 0.5 * sin(ui.time * 4);
-    draw_circle(cx - text_width(label, heading) / 2 - 12 * S, y + 9 * S, 4 * S, rgb(0xFF5E8E, 0.4 + 0.6 * blink));
+    draw_circle(cx - text_width(label, heading) / 2 - 12 * S, y + 9 * S, 4 * S, rgb(0xE8445E, 0.4 + 0.6 * blink));
     y += 26 * S;
-    draw_heartbeat(.{c.x, y, c.w, 70 * S});
-    y += 84 * S;
-    draw_text_centered("The game is running", cx, y, Text_Style.{font = .HEAVY, size = 22 * S, color = Tech.text});
+    draw_heartbeat(.{c.x + c.w * 0.08, y, c.w * 0.84, 84 * S});
+    y += 100 * S;
+    draw_text_centered("The game is running", cx, y, Text_Style.{font = .HEAVY, size = 22 * S, color = Desk.ink});
     y += 34 * S;
     minutes := ifx nat.play then cast(s64) (task_age(nat.play) / 60) else 0;
     line := ifx minutes < 1 then "in its own window. Have fun!" else tprint("in its own window, for % minute%.", minutes, ifx minutes == 1 then "" else "s");
-    draw_text_centered(line, cx, y, Text_Style.{font = .BOLD, size = 14 * S, color = Tech.text_soft});
+    draw_text_centered(line, cx, y, Text_Style.{font = .BOLD, size = 14 * S, color = Desk.ink_soft});
     y += 30 * S;
-    draw_text_centered("Esc in the game opens its settings, where you can quit. Saves are written as you go.", cx, y, Text_Style.{font = .BOLD, size = 12 * S, color = Tech.text_dim});
+    draw_text_centered("Esc in the game opens its settings, where you can quit. Saves are written as you go.", cx, y, Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink_dim});
     y += 26 * S;
     return y - c.y;
 }
@@ -795,13 +800,13 @@ native_screen_failed :: (c: Rect) -> float {
     y += error_banner(.{c.x, y, c.w, 0}, nat.result_title, nat.result_error) + 22 * S;
     bw := 180 * S;
     cx := c.x + c.w / 2;
-    again := Rect.{cx - bw - 7 * S, y, bw, 46 * S};
-    back := Rect.{cx + 7 * S, y + 5 * S, bw, 36 * S};
-    if button("Try again", again, .NEON, "native-failed") {
+    again := Rect.{cx - bw - 7 * S, y, bw, 44 * S};
+    back := Rect.{cx + 7 * S, y + 6 * S, bw, 32 * S};
+    if button("Try again", again, .GEL, "native-failed") {
         if nat.state == .CURRENT  start_play(); else start_build();
     }
     if !ui.focus_visible  ui.focus_id = hash_id("Try again", hash_id("native-failed"));
-    if button("Back", back, .NEON_SMALL, "native-failed")  native_escape();
+    if button("Back", back, .GEL_SMALL, "native-failed")  native_escape();
     y += 60 * S;
     return y - c.y;
 }

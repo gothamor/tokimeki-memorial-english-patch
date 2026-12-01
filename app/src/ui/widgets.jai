@@ -6,11 +6,11 @@ Widget_Anim :: struct {
     focus: Spring;
 }
 
-// PRIMARY/SECONDARY/SMALL: the patcher's gold and cream; NEON/NEON_SMALL:
-// the PC side's (tech.jai); CHROME: the title bar's.
-Button_Kind :: enum u8 { PRIMARY; SECONDARY; SMALL; CHROME; CHROME_CLOSE; NEON; NEON_SMALL; }
+// PRIMARY/SECONDARY/SMALL: the patcher's gold and cream; GEL/GEL_SMALL:
+// the PC side's Aqua buttons (desk.jai); CHROME: the title bar's.
+Button_Kind :: enum u8 { PRIMARY; SECONDARY; SMALL; CHROME; CHROME_CLOSE; GEL; GEL_SMALL; }
 
-chrome_light: float;   // 0..1: the title bar sits over the PC side's dark sky (light icons)
+chrome_desk: float;   // 0..1: the title bar's buttons sit over the PC side's desktop (navy icons)
 
 ui: struct {
     anims:        Table(u64, Widget_Anim);
@@ -28,6 +28,7 @@ ui: struct {
     hand_target:  Rect;      // where the pointing hand goes
     hand_target_set: bool;
     any_hot:      bool;
+    text_capture: bool;      // a text field has the keyboard (last frame): keys type, not navigate
 };
 
 hash_id :: (s: string, salt: u64 = 0) -> u64 {
@@ -57,7 +58,7 @@ ui_begin_frame :: (dt: float) {
     array_reset_keeping_memory(*ui.focus_order);
 
     order := ui.last_focus_order;
-    for k: 0..input.key_count - 1 {
+    if !ui.text_capture  for k: 0..input.key_count - 1 {
         key := input.keys[k];
         if key == .TAB || key == .RIGHT || key == .LEFT || key == .DOWN || key == .UP {
             if !order.count  continue;
@@ -121,8 +122,13 @@ button :: (label: string, r: Rect, kind := Button_Kind.SECONDARY, id_salt: strin
     if !enabled {
         // Muted, not clickable.
         radius := r.h / 2;
+        size := ifx kind == .PRIMARY || kind == .GEL then 17.0 else 15.0;
+        if kind == .GEL || kind == .GEL_SMALL {
+            draw_rect(r, rgb(0xE6EBF0), radius, border = 1 * S, border_color = rgb(0xB5C2CE));
+            draw_label_centered(label, r, .{font = .HEAVY, size = size * S, color = rgb(0x9AA8B6)});
+            return false;
+        }
         draw_rect(r, rgb(0xFFFFFF, 0.10), radius, border = 1.5 * S, border_color = rgb(0xFFF8E6, 0.25));
-        size := ifx kind == .PRIMARY || kind == .NEON then 17.0 else 15.0;
         draw_label_centered(label, r, .{font = .HEAVY, size = size * S, color = rgb(0xFFF8E6, 0.45)});
         return false;
     }
@@ -151,29 +157,35 @@ button :: (label: string, r: Rect, kind := Button_Kind.SECONDARY, id_salt: strin
         size := ifx kind == .SMALL then 13.0 else 15.0;
         style := Text_Style.{font = .BOLD, size = size * S, color = Theme.cream};
         draw_label_centered(label, rr, style);
-      case .NEON;
-        // A hot pink to violet pill with a neon glow.
-        rr := scale_rect(r, 1 + 0.035 * h - 0.05 * p);
-        rr.y -= 2 * S * h;
-        radius := rr.h / 2;
-        draw_shape(.ROUND_RECT, inset(rr, -7 * S), .{fill = rgb(0xFF7EB6, 0.28 + 0.30 * h), radius = radius + 7 * S, softness = 14 * S});
-        draw_rect(rr, rgb(0xFF8CC4), radius, fill_bottom = rgb(0xA762EC), border = 1.5 * S, border_color = rgb(0xFFD6EC, 0.9));
-        shine := Rect.{rr.x + 8 * S, rr.y + 3 * S, rr.w - 16 * S, rr.h * 0.42};
-        draw_rect(shine, rgb(0xFFFFFF, 0.30), shine.h / 2, fill_bottom = rgb(0xFFFFFF, 0));
-        style := Text_Style.{font = .HEAVY, size = 17 * S * (1 + 0.035 * h - 0.05 * p), color = rgb(0xFFFFFF), tracking = 0.6 * S};
-        draw_label_centered(label, rr, style);
-      case .NEON_SMALL;
+      case .GEL;
+        // Aqua's default button, in strawberry: a pink gel pill that
+        // throbs gently, as the default button did.
         rr := scale_rect(r, 1 + 0.03 * h - 0.04 * p);
         radius := rr.h / 2;
-        if h > 0.01  draw_shape(.ROUND_RECT, inset(rr, -4 * S), .{fill = rgb(0x7DE8FF, 0.18 * h), radius = radius + 4 * S, softness = 8 * S});
-        draw_rect(rr, rgb(0x7DE8FF, 0.07 + 0.12 * h), radius, border = 1.5 * S, border_color = rgb(0x7DE8FF, 0.55 + 0.4 * h));
-        style := Text_Style.{font = .BOLD, size = 13 * S, color = mix(rgb(0xD4F6FF), rgb(0xFFFFFF), h)};
+        pulse := ifx reduced_motion then 0.5 else 0.5 + 0.5 * sin(ui.time * 3.4);
+        draw_shadow(rr, radius, (8 + 4 * h) * S, rgb(0x6A1440, 0.28 + 0.08 * h), (4 - 2 * p) * S);
+        top := mix(rgb(0xD93A7E), rgb(0xF0609E), 0.35 * pulse + 0.3 * h);
+        bottom := mix(rgb(0xFF9DC4), rgb(0xFFCADF), 0.6 * pulse);
+        draw_gel(rr, radius, mix(top, rgb(0xB82E68), p), bottom, rgb(0x9E2058, 0.9));
+        style := Text_Style.{font = .HEAVY, size = 17 * S * (1 + 0.03 * h - 0.04 * p), color = rgb(0x8A1A4A, 0.45)};
+        draw_label_centered(label, .{rr.x, rr.y + 1 * S, rr.w, rr.h}, style);
+        style.color = rgb(0xFFFFFF);
+        draw_label_centered(label, rr, style);
+      case .GEL_SMALL;
+        // Aqua's ordinary button: clear gel, a little blue when hovered.
+        rr := scale_rect(r, 1 + 0.02 * h - 0.04 * p);
+        radius := rr.h / 2;
+        draw_shadow(rr, radius, 5 * S, rgb(0x1A3A50, 0.22), 2 * S);
+        top := mix(mix(rgb(0xD3DDE6), rgb(0xA9D8F6), h), rgb(0x8FC4EA), p);
+        bottom := mix(rgb(0xFFFFFF), rgb(0xE8F6FF), h);
+        draw_gel(rr, radius, top, bottom, rgb(0x7F93A6));
+        style := Text_Style.{font = .BOLD, size = 13 * S, color = rgb(0x1C2A3A)};
         draw_label_centered(label, rr, style);
       case .CHROME; #through;
       case .CHROME_CLOSE;
-        bg := ifx kind == .CHROME_CLOSE then rgb(0xE8344A, h) else mix(rgb(0x7A3B12, 0.10 * h), rgb(0xFFFFFF, 0.14 * h), chrome_light);
+        bg := ifx kind == .CHROME_CLOSE then rgb(0xE8344A, h) else mix(rgb(0x7A3B12, 0.10 * h), rgb(0x1C2A3A, 0.10 * h), chrome_desk);
         draw_rect(r, bg, 8 * S);
-        base_icon := mix(Theme.brown_text, rgb(0xE6ECFF), chrome_light);
+        base_icon := mix(Theme.brown_text, rgb(0x1C2A3A), chrome_desk);
         icon := ifx kind == .CHROME_CLOSE then mix(base_icon, Theme.cream, h) else base_icon;
         cx, cy := rect_center(r);
         if label == "close" {
@@ -184,10 +196,13 @@ button :: (label: string, r: Rect, kind := Button_Kind.SECONDARY, id_salt: strin
             draw_rect(.{cx - 5.5 * S, cy - 5.5 * S, 11 * S, 11 * S}, TRANSPARENT, 2 * S, border = 1.4 * S, border_color = icon);
         }
     }
-    if f > 0.01 && kind != .CHROME && kind != .CHROME_CLOSE {
+    if f > 0.01 && (kind == .GEL || kind == .GEL_SMALL) {
+        // Windows 95's dotted focus rectangle.
+        ring := inset(r, -4 * S);
+        draw_shape(.DASHED, ring, .{fill = TRANSPARENT, border = 1.2 * S, border_color = rgb(0x1C2A3A, f), radius = ring.h / 2, p1 = 3 * S});
+    } else if f > 0.01 && kind != .CHROME && kind != .CHROME_CLOSE {
         ring := inset(r, -5 * S);
-        ring_color := ifx kind == .NEON || kind == .NEON_SMALL then rgb(0x7DE8FF, f) else rgb(0xFFE36E, f);
-        draw_shape(.DASHED, ring, .{fill = TRANSPARENT, border = 2 * S, border_color = ring_color, radius = ring.h / 2, p1 = 10 * S, p2 = 1.5});
+        draw_shape(.DASHED, ring, .{fill = TRANSPARENT, border = 2 * S, border_color = rgb(0xFFE36E, f), radius = ring.h / 2, p1 = 10 * S, p2 = 1.5});
     }
     return clicked;
 }

@@ -23,6 +23,7 @@
 #import "Process";
 #import "System";
 #import "File_Utilities";
+#import "Clipboard";
 #import "Windows";
 #import "Windows_Utf8";
 #import "d3d11"()(INCLUDE_DEBUG_BINDINGS = false);
@@ -41,7 +42,8 @@
 #load "ui/widgets.jai";
 #load "ui/scan.jai";
 #load "ui/tasks.jai";
-#load "ui/tech.jai";
+#load "ui/desk.jai";
+#load "ui/desk_apps.jai";
 #load "ui/native_side.jai";
 #load "ui/app.jai";
 #load "../../native/src/port.jai";   // the native PC version: recompiler, runtime, renderer

@@ -4,7 +4,7 @@
 // and a few shell helpers. A Linux or macOS port provides the same
 // procedures and `Input` fields.
 
-Key :: enum u8 { NONE; TAB; ENTER; SPACE; ESCAPE; LEFT; RIGHT; UP; DOWN; O; F5; }
+Key :: enum u8 { NONE; TAB; ENTER; SPACE; ESCAPE; LEFT; RIGHT; UP; DOWN; O; F5; BACKSPACE; DELETE; HOME; END; V; }
 
 Input :: struct {
     mouse_x, mouse_y:   float;     // physical pixels, client area
@@ -15,6 +15,10 @@ Input :: struct {
     shift, ctrl:        bool;
     keys:               [16] Key;  // pressed this frame
     key_count:          s64;
+    text:               [64] u8;   // typed this frame (UTF-8, from WM_CHAR)
+    text_count:         s64;
+    high_surrogate:     u32;       // the first half of a character outside the BMP
+    wheel:              float;     // mouse wheel notches this frame, up positive
 
     drag_hover:         bool;      // a file is being dragged over the window
     drag_name:          string;    // its name (first file)
@@ -225,6 +229,8 @@ input_end_frame :: () {
     input.mouse_pressed = false;
     input.mouse_released = false;
     input.key_count = 0;
+    input.text_count = 0;
+    input.wheel = 0;
     input.dropped = "";
 }
 
@@ -410,7 +416,38 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
           case 0x28;      push_key(.DOWN);
           case 0x4F;      push_key(.O);
           case 0x74;      push_key(.F5);
+          case 0x08;      push_key(.BACKSPACE);
+          case 0x2E;      push_key(.DELETE);
+          case 0x24;      push_key(.HOME);
+          case 0x23;      push_key(.END);
+          case 0x56;      push_key(.V);
         }
+        return true, 0;
+
+      case WM_CHAR;
+        // Typed text (the UI reads it only while a text field has the keyboard).
+        c := cast(u32) wparam;
+        if c >= 0xD800 && c < 0xDC00 { input.high_surrogate = c; return true, 0; }
+        if c >= 0xDC00 && c < 0xE000 {
+            if !input.high_surrogate  return true, 0;
+            c = 0x10000 + ((input.high_surrogate - 0xD800) << 10) + (c - 0xDC00);
+            input.high_surrogate = 0;
+        }
+        if c < 32 || c == 127  return true, 0;   // control characters come as keys
+        buf: [4] u8;
+        n := 0;
+        if c < 0x80        { buf[0] = xx c; n = 1; }
+        else if c < 0x800  { buf[0] = xx (0xC0 | (c >> 6)); buf[1] = xx (0x80 | (c & 0x3F)); n = 2; }
+        else if c < 0x10000 { buf[0] = xx (0xE0 | (c >> 12)); buf[1] = xx (0x80 | ((c >> 6) & 0x3F)); buf[2] = xx (0x80 | (c & 0x3F)); n = 3; }
+        else { buf[0] = xx (0xF0 | (c >> 18)); buf[1] = xx (0x80 | ((c >> 12) & 0x3F)); buf[2] = xx (0x80 | ((c >> 6) & 0x3F)); buf[3] = xx (0x80 | (c & 0x3F)); n = 4; }
+        if input.text_count + n <= input.text.count {
+            for 0..n - 1  input.text[input.text_count + it] = buf[it];
+            input.text_count += n;
+        }
+        return true, 0;
+
+      case WM_MOUSEWHEEL;
+        input.wheel += cast(float) (cast,no_check(s16) (wparam >> 16)) / 120.0;
         return true, 0;
 
       case WM_CLOSE;

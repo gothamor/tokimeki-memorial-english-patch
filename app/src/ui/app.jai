@@ -149,6 +149,7 @@ set_mode :: (m: Mode, snap := false) {
     if snap  spring_snap(*app.divider, mode_target(m));
     if m == app.mode  return;
     app.mode = m;
+    if m == .NATIVE  desk_reset_for_open();
     app.open_time[m] = ifx snap then ui.time - 100 else ui.time;
     spring_snap(*app.hand_alpha, 0);   // the hand pointed at the other side's button
     delay := ifx snap then 0.0 else 0.3;
@@ -384,6 +385,7 @@ app_shutdown :: () {
         while !patch_job_finished(*app.job)  Sleep(5);
     }
     native_shutdown();
+    notepad_flush();
     while app.settings_task && !task_finished(app.settings_task)  Sleep(2);
 }
 
@@ -404,6 +406,7 @@ app_frame :: (dt: float) {
     poll_patch();
     native_poll();
     poll_settings();
+    desk_begin_frame();
 
     // A dropped disc goes to the open side; on the split screen, to the
     // side it was dropped on.
@@ -421,14 +424,15 @@ app_frame :: (dt: float) {
         }
     }
 
-    for k: 0..input.key_count - 1 {
+    if !ui.text_capture  for k: 0..input.key_count - 1 {
         key := input.keys[k];
         if key == .O && input.ctrl {
             if app.mode == .PATCH && app.screen != .PATCHING  browse_for_disc();
             else if app.mode == .NATIVE && !native_busy()   nat_browse();
         }
         if key == .ESCAPE {
-            if app.mode == .PATCH {
+            if desk.start_open  desk.start_open = false;
+            else if app.mode == .PATCH {
                 if app.screen == .READY || app.screen == .DONE || app.screen == .FAILED { go(.SELECT); set_error("", ""); }
                 else if app.screen == .SELECT  set_mode(.SPLIT);
             } else if app.mode == .NATIVE {
@@ -472,8 +476,9 @@ app_frame :: (dt: float) {
         bottom := ifx app.mode == .SPLIT then `H - split_dialogue_height() - 60 * `S else `H;
         return .{r.x, `caption, r.w, max(bottom - `caption, 0)};
     }
-    clicked_l, hover_l := interact(hash_id("side-patch"), hover_area(left), focusable = false);
-    clicked_r, hover_r := interact(hash_id("side-native"), hover_area(right), focusable = false);
+    // (The open side takes no clicks: its own things do.)
+    clicked_l, hover_l := interact(hash_id("side-patch"), ifx app.mode == .PATCH then Rect.{} else hover_area(left), focusable = false);
+    clicked_r, hover_r := interact(hash_id("side-native"), ifx app.mode == .NATIVE then Rect.{} else hover_area(right), focusable = false);
     target := mode_target(app.mode);
     lean := 0.022 * (hover_l.hover.value - hover_r.hover.value);
     if app.mode == {
@@ -498,14 +503,21 @@ app_frame :: (dt: float) {
         draw_backdrop(left);
         draw_petals(dt);
     }
+    desk.open = open_r;
     {
         push_clip(right);
-        draw_tech_backdrop(right);
-        draw_tech_sparkles();
+        draw_desk_backdrop(right);
     }
 
+    // While the start menu is open, it alone takes the mouse.
+    ui.blocked = desk.start_open;
     draw_side(.PATCH, left, open_l, open_r);
     draw_side(.NATIVE, right, open_r, open_l);
+    ui.blocked = false;
+    {
+        push_clip(right);
+        draw_desk_taskbar(right);
+    }
     draw_seam(dx, (1 - max(open_l, open_r)) * app.split_fade);
 
     // The split screen's own dialogue box, across both sides.
@@ -520,7 +532,7 @@ app_frame :: (dt: float) {
     }
 
     // The title bar's text sits over the left side, its buttons over the right.
-    chrome_light = 1 - open_l;
+    chrome_desk = 1 - open_l;
     draw_title_bar(dx);
     footer := Rect.{0, 0, W, H};
     if app.mode == .PATCH   footer = .{0, 0, W - STRIP_WIDTH * S, H};
@@ -528,6 +540,7 @@ app_frame :: (dt: float) {
     draw_footer(footer, dx);
     draw_burst(dt);
     draw_hand();
+    draw_desk_overlay();
     draw_drag_overlay(dt);
     ui_end_frame();
 }
@@ -589,11 +602,12 @@ draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
     if strip_a > 0.01  draw_strip(side, pane, strip_a);
 }
 
-// An open side: the card with its screen, the title tab (the PC side's
-// window has a title bar instead), the version tag and the dialogue box,
-// centered in `area`. Each slides in from `dir` in turn: the card, its
-// contents, the dialogue box, the version tag.
+// An open side: the card with its screen, the title tab, the version tag
+// and the dialogue box, centered in `area` (the PC side's are windows on
+// its desktop: draw_native_windows, desk.jai). Each slides in from `dir` in
+// turn: the card, its contents, the dialogue box, the version tag.
 draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: float) {
+    if side == .NATIVE { draw_native_windows(area, alpha, since, dir); return; }
     S := ui_scale();
     dt := ui.dt;
     caption := CAPTION_HEIGHT * S;
@@ -609,14 +623,10 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: f
     dlg_dx, dlg_sa := slide_in(since, 0.11, dir, distance);
     tag_dx, tag_sa := slide_in(since, 0.22, dir, distance * 0.6);
 
-    native := side == .NATIVE;
-    panel_height := ifx native then *nat.panel_height else *app.panel_height;
-    transition := ifx native then nat.transition else app.transition;
-    text := ifx native then nat.dialogue else app.dialogue;
-    dialogue_h := dialogue_height(card_w, text);
-    spring_update(panel_height, dt, 220, 26);
-    card_h := ifx native then panel_height.value + (TECH_TOP + TECH_BOTTOM) * S else panel_height.value + 2 * CARD_FRAME * S;
-    tab_h := ifx native then 10 * S else 22 * S;
+    dialogue_h := dialogue_height(card_w, app.dialogue);
+    spring_update(*app.panel_height, dt, 220, 26);
+    card_h := app.panel_height.value + 2 * CARD_FRAME * S;
+    tab_h := 22 * S;
     stack_h := tab_h + card_h + gap + dialogue_h;
 
     top := caption + max(8 * S, (area.h - caption - footer_h - stack_h) / 2);
@@ -624,20 +634,12 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: f
 
     card_a := intro.card_a * alpha * card_sa;
     global_alpha = card_a;
-    content: Rect;
-    clip: Rect;
-    if native {
-        inner := draw_tech_window(card, tprint("ときめき.exe  ·  %", native_tab_label()));
-        content = .{inner.x, inner.y, inner.w, 0};
-        clip = inset(card, 3 * S);
-    } else {
-        draw_card(card);
-        panel := inset(card, CARD_FRAME * S);
-        content = .{panel.x + PANEL_PADDING * S, panel.y + PANEL_PADDING * S, panel.w - 2 * PANEL_PADDING * S, 0};
-        clip = panel;
-    }
+    draw_card(card);
+    panel := inset(card, CARD_FRAME * S);
+    content := Rect.{panel.x + PANEL_PADDING * S, panel.y + PANEL_PADDING * S, panel.w - 2 * PANEL_PADDING * S, 0};
 
     // Content, sliding with the screen transition (and in after the card).
+    transition := app.transition;
     phase := ifx transition < 0.5 then transition * 2 else (transition - 0.5) * 2;
     content_alpha: float;
     offset: float;
@@ -652,9 +654,8 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: f
     global_alpha = content_alpha * card_a * inner_sa;
     used: float;
     {
-        push_clip(clip);
-        if native  used = native_screen(content);
-        else if app.shown_screen == {
+        push_clip(panel);
+        if app.shown_screen == {
           case .SELECT;   used = screen_select(content);
           case .READY;    used = screen_ready(content);
           case .PATCHING; used = screen_patching(content);
@@ -664,20 +665,17 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: f
     }
     global_alpha = card_a;
     ui.blocked = was_blocked;
-    panel_height.target = ifx native then used else used + 2 * PANEL_PADDING * S;
+    app.panel_height.target = used + 2 * PANEL_PADDING * S;
 
-    if !native  draw_title_tab(card, patch_tab_label());
+    draw_title_tab(card, patch_tab_label());
     if show_version {
         global_alpha = intro.tag_a * alpha * tag_sa;
-        tag_card := Rect.{card.x - card_dx + tag_dx + intro.tag_dx, card.y - intro.card_dy, card.w, card.h};
-        if native  draw_tech_version_tag(tag_card);
-        else       draw_version_tag(tag_card);
+        draw_version_tag(.{card.x - card_dx + tag_dx + intro.tag_dx, card.y - intro.card_dy, card.w, card.h});
     }
 
     global_alpha = intro.dlg_a * alpha * dlg_sa;
     dialogue := Rect.{card.x - card_dx + dlg_dx, card.y - intro.card_dy + card.h + gap + intro.dlg_dy, card.w, dialogue_h};
-    if native  draw_tech_dialogue(dialogue, "Launcher", nat.dialogue, nat.dialogue_start);
-    else       draw_dialogue(dialogue, "Patcher", app.dialogue, app.dialogue_start);
+    draw_dialogue(dialogue, "Patcher", app.dialogue, app.dialogue_start);
     global_alpha = 1;
 }
 
@@ -690,9 +688,9 @@ draw_teaser :: (side: Mode, pane: Rect, alpha: float, dx: float) {
     a := anim_for(hash_id(ifx native then "side-native" else "side-patch"));
     h := a.hover.value;
 
-    title_style := Text_Style.{font = .HEAVY, size = 23 * S, color = ifx native then Tech.text else Theme.cream};
-    sub_style := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Tech.cyan else rgb(0xFFE36E)};
-    body_style := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Tech.text_soft else Theme.cream_soft};
+    title_style := Text_Style.{font = .HEAVY, size = 23 * S, color = ifx native then Desk.ink else Theme.cream};
+    sub_style := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Desk.aqua_dark else rgb(0xFFE36E)};
+    body_style := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Desk.ink_soft else Theme.cream_soft};
     title := ifx native then "Play on this PC" else "Make an English disc";
     sub := ifx native then "The native PC version: no emulator" else "For DuckStation and other emulators";
     body := ifx native
@@ -700,11 +698,11 @@ draw_teaser :: (side: Mode, pane: Rect, alpha: float, dx: float) {
         else "Writes the English translation into a copy of your BIN/CUE. Your original files stay untouched.";
 
     w := min(pane.w - 2 * 30 * S, 380 * S);
-    inner_w := w - 2 * (ifx native then TECH_SIDE else CARD_FRAME + PANEL_PADDING) * S;
+    inner_w := w - 2 * (ifx native then DESK_SIDE else CARD_FRAME + PANEL_PADDING) * S;
     lines := wrap_text(body, inner_w, body_style);
     lh := text_line_height(body_style) * 1.12;
     content_h := 74 * S + 34 * S + 24 * S + 10 * S + lines.count * lh + 16 * S + 26 * S + 18 * S + 48 * S;
-    card_h := content_h + (ifx native then (TECH_TOP + TECH_BOTTOM) - 14 else 2 * (CARD_FRAME + PANEL_PADDING)) * S;
+    card_h := content_h + (ifx native then (DESK_TOP + DESK_BOTTOM) - 14 else 2 * (CARD_FRAME + PANEL_PADDING)) * S;
     bottom := window_h - split_dialogue_height() - 60 * S;
     cx := pane.x + pane.w / 2 + dx;
     y := caption + 24 * S + max(0.0, (bottom - caption - 24 * S - card_h) / 2);
@@ -713,8 +711,10 @@ draw_teaser :: (side: Mode, pane: Rect, alpha: float, dx: float) {
     global_alpha = alpha;
     c: Rect;
     if native {
-        if h > 0.01  draw_shape(.ROUND_RECT, inset(card, -12 * S), .{fill = rgb(0x7DE8FF, 0.30 * h), radius = 24 * S, softness = 18 * S});
-        c = draw_tech_window(card, "ときめき.exe  ·  PC version");
+        if h > 0.01  draw_shape(.ROUND_RECT, inset(card, -10 * S), .{fill = rgb(0xFFFFFF, 0.45 * h), radius = 16 * S, softness = 16 * S});
+        pressed: Title_Button;
+        c, pressed = draw_desk_window(card, "ときめき.exe", "The PC version", "", true, "teaser", null);
+        if pressed == .MAXIMIZE  set_mode(.NATIVE);   // the window fills the screen: the side opens
         c.y -= 14 * S;
     } else {
         if h > 0.01  draw_shape(.ROUND_RECT, inset(card, -10 * S), .{fill = rgb(0xFFF1A0, 0.40 * h), radius = 22 * S, softness = 16 * S});
@@ -746,7 +746,7 @@ draw_teaser :: (side: Mode, pane: Rect, alpha: float, dx: float) {
 
     bw := min(250 * S, c.w);
     label := ifx native then (ifx nat.state == .CURRENT && nat.has_check then "Play ♥" else "Set it up ♥") else "Make a copy ♥";
-    if button(label, .{cx - bw / 2, ty, bw, 46 * S}, ifx native then Button_Kind.NEON else .PRIMARY, ifx native then "teaser-native" else "teaser-patch")
+    if button(label, .{cx - bw / 2, ty, bw, 46 * S}, ifx native then Button_Kind.GEL else .PRIMARY, ifx native then "teaser-native" else "teaser-patch")
         set_mode(side);
     global_alpha = 1;
 }
@@ -803,16 +803,13 @@ draw_strip :: (side: Mode, pane: Rect, alpha: float) {
     global_alpha = alpha;
     defer global_alpha = 1;
 
-    // A veil over the side's backdrop: light over the patcher's, dark over the sky.
-    if native {
-        draw_rect(pane, rgb(0x0C0F33, 0.40 - 0.15 * h));
-        draw_shape(.SCANLINES, pane, .{fill = TRANSPARENT, border_color = rgb(0xFFFFFF, 0.04), p1 = 3 * S});
-    } else draw_rect(pane, rgb(0xFFFFFF, 0.28 + 0.22 * h));
+    // A light veil over the side's backdrop.
+    draw_rect(pane, rgb(0xFFFFFF, 0.28 + 0.22 * h));
     edge_x := ifx native then pane.x else pane.x + pane.w;
     cx := ifx native then pane.x + STRIP_WIDTH * S / 2 else pane.x + pane.w - STRIP_WIDTH * S / 2;
     // The name, read along the edge (upwards on the left, downwards on the right).
     angle := ifx native then PI / 2 else -PI / 2;
-    style := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx native then Tech.cyan else Theme.pink_text, tracking = 1.4 * S};
+    style := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx native then Desk.aqua_dark else Theme.pink_text, tracking = 1.4 * S};
     label := ifx native then "PC VERSION" else "ENGLISH DISC";
     status: string;
     if native && nat.build  status = tprint("BUILDING %1%2", cast(s64) (build_fraction(nat.build) * 100), "%");
@@ -918,7 +915,7 @@ draw_petal :: (p: Petal, t: float) {
 
 // The patcher's backdrop, the game's pink, drawn over the whole window and
 // cut to `area` by the caller's clip, so the lettering stays put while the
-// divider moves. (The PC side's is draw_tech_backdrop.)
+// divider moves. (The PC side's is draw_desk_backdrop.)
 draw_backdrop :: (area: Rect) {
     S := ui_scale();
     t := ui.time;
@@ -1007,8 +1004,8 @@ wrap_value :: (x: float, m: float) -> float {
 
 // --- Title bar ---
 
-// The title in dark ink over the patcher's pink and light ink over the PC
-// side's sky, cut at the divider (`divider_x`).
+// The title in brown over the patcher's pink and navy over the PC side's
+// desktop, cut at the divider (`divider_x`).
 draw_title_bar :: (divider_x: float) {
     S := ui_scale();
     h := CAPTION_HEIGHT * S;
@@ -1020,8 +1017,8 @@ draw_title_bar :: (divider_x: float) {
     draw_shape(.HEART, scale_rect(heart, beat), .{fill = rgb(0xFF6A8B), fill_bottom = Theme.heart_red});
     for dark: 0..1 {
         push_clip(ifx dark then Rect.{divider_x, 0, window_w - divider_x, h} else Rect.{0, 0, divider_x, h});
-        title := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx dark then Tech.text else Theme.brown_text};
-        sub := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx dark then Tech.pink else Theme.pink_text};
+        title := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx dark then Desk.ink else Theme.brown_text};
+        sub := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx dark then Desk.pink else Theme.pink_text};
         x := 42 * S;
         y := h / 2 - text_line_height(title) / 2;
         x += draw_text("Tokimeki Memorial", x, y, title);
@@ -1244,26 +1241,36 @@ count_codepoints :: (s: string) -> s64 {
     return n;
 }
 
-// Centered in `area`; dark ink over the patcher's pink, light over the PC
-// side's sky (the divider at `divider_x` cuts it in two on the split screen).
+// Centered in `area`, in brown over the patcher's pink and navy over the PC
+// side's taskbar (the divider at `divider_x` cuts it in two on the split
+// screen). As the PC side opens it moves right, beside the taskbar's clock.
 draw_footer :: (area: Rect, divider_x: float) {
     S := ui_scale();
     id := ifx app.bundle_ok then translation_id_short(*app.bundle) else "none";
     text := tprint("Patch %  ·  Unofficial fan translation, not affiliated with Konami  ·  ", id);
     link := "Project page";
     base := Text_Style.{font = .BOLD, size = 12 * S};
-    w := text_width(text, base);
     lw := text_width(link, base);
+    if desk.open > 0.5 {
+        // On the PC side's taskbar, between its buttons and the clock: shorter when it must be.
+        room := desk_footer_right() - 12 * S - desk.footer_left;
+        for string.["Unofficial fan translation, not affiliated with Konami  ·  ", "Fan translation, not affiliated with Konami  ·  "] {
+            if text_width(text, base) + lw <= room  break;
+            text = it;
+        }
+    }
+    w := text_width(text, base);
     x := area.x + (area.w - w - lw) / 2;
+    x += (max(desk.footer_left, desk_footer_right() - 12 * S - w - lw) - x) * desk.open;
     y := window_h - 24 * S;
     lr := Rect.{x + w - 4 * S, y - 4 * S, lw + 8 * S, 22 * S};
     clicked, a := interact(hash_id("footer-link"), lr, focusable = false);
     for dark: 0..1 {
         push_clip(ifx dark then Rect.{divider_x, 0, window_w - divider_x, xx window_h} else Rect.{0, 0, divider_x, xx window_h});
         style := base;
-        style.color = ifx dark then rgb(0xC3CBF2, 0.7) else rgb(0x7A3B12, 0.62);
+        style.color = ifx dark then Desk.ink_soft else rgb(0x7A3B12, 0.62);
         link_style := base;
-        link_style.color = ifx dark then mix(Tech.pink, rgb(0xFFFFFF), a.hover.value) else mix(Theme.pink_text, Theme.heart_red, a.hover.value);
+        link_style.color = ifx dark then mix(Desk.pink, Desk.aqua_dark, a.hover.value) else mix(Theme.pink_text, Theme.heart_red, a.hover.value);
         draw_text(text, x, y, style);
         draw_text(link, x + w, y, link_style);
         draw_rect(.{x + w, y + 17 * S, lw * a.hover.value, 1.2 * S}, link_style.color);
@@ -1388,8 +1395,8 @@ screen_select :: (c: Rect, native := false) -> float {
     zone := Rect.{c.x, y, c.w, (ifx compact then 176.0 else 196.0) * S};
     clicked, a := interact(hash_id("dropzone", salt), zone, focusable = false);
     h := max(a.hover.value, app.drop_glow.value);
-    draw_shape(.DASHED, zone, .{fill = rgb(0xFFFFFF, 0.05 + 0.08 * h), border = 2 * S,
-                                border_color = ifx native then mix(rgb(0x7DE8FF, 0.5), rgb(0x7DE8FF, 1), h) else mix(rgb(0xFFF8E6, 0.55), rgb(0xFFE36E, 1), h),
+    draw_shape(.DASHED, zone, .{fill = ifx native then rgb(0x2C8FD6, 0.04 + 0.06 * h) else rgb(0xFFFFFF, 0.05 + 0.08 * h), border = 2 * S,
+                                border_color = ifx native then mix(rgb(0x2C8FD6, 0.5), rgb(0x2C8FD6, 1), h) else mix(rgb(0xFFF8E6, 0.55), rgb(0xFFE36E, 1), h),
                                 radius = 16 * S, p1 = 12 * S, p2 = 0.6 + 1.6 * h});
     cx := zone.x + zone.w / 2;
     lift := -6 * S * h + (ifx reduced_motion then 0.0 else sin(ui.time * 2.2) * 2 * S);
@@ -1403,8 +1410,8 @@ screen_select :: (c: Rect, native := false) -> float {
     checking := ifx native then nat_checking_slowly() else checking_disc_slowly();
     spin := ifx checking then ui.time * 9 else ui.time * (0.6 + 4 * h);
     draw_disc(cx, zone.y + disc_y * S + lift, disc_r * S, spin = spin);
-    title := Text_Style.{font = .HEAVY, size = 21 * S, color = ifx native then Tech.text else Theme.cream};
-    sub := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Tech.text_soft else Theme.cream_soft};
+    title := Text_Style.{font = .HEAVY, size = 21 * S, color = ifx native then Desk.ink else Theme.cream};
+    sub := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Desk.ink_soft else Theme.cream_soft};
     if checking {
         draw_text_centered("Checking your disc...", cx, zone.y + title_y * S, title);
         checking_path := ifx native then nat.check_task.path else app.disc_task.path;
@@ -1416,14 +1423,14 @@ screen_select :: (c: Rect, native := false) -> float {
     bw := 190 * S;
     browse := Rect.{cx - bw / 2, zone.y + zone.h - (button_h + 14) * S, bw, button_h * S};
     busy := app.dialog_task != null || nat.dialog_task != null || (ifx native then nat.check_task != null else app.disc_task != null);
-    if (button("Choose file...", browse, ifx native then Button_Kind.NEON else .PRIMARY, ifx native then "native" else "", enabled = !checking) || clicked) && !busy {
+    if (button("Choose file...", browse, ifx native then Button_Kind.GEL else .PRIMARY, ifx native then "native" else "", enabled = !checking) || clicked) && !busy {
         if native  nat_browse(); else browse_for_disc();
     }
     if !ui.focus_visible && ui.focus_id == 0  ui.focus_id = hash_id("Choose file...", hash_id(ifx native then "native" else ""));
     y = zone.y + zone.h + 18 * S;
 
     // Found on this PC.
-    draw_text("FOUND ON THIS PC", c.x + 2 * S, y, Text_Style.{font = .HEAVY, size = 12 * S, color = ifx native then rgb(0x7DE8FF, 0.8) else rgb(0xFFF8E6, 0.6), tracking = 1.2 * S});
+    draw_text("FOUND ON THIS PC", c.x + 2 * S, y, Text_Style.{font = .HEAVY, size = 12 * S, color = ifx native then Desk.aqua_dark else rgb(0xFFF8E6, 0.6), tracking = 1.2 * S});
     y += 24 * S;
     if !found.count {
         msg := ifx scan_finished() then "Nothing found in Downloads, Desktop or Documents. Use the button above." else "Looking for your game";
@@ -1432,7 +1439,7 @@ screen_select :: (c: Rect, native := false) -> float {
             w := text_width(msg, sub);
             for d: 0..2 {
                 bounce := max(0.0, sin(ui.time * 6 - d * 0.7)) * 4 * S;
-                draw_circle(c.x + w + 10 * S + d * 9 * S, y + 11 * S - bounce, 2.4 * S, Theme.cream_soft);
+                draw_circle(c.x + w + 10 * S + d * 9 * S, y + 11 * S - bounce, 2.4 * S, sub.color);
             }
         }
         y += 24 * S;
@@ -1462,11 +1469,13 @@ found_row :: (f: Found_Disc, r: Rect, native: bool) -> bool {
     h := max(a.hover.value, a.focus.value);
     rr := r;
     rr.x += 4 * S * h;
-    edge := ifx native then rgb(0x7DE8FF, 0.25 + 0.55 * h) else rgb(0xFFF8E6, 0.18 + 0.4 * h);
-    draw_rect(rr, rgb(0xFFFFFF, 0.06 + 0.09 * h), 12 * S, border = 1 * S, border_color = edge);
+    if native {
+        draw_rect(rr, rgb(0xFFFFFF, 0.85), 4 * S, border = 1 * S, border_color = rgb(0x2C8FD6, 0.3 + 0.6 * h));
+        if h > 0.01  draw_rect(inset(rr, 1 * S), rgb(0x2C8FD6, 0.08 * h), 3 * S);
+    } else draw_rect(rr, rgb(0xFFFFFF, 0.06 + 0.09 * h), 12 * S, border = 1 * S, border_color = rgb(0xFFF8E6, 0.18 + 0.4 * h));
     draw_disc(rr.x + 28 * S, rr.y + rr.h / 2, 15 * S, spin = ui.time * h * 3);
-    name := Text_Style.{font = .BOLD, size = 14.5 * S, color = Theme.cream};
-    path := Text_Style.{font = .REGULAR, size = 12 * S, color = Theme.cream_soft};
+    name := Text_Style.{font = .BOLD, size = 14.5 * S, color = ifx native then Desk.ink else Theme.cream};
+    path := Text_Style.{font = .REGULAR, size = 12 * S, color = ifx native then Desk.ink_soft else Theme.cream_soft};
     badge_text: string;
     badge_color: Color;
     if f.check.status == {
