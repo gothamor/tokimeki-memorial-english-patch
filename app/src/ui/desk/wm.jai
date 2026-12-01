@@ -313,6 +313,7 @@ desk_open_window :: (kind: Win_Kind, item := 0, from := Rect.{}) -> *Desk_Win {
         it := find_item(item);
         if it { text := note_read(it); te_set(*w.edit, text); if files.folder.count  free(text); }
         te_select(*w.edit, 0, 0);
+        w.no_wrap = files.note_no_wrap;
     }
     if kind == .DISPLAY  w.display = files.display;
     return w;

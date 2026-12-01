@@ -84,6 +84,7 @@ files: struct {
     ini_task:      *Settings_Task;
     undo:          [..] Undo;     // the last things done, newest last
     recent:        [..] string;   // heap: the documents opened lately (relative paths), newest first
+    note_no_wrap:  bool;          // Notepad's Format > Word Wrap turned off (new windows follow the last choice)
 }
 
 NOTE_DEFAULT :: "Things to do this year:\n- Study hard (Shiori is top of the class!)\n- Join a club\n- Exercise, and look after my appearance\n- Find out when Shiori's birthday is\n\n";
@@ -309,6 +310,7 @@ files_load :: () {
               case "trash";        read_trash_record(value);
               case "window";       read_window_record(value);
               case "recent";       if files.recent.count < 10  array_add(*files.recent, copy_string(value));
+              case "word_wrap";    files.note_no_wrap = number() == 0;
               case "open";         array_add(*system.reopen, copy_string(value));
             }
         }
@@ -423,6 +425,7 @@ files_ini_text :: () -> string {
     }
     for files.recent  print_to_builder(*b, "recent=%\n", it);
     print_to_builder(*b, "mines_best=%,%,%\n", d.mines_best[0], d.mines_best[1], d.mines_best[2]);
+    print_to_builder(*b, "word_wrap=%\n", cast(s32) !files.note_no_wrap);
     window_memory_lines(*b);
     open_window_lines(*b);
     return builder_to_string(*b,, temp);

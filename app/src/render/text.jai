@@ -106,23 +106,38 @@ Text_Style :: struct {
 }
 
 text_width :: (text: string, style: Text_Style) -> float {
-    font := *fonts[style.font];
-    scale := style.size / base_size;
     w: float = 0;
     s := text;
     prev: u32 = 0;
     while s.count {
         cp := next_codepoint(*s);
-        g := find_glyph(font, cp);
-        if !g  g = find_glyph(font, #char "?");
-        if prev && prev < 128 && cp < 128 {
-            k := table_find_pointer(*font.kerning, (cast(u64) prev << 32) | cp);
-            if k  w += k.* * scale;
-        }
-        if g  w += g.advance * scale + style.tracking;
+        w += char_advance(prev, cp, style);
         prev = cp;
     }
     return w;
+}
+
+// How far the pen moves for `cp` after `prev` (0 at a line's start): its
+// advance plus the pair's kerning. A line's width is the sum of these.
+char_advance :: (prev: u32, cp: u32, style: Text_Style) -> float {
+    font := *fonts[style.font];
+    scale := style.size / base_size;
+    w: float = 0;
+    g := find_glyph(font, cp);
+    if !g  g = find_glyph(font, #char "?");
+    if prev && prev < 128 && cp < 128 {
+        k := table_find_pointer(*font.kerning, (cast(u64) prev << 32) | cp);
+        if k  w += k.* * scale;
+    }
+    if g  w += g.advance * scale + style.tracking;
+    return w;
+}
+
+// The first character of `s` (UTF-8), and its length in bytes.
+peek_codepoint :: (s: string) -> u32, s64 {
+    t := s;
+    cp := next_codepoint(*t);
+    return cp, s.count - t.count;
 }
 
 // Ascender at this size: the distance from the top of a line to the baseline.

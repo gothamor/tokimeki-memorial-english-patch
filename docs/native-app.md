@@ -141,8 +141,12 @@ text), and `apps/` (one file per kind of window).
   letter have menu bars (File, Edit, Format, View, Help) with underlined
   letters: Alt alone or F10 opens the first menu, Alt+letter a menu, a
   letter an item; Left/Right move along the bar, as does the mouse. Help >
-  About shows an About box. Notepad: Word Wrap (off, the view follows the
-  cursor sideways) and Time/Date (F5). The picture viewer zooms (View, the
+  About shows an About box. Notepad: Word Wrap (on by default; off, the
+  view follows the cursor sideways; the last choice is kept for new
+  windows, `word_wrap=` in desktop.ini) and Time/Date (F5). The wrap
+  (`te_wrap_paragraph`, one pass with `char_advance`) breaks at a line's
+  last space, between Japanese characters (never before 、。」 and the
+  like), and inside a word too long for the line, as Notepad does. The picture viewer zooms (View, the
   wheel, + and -) and is dragged around when bigger than its window.
   Alt+F4 closes the active window; with none (or the launcher), Shut Down
   asks, as on a desktop; off the PC side it closes the app. On the

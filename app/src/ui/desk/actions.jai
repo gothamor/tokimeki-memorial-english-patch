@@ -221,7 +221,7 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .TEXT_DELETE;     if w { te_replace(*w.edit, ""); desk.focus = w.id; }
       case .TEXT_SELECT_ALL; if w { te_select_all(*w.edit); desk.focus = w.id; }
       case .TIME_DATE;       if w { te_replace(*w.edit, time_date_text()); desk.focus = w.id; }
-      case .WORD_WRAP;       if w { w.no_wrap = !w.no_wrap; w.scroll_x = 0; w.edit.moved = true; }
+      case .WORD_WRAP;       if w { w.no_wrap = !w.no_wrap; w.scroll_x = 0; w.edit.moved = true; files.note_no_wrap = w.no_wrap; files_changed(); }
 
       case .ABOUT;
         if w { title, text := window_about(w); desk_message(.INFO, title, text); }

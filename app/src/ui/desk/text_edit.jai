@@ -192,17 +192,96 @@ te_layout :: (e: *Text_Edit, width: float, style: Text_Style) -> [..] Te_Line {
         if i < s.count && s[i] != #char "\n"  continue;
         para := slice(s, para_start, i - para_start);
         if !para.count || !e.multiline  array_add(*lines, .{para_start, para.count});
-        else {
-            next := para_start;
-            for w: wrap_text(para, width, style) {
-                start := ifx w.count then cast(s64) (w.data - s.data) else next;
-                array_add(*lines, .{start, w.count});
-                next = start + w.count + 1;
-            }
-        }
+        else te_wrap_paragraph(*lines, s, para_start, para.count, width, style);
         para_start = i + 1;
     }
     return lines;
+}
+
+// One paragraph (s[start .. start + count], no "\n") wrapped into lines, in
+// one pass. A line breaks at its last space (the space is left out, and
+// spaces at a line's end may hang past the edge, as in Notepad), or before
+// or after a Japanese character (not before 、。」 and the like). A word
+// wider than the whole line breaks between characters.
+te_wrap_paragraph :: (lines: *[..] Te_Line, s: string, start: s64, count: s64, width: float, style: Text_Style) {
+    end := start + count;
+    line := start;
+    x := 0.0;                  // the width of s[line .. i]
+    prev: u32 = 0;             // the character before i on this line (0: none)
+    prev_wide := false;
+    brk_end  := -1;            // the last place this line may end,
+    brk_next := -1;            // and where the next one then starts
+    i := start;
+    while i < end {
+        cp, n := peek_codepoint(slice(s, i, end - i));
+        wide := is_wide_char(cp);
+        if cp == #char " " {
+            x += char_advance(prev, cp, style);
+            if i > line { brk_end = i; brk_next = i + 1; }
+            prev = cp;
+            prev_wide = false;
+            i += n;
+            continue;
+        }
+        if i > line && (wide || prev_wide) && !no_break_before(cp) { brk_end = i; brk_next = i; }
+        adv := char_advance(prev, cp, style);
+        if x + adv > width && i > line {
+            if brk_end > line { array_add(lines, .{line, brk_end - line}); line = brk_next; }
+            else              { array_add(lines, .{line, i - line});       line = i; }
+            brk_end = -1;
+            brk_next = -1;
+            // Measure what moved down again, then look at this character once more.
+            x = 0;
+            prev = 0;
+            prev_wide = false;
+            j := line;
+            while j < i {
+                c, m := peek_codepoint(slice(s, j, i - j));
+                x += char_advance(prev, c, style);
+                prev = c;
+                prev_wide = is_wide_char(c);
+                j += m;
+            }
+            continue;
+        }
+        x += adv;
+        prev = cp;
+        prev_wide = wide;
+        i += n;
+    }
+    array_add(lines, .{line, end - line});
+}
+
+// Kana, kanji, full-width forms and the CJK punctuation: a line may break
+// between any two of them.
+is_wide_char :: (cp: u32) -> bool {
+    return (cp >= 0x2E80 && cp <= 0x9FFF) || (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFF00 && cp <= 0xFFEF);
+}
+
+// Characters a line never starts with (Japanese line-breaking rules, kept short).
+no_break_before :: (cp: u32) -> bool {
+    if cp == {
+      case 0x3001; #through;   // 、
+      case 0x3002; #through;   // 。
+      case 0xFF0C; #through;   // ，
+      case 0xFF0E; #through;   // ．
+      case 0x300D; #through;   // 」
+      case 0x300F; #through;   // 』
+      case 0xFF09; #through;   // ）
+      case 0xFF01; #through;   // ！
+      case 0xFF1F; #through;   // ？
+      case 0x30FC; #through;   // ー
+      case 0x2026; #through;   // …
+      case 0x3063; #through;   // っ
+      case 0x30C3; #through;   // ッ
+      case #char "."; #through;
+      case #char ","; #through;
+      case #char "!"; #through;
+      case #char "?"; #through;
+      case #char ")";
+        return true;
+    }
+    return false;
 }
 
 te_line_of :: (lines: [] Te_Line, i: s64) -> s64 {
