@@ -3045,6 +3045,10 @@ the files and the overlays' code (2026-12-02); decoded by the launcher
   (count, then parts: x, y, cell, attribute, w, h), one 8bpp sheet (from
   `0xD0`/`0xA0`) and CLUTs, some drawn with another file's (`O_05` with
   `O_01`'s `0x4890`); not decoded, like the events' tiles.
+- **`FUKUTEST/NOZOKI.NBN`** has the cut-ins' layout too (six sheets, CLUT
+  `0x18000`): a camp-bath picture of the girls in gym clothes, drawn whole
+  by that CLUT (seen only in the viewer; which overlay loads it wasn't
+  looked into).
 - **`EV_HI06`** isn't a picture but 4 sheets of standing parts for the
   school trip (SHUGAKU.EXN, through the same six-sheet drawer: CLUT +0
   row 0x11, sheets from +0x2000); the Image Viewer shows them with the
@@ -3235,8 +3239,9 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   `0x10200`), `OPEN.NBN` (the opening's close-ups, 20 sheets from `0x4000`,
   CLUT 0). `TITLE`, `OPTION` and `MAINROM` are in "Menu and minigame sheets" below.
   **Not drawn:** `EXAMINE` (a copy of MAINROM's chunks 4 and 9),
-  `ALBUM`, `GIRLINFO`, `STAFF_R`, `STAFF_T`, `MEMCARD`, `NAME_KAN`, `XA`,
-  `NOZOKI` (not reached in a recorded run, so their CLUTs aren't known);
+  `ALBUM`, `GIRLINFO`, `STAFF_R`, `STAFF_T`, `MEMCARD`, `XA` (not reached in
+  a recorded run, so their CLUTs aren't known; `NAME_KAN` and `XA` start
+  with tables), `NOZOKI` (in "Event pictures");
   `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
 
 ### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`, `NAME_ENT`, `CALROM`; 2026-12-02)

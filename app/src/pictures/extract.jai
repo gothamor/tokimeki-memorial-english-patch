@@ -106,7 +106,7 @@ pictures_extract_work :: (task: *Task) {
     for * entries  if !it.is_dir && begins_with(it.path, "CDROM/EVENT/") && ends_with(it.path, ".BIN")  array_add(*events, it);
     cuts: [..] *Iso_Entry;   // the prologue's cut-ins: event pictures with the CLUT after the sheets
     cuts.allocator = temp;
-    for * entries  if !it.is_dir && begins_with(it.path, "CDROM/PROLODIR/CUT_") && ends_with(it.path, ".NBN")  array_add(*cuts, it);
+    for * entries  if !it.is_dir && ((begins_with(it.path, "CDROM/PROLODIR/CUT_") && ends_with(it.path, ".NBN")) || it.path == "CDROM/FUKUTEST/NOZOKI.NBN")  array_add(*cuts, it);
     scenes: [..] *Iso_Entry;
     scenes.allocator = temp;
     for * entries  if !it.is_dir && ends_with(it.path, ".NBN") && (begins_with(it.path, "CDROM/MAIN_SD/") || begins_with(it.path, "CDROM/CLUB_SD/") || begins_with(it.path, "CDROM/HOLI_SD/") || begins_with(it.path, "CDROM/ETC_SD/"))  array_add(*scenes, it);
@@ -208,7 +208,8 @@ pictures_extract_work :: (task: *Task) {
         p, decode_problem := event_decode(data, PROLOGUE_CUT);
         if decode_problem { skip(e.path, decode_problem); continue; }
         name := path_strip_extension(path_name(e.path));
-        save(*p, "Prologue", name, tprint("Prologue cut-in %", slice(name, 4, name.count - 4)), e.path, 0);
+        if name == "NOZOKI"  save(*p, "Events", "NOZOKI", "Camp bath (FUKUTEST)", e.path, 0);
+        else  save(*p, "Prologue", name, tprint("Prologue cut-in %", slice(name, 4, name.count - 4)), e.path, 0);
     }
 
     // --- The scene animations: each outcome as a storyboard. A file with a

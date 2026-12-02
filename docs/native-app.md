@@ -664,7 +664,7 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
   event 10) in a summer and a winter version (`event_decode`;
   game-internals §7 "Event pictures"), titled "Shiori event 01", and
   the prologue's eight cut-ins (`PROLODIR/CUT_xx`, Prologue, the same
-  layout with the CLUT at `0x18000`);
+  layout with the CLUT at `0x18000`; `FUKUTEST/NOZOKI` too, in Events);
 - the scene animations of `MAIN_SD/`, `CLUB_SD/`, `HOLI_SD/` and
   `ETC_SD/` (Animations): 139 storyboards from 72 files, one per outcome,
   the player and the girl who joins in placed as the game places them, a
@@ -701,10 +701,10 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
 - the 13 save icons from the EXE (Save icons, the three frames side by
   side).
 
-2,145 pictures, about 61 MB, 13 s in a release build (332, 28 MB and
+2,146 pictures, about 61 MB, 13 s in a release build (332, 28 MB and
 3.6 s before the portraits). They're PNG files in
 `%LOCALAPPDATA%\TokimekiPatcher\Pictures\<Category>\NAME.png`, indexed by
-`pictures.ini` (`format=17`, then `pic=category|file|title|w|h|disc
+`pictures.ini` (`format=18`, then `pic=category|file|title|w|h|disc
 file|offset`; for a portrait the offset is its face tile's), written as
 `.part` and renamed last, like `music.ini`. Each category lists its
 pictures by file name. A
@@ -713,7 +713,7 @@ them again: that's how later families get added to an existing library
 (format 2 added the portraits, 3 the event pictures, 4 the scene
 animations, 5 the ending pictures, 6 the sprite sheets, 7 the battle
 backgrounds, 8 the battle sprites, 9 the party's and helpers'
-sprites, 10 the menu sheets, 11 the goldfish game, 12 the sports day's races and `EV_HI06`, 13 the shooter and TwinBee, 14 the ending's layers, 15 name entry, 16 the calendar, 17 the prologue's cut-ins).
+sprites, 10 the menu sheets, 11 the goldfish game, 12 the sports day's races and `EV_HI06`, 13 the shooter and TwinBee, 14 the ending's layers, 15 name entry, 16 the calendar, 17 the prologue's cut-ins, 18 `FUKUTEST/NOZOKI`).
 Problems with single files are skipped and listed, not fatal.
 
 `render/png.jai` writes them compressed (LZ77 with fixed Huffman codes,

@@ -268,11 +268,11 @@ test_events :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     print("decoded % event pictures from % files (% sprite sets)\n", pictures, files, sprite_sets);
 }
 
-// --- The prologue's cut-ins (only with the disc): all eight decode and draw.
+// --- The prologue's cut-ins and FUKUTEST/NOZOKI (only with the disc): all nine decode and draw.
 test_prologue_cuts :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     files := 0;
     for entries {
-        if it.is_dir || !begins_with(it.path, "CDROM/PROLODIR/CUT_")  continue;
+        if it.is_dir || !(begins_with(it.path, "CDROM/PROLODIR/CUT_") || it.path == "CDROM/FUKUTEST/NOZOKI.NBN")  continue;
         data, read_problem := vdisc_read_file(vd, it.lba, it.size);
         expect(!read_problem.count, tprint("% reads", it.path));
         p, problem := event_decode(data, PROLOGUE_CUT);
@@ -285,7 +285,7 @@ test_prologue_cuts :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
         files += 1;
         reset_temporary_storage();
     }
-    expect(files == 8, tprint("the prologue's cut-ins are all there (%)", files));
+    expect(files == 9, tprint("the prologue's cut-ins and FUKUTEST's bath picture are all there (%)", files));
     print("decoded % prologue cut-ins\n", files);
 }
 
