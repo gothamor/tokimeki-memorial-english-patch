@@ -37,6 +37,7 @@ app: struct {
                                 // when the divider only passes the middle going from side to side)
     split_dialogue_start: float;
     open_time:     [3] float = .[-100, -100, -100];   // when each Mode last opened: its elements fade in
+    close_time:    [3] float = .[-100, -100, -100];   // when each Mode last closed: its elements fade out
     // The morph between a side's card on the split screen and the open
     // side: the ときめき.exe card and the PC side's launcher are one window
     // (launcher.jai), the patcher's card and its open card one card
@@ -162,6 +163,7 @@ set_mode :: (m: Mode, snap := false) {
     if m == app.mode  return;
     old := app.mode;
     app.mode = m;
+    app.close_time[old] = ifx snap then ui.time - 100 else ui.time;
     if m == .NATIVE  desk_reset_for_open();
     // Between the split screen and a side, its card and the open side morph.
     app.morph_start = -100;
@@ -610,6 +612,14 @@ fade_in :: (since: float, delay: float) -> float {
     return ease_out_cubic(clamp((since - delay) / FADE_TIME, 0, 1));
 }
 
+// A side closing: its elements fade out together, `since` it closed.
+FADE_OUT_TIME :: 0.36;
+
+fade_out :: (since: float) -> float {
+    if reduced_motion  return 0;
+    return 1 - ease_in_out(clamp(since / FADE_OUT_TIME, 0, 1));
+}
+
 // A side's screen change (`transition` 0..1 over SCREEN_CHANGE_TIME): a
 // crossfade. The old screen fades out over the first 60%; the new one
 // starts fading in at 30%, over it, so neither waits for the other to be
@@ -653,13 +663,20 @@ draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
     }
 
     // Laid out at its open size, so the divider uncovers it as it moves. It
-    // slides in once the side opens, and fades as the side closes.
+    // fades in once the side opens, and out when it closes: everything on
+    // it, the desktop's open windows too, over FADE_OUT_TIME from the click
+    // (not cut off when the divider passes the middle). Fading out, it
+    // takes no input.
     opened := app.mode == side;
-    if opened || open > 0.5 {
+    leaving := ifx opened then 1.0 else fade_out(ui.time - app.close_time[side]);
+    if opened || leaving > 0.01 {
         strip := STRIP_WIDTH * S;
         area := ifx side == .PATCH then Rect.{0, 0, W - strip, xx window_h} else Rect.{strip, 0, W - strip, xx window_h};
         since := ifx opened then ui.time - app.open_time[side] else 100.0;
-        draw_side_content(side, area, ifx opened then 1.0 else smoothstep(0.5, 1.0, open), since);
+        was_blocked := ui.blocked;
+        if !opened  ui.blocked = true;
+        draw_side_content(side, area, leaving, since);
+        ui.blocked = was_blocked;
     }
 
     // The open side shrinking back into its card, which rests where the

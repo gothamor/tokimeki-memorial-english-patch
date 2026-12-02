@@ -305,7 +305,12 @@ crossfade over 0.6 s (`screen_fades`, `SCREEN_CHANGE_TIME`; the user
 found the earlier 0.36 s fade-out-then-in too abrupt): the old screen
 (`prev_screen`) fades out over the first 60% while the new one fades in
 from 30%, drawn over it; neither takes clicks until 60%. There's no
-slide (there was a 26 px one). The first appearance (`intro`) is fades only too.
+slide (there was a 26 px one). A side that closes fades out as a whole
+over 0.36 s from the click (`fade_out`, `app.close_time`), the desktop's
+open windows, the launcher, its chat and the version note together; it
+used to be cut off when the divider passed the middle, so windows on the
+desktop seemed to vanish (the user asked for them to fade, 2026-12-02).
+Fading out, it takes no input. The first appearance (`intro`) is fades only too.
 
 **The launcher morphs** (`draw_launcher_morph`, `launcher.jai`;
 `app.morph_*`, `morph_progress`): the split screen's ときめき.exe card and
@@ -916,7 +921,7 @@ dropped on the exe), plus developer flags:
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
-  `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, and `fade-ready` the patcher's crossfade from Choose to Ready, `--hover SECONDS` after the switch;
+  `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
   `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it

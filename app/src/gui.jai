@@ -6,7 +6,7 @@
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
-//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game|native-closed|morph-open|morph-close|morph-patch|morph-patch-close|fade-ready]
+//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game|native-closed|morph-open|morph-close|morph-patch|morph-patch-close|fade-ready|leave-desk]
 //                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue] [--hover left|right|crt[:NAME]|tv:NAME]
 //
 // The screenshot mode renders one frame offscreen and saves it, for checking
@@ -410,6 +410,14 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         native_fake(.MISSING);
         native_failed("The build didn't finish", "game_012.c:4471:9: error: unknown type name 'u33'\n1 error generated.");
         nat_say("Oh no, the build stopped. Your disc is fine; you can simply try again.");
+      case "leave-desk";
+        // The PC side's desktop with windows open, --hover SECONDS after
+        // the patcher's side is clicked: the windows fade out.
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        set_mode(.NATIVE, snap = true);
+        open_panel(.GAME);
+        desk_open_window(.MUSIC);
       case "fade-ready";
         // The patcher's screen change, --hover SECONDS after Choose -> Ready.
         if !app.has_check  set_fake_disc();
@@ -466,8 +474,13 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         reset_temporary_storage();
         t += dt;
     }
-    if begins_with(screen_name, "morph") || screen_name == "fade-ready" {
+    if begins_with(screen_name, "morph") || screen_name == "fade-ready" || screen_name == "leave-desk" {
         if screen_name == "fade-ready"  go(.READY);
+        else if screen_name == "leave-desk" {
+            // (opened before the desktop put the launcher up: in front of it)
+            for desk.wins  if it.kind == .PANEL || it.kind == .MUSIC  desk_raise(it);
+            set_mode(.PATCH);
+        }
         else set_mode(ifx screen_name == "morph-open" then Mode.NATIVE else ifx screen_name == "morph-patch" then Mode.PATCH else .SPLIT);
         after := 0.2;
         if hover_side.count  after = cast(float) string_to_float(hover_side);
