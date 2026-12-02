@@ -36,7 +36,13 @@ app: struct {
     split_fade:    float = 1;   // 1 on the split screen: its cards, heart and dialogue (not shown
                                 // when the divider only passes the middle going from side to side)
     split_dialogue_start: float;
-    open_time:     [3] float = .[-100, -100, -100];   // when each Mode last opened: its elements slide in
+    open_time:     [3] float = .[-100, -100, -100];   // when each Mode last opened: its elements fade in
+    // The launcher's morph: the split screen's ときめき.exe card and the PC
+    // side's launcher are one window, growing into each other (launcher.jai).
+    morph_from:    Rect;        // where the window was when the side opened (or closed)
+    morph_start:   float = -100;
+    morph_open:    bool;        // true: card -> launcher; false: launcher -> card
+    teaser_card:   Rect;        // the PC side's card, where it was last drawn on the split screen
 
     screen:        Screen;
     shown_screen:  Screen;      // what's drawn (lags `screen` during the transition)
@@ -149,8 +155,22 @@ app_init :: (picked_on_start: string) {
 set_mode :: (m: Mode, snap := false) {
     if snap  spring_snap(*app.divider, mode_target(m));
     if m == app.mode  return;
+    old := app.mode;
     app.mode = m;
     if m == .NATIVE  desk_reset_for_open();
+    // Between the split screen and the PC side, the card and the launcher morph.
+    app.morph_start = -100;
+    if !snap && !reduced_motion && desk.launcher {
+        if old == .SPLIT && m == .NATIVE && app.teaser_card.w > 0 && app.split_fade > 0.98 {
+            app.morph_from = app.teaser_card;
+            app.morph_open = true;
+            app.morph_start = ui.time;
+        } else if old == .NATIVE && m == .SPLIT && desk_visible(desk.launcher) && desk.launcher.last.w > 0 {
+            app.morph_from = desk.launcher.last;
+            app.morph_open = false;
+            app.morph_start = ui.time;
+        }
+    }
     app.open_time[m] = ifx snap then ui.time - 100 else ui.time;
     spring_snap(*app.hand_alpha, 0);   // the hand pointed at the other side's button
     delay := ifx snap then 0.0 else 0.3;
@@ -398,10 +418,10 @@ app_shutdown :: () {
 
 // --- Frame ---
 
-// The intro: the lettering fades in, the cards rise into place with a
-// little overshoot, then the dialogue box, then the version tag slides in.
+// The intro: the lettering fades in, then the cards, the dialogue box and
+// the version tag, one after another, in place.
 intro: struct {
-    card_a, card_dy, dlg_a, dlg_dy, tag_a, tag_dx: float;
+    card_a, dlg_a, tag_a: float;
 }
 
 SPLIT_DIALOGUE :: "Hi! There are two ways to play in English: make an English copy of your disc for an emulator, or build the game to run right on this PC. Pick a side!";
@@ -471,15 +491,13 @@ app_frame :: (dt: float) {
     fade :: (t: float, delay: float, duration: float) -> float { return clamp((t - delay) / duration, 0, 1); }
     it := ifx reduced_motion then 10.0 else app.intro_time;
     app.intro_backdrop = ease_out_cubic(fade(it, 0, 0.7));
-    intro.card_a = ease_out_cubic(fade(it, 0.03, 0.3));
-    intro.card_dy = (1 - ease_out_back(fade(it, 0.03, 0.6))) * 30 * S;
-    intro.dlg_a = ease_out_cubic(fade(it, 0.15, 0.3));
-    intro.dlg_dy = (1 - ease_out_back(fade(it, 0.15, 0.6))) * 24 * S;
-    intro.tag_a = ease_out_cubic(fade(it, 0.25, 0.3));
-    intro.tag_dx = (1 - ease_out_back(fade(it, 0.25, 0.65))) * 46 * S;
+    intro.card_a = ease_out_cubic(fade(it, 0.03, 0.35));
+    intro.dlg_a = ease_out_cubic(fade(it, 0.15, 0.35));
+    intro.tag_a = ease_out_cubic(fade(it, 0.25, 0.35));
 
     // The divider. On the split screen the side under the mouse leans out a
-    // little; a closed side's strip peeks out when hovered.
+    // touch (kept small so the cards don't swim); a closed side's strip
+    // peeks out when hovered.
     W := cast(float) window_w;
     H := cast(float) window_h;
     caption := CAPTION_HEIGHT * S;
@@ -496,7 +514,7 @@ app_frame :: (dt: float) {
     clicked_l, hover_l := interact(hash_id("side-patch"), ifx app.mode == .PATCH then Rect.{} else hover_area(left), focusable = false);
     clicked_r, hover_r := interact(hash_id("side-native"), ifx app.mode == .NATIVE then Rect.{} else hover_area(right), focusable = false);
     target := mode_target(app.mode);
-    lean := 0.022 * (hover_l.hover.value - hover_r.hover.value);
+    lean := 0.006 * (hover_l.hover.value - hover_r.hover.value);
     if app.mode == {
       case .SPLIT;  target += lean;
       case .PATCH;  target -= 10 * S * hover_r.hover.value / W;
@@ -541,9 +559,9 @@ app_frame :: (dt: float) {
     if split_a > 0.01 {
         w := min(W - 2 * 40 * S, 780 * S);
         h := split_dialogue_height();
-        dy, sa := slide_in(ui.time - app.open_time[Mode.SPLIT], 0.12, 1, 120 * S);
+        sa := fade_in(ui.time - app.open_time[Mode.SPLIT], 0.14);
         global_alpha = intro.dlg_a * split_a * sa;
-        draw_dialogue(.{(W - w) / 2, H - 42 * S - h + intro.dlg_dy + (1 - split_a) * 30 * S + dy, w, h}, "Guide", SPLIT_DIALOGUE, app.split_dialogue_start);
+        draw_dialogue(.{(W - w) / 2, H - 42 * S - h, w, h}, "Guide", SPLIT_DIALOGUE, app.split_dialogue_start);
         global_alpha = 1;
     }
 
@@ -571,20 +589,32 @@ smoothstep :: (a: float, b: float, x: float) -> float {
     return t * t * (3 - 2 * t);
 }
 
-// Elements slide in from their side when it opens (and the split screen's
-// cards from both sides when it comes back), one after another: `since`
-// is the time since it opened, `dir` -1 from the left, 1 from the right.
-SLIDE_TIME :: 0.62;
+// Elements fade in, in place, when their side opens (and the split
+// screen's cards when it comes back), one after another: `since` is the
+// time since it opened, `delay` the element's turn.
+FADE_TIME :: 0.34;
 
-slide_in :: (since: float, delay: float, dir: float, distance: float) -> offset: float, alpha: float {
-    if reduced_motion  return 0, 1;
-    t := clamp((since - delay) / SLIDE_TIME, 0, 1);
-    // An ease-out with a small overshoot (smaller than ease_out_back's: the distances are long).
-    c1 :: 0.75;
-    c3 :: c1 + 1;
-    u := t - 1;
-    e := 1 + c3 * u * u * u + c1 * u * u;
-    return dir * (1 - e) * distance, ease_out_cubic(clamp((since - delay) / 0.28, 0, 1));
+fade_in :: (since: float, delay: float) -> float {
+    if reduced_motion  return 1;
+    return ease_out_cubic(clamp((since - delay) / FADE_TIME, 0, 1));
+}
+
+// A side's screen change: the old screen fades out, then the new one in
+// (`transition` 0..1; the screen swaps at 0.5).
+screen_fade :: (transition: float) -> float {
+    if transition >= 1  return 1;
+    if transition < 0.5  return 1 - ease_in_out(transition * 2);
+    return ease_out_cubic((transition - 0.5) * 2);
+}
+
+// The launcher's morph (set_mode): how far it is, 0..1, eased; false when
+// none is running.
+MORPH_TIME :: 0.5;
+
+morph_progress :: () -> float, bool {
+    t := (ui.time - app.morph_start) / MORPH_TIME;
+    if t < 0 || t >= 1  return 1, false;
+    return ease_out_cubic(t), true;
 }
 
 // One side: its card on the split screen (the teaser), its whole flow when
@@ -594,13 +624,14 @@ draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
     S := ui_scale();
     W := cast(float) window_w;
     push_clip(pane);
-    dir := ifx side == .PATCH then -1.0 else 1.0;
 
+    // (The PC side's card is the launcher's window while they morph.)
+    morph_e, morphing := morph_progress();
     teaser_fade := (1 - smoothstep(0.06, 0.45, max(open, closed))) * intro.card_a * app.split_fade;
-    if teaser_fade > 0.01 {
-        dx, a := slide_in(ui.time - app.open_time[Mode.SPLIT], ifx side == .PATCH then 0.0 else 0.07, dir, pane.w * 0.75);
+    if teaser_fade > 0.01 && !(side == .NATIVE && morphing) {
+        a := fade_in(ui.time - app.open_time[Mode.SPLIT], ifx side == .PATCH then 0.0 else 0.07);
         ui.blocked = teaser_fade * a < 0.9;
-        draw_teaser(side, pane, teaser_fade * a, dx);
+        draw_teaser(side, pane, teaser_fade * a);
         ui.blocked = false;
     }
 
@@ -611,7 +642,15 @@ draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
         strip := STRIP_WIDTH * S;
         area := ifx side == .PATCH then Rect.{0, 0, W - strip, xx window_h} else Rect.{strip, 0, W - strip, xx window_h};
         since := ifx opened then ui.time - app.open_time[side] else 100.0;
-        draw_side_content(side, area, ifx opened then 1.0 else smoothstep(0.5, 1.0, open), since, dir);
+        draw_side_content(side, area, ifx opened then 1.0 else smoothstep(0.5, 1.0, open), since);
+    }
+
+    // The launcher shrinking back into its card, which rests where the
+    // split screen puts it.
+    if side == .NATIVE && morphing && !app.morph_open {
+        rest_x := app.divider.target * W;   // where the divider is going (with the hover's lean)
+        rest := Rect.{rest_x, 0, W - rest_x, xx window_h};
+        draw_launcher_morph(app.morph_from, teaser_card_rect(.NATIVE, rest), 1 - morph_e);
     }
 
     strip_a := smoothstep(0.55, 1.0, closed);
@@ -620,10 +659,10 @@ draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
 
 // An open side: the card with its screen, the title tab, the version tag
 // and the dialogue box, centered in `area` (the PC side's are windows on
-// its desktop: draw_native_windows, desk_shell.jai). Each slides in from `dir` in
-// turn: the card, its contents, the dialogue box, the version tag.
-draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: float) {
-    if side == .NATIVE { draw_native_windows(area, alpha, since, dir); return; }
+// its desktop: draw_native_windows, launcher.jai). Each fades in, in turn:
+// the card, its contents, the dialogue box, the version tag.
+draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float) {
+    if side == .NATIVE { draw_native_windows(area, alpha, since); return; }
     S := ui_scale();
     dt := ui.dt;
     caption := CAPTION_HEIGHT * S;
@@ -633,11 +672,10 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: f
     show_version := area.w - card_w >= 2 * 100 * S;
     if show_version  card_w = min(card_w, area.w - 2 * 104 * S);
 
-    distance := area.w * 0.6;
-    card_dx, card_sa := slide_in(since, 0.04, dir, distance);
-    inner_dx, inner_sa := slide_in(since, 0.16, dir, 110 * S);
-    dlg_dx, dlg_sa := slide_in(since, 0.11, dir, distance);
-    tag_dx, tag_sa := slide_in(since, 0.22, dir, distance * 0.6);
+    card_sa := fade_in(since, 0.02);
+    inner_sa := fade_in(since, 0.12);
+    dlg_sa := fade_in(since, 0.09);
+    tag_sa := fade_in(since, 0.18);
 
     dialogue_h := dialogue_height(card_w, app.dialogue);
     spring_update(*app.panel_height, dt, 220, 26);
@@ -646,7 +684,7 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: f
     stack_h := tab_h + card_h + gap + dialogue_h;
 
     top := caption + max(8 * S, (area.h - caption - footer_h - stack_h) / 2);
-    card := Rect.{area.x + (area.w - card_w) / 2 + card_dx, top + tab_h + intro.card_dy, card_w, card_h};
+    card := Rect.{area.x + (area.w - card_w) / 2, top + tab_h, card_w, card_h};
 
     card_a := intro.card_a * alpha * card_sa;
     global_alpha = card_a;
@@ -654,16 +692,9 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: f
     panel := inset(card, CARD_FRAME * S);
     content := Rect.{panel.x + PANEL_PADDING * S, panel.y + PANEL_PADDING * S, panel.w - 2 * PANEL_PADDING * S, 0};
 
-    // Content, sliding with the screen transition (and in after the card).
+    // Content: on a screen change the old one fades out, then the new one in.
     transition := app.transition;
-    phase := ifx transition < 0.5 then transition * 2 else (transition - 0.5) * 2;
-    content_alpha: float;
-    offset: float;
-    if transition >= 1 { content_alpha = 1; offset = 0; }
-    else if transition < 0.5 { content_alpha = 1 - ease_in_out(phase); offset = -26 * S * ease_in_out(phase); }
-    else { content_alpha = ease_out_cubic(phase); offset = 26 * S * (1 - ease_out_cubic(phase)); }
-    if reduced_motion  offset = 0;
-    content.x += offset + inner_dx;
+    content_alpha := screen_fade(transition);
 
     was_blocked := ui.blocked;
     ui.blocked = was_blocked || transition < 0.5 || card_a * inner_sa < 0.9;
@@ -686,43 +717,67 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float, dir: f
     draw_title_tab(card, patch_tab_label());
     if show_version {
         global_alpha = intro.tag_a * alpha * tag_sa;
-        draw_version_tag(.{card.x - card_dx + tag_dx + intro.tag_dx, card.y - intro.card_dy, card.w, card.h});
+        draw_version_tag(card);
     }
 
     global_alpha = intro.dlg_a * alpha * dlg_sa;
-    dialogue := Rect.{card.x - card_dx + dlg_dx, card.y - intro.card_dy + card.h + gap + intro.dlg_dy, card.w, dialogue_h};
+    dialogue := Rect.{card.x, card.y + card.h + gap, card.w, dialogue_h};
     draw_dialogue(dialogue, "Patcher", app.dialogue, app.dialogue_start);
     global_alpha = 1;
 }
 
 // --- The split screen: a card for each side ---
 
-draw_teaser :: (side: Mode, pane: Rect, alpha: float, dx: float) {
+teaser_texts :: (native: bool) -> title: string, sub: string, body: string {
+    if native  return "Play on this PC", "The native PC version: no emulator",
+                      "Builds the game into a Windows program from your own disc, once. Then it's one click to play, in a window or fullscreen.";
+    return "Make an English disc", "For DuckStation and other emulators",
+           "Writes the English translation into a copy of your BIN/CUE. Your original files stay untouched.";
+}
+
+teaser_styles :: (native: bool) -> title: Text_Style, sub: Text_Style, body: Text_Style {
+    S := ui_scale();
+    title := Text_Style.{font = .HEAVY, size = 23 * S, color = ifx native then Desk.ink else Theme.cream};
+    sub := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Desk.aqua_dark else rgb(0xFFE36E)};
+    body := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Desk.ink_soft else Theme.cream_soft};
+    return title, sub, body;
+}
+
+teaser_body_lines :: (native: bool, card_w: float) -> [] string {
+    S := ui_scale();
+    _, _, body := teaser_texts(native);
+    _, _, body_style := teaser_styles(native);
+    inner_w := card_w - 2 * (ifx native then DESK_SIDE else CARD_FRAME + PANEL_PADDING) * S;
+    return wrap_text(body, inner_w, body_style);
+}
+
+// Where a side's card sits on the split screen, in `pane` (its half),
+// without the hover's lift.
+teaser_card_rect :: (side: Mode, pane: Rect) -> Rect {
     S := ui_scale();
     native := side == .NATIVE;
     caption := CAPTION_HEIGHT * S;
-    a := anim_for(hash_id(ifx native then "side-native" else "side-patch"));
-    h := a.hover.value;
-
-    title_style := Text_Style.{font = .HEAVY, size = 23 * S, color = ifx native then Desk.ink else Theme.cream};
-    sub_style := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Desk.aqua_dark else rgb(0xFFE36E)};
-    body_style := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Desk.ink_soft else Theme.cream_soft};
-    title := ifx native then "Play on this PC" else "Make an English disc";
-    sub := ifx native then "The native PC version: no emulator" else "For DuckStation and other emulators";
-    body := ifx native
-        then "Builds the game into a Windows program from your own disc, once. Then it's one click to play, in a window or fullscreen."
-        else "Writes the English translation into a copy of your BIN/CUE. Your original files stay untouched.";
-
+    _, _, body_style := teaser_styles(native);
     w := min(pane.w - 2 * 30 * S, 380 * S);
-    inner_w := w - 2 * (ifx native then DESK_SIDE else CARD_FRAME + PANEL_PADDING) * S;
-    lines := wrap_text(body, inner_w, body_style);
+    lines := teaser_body_lines(native, w);
     lh := text_line_height(body_style) * 1.12;
     content_h := 74 * S + 34 * S + 24 * S + 10 * S + lines.count * lh + 16 * S + 26 * S + 18 * S + 48 * S;
     card_h := content_h + (ifx native then (DESK_TOP + DESK_BOTTOM) - 14 else 2 * (CARD_FRAME + PANEL_PADDING)) * S;
     bottom := window_h - split_dialogue_height() - 60 * S;
-    cx := pane.x + pane.w / 2 + dx;
+    cx := pane.x + pane.w / 2;
     y := caption + 24 * S + max(0.0, (bottom - caption - 24 * S - card_h) / 2);
-    card := Rect.{cx - w / 2, y + intro.card_dy - 6 * S * h, w, card_h};
+    return .{cx - w / 2, y, w, card_h};
+}
+
+draw_teaser :: (side: Mode, pane: Rect, alpha: float) {
+    S := ui_scale();
+    native := side == .NATIVE;
+    a := anim_for(hash_id(ifx native then "side-native" else "side-patch"));
+    h := a.hover.value;
+
+    card := teaser_card_rect(side, pane);
+    if native  app.teaser_card = card;
+    card.y -= 2 * S * h;   // hovered, it lifts a little
 
     global_alpha = alpha;
     c: Rect;
@@ -731,13 +786,27 @@ draw_teaser :: (side: Mode, pane: Rect, alpha: float, dx: float) {
         pressed: Title_Button;
         c, pressed = draw_desk_window(card, "ときめき.exe", "The PC version", "", true, "teaser", null);
         if pressed == .MAXIMIZE  set_mode(.NATIVE);   // the window fills the screen: the side opens
-        c.y -= 14 * S;
     } else {
         if h > 0.01  draw_shape(.ROUND_RECT, inset(card, -10 * S), .{fill = rgb(0xFFF1A0, 0.40 * h), radius = 22 * S, softness = 16 * S});
         draw_card(card);
         draw_title_tab(card, "PlayStation");
-        c = inset(card, (CARD_FRAME + PANEL_PADDING) * S);
     }
+    draw_teaser_body(side, card, h);
+    global_alpha = 1;
+}
+
+// A card's contents: its emblem, title, what it does, its status and its
+// button. `card` is the card's frame (the PC side's: its window).
+draw_teaser_body :: (side: Mode, card: Rect, h: float) {
+    S := ui_scale();
+    native := side == .NATIVE;
+    title, sub, _ := teaser_texts(native);
+    title_style, sub_style, body_style := teaser_styles(native);
+    lines := teaser_body_lines(native, card.w);
+    lh := text_line_height(body_style) * 1.12;
+    c := ifx native then Rect.{card.x + DESK_SIDE * S, card.y + (DESK_TOP - 14) * S, card.w - 2 * DESK_SIDE * S, 0}
+                    else inset(card, (CARD_FRAME + PANEL_PADDING) * S);
+    cx := card.x + card.w / 2;
     iy := c.y + 34 * S;
     if native  draw_monitor(cx, iy, 34 * S, h);
     else       draw_disc(cx, iy, 32 * S, spin = ui.time * (0.6 + 4 * h));
@@ -764,7 +833,6 @@ draw_teaser :: (side: Mode, pane: Rect, alpha: float, dx: float) {
     label := ifx native then (ifx nat.state == .CURRENT && nat.has_check then "Play ♥" else "Set it up ♥") else "Make a copy ♥";
     if button(label, .{cx - bw / 2, ty, bw, 46 * S}, ifx native then Button_Kind.GEL else .PRIMARY, ifx native then "teaser-native" else "teaser-patch")
         set_mode(side);
-    global_alpha = 1;
 }
 
 teaser_status :: (side: Mode) -> string, Color {

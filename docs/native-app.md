@@ -15,7 +15,9 @@ Direct3D 11, and needs no Python. It has two sides:
 The window opens **split down the middle**: the patcher on the left, the
 PC version on the right, each with a card (what it does, a status chip, a
 button) and a "Guide" dialogue box across both. The side under the mouse
-leans out a little.
+leans out a touch (0.6% of the width since 2026-12-02, was 2.2%: the
+user asked for less movement on the split screen) and its card lifts
+2 px.
 
 **Two looks** (the user asked for the PC side to be "completely different,
 still Tokimeki, more technology", 2026-11-30, then for "a pseudo PC" in the
@@ -293,16 +295,33 @@ text), and `apps/` (one file per kind of window).
 - Hit tests made before the windows are drawn (the icons) use last
   frame's window rects (`Desk_Win.last`).
 
-**Elements slide in from their side** (`slide_in`, `app.open_time`): when
-a side opens, its card slides in from that side (the patcher's from the
-left, the PC side's from the right), its contents a beat later inside it
-(clipped to the card), then the dialogue box, then the version tag, each
-with a slight overshoot. Back on the split screen, the two cards come in
-from their own sides and the Guide's box rises.
+**Elements fade in, in place** (`fade_in`, `app.open_time`; since
+2026-12-02, at the user's request, instead of sliding in from their side
+with an overshoot): when a side opens, its card fades in, its contents a
+beat later, then the dialogue box, then the version tag (0.34 s each,
+an ease-out, staggered). Back on the split screen, the two cards and
+the Guide's box fade in the same way. A side's screen change fades the
+old screen out and the new one in (`screen_fade`), without the old
+26 px slide. The first appearance (`intro`) is fades only too.
+
+**The launcher morphs** (`draw_launcher_morph`, `launcher.jai`;
+`app.morph_*`, `morph_progress`): the split screen's ときめき.exe card and
+the PC side's launcher are one window. Opening the PC side from the
+split screen grows the card into the launcher where it sits on the
+desktop; going back shrinks the launcher into the card's resting place
+(computed for where the divider is going, `teaser_card_rect`). The frame
+moves and resizes over 0.5 s with an ease-out (no overshoot; it stays
+ahead of the divider, so the divider's clip never cuts it), with a soft
+light behind it; the card's contents fade out in the first 45% and the
+launcher's screen fades in from 38%, each at its own size and centred.
+It takes no input while it runs. The chat, the version note and other
+windows fade in after it. Opening the PC side from the patcher's side
+(its strip) has no card to grow from: everything fades. Not with
+reduced motion.
 
 **Clicking a side opens it**: the divider (`app.divider`, a spring over
 the window width's fraction) sweeps to the far edge, the opening side's
-whole flow slides in (above), laid out at its open size so the moving
+whole flow fades in (above), laid out at its open size so the moving
 divider uncovers it, and the other side shrinks to a **strip** at the edge
 (`STRIP_WIDTH`, 58 px) with its name read along it (upwards on the left,
 downwards on the right), its emblem and an arrow. The strip peeks out when
@@ -882,6 +901,7 @@ dropped on the exe), plus developer flags:
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
+  `morph-open`, `morph-close` and `morph-patch` show the PC side opening from the split screen (the launcher's morph), going back, and the patcher's side opening, `--hover SECONDS` after the switch;
   `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
@@ -1103,7 +1123,7 @@ above, in our own words and font:
 | The white pointing-hand cursor | Points at the keyboard-focused item and the main action, bobbing |
 
 Palette: `app/src/ui/theme.jai`. Motion uses springs (`anim.jai`) for hover,
-press, focus, the card height, screen transitions (fade and slide), the
+press, focus, the card height, screen transitions (fades), the
 heart toggle, the "done" heart pop and a burst of petals and hearts.
 
 The flow:

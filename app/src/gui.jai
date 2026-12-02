@@ -6,7 +6,7 @@
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
-//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game|native-closed]
+//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game|native-closed|morph-open|morph-close|morph-patch]
 //                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue] [--hover left|right|crt[:NAME]|tv:NAME]
 //
 // The screenshot mode renders one frame offscreen and saves it, for checking
@@ -281,7 +281,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
     app_wait_for_tasks();
     if hover_side == "left"   { input.mouse_x = window_w * 0.25; input.mouse_y = window_h * 0.4; }
     if hover_side == "right"  { input.mouse_x = window_w * 0.75; input.mouse_y = window_h * 0.4; }
-    if screen_name.count && screen_name != "split" && screen_name != "petals"
+    if screen_name.count && screen_name != "split" && screen_name != "petals" && !begins_with(screen_name, "morph")
         set_mode(ifx begins_with(screen_name, "native") then Mode.NATIVE else .PATCH, snap = true);
 
     native_fake :: (state: Game_Build_State) #expand {
@@ -321,6 +321,15 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         // --hover crt[:NAME]: the TV drop-down open (on that TV); tv:NAME closed.
         screenshot_crt(hover_side);
         if begins_with(hover_side, "crt")  dropdown_open_for_shot = hash_id("crt", hash_id("native"));
+      case "morph-open"; #through;
+      case "morph-patch"; #through;
+      case "morph-close";
+        // The launcher's morph, --hover SECONDS after the split screen opens
+        // the PC side (morph-open) or the PC side goes back (morph-close);
+        // morph-patch: the patcher's side opening (a fade, no morph).
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        if screen_name == "morph-close"  set_mode(.NATIVE, snap = true);
       case "native-closed";
         // The launcher closed (its chat with it) once the desktop is up;
         // --hover reopen: then opened again from ときめき.exe.
@@ -451,6 +460,19 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         input_end_frame();
         reset_temporary_storage();
         t += dt;
+    }
+    if begins_with(screen_name, "morph") {
+        set_mode(ifx screen_name == "morph-open" then Mode.NATIVE else ifx screen_name == "morph-patch" then Mode.PATCH else .SPLIT);
+        after := 0.2;
+        if hover_side.count  after = cast(float) string_to_float(hover_side);
+        elapsed := 0.0;
+        while elapsed < after {
+            array_reset_keeping_memory(*draw_list);
+            app_frame(dt);
+            input_end_frame();
+            reset_temporary_storage();
+            elapsed += dt;
+        }
     }
     if screen_name == "native-closed" && desk.launcher {
         desk_close(desk.launcher);

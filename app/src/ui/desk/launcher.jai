@@ -1,12 +1,16 @@
 // The launcher's own windows on the desktop: ときめき.exe (the PC version's
-// screens, native_side.jai) and its chat, laid out and slid in with the side.
+// screens, native_side.jai) and its chat, laid out and faded in with the
+// side. Between the split screen and the PC side, the split screen's
+// ときめき.exe card and the launcher morph into each other
+// (draw_launcher_morph).
 
 // --- The launcher, its chat, and the other windows ---
 
 // The PC side's windows, back to front, and the note with the version stuck
-// on the desktop beside where the launcher opens. The launcher, the chat
-// and the note slide in from the right in turn (`since`, `dir`; slide_in).
-draw_native_windows :: (area: Rect, alpha: float, since: float, dir: float) {
+// on the desktop beside where the launcher opens. They fade in, in place,
+// one after another (`since`; fade_in); when the launcher grew out of the
+// split screen's card, the others wait for it.
+draw_native_windows :: (area: Rect, alpha: float, since: float) {
     S := ui_scale();
     dt := ui.dt;
     caption := CAPTION_HEIGHT * S;
@@ -16,11 +20,14 @@ draw_native_windows :: (area: Rect, alpha: float, since: float, dir: float) {
     show_note := area.w - card_w >= 2 * 100 * S;
     if show_note  card_w = min(card_w, area.w - 2 * 104 * S);
 
-    distance := area.w * 0.6;
-    card_dx, card_sa := slide_in(since, 0.04, dir, distance);
-    inner_dx, inner_sa := slide_in(since, 0.16, dir, 110 * S);
-    dlg_dx, dlg_sa := slide_in(since, 0.11, dir, distance);
-    tag_dx, tag_sa := slide_in(since, 0.22, dir, distance * 0.6);
+    morph_e, morphing := morph_progress();
+    grew := app.morph_open && app.morph_start == app.open_time[Mode.NATIVE];   // this opening was a morph
+    after := ifx grew then MORPH_TIME * 0.6 else 0.0;
+    card_sa := fade_in(since, 0.02);
+    inner_sa := fade_in(since, 0.12);
+    dlg_sa := fade_in(since, 0.09 + after);
+    tag_sa := fade_in(since, 0.18 + after);
+    others_sa := fade_in(since, 0.04 + after);
 
     dialogue_h := dialogue_height(card_w, nat.dialogue);
     spring_update(*nat.panel_height, dt, 220, 26);
@@ -39,11 +46,7 @@ draw_native_windows :: (area: Rect, alpha: float, since: float, dir: float) {
         desk.cascade_launcher = false;
     }
     card := desk_place(base, *desk.launcher.offset);
-    card.x += card_dx;
-    card.y += intro.card_dy;
     chat := desk_place(chat_base, *desk.chat.offset);
-    chat.x += dlg_dx;
-    chat.y += intro.dlg_dy;
     desk.launcher.home = card;
     desk.chat.home = chat;
     for desk.wins  if it.kind != .LAUNCHER && it.kind != .CHAT && !it.closed  it.home = desk_app_rect(it);
@@ -51,7 +54,7 @@ draw_native_windows :: (area: Rect, alpha: float, since: float, dir: float) {
     // The note is on the desktop: it stays when the windows move or minimize.
     if show_note {
         global_alpha = intro.tag_a * alpha * tag_sa;
-        note_card := Rect.{base.x + tag_dx + intro.tag_dx, base.y, base.w, base.h};
+        note_card := base;
         desk.note_rect = draw_desk_version_tag(note_card);
     }
 
@@ -67,23 +70,30 @@ draw_native_windows :: (area: Rect, alpha: float, since: float, dir: float) {
         ui.blocked = was_blocked || menu_is_open() || desk.owner != w.id && (desk.owner != 0 || desk.modal != 0);
         active := front == w;
         if w.kind == {
-          case .LAUNCHER; draw_launcher_window(w, card, alpha * card_sa, inner_dx, inner_sa, active);
+          case .LAUNCHER;
+            if morphing {
+                // Growing out of the card here; shrinking back, it's drawn
+                // with the split screen (draw_side), towards its card.
+                if app.morph_open {
+                    global_alpha = intro.card_a * alpha;
+                    draw_launcher_morph(card, app.morph_from, morph_e);
+                }
+                w.rect = card;
+            } else draw_launcher_window(w, card, alpha * card_sa, inner_sa, active);
           case .CHAT;
             global_alpha = intro.dlg_a * alpha * dlg_sa;
             handle_title(w, draw_desk_chat(w, chat, "Launcher", nat.dialogue, nat.dialogue_start, active));
             w.rect = chat;
           case;
-            r := w.home;
-            r.x += card_dx;
-            global_alpha = intro.card_a * alpha * card_sa;
-            draw_app_window(w, r, active);
+            global_alpha = intro.card_a * alpha * others_sa;
+            draw_app_window(w, w.home, active);
         }
     }
     ui.blocked = was_blocked;
     global_alpha = 1;
 }
 
-draw_launcher_window :: (w: *Desk_Win, card: Rect, alpha: float, inner_dx: float, inner_sa: float, active: bool) {
+draw_launcher_window :: (w: *Desk_Win, card: Rect, alpha: float, inner_sa: float, active: bool) {
     S := ui_scale();
     card_a := intro.card_a * alpha;
     global_alpha = card_a;
@@ -93,16 +103,11 @@ draw_launcher_window :: (w: *Desk_Win, card: Rect, alpha: float, inner_dx: float
     w.rect = card;
     handle_title(w, pressed);
 
-    // Content, sliding with the screen transition (and in after the window).
+    // Content: on a screen change the old one fades out, then the new one in
+    // (and in after the window).
     transition := nat.transition;
-    phase := ifx transition < 0.5 then transition * 2 else (transition - 0.5) * 2;
-    content_alpha: float;
-    offset: float;
-    if transition >= 1 { content_alpha = 1; offset = 0; }
-    else if transition < 0.5 { content_alpha = 1 - ease_in_out(phase); offset = -26 * S * ease_in_out(phase); }
-    else { content_alpha = ease_out_cubic(phase); offset = 26 * S * (1 - ease_out_cubic(phase)); }
-    if reduced_motion  offset = 0;
-    content := Rect.{inner.x + offset + inner_dx, inner.y, inner.w, 0};
+    content_alpha := screen_fade(transition);
+    content := Rect.{inner.x, inner.y, inner.w, 0};
 
     ui.blocked = ui.blocked || transition < 0.5 || card_a * inner_sa < 0.9;
     global_alpha = content_alpha * card_a * inner_sa;
@@ -115,6 +120,51 @@ draw_launcher_window :: (w: *Desk_Win, card: Rect, alpha: float, inner_dx: float
     global_alpha = card_a;
     ui.blocked = was_blocked;
     nat.panel_height.target = used;
+}
+
+// The split screen's ときめき.exe card and the launcher are one window:
+// opening the PC side grows the card into the launcher, going back to the
+// split screen shrinks the launcher into the card. The frame moves and
+// resizes with an ease-out (no overshoot) and a soft light behind it; the
+// card's contents fade out early and the launcher's screen fades in late,
+// each at its own size and centred, so the two never overlap. `l` is how
+// far it is the launcher, 0 (the card) to 1. It takes no input.
+draw_launcher_morph :: (launcher: Rect, card: Rect, l: float) {
+    S := ui_scale();
+    r := lerp_rect(card, launcher, l);
+    was_blocked := ui.blocked;
+    ui.blocked = true;
+    defer ui.blocked = was_blocked;
+    base_alpha := global_alpha;
+    defer global_alpha = base_alpha;
+
+    glow := sin(PI * clamp(l, 0, 1));
+    if glow > 0.01  draw_shape(.ROUND_RECT, inset(r, -14 * S), .{fill = rgb(0xFFFFFF, 0.32 * glow), radius = 18 * S, softness = 24 * S});
+
+    is_launcher := l >= 0.5;
+    title := ifx is_launcher then tprint("ときめき.exe  -  %", native_tab_label()) else "ときめき.exe";
+    status := ifx is_launcher then native_status_text() else "The PC version";
+    right := ifx is_launcher then tprint("% cores", processor_count()) else "";
+    inner := draw_desk_window(r, title, status, right, true, ifx is_launcher then "main" else "teaser", null);
+    body := inset(desk_body(r), 2 * S);
+
+    // The card's contents, as on the card, centred in the window.
+    card_a := 1 - smoothstep(0.0, 0.45, l);
+    if card_a > 0.01 {
+        push_clip(body);
+        global_alpha = base_alpha * card_a;
+        draw_teaser_body(.NATIVE, .{r.x + (r.w - card.w) / 2, r.y, card.w, card.h}, 0);
+    }
+    // The launcher's screen at its own width, centred (and still measured,
+    // so the launcher's height keeps up while it's hidden).
+    {
+        push_clip(body);
+        global_alpha = base_alpha * smoothstep(0.38, 0.95, l);
+        content_w := launcher.w - 2 * DESK_SIDE * S;
+        used := native_screen(.{inner.x + (inner.w - content_w) / 2, inner.y, content_w, 0});
+        nat.panel_height.target = used;
+    }
+    ui.hand_target_set = false;   // the pointing hand waits for the window to settle
 }
 
 native_status_text :: () -> string {
