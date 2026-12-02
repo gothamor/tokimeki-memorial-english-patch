@@ -441,6 +441,7 @@ app_is_calm :: () -> bool {
     if app.mode == .SPLIT && ui.time - app.split_dialogue_start < 0.3 + count_codepoints(SPLIT_DIALOGUE) / 55.0 + 0.2  return false;
     if ui.hand_target_set  return false;   // the hand bobs
     if music_playing() && desk_find_kind(.MUSIC) && app.mode == .NATIVE  return false;   // the scope moves
+    if music_vis_moving() && app.mode == .NATIVE  return false;   // the visualizations settle or change
     if pictures.thumbs.task || pictures.extract  return false;   // thumbnails or the copy's progress come in
     return !widget_animating();
 }

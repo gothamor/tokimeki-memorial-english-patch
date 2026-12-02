@@ -15,6 +15,7 @@ FEED_AHEAD :: 6615;           // frames queued ahead (0.15 s)
 FEED_CHUNK :: 735;            // frames rendered at a time (one 60 Hz tick)
 FADE_SECONDS :: 8.0;          // "Play through": a looping song fades out after its second loop
 SCOPE_SIZE :: 512;
+WAVE_SIZE :: 16384;           // the visualizations' samples: every frame, mono, 0.37 s (more than FEED_AHEAD + an FFT)
 
 music: struct {
     lib:        Music_Library;
@@ -27,6 +28,10 @@ music: struct {
     grab:       float;
     last_row:   s64 = -1;     // double clicks
     last_click: float;
+    visuals:    bool;         // the visualizations in the list's place (music_vis.jai)
+    vis_style:  s32;          // which one (VIS_STYLES)
+    vis:        Music_Vis;    // their analysis and motion
+    mini:       bool;         // the mini player: the display and the deck only
 
     // Shared with the thread: the UI writes these under `mutex`.
     mutex:      Mutex;
@@ -47,6 +52,8 @@ music: struct {
     error_ready: bool;
     scope:      [SCOPE_SIZE] s16;   // the last output, mono
     scope_pos:  s64;
+    wave:       [WAVE_SIZE] s16;    // every frame queued, mono (wave_pos: the next one's)
+    wave_pos:   s64;
 }
 
 // --- The UI's side ---
@@ -175,6 +182,36 @@ music_render_to_wav :: (index: s64, path: string, seconds: float) -> string {
     return "";
 }
 
+// The screenshot harness: the scope and the visualizations' samples as
+// if `index` were playing at `seconds` (rendered here; nothing is heard).
+music_prime_wave :: (index: s64, seconds: float) {
+    source: Source;
+    if source_open(*source, index)  return;
+    defer source_close(*source);
+    if source.track.kind != .SEQ  source_seek(*source, seconds);
+    pcm: [..] s16;
+    defer array_free(pcm);
+    volume := music.volume;
+    music.volume = 1;
+    defer music.volume = volume;
+    want := ifx source.track.kind == .SEQ then cast(s64) (seconds * AUDIO_RATE) else WAVE_SIZE;
+    rendered := 0;
+    while rendered < want && !source.done {
+        array_reset_keeping_memory(*pcm);
+        source_render(*source, *pcm, FEED_CHUNK);
+        if !pcm.count  break;
+        frames := pcm.count / 2;
+        for f: 0..frames - 1 {
+            mono := cast(s16) ((cast(s32) pcm[f * 2] + pcm[f * 2 + 1]) / 2);
+            music.wave[(music.wave_pos + f) % WAVE_SIZE] = mono;
+            if f % 4 == 0 { music.scope[music.scope_pos % SCOPE_SIZE] = mono; music.scope_pos += 1; }
+        }
+        music.wave_pos += frames;
+        source.frames += frames;
+        rendered += frames;
+    }
+}
+
 // --- The thread ---
 
 #scope_file
@@ -285,11 +322,14 @@ queue :: (s: *Source, out: [..] s16) {
         r := cast(float) out[f * 2 + 1] * g;
         out[f * 2] = cast(s16) clamp(l, -32768, 32767);
         out[f * 2 + 1] = cast(s16) clamp(r, -32768, 32767);
+        mono := cast(s16) ((cast(s32) out[f * 2] + out[f * 2 + 1]) / 2);
+        music.wave[(music.wave_pos + f) % WAVE_SIZE] = mono;
         if f % 4 == 0 {
-            music.scope[music.scope_pos % SCOPE_SIZE] = cast(s16) ((cast(s32) out[f * 2] + out[f * 2 + 1]) / 2);
+            music.scope[music.scope_pos % SCOPE_SIZE] = mono;
             music.scope_pos += 1;
         }
     }
+    music.wave_pos += frames;
     audio_out_queue(out);
     s.frames += frames;
     if s.fade_from >= 0 && s.frames - s.fade_from >= cast(s64) (FADE_SECONDS * AUDIO_RATE)  s.done = true;

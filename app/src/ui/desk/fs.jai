@@ -316,6 +316,7 @@ files_load :: () {
               case "window";       read_window_record(value);
               case "recent";       if files.recent.count < 10  array_add(*files.recent, copy_string(value));
               case "word_wrap";    files.note_no_wrap = number() == 0;
+              case "music_view";   read_music_view(value);
               case "open";         array_add(*system.reopen, copy_string(value));
             }
         }
@@ -432,6 +433,7 @@ files_ini_text :: () -> string {
     print_to_builder(*b, "mines_best=%,%,%\n", d.mines_best[0], d.mines_best[1], d.mines_best[2]);
     print_to_builder(*b, "word_wrap=%\n", cast(s32) !files.note_no_wrap);
     print_to_builder(*b, "skip_boot=%\n", cast(s32) d.skip_boot);
+    append(*b, music_view_line());
     window_memory_lines(*b);
     open_window_lines(*b);
     return builder_to_string(*b,, temp);

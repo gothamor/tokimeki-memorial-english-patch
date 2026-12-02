@@ -61,6 +61,7 @@
 #load "ui/desk/apps/display.jai";
 #load "ui/desk/apps/message.jai";
 #load "ui/desk/apps/music.jai";
+#load "ui/desk/apps/music_vis.jai";
 #load "ui/desk/apps/explorer.jai";
 #load "ui/desk/apps/file_dialog.jai";
 #load "ui/desk/apps/find_text.jai";
@@ -431,7 +432,17 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         music_dir_override = copy_string(ifx output_arg.count then output_arg else tprint("%\\TokimekiPatcher\\Music", env("LOCALAPPDATA")));
         music_library_load(*music.lib);
         for music.lib.tracks  if it.kind == .XA { music.current = it_index; music.selected = it_index; music.position = it.seconds * 0.4; break; }
-        if hover_side == "paused"  music.paused = true;
+        // --hover paused | visuals[:STYLE] | mini[:visuals[:STYLE]]: the
+        // visualizations from the piece's own sound there (rendered, not heard).
+        for part, i: split(hover_side, ":",, allocator = temp) {
+            if part == "paused"  music.paused = true;
+            if part == "visuals" music.visuals = true;
+            if part == "mini"    music.mini = true;
+            if part == "name"    music.vis.changed_at = ui.time;   // the style's name and arrows
+            v, ok := string_to_int(part);
+            if ok && i > 0  music.vis_style = cast(s32) clamp(v, 0, VIS_STYLES.count - 1);
+        }
+        if music.current >= 0 && (music.visuals || music.mini)  music_prime_wave(music.current, music.position);
         desk_open_window(.MUSIC);
       case "native-display";
         native_fake(.CURRENT);

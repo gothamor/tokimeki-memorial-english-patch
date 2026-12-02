@@ -455,7 +455,10 @@ draw_gel :: (r: Rect, radius: float, top: Color, bottom: Color, edge: Color, glo
     draw_rect(gloss, rgb(0xFFFFFF, 0.82), gloss_r, fill_bottom = rgb(0xFFFFFF, 0.12));
 }
 
-Title_Button :: enum s8 { NONE :: -1; CLOSE :: 0; MAXIMIZE; MINIMIZE; MENU; }
+Title_Button :: enum s8 { NONE :: -1; CLOSE :: 0; MAXIMIZE; MINIMIZE; MENU; MINI; }
+
+// A title bar's Mini Player button (the Music Player's), and which way it goes.
+Mini_Button :: enum u8 { NONE; TO_MINI; TO_FULL; }
 
 // A window: a bevelled frame, a gel title bar (blue when it's the active
 // window) with the app's heart, its title and three square buttons, white
@@ -463,7 +466,8 @@ Title_Button :: enum s8 { NONE :: -1; CLOSE :: 0; MAXIMIZE; MINIMIZE; MENU; }
 // moves the window (`drag`). Returns its content rect (its height is the
 // window's minus the insets) and the title button clicked.
 draw_desk_window :: (card: Rect, title: string, status: string, status_right: string, active: bool, id: string, drag: *Desk_Offset,
-                      maximized: *bool = null, has_status := true, close_only := false, has_menu := false) -> Rect, Title_Button {
+                      maximized: *bool = null, has_status := true, close_only := false, has_menu := false,
+                      no_maximize := false, mini := Mini_Button.NONE, double_clicked: *bool = null) -> Rect, Title_Button {
     S := ui_scale();
     line := max(1.0, floor(S));
     draw_shadow(card, 8 * S, 22 * S, rgb(0x05303D, 0.42), 10 * S);
@@ -472,7 +476,8 @@ draw_desk_window :: (card: Rect, title: string, status: string, status_right: st
 
     f := DESK_FRAME * S;
     bar := Rect.{card.x + f, card.y + f, card.w - 2 * f, DESK_TITLE * S};
-    pressed := draw_title_gel(bar, title, active, id, drag, buttons = true, maximized = maximized, close_only = close_only);
+    pressed := draw_title_gel(bar, title, active, id, drag, buttons = true, maximized = maximized, close_only = close_only,
+                              double_clicked = double_clicked, no_maximize = no_maximize, mini = mini);
 
     body := desk_body(card, has_status, has_menu);
     draw_field(body);
@@ -507,7 +512,7 @@ desk_body :: (card: Rect, has_status := true, has_menu := false) -> Rect {
 // with a link badge for the heart; `double_clicked` takes a double click
 // on the title instead of maximizing.
 draw_title_gel :: (bar: Rect, title: string, active: bool, id := "", drag: *Desk_Offset = null, buttons := false, maximized: *bool = null, close_only := false,
-                   owner_title := "", double_clicked: *bool = null) -> Title_Button {
+                   owner_title := "", double_clicked: *bool = null, no_maximize := false, mini := Mini_Button.NONE) -> Title_Button {
     S := ui_scale();
     if active  draw_gel(bar, 4 * S, rgb(0x3E97DE), rgb(0xA6DCF8), rgb(0x1E6AA8, 0.9));
     else       draw_gel(bar, 4 * S, rgb(0xA9B7C4), rgb(0xE1E8EE), rgb(0x8193A4, 0.9), glow = 0.6);
@@ -530,7 +535,15 @@ draw_title_gel :: (bar: Rect, title: string, active: bool, id := "", drag: *Desk
     shadow := style;
     shadow.color = ifx active then rgb(0x0B3E66, 0.55) else rgb(0x3A4856, 0.4);
     bw := bar.h - 10 * S;
-    count := ifx close_only then 1 else 3;
+    // Right to left: Close, Maximize, Minimize, and the Music Player's Mini Player.
+    kinds: [4] Title_Button;
+    count := 0;
+    kinds[count] = .CLOSE; count += 1;
+    if !close_only {
+        if !no_maximize { kinds[count] = .MAXIMIZE; count += 1; }
+        kinds[count] = .MINIMIZE; count += 1;
+    }
+    if mini != .NONE { kinds[count] = .MINI; count += 1; }
     buttons_w := ifx buttons then count * bw + (count - 1) * 2 * S + 8 * S else 0.0;
     room := bar.w - 2 * ic - 14 * S - buttons_w;
     tx := bar.x + 2 * ic + 8 * S;
@@ -567,17 +580,31 @@ draw_title_gel :: (bar: Rect, title: string, active: bool, id := "", drag: *Desk
 
     // Close, maximize, minimize: Windows 95's square buttons.
     if buttons  for k: 0..count - 1 {
+        kind := kinds[k];
         r := Rect.{bar.x + bar.w - 5 * S - (k + 1) * bw - k * 2 * S, bar.y + 5 * S, bw, bar.h - 10 * S};
-        clicked, a := interact(hash_id(tprint("%", k), hash_id(id, hash_id("desk-button"))), r, focusable = false);
+        clicked, a := interact(hash_id(tprint("%", cast(s64) kind), hash_id(id, hash_id("desk-button"))), r, focusable = false);
         down := a.press.value > 0.5;
         draw_bevel(r, sunken = down);
         cx, cy := rect_center(r);
         if down { cx += 1 * S; cy += 1 * S; }
         g := r.h * 0.28;
-        if k == 0      draw_shape(.CROSS, .{cx - g, cy - g, 2 * g, 2 * g}, .{fill = Desk.ink, p1 = 0.9 * S});
-        else if k == 1 { draw_rect(.{cx - g, cy - g, 2 * g, 2 * g}, TRANSPARENT, border = 1 * S, border_color = Desk.ink); draw_rect(.{cx - g, cy - g, 2 * g, 2 * S}, Desk.ink); }
-        else           draw_rect(.{cx - g, cy + g - 2 * S, g * 1.4, 2 * S}, Desk.ink);
-        if clicked  result = cast(Title_Button) k;
+        if kind == {
+          case .CLOSE;    draw_shape(.CROSS, .{cx - g, cy - g, 2 * g, 2 * g}, .{fill = Desk.ink, p1 = 0.9 * S});
+          case .MAXIMIZE; draw_rect(.{cx - g, cy - g, 2 * g, 2 * g}, TRANSPARENT, border = 1 * S, border_color = Desk.ink); draw_rect(.{cx - g, cy - g, 2 * g, 2 * S}, Desk.ink);
+          case .MINIMIZE; draw_rect(.{cx - g, cy + g - 2 * S, g * 1.4, 2 * S}, Desk.ink);
+          case .MINI;
+            // To the mini player: a window with a small one filled in its
+            // corner. Back: a small window, outlined, opening into the big one.
+            draw_rect(.{cx - g, cy - g, 2 * g, 2 * g}, TRANSPARENT, border = 1 * S, border_color = Desk.ink);
+            draw_rect(.{cx - g, cy - g, 2 * g, 2 * S}, Desk.ink);
+            if mini == .TO_MINI  draw_rect(.{cx + g * 0.05, cy + g * 0.2, g * 0.95, g * 0.8}, Desk.ink);
+            else {
+                draw_rect(.{cx - g * 0.6, cy - g * 0.2, g * 1.2, g * 0.9}, TRANSPARENT, border = 1 * S, border_color = Desk.ink);
+                draw_rect(.{cx - g * 0.6, cy - g * 0.2, g * 1.2, 1.5 * S}, Desk.ink);
+            }
+            if a.hover.value > 0.5 { desk.tip = ifx mini == .TO_MINI then "Mini Player" else "Full Player"; desk.tip_x = input.mouse_x; desk.tip_y = input.mouse_y + 22 * S; }
+        }
+        if clicked  result = kind;
     }
     return result;
 }

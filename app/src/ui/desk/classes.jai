@@ -48,6 +48,13 @@ WIN_CLASSES :: Win_Class.[
 
 win_class :: (kind: Win_Kind) -> *Win_Class { return *WIN_CLASSES[cast(s64) kind]; }
 
+// The Music Player's mini mode (music.jai) changes its class's answers: a
+// fixed size, no status bar, no maximizing. Not before there's music: the
+// empty player's offer needs the room.
+win_is_mini   :: (w: *Desk_Win) -> bool { return w.kind == .MUSIC && music.mini && music.lib.ok; }
+win_resizable :: (w: *Desk_Win) -> bool { return win_class(w.kind).resizable && !win_is_mini(w); }
+win_status    :: (w: *Desk_Win) -> bool { return win_class(w.kind).status && !win_is_mini(w); }
+
 // Message boxes and the file dialogs: no taskbar button, no minimizing, not cascaded.
 is_dialog :: (kind: Win_Kind) -> bool { return kind == .MESSAGE || kind == .FILE_DIALOG || kind == .FIND_TEXT || kind == .RUN || kind == .SHUTDOWN; }
 

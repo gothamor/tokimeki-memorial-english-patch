@@ -2,10 +2,12 @@
 // lists): a lit display with the title, time and a scope; the pieces in
 // groups; at the bottom a deck in the style of Windows XP's Media Player,
 // with the seek bar and its knob over round transport buttons and the
-// volume. With no
+// volume. The deck's Visualizations button (or V) puts moving pictures in
+// the list's place (music_vis.jai); the title bar's Mini Player button
+// shrinks the window to the display and the deck. With no
 // library yet it offers to copy the music from the disc, and shows the
-// copy's progress. Space plays or pauses, Up/Down choose, Enter plays,
-// Left/Right seek.
+// copy's progress. Space plays or pauses, Up/Down choose (with the
+// visualizations shown: change them), Enter plays, Left/Right seek.
 
 music_window_status :: () -> string, string {
     if music.extract  return tprint("Copying the music from the disc... %1%2", cast(s64) (music_extract_fraction(music.extract) * 100), "%"), "";
@@ -43,13 +45,16 @@ draw_music :: (w: *Desk_Win, body: Rect, active: bool) {
     focused := active && desk.focus == w.id && !desk.modal && !menu_is_open();
 
     // --- The display: the title and time over a scope, lit like a car stereo.
-    display := Rect.{body.x + pad, body.y + pad, body.w - 2 * pad, 64 * S};
+    display := Rect.{body.x + pad, body.y + pad, body.w - 2 * pad, MUSIC_DISPLAY_H * S};
     draw_field(display, rgb(0x0D2633));
     inner := inset(display, 2 * S);
     {
         push_clip(inner);
         draw_shape(.SCANLINES, inner, .{fill = TRANSPARENT, border_color = rgb(0x000000, 0.25), p1 = 3 * S});
-        draw_music_scope(.{inner.x + inner.w * 0.55, inner.y + 6 * S, inner.w * 0.45 - 8 * S, inner.h - 12 * S});
+        scope := Rect.{inner.x + inner.w * 0.55, inner.y + 6 * S, inner.w * 0.45 - 8 * S, inner.h - 12 * S};
+        // The mini player has no list to swap: its visualizations go here.
+        if music.mini && music.visuals  draw_music_visuals(scope, salt, compact = true);
+        else draw_music_scope(scope);
         lit := Text_Style.{font = .HEAVY, size = 15 * S, color = rgb(0x7DE8FF)};
         dim := Text_Style.{font = .BOLD, size = 12 * S, color = rgb(0x7DE8FF, 0.6)};
         title := "Not playing";
@@ -70,10 +75,35 @@ draw_music :: (w: *Desk_Win, body: Rect, active: bool) {
     can_seek := current && current.kind != .SEQ && current.seconds > 0;
     draw_music_deck(.{body.x, body.y + body.h - MUSIC_DECK_H * S, body.w, MUSIC_DECK_H * S}, salt, current, can_seek);
 
-    // --- The list: a heading per group, a row per piece.
+    if focused {
+        for k: 0..input.key_count - 1  if input.keys[k] == .V && !input.ctrl  music_toggle_visuals();
+    }
+    if music.mini {
+        // Only the transport's keys: there's no list.
+        if focused  for k: 0..input.key_count - 1 {
+            key := input.keys[k];
+            if key == .SPACE  music_toggle_pause();
+            if (key == .LEFT || key == .RIGHT) && can_seek  music_send(.SEEK, seek = music.position + (ifx key == .LEFT then -5.0 else 5.0));
+            if (key == .UP || key == .DOWN) && music.visuals  music_vis_step(ifx key == .UP then -1 else 1);
+        }
+        return;
+    }
+
+    // --- The list: a heading per group, a row per piece (or the visualizations).
     list_y := display.y + display.h + 8 * S;
     list := Rect.{body.x + pad, list_y, body.w - 2 * pad, body.y + body.h - MUSIC_DECK_H * S - 8 * S - list_y};
     if list.h < 30 * S  return;
+    if music.visuals {
+        draw_music_visuals(list, salt);
+        if focused  for k: 0..input.key_count - 1 {
+            key := input.keys[k];
+            if key == .SPACE  music_toggle_pause();
+            if key == .ENTER && music.selected >= 0  music_play(music.selected);
+            if key == .UP || key == .DOWN  music_vis_step(ifx key == .UP then -1 else 1);
+            if (key == .LEFT || key == .RIGHT) && can_seek  music_send(.SEEK, seek = music.position + (ifx key == .LEFT then -5.0 else 5.0));
+        }
+        return;
+    }
     draw_field(list, rgb(0xFFFFFF));
     view_all := inset(list, 2 * S);
     sb_w := 17 * S;
@@ -211,8 +241,32 @@ draw_music_scope :: (r: Rect) {
 // and the volume at the right.
 
 MUSIC_DECK_H :: 92.0;   // logical pixels
+MUSIC_DISPLAY_H :: 64.0;
 
-Music_Glyph :: enum u8 { PLAY; PAUSE; STOP; PREV; NEXT; REPEAT; }
+// The mini player: the display over the deck, nothing else (no status bar,
+// not resizable). Its top right corner stays where the full window's is, so
+// the title bar's button stays under the mouse.
+MUSIC_MINI_W :: 420.0;   // room for the volume
+MUSIC_MINI_H :: DESK_FRAME + DESK_TITLE + 2 + 10 + MUSIC_DISPLAY_H + 8 + MUSIC_DECK_H + DESK_FRAME;
+
+music_toggle_mini :: (w: *Desk_Win) {
+    music.mini = !music.mini;
+    if w { w.last = .{}; w.home = desk_app_rect(w); }
+    files_changed();   // kept in desktop.ini (music_view=)
+}
+
+// desktop.ini's music_view=<visuals>|<style>|<mini>.
+music_view_line :: () -> string { return tprint("music_view=%|%|%\n", cast(s32) music.visuals, music.vis_style, cast(s32) music.mini); }
+
+read_music_view :: (value: string) {
+    parts := split(value, "|",, allocator = temp);
+    number :: (i: s64) -> s64 #expand { if i >= parts.count  return 0; v, _ := string_to_int(parts[i]); return v; }
+    music.visuals = number(0) != 0;
+    music.vis_style = cast(s32) clamp(number(1), 0, VIS_STYLES.count - 1);
+    music.mini = number(2) != 0;
+}
+
+Music_Glyph :: enum u8 { PLAY; PAUSE; STOP; PREV; NEXT; REPEAT; VISUALS; }
 
 draw_music_deck :: (deck: Rect, salt: u64, current: *Music_Track, can_seek: bool) {
     S := ui_scale();
@@ -270,9 +324,19 @@ draw_music_deck :: (deck: Rect, salt: u64, current: *Music_Track, can_seek: bool
         music_play(min(tracks.count - 1, (ifx music.current >= 0 then music.current else music.selected) + 1));
     if music_orb(hash_id("repeat", salt), x_rep, cy, small, .REPEAT, lit = music.repeat)  music.repeat = !music.repeat;
 
+    // Visualizations, at the left, lit while shown.
+    x_vis := deck.x + pad + small + 2 * S;
+    if x_vis + small + 8 * S < x_stop - small {
+        if music_orb(hash_id("visuals", salt), x_vis, cy, small, .VISUALS, lit = music.visuals)  music_toggle_visuals();
+        if !ui.blocked && input.mouse_inside && abs(input.mouse_x - x_vis) < small && abs(input.mouse_y - cy) < small {
+            desk.tip = ifx music.visuals then "Show the list" else "Visualizations";
+            desk.tip_x = input.mouse_x; desk.tip_y = input.mouse_y + 22 * S;
+        }
+    }
+
     // The volume at the right, when there's room: a speaker and a slider.
     room := deck.x + deck.w - pad - (x_rep + small + 12 * S);
-    vol_w := min(80 * S, room - 26 * S);
+    vol_w := min(80 * S, room - 38 * S);   // (the speaker and its gap take 32.5)
     if vol_w >= 36 * S {
         groove := Rect.{deck.x + deck.w - pad - 6 * S - vol_w, cy - 2.5 * S, vol_w, 5 * S};
         draw_music_speaker(groove.x - 10 * S - 15 * S * SPEAKER_WIDTH, cy, 15 * S, music.volume);
@@ -356,6 +420,13 @@ draw_music_glyph :: (glyph: Music_Glyph, cx: float, cy: float, g: float, ink: Co
         tri(cx + g * 0.2,  cy, g * 0.46, LEFT);
         tri(cx - g * 0.08, cy, g * 0.46, LEFT);
         draw_rect(.{cx - g * 0.36, cy - g * 0.23, g * 0.11, g * 0.46}, ink, 0.5 * S);
+      case .VISUALS;
+        // An equalizer: three bars of different heights on a baseline.
+        bw := g * 0.18;
+        base := cy + g * 0.34;
+        heights := float.[0.42, 0.72, 0.56];
+        for h, i: heights  draw_rect(.{cx - g * 0.37 + i * g * 0.28, base - g * h, bw, g * h}, ink, 0.6 * S);
+        draw_rect(.{cx - g * 0.44, base + 0.8 * S, g * 0.88, max(1.0, g * 0.07)}, ink, 0.5 * S);
       case .REPEAT;
         // The usual loop: a rounded rectangle with two gaps, an arrow
         // going right along the top and one going left along the bottom.

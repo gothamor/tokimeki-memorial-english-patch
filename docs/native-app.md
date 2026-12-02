@@ -627,11 +627,37 @@ the music and closes the audio device.
     bigger blue Play/Pause in a silver bezel, Next, and Repeat, which is
     lit while on;
   - the volume at the right, a speaker and a slider with the same knob,
-    shown when the window is wide enough.
+    shown when the window is wide enough;
+  - at the left, **Visualizations** (an equalizer glyph, lit while on).
+
+**Visualizations** (2026-12-03, `apps/music_vis.jai`), after Windows Media
+Player's of the early 2000s, take the list's place; the button again (or V)
+brings the list back. The player's thread keeps every frame it queues in a
+mono ring (`music.wave`, 16384 frames); each UI frame takes the 2048 being
+heard now (the ring's newest less `audio_out_queued()`), runs a Hann-windowed
+FFT, and reduces it to 40 log-spaced bands from 50 Hz to 11 kHz (lifted
+4 dB an octave above 300 Hz), bass/mid/treble levels and a beat. Four styles:
+**Bars** (falling caps, a mirrored floor), **Sakura Swirl** (petals turning
+with the bands and the bass, sparks on the treble), **Ring** (the waveform
+round a circle with spreading afterimages), **Waterfall** (the spectrum's
+last 1.5 s going back into the distance). A click on the picture goes to the
+next style; the name with arrows shows in the corner while the mouse is
+over it; Up/Down change it from the keyboard.
+
+**Mini Player** (2026-12-03): a button left of Minimize in the title bar
+(only once there's music), the window menu's *Mini Player*, or a double
+click on the mini player's title to come back. The window becomes 420×214:
+the display over the deck, no list, no status bar, not resizable, its top
+right corner where the full window's is (so the button stays under the
+mouse). With Visualizations on, the display's scope shows the chosen style
+small. The full window's place and size are what `window=music` keeps.
+`music_view=<visuals>|<style>|<mini>` in desktop.ini keeps all three.
 
 `--screenshot … --screen native-music` draws the window as if playing (the
-library from `--output`, or the user's, only read; `--hover paused` for
-the paused state); `--screen native-display` draws Display Properties.
+library from `--output`, or the user's, only read; `--hover` takes
+`:`-separated words: `paused`, `visuals`, `mini`, `name` (the style's label)
+and a style number, e.g. `mini:visuals:1`; the visualizations are fed from
+the piece's own sound, rendered by `music_prime_wave`, not heard); `--screen native-display` draws Display Properties.
 
 The disc has no song titles, so the names come from the file names
 (`app/src/music/titles.jai`). NARR_VOL is the title theme.
@@ -642,7 +668,8 @@ Keys:
 |---|---|
 | Double-click or Enter | Play |
 | Space | Play or pause |
-| Up, Down | Choose a piece |
+| Up, Down | Choose a piece (with the visualizations shown: change them) |
+| V | Visualizations or the list |
 | Left, Right | Seek 5 s |
 
 ### Development modes

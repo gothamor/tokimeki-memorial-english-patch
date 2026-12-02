@@ -267,7 +267,12 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
         maximized := ifx w.kind == .LAUNCHER then window_maximized else w.maximized;
         add("Restore", .WIN_RESTORE, enabled = w.minimized || (can_max && maximized));
         add("Minimize", .WIN_MINIMIZE, enabled = !w.minimized && !is_dialog(w.kind));
-        add("Maximize", .WIN_MAXIMIZE, enabled = can_max && !maximized);
+        add("Maximize", .WIN_MAXIMIZE, enabled = can_max && !maximized && !win_is_mini(w));
+        if w.kind == .MUSIC && music.lib.ok {
+            sep();
+            add("Mini Player", .MUSIC_MINI, check = xx ifx music.mini then 1 else 0, payload = w.id);
+            add("Visualizations", .MUSIC_VISUALS, check = xx ifx music.visuals then 1 else 0, payload = w.id);
+        }
         // Its companions, shown or not.
         defs := companion_defs_of(w);
         if defs.count  sep();

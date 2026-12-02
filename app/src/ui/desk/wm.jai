@@ -301,7 +301,7 @@ desk_restore :: (w: *Desk_Win) {
 
 desk_toggle_maximize :: (w: *Desk_Win) {
     if w.kind == .LAUNCHER { window_toggle_maximize(); return; }
-    if !win_class(w.kind).resizable  return;
+    if !win_resizable(w)  return;
     w.maximized = !w.maximized;
     remember_window(w);
 }
@@ -450,6 +450,14 @@ desk_message :: (kind: Msg_Kind, title: string, text: string, target := 0) {
 desk_app_rect :: (w: *Desk_Win) -> Rect {
     S := ui_scale();
     a := desk_area();
+    if win_is_mini(w) {
+        // The mini player: its top right where the full window's is (a
+        // maximized one's: the desktop's).
+        f := w.frame;
+        if w.maximized  f = .{0, 0, a.w / S, a.h / S};
+        base := Rect.{a.x + (f.x + f.w - MUSIC_MINI_W) * S, a.y + f.y * S, min(MUSIC_MINI_W * S, a.w), min(MUSIC_MINI_H * S, a.h)};
+        return desk_place(base, *w.offset);
+    }
     if w.maximized  return a;
     f := w.frame;
     if w.kind == .MESSAGE  f.h = message_height(w);
@@ -623,6 +631,7 @@ handle_title :: (w: *Desk_Win, pressed: Title_Button) {
       case .CLOSE;    desk_close(w);
       case .MAXIMIZE; desk_toggle_maximize(w);
       case .MINIMIZE; desk_minimize(w);
+      case .MINI;     music_toggle_mini(w);
       case .MENU;     menu_open(.WINDOW, w.id, input.mouse_x, input.mouse_y);
     }
 }
@@ -640,12 +649,19 @@ draw_app_window :: (w: *Desk_Win, r: Rect, active: bool) {
     // A message box flashes when clicked around.
     lit := active;
     if desk.modal == w.id && ui.time < desk.flash_until  lit = cast(s64) (ui.time * 12) % 2 == 0;
+    mini := win_is_mini(w);
+    mini_button := ifx w.kind != .MUSIC || !music.lib.ok then Mini_Button.NONE else ifx mini then Mini_Button.TO_FULL else .TO_MINI;
+    resizable := win_resizable(w);
+    has_status := win_status(w);
+    title_double := false;
     _, pressed := draw_desk_window(r, window_title(w), status, right, lit, tprint("win%", w.id),
-                                   ifx w.maximized then null else *w.offset, ifx c.resizable then *w.maximized else null,
-                                   has_status = c.status, close_only = !c.resizable, has_menu = has_menu);
+                                   ifx w.maximized && !mini then null else *w.offset, ifx resizable then *w.maximized else null,
+                                   has_status = has_status, close_only = !resizable && !mini, has_menu = has_menu,
+                                   no_maximize = mini, mini = mini_button, double_clicked = ifx mini then *title_double else null);
+    if title_double  pressed = .MINI;   // the mini player's title, double-clicked: back to the full player
     w.rect = r;
     if has_menu  draw_menu_bar(w, bars, menu_bar_rect(r));
-    draw_window_body(w, desk_body(r, c.status, has_menu), active);
+    draw_window_body(w, desk_body(r, has_status, has_menu), active);
     if pressed == .CLOSE && w.kind == .MESSAGE  answer_message(w, .CANCEL);
     else handle_title(w, pressed);
 }
@@ -757,7 +773,7 @@ desk_resize_frame :: () {
         if !desk_visible(it)  continue;
         if contains(it.last, m_x, m_y) { target = null; edges = 0; }   // inside a window in front: not the edge of one behind
         e := resize_edges_at(it, m_x, m_y);
-        if e && win_class(it.kind).resizable && !it.maximized && it.last.w > 0 { target = it; edges = e; }
+        if e && win_resizable(it) && !it.maximized && it.last.w > 0 { target = it; edges = e; }
     }
     if !target  return;
     ui.cursor = edges_cursor(edges);
@@ -806,6 +822,7 @@ remember_window :: (w: *Desk_Win) {
     r := ifx w.last.w > 0 then w.last else w.home;
     if r.w <= 0 || a.w < 300 * S  return;
     frame := Rect.{(r.x - a.x) / S, (r.y - a.y) / S, r.w / S, r.h / S};
+    if win_is_mini(w)  frame = .{w.frame.x + w.offset.x, w.frame.y + w.offset.y, w.frame.w, w.frame.h};   // the full window's place and size
     if w.maximized {
         // Maximized: its size from before is what's kept.
         m := window_memory(c.key);

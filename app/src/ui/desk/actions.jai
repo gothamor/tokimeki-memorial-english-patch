@@ -9,7 +9,7 @@ Desk_Action :: enum u8 {
     DISC; EJECT; PLAY; BUILD; REBUILD; SAVES; CARD; PATCHER; WEB; SHUT_DOWN; CONFIRM_SHUT_DOWN; LAUNCHER;
     // Desktop items
     OPEN_ITEM; RENAME; DELETE; PROPERTIES; EMPTY_TRASH; RESTORE; DELETE_FOR_GOOD;
-    NEW_NOTE; NOTEPAD; PICTURES; MUSIC; MUSIC_EXTRACT;
+    NEW_NOTE; NOTEPAD; PICTURES; MUSIC; MUSIC_EXTRACT; MUSIC_MINI; MUSIC_VISUALS;
     ARRANGE_NAME; ARRANGE_TYPE; AUTO_ARRANGE; LINE_UP; REFRESH; UNDO_DELETE; DISPLAY_PROPERTIES; SELECT_ALL;
     // Windows
     WIN_RESTORE; WIN_MINIMIZE; WIN_MAXIMIZE; WIN_CLOSE;
@@ -234,6 +234,8 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         if w.minimized  desk_restore(w);
         if !w.maximized  desk_toggle_maximize(w);
       case .WIN_CLOSE;    if w  desk_close(w);
+      case .MUSIC_MINI;    music_toggle_mini(w);
+      case .MUSIC_VISUALS; music_toggle_visuals();
       case .WIN_COMPANION; desk_toggle_companion(desk_find(target >> 8), (target & 0xFF) - 1);
       case .WIN_DOCK;      if is_companion(w)  companion_dock(w);
       case .CASCADE;      desk_arrange_windows(tile = false);
