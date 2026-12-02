@@ -285,7 +285,19 @@ pictures_extract_work :: (task: *Task) {
         data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
         if read_problem  fail(read_problem);
         defer array_free(data);
-        p, decode_problem := ui_picture_decode(data, exe, u);
+        sources: [..] Clut_File;
+        sources.allocator = temp;
+        missing := "";
+        for ui_clut_paths(u) {
+            if it == GAME_EXE { array_add(*sources, .{it, exe}); continue; }
+            c := iso_find(entries, it);
+            if !c { missing = it; break; }
+            colors, colors_problem := vdisc_read_file(*vd, c.lba, c.size,, temp);
+            if colors_problem  fail(colors_problem);
+            array_add(*sources, .{it, colors});
+        }
+        if missing { skip(u.path, tprint("% is not on this disc", missing)); continue; }
+        p, decode_problem := ui_picture_decode(data, sources, u);
         if decode_problem { skip(u.path, decode_problem); continue; }
         save(*p, u.category, u.name, u.title, u.path, UI_SHEETS[u.first].base);
     }

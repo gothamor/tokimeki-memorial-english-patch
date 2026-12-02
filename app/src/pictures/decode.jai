@@ -991,7 +991,7 @@ Ui_Picture :: struct {
 
 Ui_Sheet :: struct {
     base:          s64;
-    clut_path:     string;   // "": the sheet's own file; else the EXE
+    clut_path:     string;   // "": the sheet's own file; else another disc file (the EXE, a card)
     clut:          s64;
     first_region:  s64;      // into UI_REGIONS
     region_count:  s64;
@@ -1005,7 +1005,27 @@ Ui_Region :: struct {
 
 #load "ui_sheets.jai";
 
-ui_picture_decode :: (file: [] u8, exe: [] u8, u: Ui_Picture) -> Picture, error: string {
+Clut_File :: struct {
+    path: string;
+    data: [] u8;
+}
+
+// The other files a picture's CLUTs come from (each once).
+ui_clut_paths :: (u: Ui_Picture) -> [..] string /* temp */ {
+    paths: [..] string;
+    paths.allocator = temp;
+    for k: 0..u.count - 1 {
+        s := UI_SHEETS[u.first + k];
+        if s.clut_path  array_add_if_unique(*paths, s.clut_path);
+        for r: 0..s.region_count - 1 {
+            g := UI_REGIONS[s.first_region + r];
+            if g.clut_path  array_add_if_unique(*paths, g.clut_path);
+        }
+    }
+    return paths;
+}
+
+ui_picture_decode :: (file: [] u8, sources: [] Clut_File, u: Ui_Picture) -> Picture, error: string {
     if u.count <= 0 || u.columns <= 0 || (u.bpp != 4 && u.bpp != 8)  return .{}, "This picture's table is wrong.";
     colors := ifx u.bpp == 8 then 256 else 16;
     width := u.stride * 8 / u.bpp;
@@ -1023,7 +1043,12 @@ ui_picture_decode :: (file: [] u8, exe: [] u8, u: Ui_Picture) -> Picture, error:
                 g := UI_REGIONS[s.first_region + r];
                 x0, y0, x1, y1, clut_path, at = g.x0, g.y0, g.x1, g.y1, g.clut_path, g.clut;
             }
-            source := ifx clut_path then exe else file;
+            source := file;
+            if clut_path {
+                found := false;
+                for sources  if it.path == clut_path { source = it.data; found = true; break; }
+                if !found { free_picture(*p); return .{}, tprint("Its colours are in %, which wasn't read.", clut_path); }
+            }
             if at < 0 || at + 2 * colors > source.count { free_picture(*p); return .{}, "A sprite's colours are past the end of their file."; }
             clut: [256] u32;
             for i: 0..colors - 1  clut[i] = psx_color((cast(*u16) (source.data + at))[i]);

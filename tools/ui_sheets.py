@@ -50,6 +50,17 @@ SPEC = [
 ]
 
 
+# (file, category, name, title, columns): every sheet the records name.
+AUTO = [
+    # Sports day (TAIIKU.EXN; each race's CLUTs are in its instruction card's
+    # file, the ground's drawn here with the spoon race's).
+    ("TAIIKU/TAI_BG.BIN", "Sports day", "TAI_BG", "Sports day: the ground and the stands", 4),
+    ("TAIIKU/SPOON.BIN", "Sports day", "SPOON", "Sports day: the spoon relay", 4),
+    ("TAIIKU/KARI.BIN", "Sports day", "KARI", "Sports day: the borrowing race", 4),
+    ("TAIIKU/NININ.BIN", "Sports day", "NININ", "Sports day: the three-legged race", 4),
+]
+
+
 def disc_path(name: str) -> str:
     name = name.replace("../", "")
     return name if name == EXE else "CDROM/" + name
@@ -70,9 +81,25 @@ def collect(files):
     return regions
 
 
+def expand(regions):
+    """SPEC with AUTO entries filled in: every sheet the records name in the
+    file, one picture per (depth, stride), sheets in file order."""
+    out = list(SPEC)
+    for path, category, name, title, columns in AUTO:
+        kinds = sorted({(bpp, stride) for (f, base, stride, bpp) in regions if f == path})
+        if not kinds:
+            raise SystemExit(f"{path}: no records")
+        for k, (bpp, stride) in enumerate(kinds):
+            bases = sorted(base for (f, base, st, b) in regions if f == path and (b, st) == (bpp, stride))
+            suffix = "" if len(kinds) == 1 else f"_{k + 1}"
+            out.append((path, category, name + suffix, title + ("" if len(kinds) == 1 else f" ({k + 1})"),
+                        bpp, stride, columns, bases))
+    return out
+
+
 def plan(regions):
     pictures = []
-    for path, category, name, title, bpp, stride, columns, bases in SPEC:
+    for path, category, name, title, bpp, stride, columns, bases in expand(regions):
         sheets = []
         for base in bases:
             if isinstance(base, tuple):
@@ -108,11 +135,7 @@ def jai(pictures) -> str:
         out.append(f'    .{{"{path}", "{category}", "{name}", "{title}", {bpp}, {stride}, {columns}, {len(sheet_rows)}, {len(sheets)}}},')
         for base, (dpath, dat), keep in sheets:
             sheet_rows.append(f'    .{{0x{base:X}, "{dpath if dpath != path else ""}", 0x{dat:X}, {len(region_rows)}, {len(keep)}}},')
-            if dpath not in (path, "CDROM/" + EXE) and dpath != EXE:
-                raise SystemExit(f"{path} +{base:#x}: a CLUT in {dpath}")
             for (x0, y0, x1, y1), (cpath, cat) in keep:
-                if cpath not in (path, EXE):
-                    raise SystemExit(f"{path} +{base:#x}: a CLUT in {cpath}")
                 region_rows.append(f'    .{{{x0}, {y0}, {x1}, {y1}, "{cpath if cpath != path else ""}", 0x{cat:X}}},')
     out.append("];")
     out += ["", "UI_SHEETS :: Ui_Sheet.["] + sheet_rows + ["];", "", "UI_REGIONS :: Ui_Region.["] + region_rows + ["];", ""]

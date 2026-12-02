@@ -395,7 +395,18 @@ test_ui_pictures :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
         if !e  continue;
         data, problem := vdisc_read_file(vd, e.lba, e.size);
         expect(!problem.count, tprint("% reads", u.path));
-        p, decode_problem := ui_picture_decode(data, exe, u);
+        sources: [..] Clut_File;
+        sources.allocator = temp;
+        for ui_clut_paths(u) {
+            if it == "SLPM_86.053" { array_add(*sources, .{it, exe}); continue; }
+            c := iso_find(entries, it);
+            expect(c != null, tprint("% is on the disc", it));
+            if !c  continue;
+            colors, colors_problem := vdisc_read_file(vd, c.lba, c.size,, temp);
+            expect(!colors_problem.count, tprint("% reads", it));
+            array_add(*sources, .{it, colors});
+        }
+        p, decode_problem := ui_picture_decode(data, sources, u);
         expect(!decode_problem.count, tprint("% (%) decodes (%)", u.path, u.name, decode_problem));
         columns := min(u.columns, u.count);
         width := u.stride * 8 / u.bpp;

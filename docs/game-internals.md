@@ -3213,7 +3213,7 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   `NOZOKI` (not reached in a recorded run, so their CLUTs aren't known);
   `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
 
-### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`; 2026-12-02)
+### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`; 2026-12-02)
 Sheets whose sprites each pick their own CLUT, some from the EXE, so no
 single CLUT draws a sheet. The pairing comes from the native port: `tkn
 run <cue> --dump-vram F --dump-prims F` (VRAM as a PNG, every primitive of
@@ -3253,6 +3253,18 @@ Circle at 2000/2150/2250, then Down × item, Circle).
   +0x16000 (turtles and the scoop). `KINGYO.NBN` is a near copy (577 bytes
   differ) that nothing reads. `SHATEKI.BIN` (the shooting gallery, slot 5
   from +0x24400) wasn't reached.
+- **Sports day** (TAIIKU.EXN; the `sports_spoon`, `sports_borrow` and
+  `sports_3leg` scenes, dumped at a frame mid-race): `TAI_BG.BIN` (the
+  ground and the stands), `SPOON.BIN`, `KARI.BIN` and `NININ.BIN` (each
+  race's runners, girls' faces and props) are 8bpp sheets read to
+  0x8018F000, and each race's CLUTs are in its instruction card's file
+  (`SPSETU`, `KASETU`, `NINSETU` +0 and +0x200), so the same ground is
+  drawn in each race's colours (the viewer uses the spoon race's).
+  `KARI.BIN` +0x48000 is a near copy of `TAI_BG.BIN` +0x8000, so the dumps
+  are matched against only the files each race loads. `TAOPD`, `TAMA`
+  (ball rolling) and the event files `T_KIS_EV`/`T_KIY_EV` weren't drawn in
+  the dumped frames. Undrawn parts of a sheet keep its main CLUT (the
+  borrowing race's green silhouettes may be shadow masks drawn blended).
 
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,
