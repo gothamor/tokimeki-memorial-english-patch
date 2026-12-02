@@ -3036,6 +3036,15 @@ the files and the overlays' code (2026-12-02); decoded by the launcher
   sheets from `0x4000` and a CLUT at `0x2000` with sheets from `0x20000`.
   SHOUGATU `0x8013961C` draws the first while the month byte `0x800E62BF`
   is 6–9 and the second otherwise: the summer and the winter uniform.
+- **The prologue's cut-ins** (`PROLODIR/CUT_05`…`CUT_16.NBN`, 8 files,
+  the entrance ceremony, NAME_ENT.EXN): the same six-sheet 320×160
+  picture, sheets from `0x0` and the CLUT after them at `0x18000`
+  (recorded natively on `CUT_05` at frame 5100 of the `prologue` scene,
+  2026-12-02); the Image Viewer shows them under Prologue. The `O_xx.NBN`
+  files beside them are the cut-ins' animation tiles: a frame table
+  (count, then parts: x, y, cell, attribute, w, h), one 8bpp sheet (from
+  `0xD0`/`0xA0`) and CLUTs, some drawn with another file's (`O_05` with
+  `O_01`'s `0x4890`); not decoded, like the events' tiles.
 - **`EV_HI06`** isn't a picture but 4 sheets of standing parts for the
   school trip (SHUGAKU.EXN, through the same six-sheet drawer: CLUT +0
   row 0x11, sheets from +0x2000); the Image Viewer shows them with the

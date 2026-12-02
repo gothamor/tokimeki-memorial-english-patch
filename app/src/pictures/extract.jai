@@ -104,6 +104,9 @@ pictures_extract_work :: (task: *Task) {
     events: [..] *Iso_Entry;
     events.allocator = temp;
     for * entries  if !it.is_dir && begins_with(it.path, "CDROM/EVENT/") && ends_with(it.path, ".BIN")  array_add(*events, it);
+    cuts: [..] *Iso_Entry;   // the prologue's cut-ins: event pictures with the CLUT after the sheets
+    cuts.allocator = temp;
+    for * entries  if !it.is_dir && begins_with(it.path, "CDROM/PROLODIR/CUT_") && ends_with(it.path, ".NBN")  array_add(*cuts, it);
     scenes: [..] *Iso_Entry;
     scenes.allocator = temp;
     for * entries  if !it.is_dir && ends_with(it.path, ".NBN") && (begins_with(it.path, "CDROM/MAIN_SD/") || begins_with(it.path, "CDROM/CLUB_SD/") || begins_with(it.path, "CDROM/HOLI_SD/") || begins_with(it.path, "CDROM/ETC_SD/"))  array_add(*scenes, it);
@@ -118,7 +121,7 @@ pictures_extract_work :: (task: *Task) {
     endings: [..] *Iso_Entry;
     endings.allocator = temp;
     for * entries  if !it.is_dir && ending_title(path_strip_extension(path_name(it.path))) && (begins_with(it.path, "CDROM/END_OBJ/") || begins_with(it.path, "CDROM/LASTPHOT/") || begins_with(it.path, "CDROM/STAFF2/"))  array_add(*endings, it);
-    t.total = stills.count + tims.count + portraits.count + events.count + scenes.count + endings.count + SHEET_SETS.count + UI_PICTURES.count + BATTLE_BACKGROUNDS.count + BATTLE_SPRITES.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
+    t.total = stills.count + tims.count + portraits.count + events.count + cuts.count + scenes.count + endings.count + SHEET_SETS.count + UI_PICTURES.count + BATTLE_BACKGROUNDS.count + BATTLE_SPRITES.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
 
     // One picture into the library (consumes p).
     save :: (p: *Picture, category: string, name: string, title: string, source: string, offset: s64) #expand {
@@ -193,6 +196,19 @@ pictures_extract_work :: (task: *Task) {
             }
             save(*p, "Events", file, title, e.path, pic.sheets);
         }
+    }
+
+    for e: cuts {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
+        if read_problem  fail(read_problem);
+        defer array_free(data);
+        p, decode_problem := event_decode(data, PROLOGUE_CUT);
+        if decode_problem { skip(e.path, decode_problem); continue; }
+        name := path_strip_extension(path_name(e.path));
+        save(*p, "Prologue", name, tprint("Prologue cut-in %", slice(name, 4, name.count - 4)), e.path, 0);
     }
 
     // --- The scene animations: each outcome as a storyboard. A file with a

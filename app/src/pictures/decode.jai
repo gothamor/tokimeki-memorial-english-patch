@@ -533,6 +533,10 @@ event_pictures :: (name: string, file: [] u8) -> [] Event_Picture {
     return .[];
 }
 
+// The prologue's cut-ins (PROLODIR/CUT_xx.NBN): the same six sheets from
+// +0, their CLUT after them at +0x18000 (game-internals §7 "Event pictures").
+PROLOGUE_CUT :: Event_Picture.{0x1_8000, 0, ""};
+
 event_decode :: (file: [] u8, pic: Event_Picture) -> Picture, error: string {
     if pic.clut + 512 > file.count || pic.sheets + 6 * 0x4000 > file.count  return .{}, "This isn't an event picture.";
     clut: [256] u32;

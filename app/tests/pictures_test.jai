@@ -187,6 +187,7 @@ test_bs :: (cue: string) {
     print("decoded % BS stills (% checked by size)\n", n, by_size);
     test_portraits(*vd, entries);
     test_events(*vd, entries);
+    test_prologue_cuts(*vd, entries);
     test_scenes(*vd, entries);
     test_endings(*vd, entries);
     test_sheet_sets(*vd, entries);
@@ -265,6 +266,27 @@ test_events :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     }
     expect(files == 78 && pictures == 77 && sprite_sets == 3, tprint("the disc's event pictures are all there (% files, % pictures, % sprite sets)", files, pictures, sprite_sets));
     print("decoded % event pictures from % files (% sprite sets)\n", pictures, files, sprite_sets);
+}
+
+// --- The prologue's cut-ins (only with the disc): all eight decode and draw.
+test_prologue_cuts :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
+    files := 0;
+    for entries {
+        if it.is_dir || !begins_with(it.path, "CDROM/PROLODIR/CUT_")  continue;
+        data, read_problem := vdisc_read_file(vd, it.lba, it.size);
+        expect(!read_problem.count, tprint("% reads", it.path));
+        p, problem := event_decode(data, PROLOGUE_CUT);
+        expect(!problem.count && p.w == 320 && p.h == 160, tprint("% decodes (%)", it.path, problem));
+        opaque := 0;
+        for i: 0..p.w * p.h - 1  if p.rgba[i * 4 + 3]  opaque += 1;
+        expect(opaque > p.w * p.h / 20, tprint("% is drawn (% opaque pixels)", it.path, opaque));
+        free_picture(*p);
+        array_free(data);
+        files += 1;
+        reset_temporary_storage();
+    }
+    expect(files == 8, tprint("the prologue's cut-ins are all there (%)", files));
+    print("decoded % prologue cut-ins\n", files);
 }
 
 // --- The scene animations (only with the disc): every file in the four
