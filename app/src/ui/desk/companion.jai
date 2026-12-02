@@ -4,16 +4,17 @@
 // Properties'.
 //
 // A companion
-//   - is docked to one side of its owner and moves with it; dragged away
-//     it stays linked (its offset is from the docked place) and snaps back
-//     (to any side) when dropped near one;
+//   - is docked to one side of its owner; while linked (near it) it moves
+//     with it, else each moves on its own; dragged away it parts, brought
+//     back near it links again, and dropped near a docked place (on any
+//     side) it snaps there;
 //   - hides while its owner is minimized and closes when its owner closes;
 //     closed on its own, the owner's window menu shows it again;
 //   - has no taskbar button (its owner's stands for both) and is raised
 //     together with its owner, which shows active while it is;
 //   - shows its owner in its title bar (a link badge, "Owner ▸ Title"), and
-//     while the two are near, one gel link joins them, behind both: it
-//     thins as they part, snaps past a reach and grows back when they meet.
+//     while linked, one gel link joins them, behind both: it thins as they
+//     part, breaks into drops past a reach and grows back when they meet.
 // Which windows have which companions: COMPANIONS.
 
 Dock_Side :: enum u8 { BELOW; RIGHT; LEFT; ABOVE; }
@@ -94,6 +95,7 @@ desk_open_companion :: (owner: *Desk_Win, def_index: s64) -> *Desk_Win {
     c := find_companion(owner, def.kind);
     if c {
         c.closed = false;
+        companion_dock(c);   // shown again beside its owner, linked
     } else {
         c = desk_new_window(def.kind);
         c.companion_of = owner.id;
@@ -149,10 +151,26 @@ companion_rect :: (w: *Desk_Win, owner_rect: Rect, cw: float, ch: float) -> Rect
 
 companion_docked :: (w: *Desk_Win) -> bool { return w.offset.x == 0 && w.offset.y == 0; }
 
+// Not linked, a companion stays where it is when its owner moves: its
+// offset (from the docked place) takes the move back. Before its rect is
+// worked out from the owner's, once a frame.
+companion_follow :: (w: *Desk_Win, owner_rect: Rect) {
+    if owner_rect.w <= 0  return;
+    S := ui_scale();
+    at := Desk_Offset.{owner_rect.x / S, owner_rect.y / S};   // logical: a DPI change isn't a move
+    if w.owner_seen && !w.linked {
+        w.offset.x -= at.x - w.owner_at.x;
+        w.offset.y -= at.y - w.owner_at.y;
+    }
+    w.owner_at = at;
+    w.owner_seen = true;
+}
+
 // A companion's place (its home) from its owner's.
 companion_home :: (w: *Desk_Win) -> Rect {
     o := desk_owner(w);
     if !o  return .{};
+    companion_follow(w, o.home);
     cw, ch := companion_size(w, o.home);
     return companion_rect(w, o.home, cw, ch);
 }
@@ -186,6 +204,7 @@ companion_settle :: (w: *Desk_Win, dragging: bool) {
         if abs(d.x - w.last.x) < COMPANION_SNAP * S && abs(d.y - w.last.y) < COMPANION_SNAP * S {
             w.dock = side;
             w.offset = .{};
+            w.linked = true;
             return;
         }
     }
@@ -196,18 +215,21 @@ companion_dock :: (w: *Desk_Win) {
     i := companion_def_index(w);
     if i >= 0  w.dock = COMPANIONS[i].dock;
     w.offset = .{};
+    w.linked = true;
 }
 
 // --- The link ---
 
-// One gel link joins a companion to its owner while the two are near,
-// drawn behind both across the gap between their facing edges. It thins as
-// they're pulled apart, snaps past COMPANION_REACH (each half drawing back
-// into its window) and grows out of both again within COMPANION_JOIN. It
-// joins them however they stand: level with the middle of what the two
-// have side by side, slanted when they have nothing.
-COMPANION_REACH :: 130.0;   // logical pixels between the link's ends: farther, it parts
-COMPANION_JOIN  :: 100.0;   // nearer, it joins again
+// One gel link joins a linked companion to its owner, drawn behind both
+// across the gap between their facing edges, like water between them. It
+// thins as they're pulled apart, breaks past COMPANION_REACH (each half
+// rounding into a drop and drawing back into its window; the two then
+// move on their own) and grows out of both again within COMPANION_JOIN
+// (they're linked again). It joins them however they stand: level with
+// the middle of what the two have side by side, slanted when they have
+// nothing.
+COMPANION_REACH :: 60.0;    // logical pixels between the link's ends: farther, it parts
+COMPANION_JOIN  :: 40.0;    // nearer, it joins again
 LINK_RADIUS     :: 13.0;    // its half thickness where it meets the windows (docked)
 
 // The link's ends, on the owner's and the companion's facing edges, kept
@@ -241,18 +263,24 @@ draw_companion_link :: (w: *Desk_Win, owner_rect: Rect, active: bool) {
     if owner_rect.w <= 0 || w.home.w <= 0 { spring_snap(*w.link, 0); return; }
     ax, ay, bx, by := companion_link_ends(owner_rect, w.home, (LINK_RADIUS + 12) * S);
     dist := sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / S;
-    if w.link.target > 0.5 { if dist > COMPANION_REACH  w.link.target = 0; }
-    else if dist < COMPANION_JOIN  w.link.target = 1;
-    spring_update(*w.link, ui.dt, 170, 15);   // a little under-damped: it wobbles like gel
+    if w.linked { if dist > COMPANION_REACH  w.linked = false; }
+    else if dist < COMPANION_JOIN  w.linked = true;
+    w.link.target = ifx w.linked then 1.0 else 0.0;
+    // A little under-damped: it wobbles like water. It draws back a little
+    // slower than it joins, so the drops are seen.
+    if w.linked  spring_update(*w.link, ui.dt, 170, 15);
+    else         spring_update(*w.link, ui.dt, 100, 12);
     k := w.link.value;
-    if k < 0.01 && w.link.target < 0.5  return;
+    if k < 0.01 && !w.linked  return;
 
     // An hourglass: wide where it meets the windows, pinched between them,
     // both thinner the farther it's pulled.
     stretch := clamp((dist - COMPANION_GAP) / (COMPANION_REACH - COMPANION_GAP), 0, 1);
     R := LINK_RADIUS * S * (1 - 0.3 * stretch);
     waist := R * (0.55 - 0.3 * stretch);
-    r_mid := waist * k - R * 1.2 * (1 - k);           // parting, it gives way in the middle first
+    // Parting, it breaks in the middle and each half draws back (as drops)
+    // while it thins into its window; joining, the reverse.
+    reach := 0.5 * clamp(k, 0, 1) * clamp(k, 0, 1);
     r_end := R * clamp(k * 1.5, 0, 1.2);
     if r_end < 0.3  return;
 
@@ -260,8 +288,8 @@ draw_companion_link :: (w: *Desk_Win, owner_rect: Rect, active: bool) {
     sides  := ifx active then rgb(0x2E86D0) else rgb(0x9AAABA);
     edge   := ifx active then rgb(0x1E6AA8, 0.9) else rgb(0x8193A4, 0.9);
     off := 2 * S;
-    draw_link(ax, ay + off, bx, by + off, r_end, r_mid, 0, rgb(0x05303D, 0.3), TRANSPARENT, TRANSPARENT, softness = 3 * S);
-    draw_link(ax, ay, bx, by, r_end, r_mid, 0, middle, sides, edge, border = max(1.0, floor(S)));
+    draw_link(ax, ay + off, bx, by + off, r_end, waist, reach, rgb(0x05303D, 0.3), TRANSPARENT, TRANSPARENT, softness = 3 * S);
+    draw_link(ax, ay, bx, by, r_end, waist, reach, middle, sides, edge, border = max(1.0, floor(S)));
 }
 
 // --- Its frame ---

@@ -120,22 +120,23 @@ draw_circle :: (cx: float, cy: float, radius: float, fill: Color, border: float 
                .{fill = fill, radius = radius, border = border, border_color = border_color});
 }
 
-// A gel tube from (ax, ay) to (bx, by): `r_end` thick at the ends, `r_mid`
-// in the middle (below 0 it parts there), welled out into blobs of
-// `r_blob` at the ends (shaders.hlsl, shade_link). `middle`/`sides` shade
+// A gel link from (ax, ay) to (bx, by), like water: from each end a half
+// curves in from `r_end` to `r_neck`. `reach` 0.5: the halves meet in the
+// middle (an hourglass); less: each reaches that part of the way, its tip
+// rounded into a drop (shaders.hlsl, shade_link). `middle`/`sides` shade
 // it, `edge` outlines it; with softness it's a shadow in `middle`.
-draw_link :: (ax: float, ay: float, bx: float, by: float, r_end: float, r_mid: float, r_blob: float,
+draw_link :: (ax: float, ay: float, bx: float, by: float, r_end: float, r_neck: float, reach: float,
               middle: Color, sides: Color, edge: Color, border: float = 1, softness: float = 0) {
     cx, cy := (ax + bx) / 2, (ay + by) / 2;
-    reach := max(max(r_end, r_mid), r_blob) + softness + 2;
+    margin := max(r_end, r_neck) + softness + 2;
     inst: Instance;
-    inst.quad  = .[min(ax, bx) - reach, min(ay, by) - reach, max(ax, bx) + reach, max(ay, by) + reach];
+    inst.quad  = .[min(ax, bx) - margin, min(ay, by) - margin, max(ax, bx) + margin, max(ay, by) + margin];
     inst.shape = .[cx, cy, (bx - ax) / 2, (by - ay) / 2];   // signed: a is -h, b is h
     inst.params = .[r_end, border, softness, 0];
     inst.c0 = with_alpha(middle, global_alpha);
     inst.c1 = with_alpha(sides, global_alpha);
     inst.c2 = with_alpha(edge, global_alpha);
-    inst.extra = .[0, cast(float) Shape.LINK, r_mid, r_blob];
+    inst.extra = .[0, cast(float) Shape.LINK, r_neck, clamp(reach, 0, 0.5)];
     inst.clip = clip_of(clip_rect);
     array_add(*draw_list, inst);
 }

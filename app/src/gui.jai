@@ -367,7 +367,9 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         if w && tab_parts.count {
             w.tab = 1;
             // The Live Preview with it: tab:NAME:window|full|test picks its size or picture,
-            // apart|far pulls it away from its owner (the link stretched, or parted).
+            // apart|far pulls it away from its owner (the link stretched, or none); part
+            // pulls it past its reach 1.5 s in (--time 1.6: parting); far and
+            // move (docked) also move its owner 1.5 s in (it stays, or follows).
             for COMPANIONS  if it.kind == .CRT_PREVIEW {
                 w.companions_offered |= cast(u32) (1 << it_index);
                 c := desk_open_companion(w, it_index);
@@ -375,7 +377,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
                     if tab_parts[2] == "window"  c.preview.size = 1;
                     if tab_parts[2] == "full"    c.preview.size = 2;
                     if tab_parts[2] == "test"    c.preview.source = 1;
-                    if tab_parts[2] == "apart"   c.offset = .{60, 70};    // pulled away: the link stretched
+                    if tab_parts[2] == "apart"   { c.offset = .{34, 50}; c.linked = true; }   // pulled away: the link stretched
                     if tab_parts[2] == "far"     c.offset = .{200, 40};   // past its reach: no link
                 }
             }
@@ -528,12 +530,23 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
     // Simulate frames up to `time` so springs and the typewriter settle.
     dt := 1.0 / 60.0;
     t: float = 0;
+    pulled := false;
     while t < time {
         array_reset_keeping_memory(*draw_list);
         app_frame(dt);
         input_end_frame();
         reset_temporary_storage();
         t += dt;
+        if ends_with(hover_side, ":part") && !pulled && t >= 1.5 {
+            pulled = true;
+            pv := desk_find_kind(.CRT_PREVIEW);
+            if pv { pv.offset = .{60, 50}; pv.last = .{}; pv.rect = .{}; }   // the Live Preview pulled past its link's reach (not where it was: it would settle back)
+        }
+        if (ends_with(hover_side, ":far") || ends_with(hover_side, ":move")) && !pulled && t >= 1.5 {
+            pulled = true;
+            o := desk_find_kind(.PANEL);
+            if o  o.offset.x -= 120;   // its owner moved: far away it stays put, linked it follows
+        }
     }
     if begins_with(screen_name, "morph") || screen_name == "fade-ready" || screen_name == "leave-desk" {
         if screen_name == "fade-ready"  go(.READY);

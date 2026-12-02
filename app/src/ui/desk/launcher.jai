@@ -41,13 +41,14 @@ draw_native_windows :: (area: Rect, alpha: float, since: float) {
         // Cascade Windows: the launcher first (its chat docked under it).
         a := desk_area();
         desk.launcher.offset = .{(a.x + 12 * S - base.x) / S, (a.y + 8 * S - base.y) / S};
-        desk.chat.offset = .{};
+        companion_dock(desk.chat);
         desk.cascade_launcher = false;
     }
     card := desk_place(base, *desk.launcher.offset);
     desk.launcher.home = card;
     // The chat is ときめき.exe's companion (companion.jai): docked under it,
     // its width, as tall as its line.
+    companion_follow(desk.chat, card);
     chat := companion_rect(desk.chat, card, card_w, dialogue_h);
     desk.chat.home = chat;
     for desk.wins  if it.kind != .LAUNCHER && !is_companion(it) && !it.closed  it.home = desk_app_rect(it);
