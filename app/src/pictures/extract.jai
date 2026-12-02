@@ -104,7 +104,18 @@ pictures_extract_work :: (task: *Task) {
     events: [..] *Iso_Entry;
     events.allocator = temp;
     for * entries  if !it.is_dir && begins_with(it.path, "CDROM/EVENT/") && ends_with(it.path, ".BIN")  array_add(*events, it);
-    t.total = stills.count + tims.count + portraits.count + events.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
+    scenes: [..] *Iso_Entry;
+    scenes.allocator = temp;
+    for * entries  if !it.is_dir && ends_with(it.path, ".NBN") && (begins_with(it.path, "CDROM/MAIN_SD/") || begins_with(it.path, "CDROM/CLUB_SD/") || begins_with(it.path, "CDROM/HOLI_SD/") || begins_with(it.path, "CDROM/ETC_SD/"))  array_add(*scenes, it);
+    etc: [] u8;
+    etc_entry := iso_find(entries, "CDROM/EXEDIR/ETC.EXN");
+    if etc_entry {
+        etc_problem: string;
+        etc, etc_problem = vdisc_read_file(*vd, etc_entry.lba, etc_entry.size);
+        if etc_problem  fail(etc_problem);
+    }
+    defer array_free(etc);
+    t.total = stills.count + tims.count + portraits.count + events.count + scenes.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
 
     // One picture into the library (consumes p).
     save :: (p: *Picture, category: string, name: string, title: string, source: string, offset: s64) #expand {
@@ -178,6 +189,35 @@ pictures_extract_work :: (task: *Task) {
                 file = tprint("%_%", name, to_upper_copy(pic.title,, temp));
             }
             save(*p, "Events", file, title, e.path, pic.sheets);
+        }
+    }
+
+    // --- The scene animations: each outcome as a storyboard. A file with a
+    // W twin is the summer uniform, the W file the winter one.
+    for e: scenes {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        found, group, offsets := sd_lookup(exe, etc, e.lba);
+        if !found { skip(e.path, "not in the game's tables"); continue; }
+        data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
+        if read_problem  fail(read_problem);
+        defer array_free(data);
+        anim, ok := sd_parse(data, group, offsets);
+        if !ok { skip(e.path, "not a scene animation"); continue; }
+        name := path_strip_extension(path_name(e.path));
+        number := ifx name.count >= 6 then slice(name, 4, 2) else name;
+        season := "";
+        if ends_with(name, "W")  season = " (winter)";
+        else if iso_find(entries, tprint("%W.NBN", path_strip_extension(e.path)))  season = " (summer)";
+        takes := sd_takes(anim);
+        for k: 0..takes - 1 {
+            p, decode_problem := sd_board(data, anim, k);
+            if decode_problem { skip(e.path, decode_problem); break; }
+            title := ifx takes > 1 then tprint("% %, version %%", SD_GROUPS[group].title, number, k + 1, season)
+                     else tprint("% %%", SD_GROUPS[group].title, number, season);
+            file := ifx takes > 1 then tprint("%_%", name, k + 1) else name;
+            save(*p, "Animations", file, title, e.path, anim.sheets[0]);
         }
     }
 

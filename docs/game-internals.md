@@ -2416,7 +2416,8 @@ first free day in Kyoto/Okinawa/Sapporo, 29 the way back and the promise,
 
 **Flow** (as forced; stage numbers not mapped one by one): day 1
 destination choice (京都・奈良 / 沖縄 / 北海道, a three-line choice; the
-index goes to `0x800CA2CC`) and arrival; day 2 group tour; day 3 free
+index, read from `0x80122CDC`, is in v0 at `0x801381D0` and stored to
+`0x800CA2CC` in that branch's delay slot; `force_trip.py --dest`) and arrival; day 2 group tour; day 3 free
 time: a girl with mood < 2 may ask him first (loop `0x80139164` over girls
 0–9: the best mood below 4, ties by two stat calls; `0x80139200`), else he
 chooses: a girl from the menu of met girls (pick in a0 at `0x801399C8`) or
@@ -3017,6 +3018,71 @@ the files and the overlays' code (2026-12-02); decoded by the launcher
   (bytes); `0x8013EB90` reads entry k to `0x801B0000` (in its mode 2;
   KG10 and KI10 by reads of their own in mode 8). What shows the pictures
   there wasn't looked into.
+
+### Scene animations (`MAIN_SD`, `CLUB_SD`, `HOLI_SD`, `ETC_SD`; 2026-12-02)
+
+The little sprite scenes the main screen plays after a week's command:
+the player studying, training with his club, sleeping in, and the girl
+who joins in beside him. 72 `SD_Pxx.NBN` files (MAIN_SD 25, CLUB_SD 32,
+HOLI_SD 12 of 83,968 bytes; ETC_SD 3 of 18,432), no checksum trailer.
+Worked out from the files and the EXE's code (2026-12-02); drawn by the
+launcher (`sd_lookup`, `sd_parse`, `sd_board`), every file checked by
+`app/tests/pictures_test.jai`.
+
+- **Loading:** the EXE reads the file (`0x29` sectors) to **`0x801E0000`**
+  (`0x80074268`, `0x8007429C`; HOLI `0x80074FD4`; ETC_SD from ETC.EXN, its
+  LBAs at `0x8015071C`, and `SD_P31` by the EXE at `0x80074218`). The LBA
+  tables: MAIN_SD then CLUB_SD at `0x800B67AC` (57 words, index in
+  `0x801230D0`; the 19 `C_01_*` stills of the scene strip are just before,
+  from `0x800B6760`), HOLI_SD at `0x800B69E0` (13: the 13th is
+  `MAIN_SD/SD_P06` again).
+- **Where things are:** the file has no header. Four setup functions
+  (`0x8007C560` MAIN, `0x8007C5CC` HOLI, `0x8007C638` CLUB, `0x8007C6A8`
+  ETC) take the file's entry in a table of three u16 offsets (MAIN
+  `0x800C9F60`, HOLI `0x800C9FF8`, CLUB `0x800CA048`, ETC `0x800CA108`;
+  6 bytes an entry, in LBA-table order) and store `0x801E0000` + each:
+  the list of sheet pointers (`0x80125CB0`), the list of frame pointers
+  (`0x80125CA8`) and the list of script pointers (`0x80125CAC`); the CLUT
+  is `0x80125CA4` = the file's start. The sheet list ends where the frame
+  list starts, the frame list where the script list starts; the script
+  list runs until a word that isn't a pointer below the first sheet.
+- **Layout:** the 256-colour CLUT at `0x0` (512 bytes; the pixels use the
+  whole range), frames from `0x200`, then the scripts and the pointer
+  lists, then 1–5 sheets of 128×128 8bpp (`0x4000` bytes each, e.g. from
+  `0x4E0`); the rest of the file is zero.
+- **Frames** are the EXE's sprite frames (§7 "Sprite frames": `s16 parts,
+  x, y, 0`, then 14-byte parts), 4-byte aligned, but the parts here read
+  `x, y, cell, texture word, flags, w, h` (the renderer `0x80047804` reads
+  the flags at +8: bit 1 flips x, bit 0 flips y; no file uses them).
+  **`cell` counts 16×16 cells, eight to a 128-px row, the sheets one under
+  the other** (cell 64 is sheet 1's first): checked by drawing every frame,
+  which joins seamlessly that way (heads on bodies) and not with the 8×8
+  tiles of the EXE's own frames.
+- **Scripts:** an `s16` step count, then `(frame, duration)` pairs. The
+  renderer takes the frame from `script[obj+0x16][obj+0x18]`; the stepper
+  (`0x80047FC0`–`0x80048248`) moves on when the object's timer passes the
+  step's duration, and what happens after the last step is the object's
+  flags (byte 2): these objects get 5, so the scene plays once and holds
+  its last frame.
+- **The two objects** (sprite objects at `0x80120650` and `0x80120694`,
+  stride 0x44; e.g. `0x8007437C`): the player at (−0x50, −0x40) runs
+  script v, and a second object at (−0x18, −0x40), 0x38 to his right, runs
+  script v + 2. v is 0 or 1 (from the command's record at
+  `0x800E6280 + 4·k + 0x69E`; its parity picks sound `0x501` or `0x502`
+  at the end: the two outcomes, ending in different thought bubbles). The
+  second object is skipped when the record's byte `+0x69F` is `0xF` or a
+  few other conditions hold: it's the girl who joins in. Files with two
+  scripts (HOLI_SD, ETC_SD's `SD_P30`) have no girl; `SD_P09`, `SD_P27`
+  and `SD_P31` have one script. CLUB_SD `SD_P14`–`SD_P17` have six:
+  scripts 4 and 5 are more of the girl's, with other last frames; no code
+  read so far runs them, and the launcher doesn't draw them.
+- **`W` files** (`SD_P00W` …) are the same scene in the winter uniform
+  (same scripts, a few frame timings differ).
+- **Not decoded:** which command each file belongs to (the index comes
+  from tables at `0x800B6890`–), the screen position of the window, the
+  draw order of the two objects where they overlap (the launcher draws the
+  girl over the player), and the thought bubbles in the sheets no frame
+  uses (Shiori's hearts in `SD_P00`).
 
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,

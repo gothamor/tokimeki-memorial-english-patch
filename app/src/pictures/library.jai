@@ -13,7 +13,7 @@
 //
 // docs/native-app.md "Image Viewer", docs/game-internals.md §7.
 
-PICTURES_FORMAT :: 3;   // pictures.ini's `format`: a library of another format is extracted again
+PICTURES_FORMAT :: 4;   // pictures.ini's `format`: a library of another format is extracted again
 
 Picture_Entry :: struct {
     category: string;   // heap
@@ -33,7 +33,7 @@ Picture_Library :: struct {
 }
 
 // The categories, in the viewer's order.
-PICTURE_CATEGORIES :: string.["Main screen", "Dates", "Events", "Portraits", "Prologue", "Specials", "Menus", "Sports day", "Save icons", "Other"];
+PICTURE_CATEGORIES :: string.["Main screen", "Dates", "Events", "Portraits", "Animations", "Prologue", "Specials", "Menus", "Sports day", "Save icons", "Other"];
 
 pictures_dir_override: string;   // --pictures (development): another folder
 

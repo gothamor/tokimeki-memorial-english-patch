@@ -187,6 +187,7 @@ test_bs :: (cue: string) {
     print("decoded % BS stills (% checked by size)\n", n, by_size);
     test_portraits(*vd, entries);
     test_events(*vd, entries);
+    test_scenes(*vd, entries);
 }
 
 // --- The portraits (only with the disc): every pose decodes with all its
@@ -259,4 +260,44 @@ test_events :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     }
     expect(files == 78 && pictures == 77 && sprite_sets == 3, tprint("the disc's event pictures are all there (% files, % pictures, % sprite sets)", files, pictures, sprite_sets));
     print("decoded % event pictures from % files (% sprite sets)\n", pictures, files, sprite_sets);
+}
+
+// --- The scene animations (only with the disc): every file in the four
+// folders is in the game's tables, parses, and draws each outcome.
+test_scenes :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
+    read :: (path: string) -> [] u8 #expand {
+        e := iso_find(entries, path);
+        if !e  return .[];
+        data, problem := vdisc_read_file(vd, e.lba, e.size);
+        expect(!problem.count, tprint("% reads", path));
+        return data;
+    }
+    exe := read("SLPM_86.053");
+    defer array_free(exe);
+    etc := read("CDROM/EXEDIR/ETC.EXN");
+    defer array_free(etc);
+    files, boards, with_girl := 0, 0, 0;
+    for entries {
+        if it.is_dir || !ends_with(it.path, ".NBN")  continue;
+        if !begins_with(it.path, "CDROM/MAIN_SD/") && !begins_with(it.path, "CDROM/CLUB_SD/") && !begins_with(it.path, "CDROM/HOLI_SD/") && !begins_with(it.path, "CDROM/ETC_SD/")  continue;
+        files += 1;
+        found, group, offsets := sd_lookup(exe, etc, it.lba);
+        expect(found, tprint("% is in the game's tables", it.path));
+        if !found  continue;
+        data, problem := vdisc_read_file(vd, it.lba, it.size);
+        expect(!problem.count, tprint("% reads", it.path));
+        anim, ok := sd_parse(data, group, offsets);
+        expect(ok, tprint("% parses", it.path));
+        if ok  for k: 0..sd_takes(anim) - 1 {
+            p, decode_problem := sd_board(data, anim, k);
+            expect(!decode_problem.count && p.w > 0 && p.h > 0, tprint("% version % draws (%)", it.path, k + 1, decode_problem));
+            free_picture(*p);
+            boards += 1;
+            if anim.script_count >= k + 3  with_girl += 1;
+        }
+        array_free(data);
+        reset_temporary_storage();
+    }
+    expect(files == 72 && boards == 139, tprint("the disc's scene animations are all there (% files, % storyboards)", files, boards));
+    print("drew % scene storyboards from % files (% with the girl)\n", boards, files, with_girl);
 }

@@ -544,3 +544,232 @@ event_decode :: (file: [] u8, pic: Event_Picture) -> Picture, error: string {
     }
     return p, "";
 }
+
+// --- Scene animations (MAIN_SD, CLUB_SD, HOLI_SD, ETC_SD) --------------------
+// The little scenes the main screen plays for a week's command: the player
+// (and the girl who joins in) as small sprites (game-internals §7 "Scene
+// animations"). A file is loaded to 0x801E0000: a 256-colour CLUT at its
+// start, frames (the EXE's frame format), scripts and lists of pointers, then
+// 128x128 8bpp sheets. The EXE knows where each file's lists are: a table of
+// three offsets per file (sheets, frames, scripts), found through the file's
+// LBA in the game's tables. A script is a count, then (frame, duration)
+// pairs; it plays once and holds its last frame. The player runs script v
+// (v = 0 or 1, the outcome) and the girl script v + 2, 0x38 to his right.
+// The launcher draws each outcome as a storyboard: a panel each time a frame
+// changes, four to a row.
+SD_BASE   :: 0x801E_0000;   // where the game loads the file
+ETC_BASE  :: 0x8013_2000;   // where ETC.EXN is loaded (no header)
+SD_GIRL_X :: 0x38;          // the girl's object right of the player's (EXE 0x80074540, 0x80074630)
+
+Sd_Group :: struct { in_etc: bool; lbas: u32; offsets: u32; count: s64; title: string; }
+
+// The game's tables: the files' LBAs, and the three offsets for each (EXE
+// 0x8007C560, 0x8007C5CC, 0x8007C638, 0x8007C6A8 read them). HOLI's table
+// has a 13th entry, MAIN_SD/SD_P06 again; ETC_SD's LBAs are in ETC.EXN.
+SD_GROUPS :: Sd_Group.[
+    .{false, 0x800B_67AC, 0x800C_9F60, 25, "Weekday"},
+    .{false, 0x800B_6810, 0x800C_A048, 32, "Club"},
+    .{false, 0x800B_69E0, 0x800C_9FF8, 12, "Holiday"},
+    .{true,  0x8015_071C, 0x800C_A108,  3, "Other"},
+];
+
+SD_MAX_SHEETS  :: 8;
+SD_MAX_FRAMES  :: 64;
+SD_MAX_SCRIPTS :: 8;
+SD_MAX_STEPS   :: 64;
+
+Sd_Anim :: struct {
+    group:        s64;   // index into SD_GROUPS
+    sheets:       [SD_MAX_SHEETS] s64;    // file offsets
+    sheet_count:  s64;
+    frames:       [SD_MAX_FRAMES] s64;
+    frame_count:  s64;
+    scripts:      [SD_MAX_SCRIPTS] s64;
+    script_count: s64;
+}
+
+// The EXE's bytes at a RAM address (its header gives the load address).
+exe_bytes_at :: (exe: [] u8, addr: u32, count: s64) -> *u8 {
+    if exe.count < 0x800  return null;
+    load := (cast(*u32) (exe.data + 0x18)).*;
+    if addr < load  return null;
+    o := cast(s64) (addr - load) + 0x800;
+    if o + count > exe.count  return null;
+    return exe.data + o;
+}
+
+// Which group a scene file belongs to, and its three offsets, by its LBA.
+sd_lookup :: (exe: [] u8, etc: [] u8, lba: s64) -> found: bool, group: s64, offsets: [3] s64 {
+    offsets: [3] s64;
+    for g, gi: SD_GROUPS  for k: 0..g.count - 1 {
+        word: *u32;
+        if g.in_etc {
+            o := cast(s64) (g.lbas - ETC_BASE) + 4 * k;
+            if o + 4 > etc.count  break;
+            word = cast(*u32) (etc.data + o);
+        } else {
+            word = cast(*u32) exe_bytes_at(exe, g.lbas + cast(u32) (4 * k), 4);
+            if !word  break;
+        }
+        if word.* != cast(u32) lba  continue;
+        h := cast(*u16) exe_bytes_at(exe, g.offsets + cast(u32) (6 * k), 6);
+        if !h  return false, 0, offsets;
+        for i: 0..2  offsets[i] = h[i];
+        return true, gi, offsets;
+    }
+    return false, 0, offsets;
+}
+
+sd_parse :: (file: [] u8, group: s64, offsets: [3] s64) -> Sd_Anim, ok: bool {
+    a: Sd_Anim;
+    a.group = group;
+    word :: (o: s64) -> s64 #expand {
+        if o < 0 || o + 4 > file.count  `return a, false;
+        return cast(s64) (cast(*u32) (file.data + o)).* - SD_BASE;
+    }
+    half :: (o: s64) -> s64 #expand {
+        if o < 0 || o + 2 > file.count  `return a, false;
+        return (cast(*s16) (file.data + o)).*;
+    }
+    sp, fp, cp := offsets[0], offsets[1], offsets[2];
+    if !(sp < fp && fp < cp)  return a, false;
+    a.sheet_count = (fp - sp) / 4;
+    a.frame_count = (cp - fp) / 4;
+    if a.sheet_count > SD_MAX_SHEETS || a.frame_count > SD_MAX_FRAMES  return a, false;
+    for k: 0..a.sheet_count - 1 {
+        a.sheets[k] = word(sp + 4 * k);
+        if a.sheets[k] < 0x200 || a.sheets[k] + 0x4000 > file.count  return a, false;
+    }
+    for k: 0..a.frame_count - 1 {
+        a.frames[k] = word(fp + 4 * k);
+        if a.frames[k] < 0x200  return a, false;
+        parts := half(a.frames[k]);
+        if parts < 0 || a.frames[k] + 8 + 14 * parts > file.count  return a, false;
+    }
+    // The scripts' pointers run until the first word that isn't one.
+    while a.script_count < SD_MAX_SCRIPTS {
+        s := word(cp + 4 * a.script_count);
+        if s < 0x200 || s >= a.sheets[0]  break;
+        steps := half(s);
+        if steps < 1 || steps > SD_MAX_STEPS || s + 2 + 4 * steps > file.count  return a, false;
+        for i: 0..steps - 1 {
+            frame := half(s + 2 + 4 * i);
+            if frame < 0 || frame >= a.frame_count  return a, false;
+        }
+        a.scripts[a.script_count] = s;
+        a.script_count += 1;
+    }
+    return a, a.script_count > 0;
+}
+
+// The outcomes a file plays: scripts 0 and 1 (the player's), or the one.
+sd_takes :: (a: Sd_Anim) -> s64 { return min(a.script_count, 2); }
+
+// The byte at (x, y) of a part starting at cell `cell`: 16x16 cells, eight
+// to a row, the sheets one under the other.
+sd_texel :: inline (file: [] u8, a: *Sd_Anim, cell: s64, x: s64, y: s64) -> u8 {
+    sx := (cell % 8) * 16 + x;
+    sy := (cell / 8) * 16 + y;
+    sheet := sy / 128;
+    if cell < 0 || sx >= 128 || sheet >= a.sheet_count  return 0;
+    return file[a.sheets[sheet] + (sy % 128) * 128 + sx];
+}
+
+// Each opaque pixel of a frame, part 0 last (on top): `body` sees x, y and
+// the byte v.
+sd_frame_pixels :: (file: [] u8, a: *Sd_Anim, frame: s64, $body: Code) #expand {
+    f := a.frames[frame];
+    parts := cast(s64) (cast(*s16) (file.data + f)).*;
+    for < k: 0..parts - 1 {
+        s := cast(*s16) (file.data + f + 8 + 14 * k);
+        px, py, cell := cast(s64) s[0], cast(s64) s[1], cast(s64) s[2];
+        flags, w, h := s[4], cast(s64) s[5], cast(s64) s[6];
+        for ty: 0..h - 1  for tx: 0..w - 1 {
+            `v := sd_texel(file, a, cell, tx, ty);
+            if !v  continue;
+            `x := px + ifx flags & 2 then w - 1 - tx else tx;
+            `y := py + ifx flags & 1 then h - 1 - ty else ty;
+            #insert body;
+        }
+    }
+}
+
+sd_board :: (file: [] u8, anim: Sd_Anim, take: s64) -> Picture, error: string {
+    a := anim;
+    if take < 0 || take >= a.script_count  return .{}, "This scene has no such version.";
+    Object :: struct { script: s64; dx: s64; }
+    objects: [2] Object;
+    object_count := 1;
+    objects[0] = .{a.scripts[take], 0};
+    if a.script_count >= take + 3 { objects[1] = .{a.scripts[take + 2], SD_GIRL_X}; object_count = 2; }
+
+    step :: (file: [] u8, script: s64, i: s64) -> frame: s64, duration: s64 {
+        pair := cast(*s16) (file.data + script + 2 + 4 * i);
+        return pair[0], pair[1];
+    }
+    step_count :: (file: [] u8, script: s64) -> s64 { return (cast(*s16) (file.data + script)).*; }
+    // The frame an object shows at time t: the last step started by then.
+    frame_at :: (file: [] u8, script: s64, t: s64) -> s64 {
+        frame, start := step(file, script, 0);
+        start = 0;
+        for i: 0..step_count(file, script) - 1 {
+            if start > t  break;
+            f, d := step(file, script, i);
+            frame = f;
+            start += d;
+        }
+        return frame;
+    }
+    // A panel at every time a step starts, unless nothing changed.
+    times: [..] s64;
+    times.allocator = temp;
+    for o: 0..object_count - 1 {
+        t: s64;
+        for i: 0..step_count(file, objects[o].script) - 1 {
+            array_add_if_unique(*times, t);
+            _, d := step(file, objects[o].script, i);
+            t += d;
+        }
+    }
+    for i: 1..times.count - 1  for < j: i..1 {
+        if times[j - 1] <= times[j]  break;
+        times[j - 1], times[j] = times[j], times[j - 1];
+    }
+    Panel :: struct { frame: [2] s64; }
+    panels: [..] Panel;
+    panels.allocator = temp;
+    for t: times {
+        p: Panel;
+        for o: 0..object_count - 1  p.frame[o] = frame_at(file, objects[o].script, t);
+        if panels.count {
+            last := panels[panels.count - 1];
+            if last.frame[0] == p.frame[0] && last.frame[1] == p.frame[1]  continue;
+        }
+        array_add(*panels, p);
+    }
+
+    // One frame of reference for every panel: the box around all they draw.
+    x0, y0, x1, y1 := 1 << 30, 1 << 30, -(1 << 30), -(1 << 30);
+    for p: panels  for o: 0..object_count - 1 {
+        dx := objects[o].dx;
+        sd_frame_pixels(file, *a, p.frame[o], #code {
+            x0 = min(x0, x + dx);     y0 = min(y0, y);
+            x1 = max(x1, x + dx + 1); y1 = max(y1, y + 1);
+        });
+    }
+    if x1 <= x0  return .{}, "This scene draws nothing.";
+
+    GAP :: 24;   // between panels: wide enough to tell one panel's pair from the next
+    columns := min(4, panels.count);
+    rows := (panels.count + columns - 1) / columns;
+    pw, ph := x1 - x0 + GAP, y1 - y0 + GAP;
+    clut: [256] u32;
+    for i: 0..255  clut[i] = psx_color((cast(*u16) file.data)[i]);
+    pic := new_picture(columns * pw - GAP, rows * ph - GAP);
+    for p, n: panels  for o: 0..object_count - 1 {
+        ox := (n % columns) * pw - x0 + objects[o].dx;
+        oy := (n / columns) * ph - y0;
+        sd_frame_pixels(file, *a, p.frame[o], #code { put_pixel(*pic, ox + x, oy + y, clut[v]); });
+    }
+    return pic, "";
+}
