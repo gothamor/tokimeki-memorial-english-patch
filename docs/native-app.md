@@ -626,26 +626,31 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
 - the ending pictures of `END_OBJ/`, `LASTPHOT/` and `STAFF2/` (Endings):
   each girl at the tree (17, with Mio without glasses, Nozomi's second
   and unused versions and the ending alone), the 13 last photos and the
-  all-clear picture, and the staff roll's 28 sheets of six small frames
+  all-clear picture, and the staff roll's 28 sets of three portraits
   (`grid_decode`, `staff_decode`; game-internals §7 "Ending pictures"),
   titled "Shiori's ending", "Last photo: Shiori", "Staff roll: Shiori";
+- the sprite sheets of `BUNKASD/`, `TARA_OBJ/` and `FUKUTEST/` (Sprite
+  sheets; the prologue's pictures in Prologue): 31 files, each file's
+  128×128 sheets side by side, three or four to a row, each with the CLUT
+  its sprite parts name (`SHEET_SETS`, `sheet_set_decode`; game-internals
+  §7 "Sprite sheets"), titled "Festival stage: Kintaro Samurai";
 - `FUKUTEST/EFONT162.TIM` (Other);
 - the five sports-day cards (Sports day; the tile pictures of
   `tools/make_sports_cards.py`);
 - the 13 save icons from the EXE (Save icons, the three frames side by
   side).
 
-2,043 pictures, about 57 MB, 12 s in a release build (332, 28 MB and
+2,074 pictures, about 59 MB, 11 s in a release build (332, 28 MB and
 3.6 s before the portraits). They're PNG files in
 `%LOCALAPPDATA%\TokimekiPatcher\Pictures\<Category>\NAME.png`, indexed by
-`pictures.ini` (`format=5`, then `pic=category|file|title|w|h|disc
+`pictures.ini` (`format=6`, then `pic=category|file|title|w|h|disc
 file|offset`; for a portrait the offset is its face tile's), written as
 `.part` and renamed last, like `music.ini`. Each category lists its
 pictures by file name. A
 higher `PICTURES_FORMAT` (`library.jai`) makes the next patch or build copy
 them again: that's how later families get added to an existing library
 (format 2 added the portraits, 3 the event pictures, 4 the scene
-animations, 5 the ending pictures).
+animations, 5 the ending pictures, 6 the sprite sheets).
 Problems with single files are skipped and listed, not fatal.
 
 `render/png.jai` writes them compressed (LZ77 with fixed Huffman codes,

@@ -189,6 +189,7 @@ test_bs :: (cue: string) {
     test_events(*vd, entries);
     test_scenes(*vd, entries);
     test_endings(*vd, entries);
+    test_sheet_sets(*vd, entries);
 }
 
 // --- The portraits (only with the disc): every pose decodes with all its
@@ -343,4 +344,34 @@ test_endings :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     }
     expect(girls == 17 && photos == 14 && staff == 28, tprint("the disc's ending pictures are all there (% endings, % photos, % staff roll)", girls, photos, staff));
     print("decoded % ending pictures, % last photos, % staff roll sheets\n", girls, photos, staff);
+}
+
+// --- The sprite sheets (only with the disc): every catalogued file is
+// there, decodes, and draws something on each sheet.
+test_sheet_sets :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
+    drawn, sheets := 0, 0;
+    for s: SHEET_SETS {
+        e := iso_find(entries, s.path);
+        expect(e != null, tprint("% is on the disc", s.path));
+        if !e  continue;
+        data, problem := vdisc_read_file(vd, e.lba, e.size);
+        expect(!problem.count, tprint("% reads", s.path));
+        p, decode_problem := sheet_set_decode(data, s);
+        expect(!decode_problem.count, tprint("% decodes (%)", s.path, decode_problem));
+        total := s.count + s.more_count;
+        columns := min(s.columns, total);
+        for k: 0..total - 1 {
+            opaque := 0;
+            ox, oy := (k % columns) * 128, (k / columns) * 128;
+            for y: 0..127  for x: 0..127  if p.rgba.count && p.rgba[((oy + y) * p.w + ox + x) * 4 + 3]  opaque += 1;
+            expect(opaque > 0, tprint("% sheet % draws something", s.path, k));
+            sheets += 1;
+        }
+        if !decode_problem.count  drawn += 1;
+        free_picture(*p);
+        array_free(data);
+        reset_temporary_storage();
+    }
+    expect(drawn == SHEET_SETS.count, tprint("every sprite sheet file decodes (% of %)", drawn, SHEET_SETS.count));
+    print("drew % sprite sheet files, % sheets\n", drawn, sheets);
 }

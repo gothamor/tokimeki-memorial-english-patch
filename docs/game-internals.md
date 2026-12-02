@@ -2786,6 +2786,18 @@ the code).** These files have no per-girl section tables, so
   (8 KiB, 64-byte rows). Palettes are uploaded as 256×1 (256-colour CLUTs).
   Log the uploads to learn a file's layout (testing.md, "Does this code ever
   run?", `--stack 6`).
+- **Texture slots and queued uploads** (2026-12-02): most code doesn't call
+  LoadImage itself but queues uploads that run later (`0x80043A84`):
+  `0x80048514(slot, src, mode)` uploads one 128×128-texel sheet to texture
+  slot `slot` (VRAM x = 64·(slot & 15), y = 16·(slot & 16), 128 rows) at
+  128 >> `mode` halfwords wide: **mode 1 is 8bpp (`0x4000` bytes), mode 2
+  4bpp (`0x2000` bytes, 64-byte rows)**. `0x80043914(src, row, a2, a3,
+  [sp+0x10] k)` queues a CLUT from src + 512·k (`0x80043B74`): rows below
+  `0x20` are 256-colour CLUTs at VRAM (0, `0x1E0` + row); a3 picks how the
+  STP bits are treated. `tools/vram_uploads.py` lists every read and upload
+  in the EXE and the overlays with their constant arguments resolved,
+  through descriptors, the overlay's own data and the file's own pointer
+  lists, by file.
 - **Get the row width right before reading anything into the art.** Rendering
   64-byte rows as 128-byte rows interleaves two rows: every glyph looks half
   height and the sheet looks like two copies side by side.
@@ -3126,10 +3138,10 @@ by `app/tests/pictures_test.jai`. Most are grids of 128×128 8bpp sheets
   doesn't draw them.
 - **The staff roll** (`END_OBJ/STAFTXxx.BIN`, `STAFF2/STAF2xx.NBN`, 14 each:
   the 13 girls and Yoshio): ETC.EXN reads five at a time (`0x80142F74`…,
-  to `0x801C8000`–`0x801E8000`) and uploads each as three 256×64 4bpp
-  chunks (`0x801436E4`, `0x80048514` mode 2, `0x2000` bytes apart):
-  **256×192, six 128×64 frames** of the girl, two to a row (the second of
-  each pair a small change: eyes, a hand). The colours are one 16-colour
+  to `0x801C8000`–`0x801E8000`) and uploads each as three 128×128 4bpp
+  sheets `0x2000` bytes apart (`0x801436E4`, `0x80048514` mode 2; §7
+  "General"): **three portraits** of the girl (e.g. in uniform, in
+  casual clothes, dressed up). The colours are one 16-colour
   CLUT uploaded to 14 CLUT rows: `STAFFCOL.BIN` + `0x20` for `STAFTX`,
   `STAF2COL.NBN` + `0` for `STAF2` (`0x80142EE8`–`0x80142F4C`). The word
   `0x8015014C` picks the set; what sets it isn't known. `STAF2` uses other
@@ -3145,6 +3157,59 @@ by `app/tests/pictures_test.jai`. Most are grids of 128×128 8bpp sheets
   (LBA `0x801503C4`, read at `0x80145CD0` when bit 11 of `0x800E7200` is
   set) is the all-clear picture, 3×2 sheets at
   (−`0xA0`, −`0x78`), CLUT at `0x18000`: 320×240.
+
+### Sprite sheets (`BUNKASD`, `TARA_OBJ`, `FUKUTEST`; 2026-12-02)
+
+The sheets of the culture festival's stage shows (`BUNKASD/B_*.BIN`, read
+by BUNKA_SD.EXN to `0x80180000`), the props and effects scenes load from
+`TARA_OBJ` (each file read by one or two overlays: SHUGAKU, KANGEI, MASTER,
+DATE, DATE2, SHOUGATU) and the prologue's pictures and some menus in
+`FUKUTEST`. Offsets from `tools/vram_uploads.py`; every sheet drawn and
+looked at; drawn by the launcher from the table `SHEET_SETS`
+(`app/src/pictures/decode.jai`), checked by `app/tests/pictures_test.jai`.
+All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
+
+- **Stage shows:** 16 CLUTs uploaded at once (rows `0x10`–`0x1F`, from a
+  pointer in BUNKA_SD's own data, `0x8013B804` for the first show), sheets
+  uploaded by `0x80048514` mode 1 from a pointer list inside the file (e.g.
+  B_BUNGEI's at file `0x288C8`). Two layouts: CLUTs at `0x0` and sheets
+  from `0x2000` (or `0x200` for B_TENSOU, which has one CLUT), or a table
+  header first: B_KINTA CLUTs at `0x3AA8` and sheets from `0x5AA8`, B_ROMEO
+  `0xDE4`/`0x2DE4`, B_KARUTO sheets from `0x2D58` and CLUTs after them at
+  `0x66D58`. Only the first few of the 16 CLUT slots are real palettes;
+  the rest are fades or whatever bytes follow.
+- **Which CLUT a sheet uses:** the files' sprite parts (14 bytes: x, y,
+  cell, texture word, 0, w, h; cell 64·sheet + 8·row + column in 16-px
+  cells) name it in the texture word's high byte: the high nibble is the
+  same for the whole file (B_BUNGEI `0x5`, B_DENNOU `0x3`, B_ROMEO `0xB`,
+  OPTION.NBN `0x2`, …), the low nibble the CLUT. B_BUNGEI's curtains use
+  CLUT 1, its students CLUT 0. B_KINTA's parts use another encoding
+  (`0x60A0`, `0x60B0`, …, not read); it draws everything with CLUT 0 (its
+  CLUT 1 is a darker copy).
+- **`TARA_OBJ`:** `BUS` (CLUT `0x200`, one sheet at `0x2000`), `CLUBMAST`
+  (the contests' flames, CLUT 0, 13 sheets from `0x2000`, KANGEI/MASTER),
+  `HANA` (petals, sheets from `0x4000`), `HOSI` (stars), `KANRAN` (a
+  roller coaster drawn by the event pictures' six-sheet drawer: sheets from
+  `0x0`, CLUT `0x18000`), `NI_PARA` (dotted light displays, drawn with
+  colour-cycling CLUTs; shown with CLUT 0), `OMIKUJI` (the fortune slips,
+  sheets `0x4000` and `0x8000`), `XMAS_PRE` (24 present icons, CLUTs 0–7 by
+  the parts), `XMASTREE` (tree lights), `YUKI` (windows, CLUT `0x4000`).
+  **Not drawn:** `HANABI` (fireworks: a 5-colour CLUT at 0 and another at
+  `0x1A000`, bursts at offsets no plain sheet grid explains), `KIRAKIRA`,
+  `HOUCHOU`, `OTAMA` (nearly empty particle sprites without a CLUT in the
+  file), `OMIKUJI`'s other blocks (they aren't 8bpp sheets), `VIR_IWA` (one
+  sector), `KARAKASI` (karaoke lyrics, text).
+- **`FUKUTEST`:** `O_31_01`–`03` (8 sheets, CLUT `0x20000`), `O_31_04`/`06`
+  (6, CLUT `0x18000`) and `O_31_05L`/`05R`/`07` (4, CLUT `0x10000`) are the
+  prologue's pictures (NAME_ENT.EXN), sheets in reading order;
+  `CLUBMAST.NBN` (a second set of contest effects), `FILESEL.NBN`'s first 8
+  sheets (the album screen), `JOHO.NBN` (the info card's faces, CLUT
+  `0x10200`), `OPEN.NBN` (the opening's close-ups, 20 sheets from `0x4000`,
+  CLUT 0). **Not drawn:** `TITLE`, `MAINROM`, `EXAMINE` and `CALROM` (4bpp
+  chunks or 16 CLUTs whose pairing with the sheets isn't known), `ALBUM`,
+  `GIRLINFO`, `OPTION`, `STAFF_R`, `STAFF_T`, `MEMCARD`, `NAME_KAN`, `XA`
+  (their CLUTs not found or not clear); `EFONT162.TIM` and `TOKIMEKI.BS`
+  are drawn elsewhere (TIM, BS stills).
 
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,

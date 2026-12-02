@@ -787,9 +787,9 @@ sd_board :: (file: [] u8, anim: Sd_Anim, take: s64) -> Picture, error: string {
 //   (-128, -120) through 0x8004A1A0, CLUT at 0x10000: 256x240 on screen.
 //   ALL_C.NBN, the all-clear picture: 3x2 at (-160, -120), CLUT at 0x18000.
 // The staff roll's pictures (END_OBJ/STAFTXxx.BIN, STAFF2/STAF2xx.NBN) are
-// 4bpp instead: three 256x64 chunks (0x80048514 mode 2), each two 128x64
-// frames, with the one 16-colour CLUT of STAFFCOL.BIN (+0x20) or
-// STAF2COL.NBN (+0).
+// 4bpp instead: three 128x128 sheets 0x2000 bytes apart (0x80048514 mode 2:
+// 32 halfwords x 128 rows), drawn here side by side, with the one 16-colour
+// CLUT of STAFFCOL.BIN (+0x20) or STAF2COL.NBN (+0).
 Sheet_Grid :: struct { clut: s64; sheets: s64; columns: s64; rows: s64; w: s64; h: s64; }
 
 ENDING_GIRL :: Sheet_Grid.{0,       0x2000, 3, 4, 384, 512};
@@ -810,17 +810,16 @@ grid_decode :: (file: [] u8, g: Sheet_Grid) -> Picture, error: string {
     return p, "";
 }
 
-STAFF_W :: 256;
-STAFF_H :: 192;
+STAFF_SHEETS :: 3;
 
 staff_decode :: (file: [] u8, colors: [] u8, clut_at: s64) -> Picture, error: string {
-    if file.count < STAFF_W * STAFF_H / 2  return .{}, "This file is shorter than its picture.";
+    if file.count < STAFF_SHEETS * 0x2000  return .{}, "This file is shorter than its picture.";
     if clut_at + 32 > colors.count  return .{}, "The staff roll's colours aren't there.";
     clut: [16] u32;
     for i: 0..15  clut[i] = psx_color((cast(*u16) (colors.data + clut_at))[i]);
-    p := new_picture(STAFF_W, STAFF_H);
-    for y: 0..STAFF_H - 1  for x: 0..STAFF_W - 1 {
-        b := file[y * (STAFF_W / 2) + x / 2];
+    p := new_picture(STAFF_SHEETS * 128, 128);
+    for y: 0..127  for x: 0..STAFF_SHEETS * 128 - 1 {
+        b := file[(x / 128) * 0x2000 + y * 64 + (x % 128) / 2];
         put_pixel(*p, x, y, clut[ifx x & 1 then b >> 4 else b & 15]);
     }
     return p, "";
@@ -858,4 +857,115 @@ ending_title :: (name: string) -> string {
     if begins_with(name, "STAFTX") && name.count == 8  return tprint("Staff roll: %", who(slice(name, 6, 2)));
     if begins_with(name, "STAF2") && name.count == 7 && name != "STAF2COL"  return tprint("Staff roll: % (2)", who(slice(name, 5, 2)));
     return "";
+}
+
+// --- Sprite sheets (BUNKASD, TARA_OBJ, FUKUTEST) ---------------------------
+// (game-internals §7 "Sprite sheets".) Files whose 128x128 8bpp sheets the
+// game uploads one by one (0x80048514 mode 1, the event pictures' drawer
+// 0x80084E90, LoadImage), drawn here as they are, `columns` to a row, with
+// a CLUT from the file. Where the file's sprite parts (14 bytes: x, y,
+// cell, texture word, 0, w, h) name a CLUT for a sheet (the texture word's
+// high byte: a per-file high nibble, the CLUT in the low one), the sheet
+// gets the CLUT its parts use most; otherwise the first. Offsets are from
+// the overlays' upload code (tools/vram_uploads.py) and were checked by
+// drawing every sheet.
+Sheet_Set :: struct {
+    path:       string;
+    title:      string;
+    category:   string;
+    clut:       s64;    // the first 256-colour CLUT; CLUT k is 512·k after it
+    first:      s64;    // a run of sheets 0x4000 apart
+    count:      s64;
+    more:       s64;    // a second run (0: none)
+    more_count: s64;
+    columns:    s64;
+}
+
+SHEET_SETS :: Sheet_Set.[
+    .{"CDROM/BUNKASD/B_BUNGEI.BIN", "Festival stage: literature club", "Sprite sheets", 0, 0x2000, 9, 0, 0, 4},
+    .{"CDROM/BUNKASD/B_DENNOU.BIN", "Festival stage: computer club", "Sprite sheets", 0, 0x2000, 15, 0, 0, 4},
+    .{"CDROM/BUNKASD/B_JIKKEN.BIN", "Festival stage: science experiment", "Sprite sheets", 0, 0x2000, 9, 0x2B31C, 3, 4},
+    .{"CDROM/BUNKASD/B_KARUTO.BIN", "Festival stage: Quiz Squadron Cultman", "Sprite sheets", 0x66D58, 0x2D58, 25, 0, 0, 4},
+    .{"CDROM/BUNKASD/B_KINTA.BIN",  "Festival stage: Kintaro Samurai", "Sprite sheets", 0x3AA8, 0x5AA8, 21, 0, 0, 4},
+    .{"CDROM/BUNKASD/B_LASER.BIN",  "Festival stage: laser show", "Sprite sheets", 0, 0x2000, 8, 0x242B0, 3, 4},
+    .{"CDROM/BUNKASD/B_ROMEO.BIN",  "Festival stage: Romeo and Julietta", "Sprite sheets", 0xDE4, 0x2DE4, 13, 0, 0, 4},
+    .{"CDROM/BUNKASD/B_SUISOU.BIN", "Festival stage: brass band", "Sprite sheets", 0, 0x2000, 10, 0, 0, 4},
+    .{"CDROM/BUNKASD/B_TENSOU.BIN", "Festival stage: teleporter", "Sprite sheets", 0, 0x200, 8, 0x2A5D4, 3, 4},
+    .{"CDROM/TARA_OBJ/BUS.BIN",      "Bus (school trip)", "Sprite sheets", 0x200, 0x2000, 1, 0, 0, 4},
+    .{"CDROM/TARA_OBJ/CLUBMAST.BIN", "Contest effects", "Sprite sheets", 0, 0x2000, 13, 0, 0, 4},
+    .{"CDROM/TARA_OBJ/HANA.BIN",     "Petals (dates)", "Sprite sheets", 0, 0x4000, 3, 0, 0, 4},
+    .{"CDROM/TARA_OBJ/HOSI.BIN",     "Stars (New Year)", "Sprite sheets", 0, 0x2000, 1, 0, 0, 4},
+    .{"CDROM/TARA_OBJ/KANRAN.BIN",   "Roller coaster (dates)", "Sprite sheets", 0x18000, 0, 6, 0, 0, 3},
+    .{"CDROM/TARA_OBJ/NI_PARA.BIN",  "Light displays (dates)", "Sprite sheets", 0, 0x2000, 3, 0, 0, 4},
+    .{"CDROM/TARA_OBJ/OMIKUJI.BIN",  "Fortune slips (New Year)", "Sprite sheets", 0, 0x4000, 2, 0, 0, 4},
+    .{"CDROM/TARA_OBJ/XMAS_PRE.BIN", "Christmas presents", "Sprite sheets", 0, 0x2000, 9, 0, 0, 4},
+    .{"CDROM/TARA_OBJ/XMASTREE.BIN", "Christmas tree lights", "Sprite sheets", 0, 0x200, 1, 0, 0, 4},
+    .{"CDROM/TARA_OBJ/YUKI.BIN",     "Windows (snow)", "Sprite sheets", 0x4000, 0, 1, 0, 0, 4},
+    .{"CDROM/FUKUTEST/CLUBMAST.NBN", "Contest effects (2)", "Sprite sheets", 0, 0x2000, 13, 0, 0, 4},
+    .{"CDROM/FUKUTEST/FILESEL.NBN",  "Album screen", "Sprite sheets", 0, 0x2000, 8, 0, 0, 4},
+    .{"CDROM/FUKUTEST/JOHO.NBN",     "Info card faces", "Sprite sheets", 0x10200, 0, 4, 0, 0, 4},
+    .{"CDROM/FUKUTEST/OPEN.NBN",     "Opening", "Sprite sheets", 0, 0x4000, 20, 0, 0, 4},
+    .{"CDROM/FUKUTEST/O_31_01.NBN",  "Prologue picture 1", "Prologue", 0x20000, 0, 8, 0, 0, 4},
+    .{"CDROM/FUKUTEST/O_31_02.NBN",  "Prologue picture 2", "Prologue", 0x20000, 0, 8, 0, 0, 4},
+    .{"CDROM/FUKUTEST/O_31_03.NBN",  "Prologue picture 3", "Prologue", 0x20000, 0, 8, 0, 0, 4},
+    .{"CDROM/FUKUTEST/O_31_04.NBN",  "Prologue picture 4", "Prologue", 0x18000, 0, 6, 0, 0, 3},
+    .{"CDROM/FUKUTEST/O_31_05L.NBN", "Prologue picture 5 (left)", "Prologue", 0x10000, 0, 4, 0, 0, 4},
+    .{"CDROM/FUKUTEST/O_31_05R.NBN", "Prologue picture 5 (right)", "Prologue", 0x10000, 0, 4, 0, 0, 4},
+    .{"CDROM/FUKUTEST/O_31_06.NBN",  "Prologue picture 6", "Prologue", 0x18000, 0, 6, 0, 0, 3},
+    .{"CDROM/FUKUTEST/O_31_07.NBN",  "Prologue picture 7", "Prologue", 0x10000, 0, 4, 0, 0, 4},
+];
+
+SHEET_MAX :: 32;
+
+sheet_offset :: (s: Sheet_Set, k: s64) -> s64 {
+    if k < s.count  return s.first + 0x4000 * k;
+    return s.more + 0x4000 * (k - s.count);
+}
+
+// The CLUT each sheet's parts use most, -1 where no part names one.
+sheet_part_cluts :: (file: [] u8, sheets: s64) -> [SHEET_MAX] s64 {
+    result: [SHEET_MAX] s64;
+    for * result  it.* = -1;
+    nibbles: [16] s64;
+    counts: [SHEET_MAX][16][16] s64;   // [sheet][high nibble][CLUT]
+    p := 0;
+    while p + 14 <= file.count {
+        defer p += 2;
+        part := cast(*u16) (file.data + p);
+        cell, tex, flags, w, h := part[2], part[3], part[4], part[5], part[6];
+        if flags || !tex || tex & 0xFF || !w || !h || w > 0x80 || h > 0x80 || w % 16 || h % 16 || cell >= 0x800  continue;
+        nibbles[tex >> 12] += 1;
+        sheet := cell / 64;
+        if sheet < sheets && sheet < SHEET_MAX  counts[sheet][tex >> 12][(tex >> 8) & 15] += 1;
+    }
+    high := 0;
+    for nibbles  if it > nibbles[high]  high = it_index;
+    if nibbles[high] < 20  return result;
+    for k: 0..min(sheets, SHEET_MAX) - 1 {
+        best, most := -1, 0;
+        for c: 0..15  if counts[k][high][c] > most { best = c; most = counts[k][high][c]; }
+        result[k] = best;
+    }
+    return result;
+}
+
+sheet_set_decode :: (file: [] u8, s: Sheet_Set) -> Picture, error: string {
+    total := s.count + s.more_count;
+    if total > SHEET_MAX || s.columns <= 0  return .{}, "Too many sheets.";
+    for k: 0..total - 1  if sheet_offset(s, k) + 0x4000 > file.count  return .{}, "This file is shorter than its sheets.";
+    if s.clut + 512 > file.count  return .{}, "This file is shorter than its colours.";
+    cluts := sheet_part_cluts(file, total);
+    columns := min(s.columns, total);
+    rows := (total + columns - 1) / columns;
+    p := new_picture(columns * 128, rows * 128);
+    for k: 0..total - 1 {
+        at := s.clut + 512 * max(cluts[k], 0);
+        if at + 512 > file.count  at = s.clut;
+        clut: [256] u32;
+        for i: 0..255  clut[i] = psx_color((cast(*u16) (file.data + at))[i]);
+        o := sheet_offset(s, k);
+        ox, oy := (k % columns) * 128, (k / columns) * 128;
+        for y: 0..127  for x: 0..127  put_pixel(*p, ox + x, oy + y, clut[file[o + y * 128 + x]]);
+    }
+    return p, "";
 }
