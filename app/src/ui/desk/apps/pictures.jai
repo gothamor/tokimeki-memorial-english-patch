@@ -262,8 +262,7 @@ draw_image_viewer :: (w: *Desk_Win, body: Rect, active: bool) {
     bx += 6 * S;
     if arrow_tool(*bx, bar, "Previous", false, can_step, salt)  pictures_step(w, -1);
     if arrow_tool(*bx, bar, "Next", true, can_step, salt)  pictures_step(w, 1);
-    bx += 6 * S;
-    if tool("Copy to Desktop", .COPY, st.viewing && st.image != 0 && files.folder.count > 0)  pictures_copy_to_desktop(w);
+    // (Copy to Desktop is in the File menu only.)
 
     area := pictures_picture_area(body);
     if st.viewing  draw_picture_view(w, st, area, salt, focused);
