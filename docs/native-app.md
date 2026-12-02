@@ -613,22 +613,26 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
   different faces, 1,436 pictures, head, body, side strips and face put
   together as the game does (`portrait_decode`; game-internals §7
   "Portraits"), named `HU02_03` and titled "Shiori 02, face 3";
+- the event pictures of `EVENT/` (Events, beside the `I_` stills): 77
+  pictures of 320×160 from 75 files, two of them (Mira's and Mio's
+  event 10) in a summer and a winter version (`event_decode`;
+  game-internals §7 "Event pictures"), titled "Shiori event 01";
 - `FUKUTEST/EFONT162.TIM` (Other);
 - the five sports-day cards (Sports day; the tile pictures of
   `tools/make_sports_cards.py`);
 - the 13 save icons from the EXE (Save icons, the three frames side by
   side).
 
-1,768 pictures, about 50 MB, 10 s in a release build (332, 28 MB and
+1,845 pictures, about 52 MB, 10 s in a release build (332, 28 MB and
 3.6 s before the portraits). They're PNG files in
 `%LOCALAPPDATA%\TokimekiPatcher\Pictures\<Category>\NAME.png`, indexed by
-`pictures.ini` (`format=2`, then `pic=category|file|title|w|h|disc
+`pictures.ini` (`format=3`, then `pic=category|file|title|w|h|disc
 file|offset`; for a portrait the offset is its face tile's), written as
 `.part` and renamed last, like `music.ini`. Each category lists its
 pictures by file name. A
 higher `PICTURES_FORMAT` (`library.jai`) makes the next patch or build copy
 them again: that's how later families get added to an existing library
-(format 2 added the portraits).
+(format 2 added the portraits, 3 the event pictures).
 Problems with single files are skipped and listed, not fatal.
 
 `render/png.jai` writes them compressed (LZ77 with fixed Huffman codes,

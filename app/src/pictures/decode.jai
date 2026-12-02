@@ -494,9 +494,10 @@ portrait_offset :: (code: s64) -> s64 {
     return PORTRAIT_SHEETS + 0x4000 * (code / 64) + ((code % 64) / 8) * 16 * 128 + (code % 8) * 16;
 }
 
-// Who a portrait file shows, by its first two letters.
+// Who a portrait (BUSTUP: HU for Shiori) or event picture (EVENT/EV_xx: FU)
+// shows, by the two letters of its name.
 PORTRAIT_NAMES :: struct { prefix: string; name: string; }.[
-    .{"AS", "Yuko"}, .{"HI", "Yuina"}, .{"HU", "Shiori"}, .{"IJ", "Ijuin"},
+    .{"AS", "Yuko"}, .{"HI", "Yuina"}, .{"HU", "Shiori"}, .{"FU", "Shiori"}, .{"IJ", "Ijuin"},
     .{"KA", "Ayako"}, .{"KG", "Mira"}, .{"KI", "Mio"}, .{"KO", "Yukari"},
     .{"KY", "Nozomi"}, .{"MI", "Megumi"}, .{"NI", "Saki"}, .{"SA", "Yumi"},
     .{"SO", "Sotoi"}, .{"TA", "Miharu"}, .{"YO", "Yoshio"},
@@ -505,4 +506,41 @@ PORTRAIT_NAMES :: struct { prefix: string; name: string; }.[
 portrait_who :: (name: string) -> string {
     for PORTRAIT_NAMES  if begins_with(name, it.prefix)  return it.name;
     return "";
+}
+
+// --- Event pictures (EVENT/*.BIN) --------------------------------------------
+// A 320x160 8bpp picture in six 128x128 sheets, three to a row (the game
+// uploads each with LoadImage and draws sheet k at column k % 3, row k / 3,
+// cut to the 320x160 window: 0x80084E90), its 256-colour CLUT at the file's
+// start, the sheets from 0x2000; the eyes and mouths that animate follow
+// (game-internals §7 "Event pictures"). EV_KG10 and EV_KI10 hold two: a
+// summer picture (CLUT 0, sheets from 0x4000) and a winter one (CLUT 0x2000,
+// sheets from 0x20000). Files with fewer than six sheets (EV_HI06,
+// UFOCATCH, KATA_KAR) are sprite sets for other code, not pictures.
+EVENT_W :: 320;
+EVENT_H :: 160;
+
+Event_Picture :: struct { clut: s64; sheets: s64; title: string; }
+
+event_pictures :: (name: string, file: [] u8) -> [] Event_Picture {
+    SEASONS :: Event_Picture.[.{0, 0x4000, "summer"}, .{0x2000, 0x2_0000, "winter"}];
+    ONE :: Event_Picture.[.{0, 0x2000, ""}];
+    if begins_with(name, "EV_KG10") || begins_with(name, "EV_KI10") {
+        if file.count >= 0x2_0000 + 6 * 0x4000  return SEASONS;
+        return .[];
+    }
+    if file.count >= 0x2000 + 6 * 0x4000  return ONE;
+    return .[];
+}
+
+event_decode :: (file: [] u8, pic: Event_Picture) -> Picture, error: string {
+    if pic.clut + 512 > file.count || pic.sheets + 6 * 0x4000 > file.count  return .{}, "This isn't an event picture.";
+    clut: [256] u32;
+    for i: 0..255  clut[i] = psx_color((cast(*u16) (file.data + pic.clut))[i]);
+    p := new_picture(EVENT_W, EVENT_H);
+    for y: 0..EVENT_H - 1  for x: 0..EVENT_W - 1 {
+        sheet := (y / 128) * 3 + x / 128;
+        put_pixel(*p, x, y, clut[file[pic.sheets + sheet * 0x4000 + (y % 128) * 128 + x % 128]]);
+    }
+    return p, "";
 }

@@ -186,6 +186,7 @@ test_bs :: (cue: string) {
     expect(n == 313, tprint("the disc's BS stills are all there (%)", n));
     print("decoded % BS stills (% checked by size)\n", n, by_size);
     test_portraits(*vd, entries);
+    test_events(*vd, entries);
 }
 
 // --- The portraits (only with the disc): every pose decodes with all its
@@ -229,4 +230,33 @@ test_portraits :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     }
     expect(files == 164, tprint("the disc's portraits are all there (%)", files));
     print("decoded % portraits: % faces\n", files, pictures);
+}
+
+// --- The event pictures (only with the disc): every file with six sheets
+// decodes, the two seasonal files twice; each picture has a drawn middle
+// and transparent pixels only where the CLUT's colour 0 is used.
+test_events :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
+    files, pictures, sprite_sets := 0, 0, 0;
+    for entries {
+        if it.is_dir || !begins_with(it.path, "CDROM/EVENT/")  continue;
+        data, read_problem := vdisc_read_file(vd, it.lba, it.size);
+        expect(!read_problem.count, tprint("% reads", it.path));
+        name := path_strip_extension(path_filename(it.path));
+        pics := event_pictures(name, data);
+        if !pics.count  sprite_sets += 1;
+        for pic: pics {
+            p, problem := event_decode(data, pic);
+            expect(!problem.count && p.w == 320 && p.h == 160, tprint("% decodes (%)", it.path, problem));
+            opaque := 0;
+            for i: 0..p.w * p.h - 1  if p.rgba[i * 4 + 3]  opaque += 1;
+            expect(opaque > p.w * p.h / 8, tprint("% % is drawn (% opaque pixels)", it.path, pic.title, opaque));
+            free_picture(*p);
+            pictures += 1;
+        }
+        array_free(data);
+        files += 1;
+        reset_temporary_storage();
+    }
+    expect(files == 78 && pictures == 77 && sprite_sets == 3, tprint("the disc's event pictures are all there (% files, % pictures, % sprite sets)", files, pictures, sprite_sets));
+    print("decoded % event pictures from % files (% sprite sets)\n", pictures, files, sprite_sets);
 }

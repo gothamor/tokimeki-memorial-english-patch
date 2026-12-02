@@ -2971,6 +2971,53 @@ EXE code that uses it (2026-12-02); decoded by the launcher
   mouth tiles are the talking frames). Not compared with the game on
   screen yet.
 
+### Event pictures (`EVENT/*.BIN`; 2026-12-02)
+
+The pictures of the girls' special events (`EV_xx##`, `xx` as the
+portraits' letters but `FU` for Shiori) and the camp bath (`NOZOKI1`–`5`):
+78 files with checksum trailers, loaded to **`0x801B0000`** (`EV_KI10` to
+`0x801AE000`) by GEKO, DATE, SHOUGATU, SHUGAKU and KANGEI. Worked out from
+the files and the overlays' code (2026-12-02); decoded by the launcher
+(`event_pictures`, `event_decode`), every file checked by
+`app/tests/pictures_test.jai`.
+
+- **Layout:** the 256-colour CLUT at file `0x0` (BGR555, colour 0
+  transparent), then 128×128 8bpp sheets of `0x4000` bytes from `0x2000`.
+  Sheets 0–5 are the picture: 320×160, sheet k at column k % 3, row k / 3,
+  cut to 320×160 (sheets 2 and 5 use their left 64 columns, sheets 3–5
+  their top 32 rows; the rest of them holds other tiles). Most pictures
+  are transparent around the figures; `EV_FU01` and `EV_NI06` paint a
+  background.
+- **After the picture:** more sheets with the tiles that animate (eyes,
+  mouths, a hand, an alternate pose), a few small tables (records like the
+  portraits' parts: a count, then x, y, cell, a word, 0, w, h), and lists of
+  absolute pointers into them. Not decoded further: the launcher shows the
+  picture as it is first drawn.
+- **The code:** each scene's overlay fills a descriptor with constant
+  addresses before drawing, e.g. GEKO `0x801393C0` for `EV_AS01`: the
+  animation lists (`0x801CE0FC`, `0x801CE100`, `0x801CE120`), a halfword
+  from the file, the CLUT `0x801B0000`, and the six sheets `0x801B2000` +
+  `0x4000`·k. `0x80084E90(six sheets)` uploads each with LoadImage
+  (`0x8004435C`: x = `0x140` + `0x40`·k, y = `0x80`, 64 halfwords × 128)
+  and makes the six 128×128 sprites. A scan of the overlays' constant
+  stores finds 141 such descriptors (GEKO, DATE, SHOUGATU, SHUGAKU, ETC);
+  all follow this layout (some add one pointer more: `EV_FU01`'s second
+  CLUT at `0x26000`) except DATE `0x801461B0` (`TARA_OBJ/KANRAN.BIN`, read
+  to `0x801AE000`, not an event file) and these two:
+- **`EV_KG10` and `EV_KI10`** hold two pictures: a CLUT at `0x0` with
+  sheets from `0x4000` and a CLUT at `0x2000` with sheets from `0x20000`.
+  SHOUGATU `0x8013961C` draws the first while the month byte `0x800E62BF`
+  is 6–9 and the second otherwise: the summer and the winter uniform.
+- **Not pictures:** `EV_HI06` (4 sheets: Yuina's standing parts for the
+  school trip), `UFOCATCH.BIN` (DATE, to `0x801D0000`, the crane game) and
+  `KATA_KAR.BIN` (1 sector, to `0x801E4000`) are sprite sets for their own
+  code.
+- **ETC.EXN** has a table of the event files' LBAs at
+  `0x8014F6C0` (−1 for none) and their sector counts at `0x8014F828`
+  (bytes); `0x8013EB90` reads entry k to `0x801B0000` (in its mode 2;
+  KG10 and KI10 by reads of their own in mode 8). What shows the pictures
+  there wasn't looked into.
+
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,
   character art and 16 CLUTs. Loaded to 0x80180000 and uploaded from there.

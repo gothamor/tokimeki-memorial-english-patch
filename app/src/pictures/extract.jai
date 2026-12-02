@@ -101,7 +101,10 @@ pictures_extract_work :: (task: *Task) {
     portraits: [..] *Iso_Entry;
     portraits.allocator = temp;
     for * entries  if !it.is_dir && begins_with(it.path, "CDROM/BUSTUP/") && ends_with(it.path, ".BIN")  array_add(*portraits, it);
-    t.total = stills.count + tims.count + portraits.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
+    events: [..] *Iso_Entry;
+    events.allocator = temp;
+    for * entries  if !it.is_dir && begins_with(it.path, "CDROM/EVENT/") && ends_with(it.path, ".BIN")  array_add(*events, it);
+    t.total = stills.count + tims.count + portraits.count + events.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
 
     // One picture into the library (consumes p).
     save :: (p: *Picture, category: string, name: string, title: string, source: string, offset: s64) #expand {
@@ -150,6 +153,31 @@ pictures_extract_work :: (task: *Task) {
             if decode_problem { skip(e.path, decode_problem); break; }
             title := ifx who then tprint("% %, face %", who, pose, it_index + 1) else tprint("%, face %", name, it_index + 1);
             save(*p, "Portraits", tprint("%_%", name, formatInt(it_index + 1, minimum_digits = 2)), title, e.path, portrait_offset(face));
+        }
+    }
+
+    // --- The event pictures (a file with fewer than six sheets is a sprite set: none).
+    for e: events {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
+        if read_problem  fail(read_problem);
+        defer array_free(data);
+        name := path_strip_extension(path_name(e.path));
+        who := ifx begins_with(name, "EV_") then portrait_who(slice(name, 3, 2)) else "";
+        for pic: event_pictures(name, data) {
+            p, decode_problem := event_decode(data, pic);
+            if decode_problem { skip(e.path, decode_problem); break; }
+            title := ifx who then tprint("% event %", who, slice(name, 5, name.count - 5))
+                     else ifx begins_with(name, "NOZOKI") then tprint("Camp bath %", slice(name, 6, name.count - 6))
+                     else name;
+            file := name;
+            if pic.title.count {
+                title = tprint("% (%)", title, pic.title);
+                file = tprint("%_%", name, to_upper_copy(pic.title,, temp));
+            }
+            save(*p, "Events", file, title, e.path, pic.sheets);
         }
     }
 
