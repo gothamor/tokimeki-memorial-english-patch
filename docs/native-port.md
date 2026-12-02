@@ -12,9 +12,11 @@ with DuckStation on the screens compared), with the keyboard, Xbox pads, DualSho
 Switch Pro or other HID gamepads. Memory cards are `.mcd` files; a
 DuckStation card imports and its save loads into the main game; a new game
 goes from album creation through name entry and the English prologue into
-the main game; an in-game save, quitting and loading it back work. Not
-done yet: other controllers than the DualSense tried on hardware,
-remapping, the mouse. Music, sound effects, the XA voices and the two movies play since
+the main game; an in-game save, quitting and loading it back work. Keys
+and gamepad buttons can be remapped, the mouse plays as a PlayStation
+Mouse, and the settings (TV, window, fullscreen, controls) are kept
+between runs since 2026-12-02. Not done yet: other controllers than the
+DualSense tried on hardware. Music, sound effects, the XA voices and the two movies play since
 2026-11-30. BS stills (the main screen's scenes, name
 entry, the prologue) are decoded natively since 2026-11-30.
 
@@ -125,10 +127,10 @@ and how they were identified):
 | P1 Pipeline | Recompiler, toolchain, build driver, `game.dll` loading | All modules compile and link with only the downloaded clang; headless start to the first unhooked call; build time measured | **Done** 2026-11-30 (below) |
 | P2 System | BIOS, game thread, frame loop, virtual disc, CD layer, VSync | Headless boot issues the boot reads in `trace_reads.py`'s order; title loop | **Done** 2026-11-30 (below). Not yet compared read-for-read with a fresh `trace_reads.py` run |
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers (the high-resolution one since removed, P7); Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
-| P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
+| P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand (only a DualSense); remapping, the mouse, fullscreen and saved settings done 2026-12-02 ("Saved settings, remapping, fullscreen and the mouse") |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **Done** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); the Konami logo and the opening movie play with their sound, framed as in DuckStation. Refinements open: XA/reverb resampling filters, CD-DA not yet heard |
 | P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | **Done** 2026-12-02 ("P6: the whole catalog compared" below): all 49 catalog scenes run natively (hidden, muted), 0 crashes and 0 stray accesses; against DuckStation baselines of the same build every matched string is drawn at the same place and attribute but two shuffled choice options, and every string missing in order is a random pick or a press landing elsewhere; the ending, the album after the credits, the sports races, the goldfish game, TwinBee (its ranking screen fixed), a trip battle and the shooter match DuckStation on screen |
-| P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | **Dropped** 2026-11-30 (the user's call): native text worked in the high-resolution renderer, then both were removed; the port shows only the original's picture ("P7: removed" below). Mouse and saved settings are left for P8 |
+| P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | **Dropped** 2026-11-30 (the user's call): native text worked in the high-resolution renderer, then both were removed; the port shows only the original's picture ("P7: removed" below). Mouse and saved settings were left for P8, and done on 2026-12-02 (P4) |
 | P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | **Launcher started** 2026-11-30: the patcher app's right side picks the disc, downloads the tools, builds (progress, cancel) and plays (docs/native-app.md "The launcher's two sides"). Updates and the mod API not started |
 
 ## P0 findings so far
@@ -468,10 +470,12 @@ never see it.
   is off). Esc, X, Backspace or "Back to game" closes it; "Quit game"
   quits as closing the window does (memory cards written). Esc no longer
   quits.
-- **The page** (only the TV for now): TV, colour temperature, screen
-  curvature, each with a line saying what it is; the colour and the curve
-  are dimmed while the TV is off. Up/Down choose, Left/Right change, Enter,
-  Space or C select. The mouse: hovering selects, a click on the left
+- **The page:** TV, colour temperature, screen curvature, and (since
+  2026-12-02, under "Window") Fullscreen, each with a line saying what it
+  is; the colour and the curve are dimmed while the TV is off. Every
+  change is kept for the next start (`--settings`; "Saved settings,
+  remapping, fullscreen and the mouse"). Up/Down choose, Left/Right change, Enter,
+  Space or C select (and the player's own keys for the pad's buttons). The mouse: hovering selects, a click on the left
   part of a row goes back, on the right part forward; a click beside the
   page closes it. The gamepads, read by the main loop while the game is
   paused: D-pad, Circle selects, Cross or Start closes. The keys that
@@ -648,6 +652,93 @@ position (right face button = ○ confirm, bottom = × back, left = □, top
   change): every button, the D-pad and the left stick report the right
   PlayStation button. DualShock 4, Switch Pro, Xbox and generic pads are
   written but not yet tried on hardware.
+
+### Saved settings, remapping, fullscreen and the mouse (2026-12-02)
+
+**One settings file** (`native/src/settings.jai`) is shared by the
+launcher's Control Panel ▸ Game and the game: the launcher's
+`%APPDATA%\TokimekiPatcher\settings.ini`, a `key=value` per line. The
+launcher writes it before Play (`save_settings_now`, so an Apply just
+before is in it) and starts the game with `--settings PATH` instead of
+`--crt`/`--crt-tweaks`. The game reads it before its window opens and
+writes back what the player changes while playing (F4, Shift+F4, F5, the
+settings page, F11/Alt+Enter, a window resized by hand), replacing only
+those lines and keeping the launcher's and the TVs' adjustments; the
+launcher reads them back when the game ends (`reload_game_settings`).
+`tkn play` reads nothing unless given `--settings`, so the harness always
+has the default keys and window. Lines: `crt`, `crt.TV.KEY`, `crt_white`,
+`crt_curvature`, `game.fullscreen`, `game.window` (0 = the size it was
+left at, N = N times 240 lines), `game.window_size` (WxH, the client area
+in physical pixels), `game.key.BUTTON=VK,VK` (Windows virtual-key codes,
+only for buttons not at their defaults), `game.pad.BUTTON=BUTTON` (only
+when remapped), `game.mouse`.
+
+- **Window:** created at N×240 lines, or the saved size, or the old
+  default (720 logical pixels high), fitted to 90% of the work area's
+  height and 95% of its width. `WM_EXITSIZEMOVE` saves a size given by
+  hand (not maximized or fullscreen). `WM_DPICHANGED` applies Windows'
+  suggested rectangle (a monitor with another scale).
+- **Fullscreen** is borderless on the window's monitor; F11, Alt+Enter
+  and the settings page's new Fullscreen row toggle it, and it is saved,
+  so the game starts as it was left (`game.fullscreen=1`: fullscreen at
+  once). Leaving it restores the window's placement
+  (`GetWindowPlacement`), maximized or not. A `--hidden` window stays
+  hidden through both.
+- **Keys:** two per PlayStation button (the defaults are the old fixed
+  map: arrows, C, X, S, D, Enter, Backspace, Q, W, E, R). The window keeps
+  the keys held (`controllers.keys_down`), so two keys on one button don't
+  release each other. Esc, F4, F5, F10, F11, Alt, Shift and the Windows
+  keys can't be bound. The settings page takes the bound keys too (after
+  its own: arrows, Enter, Space, C, Esc, Backspace, X).
+- **Gamepads:** every pad's buttons, read by position as before, go
+  through `pad_remap`: for each position, the button it sends
+  (`game.pad.circle=cross` and `game.pad.cross=circle` is "confirm with
+  the bottom button"). L3/R3 pass through.
+
+**The mouse** is a PlayStation Mouse in the first port, which the game
+supports itself (game-internals §6c "The PlayStation Mouse"). Moving the
+pointer over the window by more than a twentieth of its height, or a
+click, makes the port a mouse (type `0x12` in the pad buffer: buttons,
+then X and Y movement as signed bytes); a bound key or any gamepad button
+makes it a pad again (`0x41`). The game notices the change itself and
+switches. While it's a mouse the PC's arrow is hidden over the window
+(`WM_SETCURSOR`) and the game's hand follows the PC's pointer: each frame
+`update_pads` reads the game's pointer (`0x800E71FA`/`FC`) and its mouse
+speed (`0x800E71EF`) and sends the movement that brings the hand under the
+pointer (`mouse_step`; the game moves by movement × speed / 3). The
+pointer is placed in the picture as the presenter shows it, through the
+CRT's whole lines, curve and overscan when a TV is on
+(`pointer_in_picture`). Left click is the mouse's left button (the game
+makes it ○), right click × (`SetCapture` keeps the release). The settings
+page still takes the mouse as before. `game.mouse=0` turns it off.
+
+**Checked** (hidden and muted, release build, posted messages,
+2026-12-02; `app/tests/settings_test.jai` for the file):
+- `--settings` with `game.window=2`: a 640x480 window; Z bound to ○ gave
+  circle, C (unbound) nothing, M (×'s second key) cross (`--log-input`).
+- F11: the window covered the monitor (2560x1440), `game.fullscreen=1`
+  written with the other lines kept (the launcher's, a TV adjustment, the
+  keys); F11 again: back to 640x480, `=0` written. F4 and F5 wrote
+  `crt=trinitron` and `crt_white=9300`.
+- A restart with `game.fullscreen=1` came up fullscreen on the saved TV;
+  the settings page's Fullscreen row (Right) turned it off and saved it.
+- The launcher's play mode (`TokimekiPatcher.exe --play ... --settings
+  FILE --hidden --mute`): the 2x window, F4 written back to the same file,
+  a clean exit.
+- The mouse on the Sunday-night planning screen (stub reads): the port
+  became a mouse (`0x800E71F4` = 0), the game's pointer at exactly the
+  target for four points of the window, without a TV and through the
+  composite TV's curve and overscan; screenshots show the hand at those
+  points. A left click on the Study icon chose it and the week played
+  (Lit. went up, Saturday came). A key gave the pad back (`0x800E71F4` = 1).
+- A catalog scene through the P6 harness without `--settings`
+  (`yuko_staffroom`): 84 of DuckStation's 86 strings in order, the two
+  missing ones empty.
+- Not checked: anything with the window shown (the hidden arrow, the
+  look of fullscreen, dragging the edge, a second monitor's DPI), a real
+  mouse and real key presses, the game's own Mouse options sub-screen
+  (speed, swapped buttons), the album and name entry with the mouse, the
+  Control Panel's tabs in the live window (screenshots only).
 
 **Threads and temporary storage.** The game thread has its own
 `Temporary_Storage` (in `runtime.ctx`) and resets it every frame; the

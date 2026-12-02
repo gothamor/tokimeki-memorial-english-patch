@@ -19,6 +19,7 @@ Input :: struct {
     alt_alone:          bool;      // Alt went down with no other key yet: its release activates the menu bar
     keys:               [16] Key;  // pressed this frame
     key_count:          s64;
+    vk_pressed:         u32;       // the last key pressed this frame, as its Windows virtual-key code (any key)
     text:               [64] u8;   // typed this frame (UTF-8, from WM_CHAR)
     text_count:         s64;
     high_surrogate:     u32;       // the first half of a character outside the BMP
@@ -238,6 +239,7 @@ input_end_frame :: () {
     input.right_pressed = false;
     input.right_released = false;
     input.key_count = 0;
+    input.vk_pressed = 0;
     input.alt_char = 0;
     input.text_count = 0;
     input.wheel = 0;
@@ -490,6 +492,7 @@ handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool
         return true, 0;
 
       case WM_KEYDOWN;
+        if !(lparam & (1 << 30))  input.vk_pressed = cast(u32) wparam;
         input.ctrl = GetKeyState(VK_CONTROL) < 0;
         input.shift = GetKeyState(0x10) < 0;
         input.alt = false;

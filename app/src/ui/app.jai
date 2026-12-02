@@ -140,6 +140,7 @@ app_init :: (picked_on_start: string) {
                 if begins_with(l, "native_disc=")  saved_disc = copy_string(slice(l, 12, l.count - 12),, temp);
                 if begins_with(l, "crt=")          saved_crt = copy_string(slice(l, 4, l.count - 4),, temp);
                 if begins_with(l, "crt.")          crt_apply_tweak(crt_looks, slice(l, 4, l.count - 4));   // a TV's adjustment
+                else if !begins_with(l, "crt=")    game_settings_parse_line(*game_settings, l);   // the game's window, controls, white and curve
             }
         }
     }
@@ -204,12 +205,48 @@ mode_target :: (m: Mode) -> float {
     return 0.5;
 }
 
-// settings.ini: written on a worker thread, the newest text last.
-save_settings :: () {
-    if !app.settings_path.count  return;
+// settings.ini's text: the launcher's lines, the TV, its adjustments and
+// the game's settings (native/src/settings.jai).
+settings_text :: () -> string {
     text := tprint("last_folder=%\nnative_disc=%\ncrt=%\n", app.last_folder, nat.disc_path, CRT_PRESET_NAMES[nat.crt]);
     tweaks := crt_tweaks_text(crt_looks, "crt.", "\n");   // the TVs' adjustments: crt.TV.KEY=VALUE
     if tweaks.count  text = tprint("%1%2\n", text, tweaks);
+    for game_settings_lines(*game_settings)  if !begins_with(it, "crt=")  text = tprint("%1%2\n", text, it);
+    return text;
+}
+
+// settings.ini now, on this thread (the game is about to read it).
+save_settings_now :: () {
+    if !app.settings_path.count  return;
+    if app.settings_task {
+        while !task_finished(app.settings_task)  Sleep(2);
+        free_settings_task(app.settings_task);
+        app.settings_task = null;
+        free(app.settings_queued);
+        app.settings_queued = "";
+    }
+    write_entire_file(app.settings_path, settings_text());
+}
+
+// After the game: what the player changed while playing (the TV, its white
+// and curve, fullscreen, the window's size; settings.jai).
+reload_game_settings :: () {
+    if !app.settings_path.count  return;
+    text, ok := read_entire_file(app.settings_path, log_errors = false);
+    if !ok  return;
+    defer free(text);
+    for line: split(text, "\n",, temp) {
+        l := trim(line);
+        if begins_with(l, "crt=") {
+            for CRT_PRESET_NAMES  if it == slice(l, 4, l.count - 4)  nat.crt = cast(s32) it_index;
+        } else if !begins_with(l, "crt.")  game_settings_parse_line(*game_settings, l);
+    }
+}
+
+// settings.ini: written on a worker thread, the newest text last.
+save_settings :: () {
+    if !app.settings_path.count  return;
+    text := settings_text();
     if app.settings_task {
         free(app.settings_queued);
         app.settings_queued = copy_string(text);

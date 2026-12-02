@@ -55,6 +55,15 @@ overlay_key :: (vk: u32, repeat: bool) -> bool {
         if vk == 0x1B /* Esc */ && !repeat { overlay_open_menu(); return true; }
         return false;
     }
+    // Other keys bound to the pad's buttons work as they do on a pad.
+    FIXED :: u32.[0x26, 0x28, 0x25, 0x27, 0x0D, 0x20, 0x43, 0x1B, 0x08, 0x58];
+    bound := ifx array_find(FIXED, vk) then cast(u16) 0 else key_buttons(vk);
+    if bound & PAD_UP     { ov_move(-1); return true; }
+    if bound & PAD_DOWN   { ov_move(1); return true; }
+    if bound & PAD_LEFT   { ov_change(o.selected, -1); return true; }
+    if bound & PAD_RIGHT  { ov_change(o.selected, 1); return true; }
+    if bound & PAD_CIRCLE { if !repeat  ov_activate(o.selected); return true; }
+    if bound & (PAD_CROSS | PAD_START) { if !repeat  overlay_close_menu(); return true; }
     if vk == {
       case 0x26; ov_move(-1);                          // Up
       case 0x28; ov_move(1);                           // Down
@@ -274,8 +283,8 @@ Ov_Face :: struct {
 
 Ov_Rect :: struct { x, y, w, h: float; }
 
-Ov_Item :: enum s32 { TV; WHITE; CURVATURE; BACK; QUIT; }
-OV_ITEMS :: 5;
+Ov_Item :: enum s32 { TV; WHITE; CURVATURE; FULLSCREEN; BACK; QUIT; }
+OV_ITEMS :: 6;
 
 Ov_Layout :: struct {
     panel: Ov_Rect;
@@ -339,7 +348,7 @@ ov_hit :: (x: s32, y: s32) -> s64 {
     return -1;
 }
 
-ov_is_setting :: (item: s64) -> bool { return item <= cast(s64) Ov_Item.CURVATURE; }
+ov_is_setting :: (item: s64) -> bool { return item <= cast(s64) Ov_Item.FULLSCREEN; }
 
 ov_move :: (dir: s64) {
     o := *overlay;
@@ -357,9 +366,14 @@ ov_change :: (item: s64, dir: s64) {
         crt_set_white(cast(Crt_White) ((cast(s64) crt_white + dir + n) % n));
       case xx Ov_Item.CURVATURE;
         crt_set_curvature(!crt_curvature);
+      case xx Ov_Item.FULLSCREEN;
+        toggle_fullscreen();   // saves it
+        return;
       case;
         overlay.selected = ifx item == xx Ov_Item.BACK then cast(s64) Ov_Item.QUIT else cast(s64) Ov_Item.BACK;
+        return;
     }
+    game_settings_save();   // kept for the next start (--settings)
 }
 
 ov_activate :: (item: s64) {
@@ -566,6 +580,7 @@ ov_item_label :: (item: Ov_Item) -> string {
       case .TV;        return "TV";
       case .WHITE;     return "Colour temperature";
       case .CURVATURE; return "Screen curvature";
+      case .FULLSCREEN; return "Fullscreen";
       case .BACK;      return "Back to game";
     }
     return "Quit game";
@@ -576,6 +591,7 @@ ov_item_value :: (item: Ov_Item) -> string {
       case .TV;        return CRT_PRESET_TITLES[cast(s64) crt_preset];
       case .WHITE;     return crt_white_title(crt_white);
       case .CURVATURE; return ifx crt_curvature then "On" else "Off";
+      case .FULLSCREEN; return ifx game_window.fullscreen then "On" else "Off";
     }
     return "";
 }
@@ -585,6 +601,7 @@ ov_item_about :: (item: Ov_Item) -> string {
       case .TV;        return CRT_PRESET_ABOUT[cast(s64) crt_preset];
       case .WHITE;     return "How white looks. Japanese sets were a cool 9300K; 6500K is warm.";
       case .CURVATURE; return "The curve of the tube's glass.";
+      case .FULLSCREEN; return "The whole screen, or a window. F11 or Alt+Enter switch too; the game starts the same way next time.";
       case .BACK;      return "Carry on playing.";
     }
     return "Close the game.";
@@ -608,7 +625,7 @@ ov_build_page :: (width: float, height: float) {
     about_h := 62 * s;   // two lines
     buttons_h := 56 * s;
     footer_h := 46 * s;
-    panel_h := header_h + section_h + 3 * row_h + about_h + 18 * s + buttons_h + footer_h;
+    panel_h := header_h + 2 * section_h + 4 * row_h + about_h + 18 * s + buttons_h + footer_h;
     px := (width - panel_w) / 2;
     py := max(16 * s, (height - panel_h) / 2);
     panel := Ov_Rect.{px, py, panel_w, panel_h};
@@ -628,8 +645,14 @@ ov_build_page :: (width: float, height: float) {
     ov_text(.BOLD, 15, px + pad, y + 18 * s, "TV", petal);
     ov_rect(.{px + pad + 30 * s, y + 12 * s, panel_w - 2 * pad - 30 * s, 1 * s}, ov_rgb(PETAL, 0.30));
     y += section_h;
-    for i: 0..2 {
+    for i: 0..3 {
         item := cast(Ov_Item) i;
+        if item == .FULLSCREEN {   // the window's own section
+            ov_text(.BOLD, 15, px + pad, y + 18 * s, "Window", petal);
+            ww := ov_text_width(.BOLD, 15, "Window") + 10 * s;
+            ov_rect(.{px + pad + ww, y + 12 * s, panel_w - 2 * pad - ww, 1 * s}, ov_rgb(PETAL, 0.30));
+            y += section_h;
+        }
         r := Ov_Rect.{px + pad * 0.5, y, panel_w - pad, row_h - 6 * s};
         o.layout.items[i] = r;
         selected := o.selected == i;
@@ -637,7 +660,7 @@ ov_build_page :: (width: float, height: float) {
             ov_rect(r, ov_rgb(PETAL, 0.16), 12 * s);
             ov_rect(.{r.x, r.y + 10 * s, 4 * s, r.h - 20 * s}, petal, 2 * s);
         }
-        dim := crt_preset == .OFF && item != .TV;   // the colour and the curve need a TV
+        dim := crt_preset == .OFF && (item == .WHITE || item == .CURVATURE);   // the colour and the curve need a TV
         label_color := ifx dim then ov_rgb(CREAM, 0.40) else cream;
         value_color := ifx dim then ov_rgb(CREAM, 0.40) else ifx selected then ov_rgb(0xFFFFFF) else soft;
         baseline := r.y + r.h / 2 + 7 * s;
@@ -664,9 +687,9 @@ ov_build_page :: (width: float, height: float) {
     // The buttons.
     gap := 14 * s;
     bw := (panel_w - 2 * pad - gap) / 2;
-    for i: 3..4 {
+    for i: 4..5 {
         item := cast(Ov_Item) i;
-        r := Ov_Rect.{px + pad + (i - 3) * (bw + gap), y, bw, buttons_h - 12 * s};
+        r := Ov_Rect.{px + pad + (i - 4) * (bw + gap), y, bw, buttons_h - 12 * s};
         o.layout.items[i] = r;
         selected := o.selected == i;
         label := ov_item_label(item);

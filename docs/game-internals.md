@@ -226,7 +226,7 @@ the game.)
 |---|---|---|---|
 | Text Speed | 遅い / 普通 / 速い | **graphics** (OPTION.NBN frames) | English (Slow / Norm / Fast) |
 | Icon Mode | ＴＹＰＥ‐Ａ / ＴＹＰＥ‐Ｂ / フリー + icon preview | **graphics** | English (Free; Init/Edit) |
-| Mouse | (disabled without a PlayStation Mouse) | ? | not reachable in testing |
+| Mouse | (disabled without a PlayStation Mouse) | ? | not reachable in DuckStation testing; the native port has a PlayStation Mouse (below, "The PlayStation Mouse"), but the sub-screen isn't looked at yet |
 | Menu Mode | 4 choices + 3-line description box | text: `OPTION.EXN` 0xB30C– (choices), 0xA8F0–0xAA6B (descriptions, 3 lines per choice) | English, verified |
 | Cursor Speed | 超遅い / 遅い / 普通 / 速い / 超速い | **graphics** | English (V.Slow … V.Fast) |
 | Voice Mode | ＯＮ / ＯＦＦ / ×ボタンでカット | **graphics** | English (Skip X) |
@@ -264,6 +264,41 @@ the game.)
   even tile rows (two 16 px runs mustn't share a tile row). The strip has
   only ~1 tile column left, so the Mouse sub-screen and the graphic Extras
   entries stay Japanese.
+
+#### The PlayStation Mouse (found 2026-12-02, for the native port)
+
+The game reads a PlayStation Mouse as well as a pad, in the **first
+port**, and switches between them by itself whenever the port's type
+changes (read from `extracted/exe_all.asm`; used by the native port,
+docs/native-port.md "Saved settings, remapping, fullscreen and the mouse").
+All in `SLPM_86.053`:
+
+- `0x80042C30` calls InitPad (`0x800AF1B0`, B0:12) with two 8-byte
+  buffers: port 1 at `0x800E8BF0`, port 2 at `0x800E8C30`; then StartPad
+  and ChangeClearPad(0).
+- `0x80042AC8`, once a frame: port 1's status byte (`+0`) and type
+  (`+1`). Type `0x1X` (a mouse, `0x12`) makes `0x800E71F4` 0; any other
+  connected type 1; a bad status 0xFF. When `0x800E71F4` changes, it calls
+  InitPad again (`0x80042C30`), clears the pointer and the button words
+  (`0x80042C74`), and for a mouse sets up the pointer's library
+  (`0x80042BD4`: `0x800597A0` with both buffers, a 3/4 scale, centre
+  160,120, a 320x240 range; all game code, no hardware).
+- `0x80042CB0`, the mouse's frame: X and Y movement are the signed bytes at
+  `+4`/`+5`, times the mouse speed `0x800E71EF` (u8, 3 at first: the
+  Options page's Mouse sub-screen), divided by 3, added to the pointer
+  `0x800E71FA`/`0x800E71FC` (s16, around the screen's middle, clamped to
+  -150..140 and -100..100) and copied to `0x8011ECF6`/`0x8011ECFA`. The
+  menus draw the hand there (its fingertip at 160+x, 120+y) and hit-test
+  it; a left click on the main screen's Study icon chose it.
+- Buttons: `+3`, active low, `0x08` left and `0x04` right. They become
+  the pad's ○ (`0x20` of the low byte) and × (`0x40`), swapped when
+  `0x800E71F5` is set; `0x800E71F0` turns on a double-click timer
+  (`0x800E71F1`–`F3`; 0 in the states seen). The game's button words:
+  `0x800E7200` held, `0x7204` the frame before, `0x7208` pressed this
+  frame, `0x720C` released; `0x800E71F8` the mouse's buttons the frame
+  before. `0x80043010` reads the held buttons for the mouse or the pad.
+- Port 2: a digital pad there (type `0x4X`) adds its buttons above the
+  first port's, in the word's upper half.
 
 ### 6d. New game: album screen and name entry (`NAME_ENT.EXN`)
 

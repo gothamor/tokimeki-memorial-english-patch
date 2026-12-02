@@ -1,14 +1,25 @@
 // The game's window (Windows): a resizable window the presenter draws
-// into, the keyboard as the first controller, and Raw Input from gamepads
-// (input/input.jai). Runs on the main thread; the game runs on its own.
+// into, the keyboard as the first controller, the mouse as a PlayStation
+// Mouse, and Raw Input from gamepads (input/input.jai). Runs on the main
+// thread; the game runs on its own.
 //
-// Keys (Japanese convention, as the test harness: C = Circle confirms,
-// X = Cross goes back): arrows D-pad, C Circle, X Cross, S Square,
-// D Triangle, Enter Start, Backspace Select, Q L1, W R1, E L2, R R2.
-// F11 or Alt+Enter: fullscreen. Esc: the settings page (render/overlay.jai;
-// it pauses the game and takes the keys and the mouse while it's open).
-// F4: the next TV (the CRT display), Shift+F4 its curvature, F5 its colour
-// temperature; each shows a notification.
+// Keys: the player's (settings.jai, Control Panel ▸ Game ▸ Controls); by
+// default the Japanese convention, as the test harness: C = Circle
+// confirms, X = Cross goes back, arrows D-pad, S Square, D Triangle, Enter
+// Start, Backspace Select, Q L1, W R1, E L2, R R2. F11 or Alt+Enter:
+// fullscreen. Esc: the settings page (render/overlay.jai; it pauses the
+// game and takes the keys and the mouse while it's open). F4: the next TV
+// (the CRT display), Shift+F4 its curvature, F5 its colour temperature;
+// each shows a notification. The window's size and fullscreen are kept
+// for the next start (--settings).
+//
+// The mouse (game.mouse): moving it over the window or clicking turns the
+// first controller port into a PlayStation Mouse, which the game supports
+// (it reads the port's type; game-internals §6c, "The PlayStation Mouse");
+// a key or a gamepad button turns it back into a pad. The game's pointer
+// then follows the PC's (display.jai, update_pads), whose arrow is hidden
+// over the window; left click is the mouse's left button (○), right click
+// its right (×).
 
 #scope_file
 user32_game :: #system_library "user32";
@@ -18,7 +29,27 @@ GetWindowLongPtrW :: (hwnd: HWND, index: s32) -> s64 #foreign user32_game;
 SetForegroundWindow :: (hwnd: HWND) -> BOOL #foreign user32_game;
 AllowSetForegroundWindow_ :: (pid: u32) -> BOOL #foreign user32_game "AllowSetForegroundWindow";
 GetKeyState_ :: (vk: s32) -> s16 #foreign user32_game "GetKeyState";
+SetCapture_ :: (hwnd: HWND) -> HWND #foreign user32_game "SetCapture";
+IsZoomed_ :: (hwnd: HWND) -> BOOL #foreign user32_game "IsZoomed";
+GetWindowPlacement_ :: (hwnd: HWND, placement: *Window_Placement) -> BOOL #foreign user32_game "GetWindowPlacement";
+SetWindowPlacement_ :: (hwnd: HWND, placement: *Window_Placement) -> BOOL #foreign user32_game "SetWindowPlacement";
+WM_DPICHANGED_    :: 0x02E0;
+WM_EXITSIZEMOVE_  :: 0x0232;
+WM_LBUTTONDOWN_   :: 0x0201;
+WM_LBUTTONUP_     :: 0x0202;
+WM_RBUTTONDOWN_   :: 0x0204;
+WM_RBUTTONUP_     :: 0x0205;
 #scope_export
+
+Window_Placement :: struct {   // WINDOWPLACEMENT
+    length, flags, show_cmd: u32;
+    min_position, max_position: POINT;
+    normal_position: RECT;
+}
+
+// The PlayStation Mouse's buttons, as its report has them (active low).
+MOUSE_LEFT  :: 0x08;
+MOUSE_RIGHT :: 0x04;
 
 // Ending: the game is in front, and Windows only lets the process in front
 // hand the foreground on. Allowing it lets the launcher (which started the
@@ -31,18 +62,30 @@ Game_Window :: struct {
     resized:     bool;
     fullscreen:  bool;
     saved_style: s64;
-    saved_rect:  RECT;
+    saved_place: Window_Placement;
+
+    // The mouse (the window thread writes, the game thread reads).
+    mouse_x, mouse_y: s32;   // the pointer, client pixels
+    mouse_buttons: u8;       // MOUSE_LEFT | MOUSE_RIGHT held
+    mouse_mode:  bool;       // the first port is a PlayStation Mouse
+    mouse_travel: s32;       // the pointer's movement (pixels) while the port is a pad
 }
 
 game_window: Game_Window;
 
-KEY_MAP :: struct { vk: u32; button: u16; }
-KEYS :: KEY_MAP.[
-    .{0x26, PAD_UP}, .{0x27, PAD_RIGHT}, .{0x28, PAD_DOWN}, .{0x25, PAD_LEFT},
-    .{0x43 /* C */, PAD_CIRCLE}, .{0x58 /* X */, PAD_CROSS}, .{0x53 /* S */, PAD_SQUARE}, .{0x44 /* D */, PAD_TRIANGLE},
-    .{0x0D /* Enter */, PAD_START}, .{0x08 /* Backspace */, PAD_SELECT},
-    .{0x51 /* Q */, PAD_L1}, .{0x57 /* W */, PAD_R1}, .{0x45 /* E */, PAD_L2}, .{0x52 /* R */, PAD_R2},
-];
+// The first port goes back to a pad (a key or a gamepad button was used).
+mouse_mode_off :: () {
+    game_window.mouse_travel = 0;
+    if !game_window.mouse_mode  return;
+    game_window.mouse_mode = false;
+    print("The first controller is a pad again\n");
+}
+
+mouse_mode_on :: () {
+    if !game_settings.mouse || game_window.mouse_mode  return;
+    game_window.mouse_mode = true;
+    print("The mouse is now the first controller (a PlayStation Mouse)\n");
+}
 
 game_window_create :: (title: string) -> bool {
     SetProcessDpiAwarenessContext_(cast(*void) -4);   // per-monitor aware v2
@@ -63,16 +106,24 @@ game_window_create :: (title: string) -> bool {
     if !hwnd  return false;
     game_window.hwnd = hwnd;
 
-    // 4:3 at three times the PlayStation's height, fitted to the monitor.
+    // 4:3 at three times the PlayStation's height (in logical pixels), or
+    // the player's size: N times 240 lines, or the size it had last time;
+    // fitted to the monitor's work area.
     dpi := GetDpiForWindow_(hwnd);
     if !dpi  dpi = 96;
     ch := 720 * cast(s32) dpi / 96;
     cw := ch * 4 / 3;
+    gs := *game_settings;
+    if gs.window_scale > 0 { ch = 240 * gs.window_scale; cw = ch * 4 / 3; }
+    else if gs.window_w > 0 && gs.window_h > 0 { cw = gs.window_w; ch = gs.window_h; }
     mi: MONITORINFO;
     mi.cbSize = size_of(MONITORINFO);
     GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), *mi);
     work := mi.rcWork;
-    if ch > (work.bottom - work.top) * 9 / 10 { ch = (work.bottom - work.top) * 9 / 10; cw = ch * 4 / 3; }
+    max_h := (work.bottom - work.top) * 9 / 10;
+    max_w := (work.right - work.left) * 95 / 100;
+    if ch > max_h { cw = cw * max_h / ch; ch = max_h; }
+    if cw > max_w { ch = ch * max_w / cw; cw = max_w; }
     r := RECT.{0, 0, cw, ch};
     AdjustWindowRectEx(*r, style, 0, 0);
     w := r.right - r.left; h := r.bottom - r.top;
@@ -86,6 +137,8 @@ game_window_create :: (title: string) -> bool {
     // --hidden: never shown (nor brought to the front), so someone working on
     // the same desktop can't disturb a test; the harness posts its keys.
     if !runtime.screen.hidden { ShowWindow(hwnd, SW_SHOW); SetForegroundWindow(hwnd); }
+    if gs.fullscreen  toggle_fullscreen(save = false);
+    print("Window: %x%\n", game_window.width, game_window.height);
     return true;
 }
 
@@ -100,24 +153,48 @@ game_window_pump :: () -> bool {
     return !runtime.screen.quit;
 }
 
-toggle_fullscreen :: () {
+// Borderless fullscreen on the window's monitor, and back to the window as
+// it was (its place, its size, maximized or not). Kept for the next start.
+toggle_fullscreen :: (save := true) {
     w := *game_window;
     if !w.fullscreen {
         w.saved_style = GetWindowLongPtrW(w.hwnd, GWL_STYLE);
-        GetWindowRect(w.hwnd, *w.saved_rect);
+        w.saved_place.length = size_of(Window_Placement);
+        GetWindowPlacement_(w.hwnd, *w.saved_place);
         mi: MONITORINFO;
         mi.cbSize = size_of(MONITORINFO);
         GetMonitorInfoW(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTONEAREST), *mi);
-        SetWindowLongPtrW(w.hwnd, GWL_STYLE, cast(s64) (WS_POPUP | WS_VISIBLE));
+        // A hidden window (--hidden) stays hidden.
+        visible: u32 = ifx runtime.screen.hidden then cast(u32) 0 else WS_VISIBLE;
+        SetWindowLongPtrW(w.hwnd, GWL_STYLE, cast(s64) (WS_POPUP | visible));
         m := mi.rcMonitor;
-        SetWindowPos(w.hwnd, null, m.left, m.top, m.right - m.left, m.bottom - m.top, 0x0020 /* FRAMECHANGED */ | 0x0004);
+        SetWindowPos(w.hwnd, null, m.left, m.top, m.right - m.left, m.bottom - m.top, 0x0020 /* FRAMECHANGED */ | 0x0004 /* NOZORDER */);
         w.fullscreen = true;
     } else {
         SetWindowLongPtrW(w.hwnd, GWL_STYLE, w.saved_style);
-        r := w.saved_rect;
-        SetWindowPos(w.hwnd, null, r.left, r.top, r.right - r.left, r.bottom - r.top, 0x0020 | 0x0004);
+        place := w.saved_place;
+        if runtime.screen.hidden  place.show_cmd = 0;   // SW_HIDE
+        if place.length  SetWindowPlacement_(w.hwnd, *place);
+        SetWindowPos(w.hwnd, null, 0, 0, 0, 0, 0x0020 | 0x0004 | 0x0001 /* NOSIZE */ | 0x0002 /* NOMOVE */);
         w.fullscreen = false;
     }
+    rc: RECT;
+    GetClientRect(w.hwnd, *rc);
+    w.width = rc.right - rc.left;
+    w.height = rc.bottom - rc.top;
+    w.resized = true;
+    print("Fullscreen: % (%x%)\n", ifx w.fullscreen then "on" else "off", w.width, w.height);
+    if save {
+        game_settings.fullscreen = w.fullscreen;
+        game_settings_save();
+    }
+}
+
+// The keyboard's buttons from the keys held (two keys may share a button).
+keyboard_update :: () {
+    b: u16;
+    for down, vk: controllers.keys_down  if down  b |= key_buttons(cast(u32) vk);
+    controllers.keyboard = b;
 }
 
 game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s64 #c_call {
@@ -131,6 +208,30 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             game_window.height = cast(s32) ((lparam >> 16) & 0xFFFF);
             game_window.resized = true;
             return 0;
+          case WM_EXITSIZEMOVE_;
+            // A size the player gave it by hand is its size next time
+            // (Control Panel ▸ Game ▸ Window, "As I left it").
+            gw := *game_window;
+            if !gw.fullscreen && !IsZoomed_(hwnd) && gw.width > 0 && gw.height > 0 &&
+               (gw.width != game_settings.window_w || gw.height != game_settings.window_h) {
+                game_settings.window_w = gw.width;
+                game_settings.window_h = gw.height;
+                game_settings_save();
+            }
+          case WM_DPICHANGED_;
+            // Moved to a monitor with another scale: Windows' suggested
+            // rectangle keeps the window as large to the eye.
+            if !game_window.fullscreen {
+                r := cast(*RECT) lparam;
+                SetWindowPos(hwnd, null, r.left, r.top, r.right - r.left, r.bottom - r.top, 0x0004 | 0x0010 /* NOACTIVATE */);
+            }
+            return 0;
+          case WM_SETCURSOR;
+            // The game draws its own pointer while the mouse is its controller.
+            if (lparam & 0xFFFF) == 1 /* HTCLIENT */ && game_window.mouse_mode && !overlay_menu_open() {
+                SetCursor(null);
+                return 1;
+            }
           case WM_KEYDOWN; #through;
           case WM_SYSKEYDOWN;
             vk := cast(u32) wparam;
@@ -157,19 +258,57 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
                 return 0;
             }
             if overlay_key(vk, repeat)  return 0;   // Esc, and every key while the settings page is open
-            for KEYS  if it.vk == vk { controllers.keyboard |= it.button; controllers.keyboard_tapped |= it.button; }
+            pressed := key_buttons(vk);
+            if pressed && vk < 256 {
+                controllers.keys_down[vk] = true;
+                keyboard_update();
+                controllers.keyboard_tapped |= pressed;
+                mouse_mode_off();
+            }
             if msg == WM_KEYDOWN  return 0;
           case WM_KEYUP; #through;
           case WM_SYSKEYUP;
             vk := cast(u32) wparam;
-            for KEYS  if it.vk == vk  controllers.keyboard &= ~it.button;
+            if vk < 256 && controllers.keys_down[vk] {
+                controllers.keys_down[vk] = false;
+                keyboard_update();
+            }
             if msg == WM_KEYUP  return 0;
           case WM_KILLFOCUS;
             input_release_all();
+            game_window.mouse_buttons = 0;
           case 0x0200;   // WM_MOUSEMOVE
-            overlay_mouse_move(cast(s16) (lparam & 0xFFFF), cast(s16) ((lparam >> 16) & 0xFFFF));
-          case 0x0201;   // WM_LBUTTONDOWN
-            if overlay_click(cast(s16) (lparam & 0xFFFF), cast(s16) ((lparam >> 16) & 0xFFFF))  return 0;
+            x := cast(s32) cast(s16) (lparam & 0xFFFF);
+            y := cast(s32) cast(s16) ((lparam >> 16) & 0xFFFF);
+            moved := iabs(x - game_window.mouse_x) + iabs(y - game_window.mouse_y);
+            game_window.mouse_x = x;
+            game_window.mouse_y = y;
+            if overlay_menu_open() { overlay_mouse_move(x, y); return 0; }
+            // A real move, not a nudge: a twentieth of the window's height.
+            if game_settings.mouse && !game_window.mouse_mode {
+                game_window.mouse_travel += moved;
+                if game_window.mouse_travel > max(game_window.height / 20, 8)  mouse_mode_on();
+            }
+            return 0;
+          case WM_LBUTTONDOWN_; #through;
+          case WM_RBUTTONDOWN_;
+            x := cast(s32) cast(s16) (lparam & 0xFFFF);
+            y := cast(s32) cast(s16) ((lparam >> 16) & 0xFFFF);
+            if msg == WM_LBUTTONDOWN_ && overlay_click(cast(s16) x, cast(s16) y)  return 0;
+            if overlay_menu_open()  return 0;
+            if game_settings.mouse {
+                game_window.mouse_x = x;
+                game_window.mouse_y = y;
+                mouse_mode_on();
+                game_window.mouse_buttons |= cast(u8) ifx msg == WM_LBUTTONDOWN_ then MOUSE_LEFT else MOUSE_RIGHT;
+                SetCapture_(hwnd);   // the release comes back even outside the window
+            }
+            return 0;
+          case WM_LBUTTONUP_; #through;
+          case WM_RBUTTONUP_;
+            game_window.mouse_buttons &= ~cast(u8) (ifx msg == WM_LBUTTONUP_ then MOUSE_LEFT else MOUSE_RIGHT);
+            if !game_window.mouse_buttons  ReleaseCapture();
+            return 0;
           case 0x00FF;   // WM_INPUT
             input_raw(lparam);
           case 0x00FE;   // WM_INPUT_DEVICE_CHANGE

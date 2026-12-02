@@ -9,7 +9,9 @@
 //             --crt NAME: the TV the CRT display shows (off, trinitron, tv,
 //             pvm, pal, portable, rf, aged, 1084s; F4 or the settings page,
 //             Esc, in the window), --crt-white tv|9300|7500|6500: its
-//             colour temperature (F5))
+//             colour temperature (F5), --settings FILE: the player's
+//             settings (settings.jai: the launcher's settings.ini; read
+//             first, changes in the game written back), --hidden, --mute)
 //   tkn import-card <card file> [--slot 1|2] [--saves DIR]
 //   --gdb PORT (run/play): a GDB remote stub for tools/emu's scripts, with the
 //             debug build (instruction checks) in DIR/debug; --debug builds it.
@@ -26,7 +28,7 @@
 #load "common.jai";
 
 usage :: () {
-    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR] [--crt NAME] [--crt-tweaks TV.KEY=VALUE,...] [--crt-white tv|9300|7500|6500] [--hidden] [--mute]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
+    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR] [--crt NAME] [--crt-tweaks TV.KEY=VALUE,...] [--crt-white tv|9300|7500|6500] [--settings FILE] [--hidden] [--mute]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
     exit(2);
 }
 
@@ -91,6 +93,12 @@ main :: () {
             i += 2;
         }
         else if a == "--crt-tweaks" && i + 1 < args.count { crt_apply_tweaks(crt_looks, args[i + 1]); i += 2; }
+        else if a == "--settings" && i + 1 < args.count {
+            // Before the flags after it, which override it.
+            game_settings_path = copy_string(path_absolute(args[i + 1]));
+            if !game_settings_load(game_settings_path, *game_settings)  print("No settings in % yet; they'll be written there\n", game_settings_path);
+            i += 2;
+        }
         else if a == "--crt-white" && i + 1 < args.count {
             found: bool;
             crt_white, found = crt_white_from_name(args[i + 1]);

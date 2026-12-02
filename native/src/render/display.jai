@@ -28,11 +28,6 @@ Screen_State :: struct {
     paused:     bool;            // the game thread is waiting for it to close
 }
 
-// Digital pad buttons, as the pad reports them (active low in the buffer).
-PAD_SELECT :: 0x0001; PAD_L3 :: 0x0002; PAD_R3 :: 0x0004; PAD_START :: 0x0008;
-PAD_UP :: 0x0010; PAD_RIGHT :: 0x0020; PAD_DOWN :: 0x0040; PAD_LEFT :: 0x0080;
-PAD_L2 :: 0x0100; PAD_R2 :: 0x0200; PAD_L1 :: 0x0400; PAD_R1 :: 0x0800;
-PAD_TRIANGLE :: 0x1000; PAD_CIRCLE :: 0x2000; PAD_CROSS :: 0x4000; PAD_SQUARE :: 0x8000;
 
 screen_init :: () {
     s := *runtime.screen;
@@ -191,14 +186,89 @@ update_pads :: () {
         if !buttons  print(" (none)");
         print("\n");
     }
-    p1 := guest_ptr(b.pad_buffers[0].addr, 4);
-    if p1 {
+    p1 := guest_ptr(b.pad_buffers[0].addr, 6);
+    if p1 && game_window.mouse_mode && runtime.screen.realtime {
+        mouse_report(p1);
+    } else if p1 {
         p1[0] = 0x00; p1[1] = 0x41;
         p1[2] = cast(u8) (~buttons & 0xFF);
         p1[3] = cast(u8) ((~buttons >> 8) & 0xFF);
     }
     p2 := guest_ptr(b.pad_buffers[1].addr, 2);
     if p2 { p2[0] = 0xFF; p2[1] = 0xFF; }
+}
+
+// The first port as a PlayStation Mouse (type 0x12: buttons, then X and
+// Y movement as signed bytes). The game keeps its pointer at
+// MOUSE_POINTER_X/Y, -150..140 and -100..100 around the middle of its
+// 320x240 screen, moving it by each report's movement times its mouse
+// speed (an Options setting) divided by 3 (0x80042CB0, game-internals
+// §6c). The movement sent is what brings that pointer under the PC's
+// pointer, read back every frame, so the two stay together whatever the
+// speed and the window.
+MOUSE_PORT_KIND  :: 0x800E71F4;   // u8: 0 while the game reads a mouse (1 a pad, 0xFF nothing)
+MOUSE_SPEED      :: 0x800E71EF;   // u8
+MOUSE_POINTER_X  :: 0x800E71FA;   // s16
+MOUSE_POINTER_Y  :: 0x800E71FC;   // s16
+
+mouse_report :: (p: *u8) {
+    p[0] = 0x00; p[1] = 0x12; p[2] = 0xFF;
+    p[3] = ~game_window.mouse_buttons;
+    dx, dy: s32;
+    kind := guest_ptr(MOUSE_PORT_KIND, 1);
+    speed_p := guest_ptr(MOUSE_SPEED, 1);
+    px := cast(*s16) guest_ptr(MOUSE_POINTER_X, 2);
+    py := cast(*s16) guest_ptr(MOUSE_POINTER_Y, 2);
+    if kind && kind.* == 0 && speed_p && px && py && game_window.width > 0 && game_window.height > 0 {
+        fx, fy := pointer_in_picture(game_window.mouse_x, game_window.mouse_y);
+        target_x := clamp(cast(s32) (fx * 320 + 0.5) - 160, -150, 140);
+        target_y := clamp(cast(s32) (fy * 240 + 0.5) - 120, -100, 100);
+        speed := cast(s32) speed_p.*;
+        dx = mouse_step(target_x - cast(s32) px.*, speed);
+        dy = mouse_step(target_y - cast(s32) py.*, speed);
+    }
+    p[4] = cast,no_check(u8) dx;
+    p[5] = cast,no_check(u8) dy;
+}
+
+// A point of the window (client pixels) in the game's picture, 0..1 across
+// and down: the picture is 4:3 and letterboxed as the presenter shows it,
+// and through a TV as the CRT display draws it (crt_d3d11.jai: a PVM's
+// whole lines, crt.hlsl's warp of a curved tube, then its overscan).
+pointer_in_picture :: (x: s32, y: s32) -> float, float {
+    ww := cast(float) game_window.width; wh := cast(float) game_window.height;
+    vw := ww; vh := ww * 3 / 4;
+    if vh > wh { vh = wh; vw = wh * 4 / 3; }
+    look := *crt_looks[cast(s64) crt_preset];
+    tv := crt_preset != .OFF;
+    lines := cast(float) max(runtime.screen.latest.h, 240);
+    if tv && look.whole_lines && vh >= 2 * lines { vh = cast(float) (cast(s64) (vh / lines)) * lines; vw = vh * 4 / 3; }
+    u := (cast(float) x - (ww - vw) / 2) / vw;
+    v := (cast(float) y - (wh - vh) / 2) / vh;
+    if tv {
+        if crt_curvature && !look.flat {
+            cx := u * 2 - 1; cy := v * 2 - 1;
+            u = cx * (1 + cy * cy * look.curvature[0]) * 0.5 + 0.5;
+            v = cy * (1 + cx * cx * look.curvature[1]) * 0.5 + 0.5;
+        }
+        u = 0.5 + (u - 0.5) * (1 - look.overscan);
+        v = 0.5 + (v - 0.5) * (1 - look.overscan);
+    }
+    return u, v;
+}
+
+// The report's movement that moves the game's pointer closest to `want`
+// (it moves by movement * speed / 3, rounded toward zero).
+mouse_step :: (want: s32, speed: s32) -> s32 {
+    if !want || speed <= 0  return 0;
+    guess := want * 3 / speed;
+    best: s32 = 0; best_error := iabs(want);
+    for m: guess - 1..guess + 1 {
+        c := clamp(m, -128, 127);
+        error := iabs(want - c * speed / 3);
+        if error < best_error { best = c; best_error = error; }
+    }
+    return best;
 }
 
 #scope_file

@@ -382,7 +382,7 @@ no longer writes it), and since 2026-12-02 one `crt.TV.KEY=VALUE` line for
 each TV setting the player changed from the TV's own (below).
 
 **Control Panel ▸ Game** (`apps/control.jai`, 470 x 580, taller than the
-other panels: `panel_size`). Two tabs. *Tokimeki Memorial*: the disc and
+other panels: `panel_size`). Four tabs. *Tokimeki Memorial*: the disc and
 build status, the TV chosen (", adjusted" when it is), the Saves and
 Build folders, Choose Disc and Build/Rebuild. *CRT settings*
 (`draw_crt_page`): the TV drop-down, Restore Defaults (enabled when that
@@ -395,11 +395,39 @@ bends are dimmed while the screen isn't curved. The list scrolls a whole
 row at a time (wheel, arrows, thumb), so no row is ever half hidden under
 another control. Changes are kept per TV in `game_panel.looks` until OK
 or Apply (`crt_looks`, `save_settings`); Cancel drops them. The game
-gets them at Play as `--crt-tweaks`. The PC side's Display row says
+reads them at Play from settings.ini (`--settings`; before 2026-12-02,
+`--crt-tweaks`). The PC side's Display row says
 "Adjusted in Control Panel." before the description of an adjusted TV.
 A "Live preview" box on the TV heading's line shows or hides the Live
 Preview beside the panel (below); it opens by itself the first time the
 tab shows in a panel window (`companions_offered`).
+
+*Window* and *Controls* (2026-12-02, `draw_window_page`,
+`draw_controls_page`) edit the game's settings (`native/src/settings.jai`;
+native-port.md "Saved settings, remapping, fullscreen and the mouse"),
+held in `game_panel.settings` until OK or Apply (`game_panel_apply`; the
+window's last size stays the game's). *Window*: "Start in fullscreen"
+(the same setting F11 and the game's settings page change) and the
+window's size: "As I left it" (the size last given by hand, shown) or
+640x480 to 1600x1200 (2x to 5x the 240 lines); a section on the game's
+own settings page and function keys. *Controls*: Restore Defaults, then a
+list scrolled a row at a time as the CRT settings are: *Keyboard*, two
+key boxes per PlayStation button (a click waits for a key, shown "Press a
+key..." in pink; Esc gives up, a right-click clears; the game's own keys
+are refused with a line saying so; a key taken from another button says
+so too); *Gamepads*, "Confirm with the bottom button (as on Xbox pads)"
+(swaps the right and bottom buttons) and a drop-down per button by its
+place ("Right button (Xbox B)" ...) for what it sends; *Mouse*, "Use the
+mouse as a PlayStation Mouse" and what that does. Changed rows have the
+pink dot. Keys are read from `input.vk_pressed` (`window_windows.jai`,
+the frame's last `WM_KEYDOWN` as a virtual-key code), and the frame's
+keys are dropped once a box took one. The buttons are named in words
+("Circle (confirm)", "Square"): the app's fonts have ○ and × but not □
+or △. Settings.ini gets the game's lines (`settings_text`); Play writes
+it at once (`save_settings_now`) and passes `--settings`, and the
+launcher reads back what the game changed when it ends
+(`reload_game_settings`). `app/tests/settings_test.jai` tests the lines
+and the write-back.
 
 **Companion windows** (`ui/desk/companion.jai`, 2026-12-02): a window
 that belongs to another, its owner, and lives beside it. `COMPANIONS`
@@ -1005,7 +1033,7 @@ dropped on the exe), plus developer flags:
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
   `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
-  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card):
+  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card; `page:window`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:pads` and `page:controls:mouse` for the Window and Controls tabs):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`
@@ -1029,6 +1057,7 @@ dropped on the exe), plus developer flags:
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |
 | `app/tests/save_test.jai` | The save parser on a card built in the test, and on `.emu/memcard_backup/` when present |
 | `app/tests/crt_test.jai` | The TVs' knobs (every field found, every TV's value in range, keys unique) and the `crt.TV.KEY=VALUE` / `--crt-tweaks` text: one TV's change stays on it, snapping, clamping, skipped input, round trips |
+| `app/tests/settings_test.jai` | The game's settings lines (`native/src/settings.jai`): defaults, a round trip, refused keys and nonsense, the game's write-back keeping the other lines once each, two keys on one button, the pad remap, key names |
 | `tools/app/capture.ps1` | Launches the app, sends clicks/keys, saves a picture of its own window |
 
 ## The engine

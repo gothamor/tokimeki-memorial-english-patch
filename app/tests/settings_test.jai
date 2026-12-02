@@ -1,0 +1,138 @@
+// Tests for the game's settings (native/src/settings.jai), which the
+// launcher's Control Panel ▸ Game and the game share in settings.ini: the
+// lines and their round trip, refused keys, the game writing back its own
+// lines while keeping everyone else's, and the keys' and pads' remapping.
+//
+//   jai app/tests/settings_test.jai && app/tests/settings_test.exe
+
+#import "Basic";
+#import "String";
+#import "Math";
+#import "File";
+
+#load "../../native/src/render/crt_looks.jai";
+#load "../../native/src/settings.jai";
+
+failures := 0;
+
+expect :: (ok: bool, what: string, loc := #caller_location) {
+    if ok  return;
+    failures += 1;
+    print("FAIL (line %): %\n", loc.line_number, what);
+}
+
+has_line :: (lines: [] string, line: string) -> bool {
+    for lines  if it == line  return true;
+    return false;
+}
+
+count_lines :: (text: string, line: string) -> s64 {
+    n := 0;
+    for split(text, "\n",, temp)  if trim(it) == line  n += 1;
+    return n;
+}
+
+same :: (a: *Game_Settings, b: *Game_Settings) -> bool {
+    if a.fullscreen != b.fullscreen || a.window_scale != b.window_scale || a.mouse != b.mouse  return false;
+    if a.window_w != b.window_w || a.window_h != b.window_h  return false;
+    for 0..PAD_BUTTON_COUNT - 1  if a.keys[it][0] != b.keys[it][0] || a.keys[it][1] != b.keys[it][1] || a.pad[it] != b.pad[it]  return false;
+    return true;
+}
+
+main :: () {
+    // The defaults: the harness's keys, the pads by position, the mouse on;
+    // only the settings that aren't defaults get key and pad lines.
+    {
+        d: Game_Settings;
+        expect(d.keys[4][0] == 0x43 && d.keys[5][0] == 0x58 && d.keys[8][0] == 0x0D, "C circle, X cross, Enter start");
+        expect(d.mouse && !d.fullscreen && d.window_scale == 0, "defaults");
+        lines := game_settings_lines(*d);
+        expect(has_line(lines, "crt=off") && has_line(lines, "game.mouse=1") && has_line(lines, "game.window=0"), "default lines");
+        for lines  expect(!begins_with(it, "game.key.") && !begins_with(it, "game.pad.") && !begins_with(it, "game.window_size"), tprint("no default key/pad/size line: %", it));
+    }
+
+    // A round trip through the lines.
+    {
+        a: Game_Settings;
+        a.fullscreen = true;
+        a.window_scale = 4;
+        a.window_w, a.window_h = 1340, 1005;
+        a.mouse = false;
+        a.keys[4] = .[0x5A, 0x20];   // Z and Space for circle
+        a.keys[9] = .[0, 0];         // no Select
+        a.pad[4], a.pad[5] = 5, 4;   // confirm with the bottom button
+        lines := game_settings_lines(*a);
+        expect(has_line(lines, "game.key.circle=90,32"), "circle's keys");
+        expect(has_line(lines, "game.key.select=0,0"), "a cleared button");
+        expect(has_line(lines, "game.pad.circle=cross") && has_line(lines, "game.pad.cross=circle"), "the swap");
+        expect(has_line(lines, "game.window_size=1340x1005"), "the last size");
+        b: Game_Settings;
+        for lines  expect(game_settings_parse_line(*b, it), tprint("ours: %", it));
+        expect(same(*a, *b), "round trip");
+    }
+
+    // What isn't taken: the game's own keys, nonsense, others' lines.
+    {
+        s: Game_Settings;
+        game_settings_parse_line(*s, "game.key.cross=27,121");      // Esc, F10
+        expect(s.keys[5][0] == 0 && s.keys[5][1] == 0, "reserved keys refused");
+        game_settings_parse_line(*s, "game.key.nothing=65,0");
+        game_settings_parse_line(*s, "game.pad.circle=banana");
+        expect(s.pad[4] == 4, "an unknown button changes nothing");
+        game_settings_parse_line(*s, "game.window=99");
+        expect(s.window_scale == WINDOW_SCALE_MAX, "window clamped");
+        game_settings_parse_line(*s, "game.window_size=5x5");
+        expect(s.window_w == 0, "a silly size ignored");
+        expect(!game_settings_parse_line(*s, "last_folder=C:\\x"), "the launcher's line isn't ours");
+        expect(!game_settings_parse_line(*s, "crt.pvm.spot=0.5"), "a TV's adjustment isn't ours");
+        expect(game_settings_parse_line(*s, "crt_white=6500") && crt_white == .K6500, "white");
+        expect(game_settings_parse_line(*s, "crt_curvature=0") && !crt_curvature, "curvature");
+        crt_white = .TV; crt_curvature = true;
+    }
+
+    // The game writes its lines back and keeps the others, once each.
+    {
+        path := "settings_test.ini";
+        write_entire_file(path, "last_folder=D:\\games\nnative_disc=D:\\games\\toki.cue\ncrt=tv\ncrt.pvm.spot=0.5\ngame.window=2\ngame.key.circle=90,0\nsomething_else=1\n");
+        game_settings = .{};
+        crt_looks = CRT_LOOKS;
+        ok := game_settings_load(path, *game_settings);
+        expect(ok && crt_preset == .TV && game_settings.window_scale == 2 && game_settings.keys[4][0] == 0x5A, "loaded");
+        expect(crt_looks[cast(s64) Crt_Preset.PVM].spot == 0.5, "the TV's adjustment loaded");
+        game_settings_path = path;
+        game_settings.fullscreen = true;
+        crt_preset = .PVM;
+        game_settings_save();
+        text := read_entire_file(path);
+        for string.["last_folder=D:\\games", "native_disc=D:\\games\\toki.cue", "crt.pvm.spot=0.5", "something_else=1",
+                    "crt=pvm", "game.fullscreen=1", "game.window=2", "game.key.circle=90,0"]
+            expect(count_lines(text, it) == 1, tprint("once: %", it));
+        expect(count_lines(text, "crt=tv") == 0, "the old TV replaced");
+        game_settings_save();
+        expect(read_entire_file(path) == text, "saving again changes nothing");
+        file_delete(path);
+        game_settings_path = "";
+        crt_preset = .OFF;
+    }
+
+    // Keys and pads through the remapping.
+    {
+        game_settings = .{};
+        game_settings.keys[4] = .[0x5A, 0x43];   // Z and C: circle
+        game_settings.keys[5] = .[0x58, 0];
+        expect(key_buttons(0x5A) == PAD_CIRCLE && key_buttons(0x43) == PAD_CIRCLE, "two keys, one button");
+        expect(key_buttons(0x58) == PAD_CROSS && key_buttons(0x41) == 0 && key_buttons(0) == 0, "others");
+        game_settings.pad[4], game_settings.pad[5] = 5, 4;
+        expect(pad_remap(PAD_CIRCLE) == PAD_CROSS && pad_remap(PAD_CROSS) == PAD_CIRCLE, "swap");
+        expect(pad_remap(PAD_CIRCLE | PAD_UP | PAD_L3) == PAD_CROSS | PAD_UP | PAD_L3, "the rest as it was");
+        game_settings.pad[6] = 4;   // square sends circle as well
+        expect(pad_remap(PAD_SQUARE) == PAD_CIRCLE, "two buttons, one target");
+        game_settings = .{};
+    }
+
+    // Key names.
+    expect(key_name(0x43) == "C" && key_name(0x0D) == "Enter" && key_name(0x26) == "↑" && key_name(0x62) == "Num 2" && key_name(0x7B) == "F12", "names");
+
+    if failures { print("% failure(s)\n", failures); exit(1); }
+    print("settings_test: all passed\n");
+}

@@ -2,7 +2,7 @@
 // native PC version (Windows, Direct3D 11).
 //
 //   TokimekiPatcher.exe [game.cue | folder]
-//   TokimekiPatcher.exe --play <game.cue> [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
+//   TokimekiPatcher.exe --play <game.cue> [--settings FILE] [--hidden] [--mute] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
@@ -242,12 +242,20 @@ play_mode :: (args: [] string) -> s32 {
     out := default_build_dir();
     saves := default_saves_dir();
     i := 3;
-    while i + 1 < args.count {
+    while i < args.count {
         a := args[i];
+        // Tests: never shown, silent (tools/emu's harness; tkn play's flags).
+        if a == "--hidden" { runtime.screen.hidden = true; i += 1; continue; }
+        if a == "--mute"   { audio_out.muted = true; i += 1; continue; }
+        if i + 1 >= args.count  break;
         if a == "--crt" {
             preset, found := crt_preset_from_name(args[i + 1]);
             if found  crt_preset = preset;
         } else if a == "--crt-tweaks"  crt_apply_tweaks(crt_looks, args[i + 1]);   // Control Panel ▸ Game ▸ CRT settings
+        else if a == "--settings" {   // settings.ini: the TV, the window, the controls; changes in the game go back
+            game_settings_path = copy_string(args[i + 1]);
+            game_settings_load(game_settings_path, *game_settings);
+        }
         else if a == "--out"   out = copy_string(args[i + 1]);
         else if a == "--saves"   saves = copy_string(args[i + 1]);
         i += 2;
@@ -376,6 +384,23 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
                     if it.key == "coarse_mask"    crt_knob_set(look, it, 0);
                 }
                 game_panel.scroll = 17 * 30 * ui_scale();
+            }
+        }
+        // page:window, page:controls[:capture|:pads|:mouse]: the Window or
+        // Controls tab (capture: Circle's first box waiting for a key, with
+        // some keys and buttons changed; pads/mouse: scrolled there).
+        if w && begins_with(hover_side, "page:") {
+            parts := split(hover_side, ":",, temp);
+            w.tab = ifx parts[1] == "window" then cast(s32) 2 else 3;
+            if parts.count > 2 {
+                gs := *game_panel.settings;
+                if parts[2] == "capture" {
+                    gs.keys[5][1] = 0x5A;   // Z for Cross too
+                    gs.pad[4] = 5; gs.pad[5] = 4;
+                    game_panel.capture = 8;
+                }
+                if parts[2] == "pads"   game_panel.controls_scroll = 15 * 30 * ui_scale();
+                if parts[2] == "mouse"  game_panel.controls_scroll = 40 * 30 * ui_scale();
             }
         }
       case "native-playing";

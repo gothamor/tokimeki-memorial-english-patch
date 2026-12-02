@@ -142,20 +142,24 @@ present_init :: (hwnd: HWND) -> bool {
     return true;
 }
 
-// The function keys: change a setting and say so on screen.
+// The function keys: change a setting, say so on screen, and keep it
+// (--settings).
 present_next_crt :: () {
     crt_set_preset(cast(Crt_Preset) ((cast(s64) crt_preset + 1) % CRT_PRESET_NAMES.count));
     game_notify("TV", CRT_PRESET_TITLES[cast(s64) crt_preset]);
+    game_settings_save();
 }
 
 present_toggle_curvature :: () {
     crt_set_curvature(!crt_curvature);
     game_notify("Screen curvature", ifx crt_curvature then "On" else "Off");
+    game_settings_save();
 }
 
 present_next_white :: () {
     crt_set_white(cast(Crt_White) ((cast(s64) crt_white + 1) % CRT_WHITE_NAMES.count));
     game_notify("Colour temperature", crt_white_title(crt_white));
+    game_settings_save();
 }
 
 // Draw the latest frame.

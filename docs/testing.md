@@ -790,6 +790,26 @@ released with `AUDCLNT_BUFFERFLAGS_SILENT`). `scene.py ... --hidden
 `TOKI_EMU_HIDDEN=1`/`TOKI_EMU_MUTED=1`. Never use headless `tkn run` for
 these tests; `tkn play --hidden` is the hidden form.
 
+**Settings, keys and the mouse, hidden (2026-12-02).** The native game's
+saved settings (docs/native-port.md "Saved settings, remapping,
+fullscreen and the mouse") are tested on a hidden, muted `tkn play` with
+`--settings` pointing at a scratch file, never the player's
+`%APPDATA%\TokimekiPatcher\settings.ini`. Messages are posted to that
+process's `TokimekiNativeWindow` only (found by its process ID):
+`WM_KEYDOWN`/`WM_KEYUP` for keys (`--log-input` prints what the game got),
+`WM_MOUSEMOVE` several times over more than a twentieth of the window's
+height to make the first port a mouse, then the target point, and
+`WM_LBUTTONDOWN`/`UP` for a click. `GetClientRect` works on a hidden
+window, so a fullscreen toggle shows as the monitor's size. With `--gdb`,
+the game's mouse state is read through the stub: `0x800E71F4` (0 mouse,
+1 pad), the pointer at `0x800E71FA`/`FC` (s16, around the middle of
+320x240), the buttons at `0x800E7200`. The launcher's play mode takes
+`--hidden --mute` too (`TokimekiPatcher.exe --play CUE --settings FILE
+--hidden --mute --out DIR --saves DIR`). Without `--settings` the harness
+keys are the defaults (C ○, X ×, ...), so `drive.ps1` and `scene.py
+--native` are unchanged; a test file with other keys must not be passed
+to them.
+
 ### First meetings (G_APPEAR.BIN, 2026-10-08)
 
 `tools/emu/meet_run.ps1 -Girl G [-Scene V] [-Presses K] [-Hidden]`

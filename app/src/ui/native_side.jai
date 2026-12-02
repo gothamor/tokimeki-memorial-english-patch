@@ -377,10 +377,17 @@ start_play :: () {
     t := New(Play_Task);
     exe := own_exe_path();
     array_add(*t.args, copy_string(exe), copy_string("--play"), copy_string(nat.disc_path),
-              copy_string("--crt"), copy_string(CRT_PRESET_NAMES[nat.crt]),
               copy_string("--out"), copy_string(nat.build_dir), copy_string("--saves"), copy_string(nat.saves_dir));
-    tweaks := crt_tweaks_text(crt_looks, "", ",");   // every TV's, for F4 in the game
-    if tweaks.count  array_add(*t.args, copy_string("--crt-tweaks"), copy_string(tweaks));
+    if app.settings_path.count {
+        // The game reads every setting there (the TV and its adjustments,
+        // the window, the controls) and writes back what changes in it.
+        save_settings_now();
+        array_add(*t.args, copy_string("--settings"), copy_string(app.settings_path));
+    } else {
+        array_add(*t.args, copy_string("--crt"), copy_string(CRT_PRESET_NAMES[nat.crt]));
+        tweaks := crt_tweaks_text(crt_looks, "", ",");   // every TV's, for F4 in the game
+        if tweaks.count  array_add(*t.args, copy_string("--crt-tweaks"), copy_string(tweaks));
+    }
     t.log_path = default_play_log();
     work :: (task: *Task) {
         t := cast(*Play_Task) task;
@@ -409,6 +416,7 @@ poll_play :: () {
     if !t || !t.thread.data || !task_finished(t)  return;
     nat.play = null;
     window_restore();
+    reload_game_settings();
     if t.error.count {
         native_failed("The game didn't start", t.error);
         nat_say("Oh no, I couldn't start the game.", important = true);

@@ -92,7 +92,8 @@ Hid_Pad :: struct {
 }
 
 Controllers :: struct {
-    keyboard:  u16;                     // set by the window procedure
+    keyboard:  u16;                     // set by the window procedure, from the keys held
+    keys_down: [256] bool;              // by virtual-key code
     keyboard_tapped: u16;               // pressed since the game last read the pad: a tap shorter
                                         // than a frame (or made while a debugger holds the game) still counts
     pads:      [..] Hid_Pad;
@@ -368,16 +369,20 @@ input_device_change :: (wparam: WPARAM, lparam: LPARAM) {
 // The window lost focus: nothing stays held.
 input_release_all :: () {
     controllers.keyboard = 0;
+    for * controllers.keys_down  it.* = false;
     controllers.keyboard_tapped = 0;
     lock(*controllers.lock);
     for * controllers.pads  it.buttons = 0;
     unlock(*controllers.lock);
 }
 
-// All controllers' buttons (game thread, once a frame).
+// All controllers' buttons (game thread, once a frame). The gamepads' go
+// through the player's remapping (settings.jai, pad_remap); a gamepad
+// button turns the first port back from the mouse into a pad.
 input_buttons :: () -> u16 {
     b := controllers.keyboard | controllers.keyboard_tapped;
     controllers.keyboard_tapped = 0;
+    pads: u16;
     if controllers.xinput_get {
         frame := runtime.libetc.vblanks;
         controllers.xinput_buttons = 0;
@@ -411,12 +416,13 @@ input_buttons :: () -> u16 {
             p |= stick_dpad(cast(float) state.lx / 32768, -cast(float) state.ly / 32768);
             controllers.xinput_buttons |= p;
         }
-        b |= controllers.xinput_buttons;
+        pads |= controllers.xinput_buttons;
     }
     if controllers.pads.count {
         lock(*controllers.lock);
-        for controllers.pads  b |= it.buttons;
+        for controllers.pads  pads |= it.buttons;
         unlock(*controllers.lock);
     }
-    return b;
+    if pads  mouse_mode_off();
+    return b | pad_remap(pads);
 }
