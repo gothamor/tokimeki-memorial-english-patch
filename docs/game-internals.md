@@ -3244,7 +3244,7 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   with tables), `NOZOKI` (in "Event pictures");
   `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
 
-### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`, `NAME_ENT`, `CALROM`, `SHIAI`; 2026-12-02)
+### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`, `NAME_ENT`, `CALROM`, `SHIAI`, `SHATEKI`; 2026-12-02)
 Sheets whose sprites each pick their own CLUT, some from the EXE, so no
 single CLUT draws a sheet. The pairing comes from the native port: `tkn
 run <cue> --dump-vram F --dump-prims F` (VRAM as a PNG, every primitive of
@@ -3282,8 +3282,14 @@ Circle at 2000/2150/2250, then Down × item, Circle).
   0x27-0x29, CLUT +0), +0xE000 (the fish, drawn whole in CLUTs +0x200,
   +0x400 and +0x600: red, blue and gold), +0x12000 (the score panel) and
   +0x16000 (turtles and the scoop). `KINGYO.NBN` is a near copy (577 bytes
-  differ) that nothing reads. `SHATEKI.BIN` (the shooting gallery, slot 5
-  from +0x24400) wasn't reached.
+  differ) that nothing reads. EN_NICHI.EXN's entry (`0x80132000`) runs the
+  goldfish game when the year byte `0x800E62BE` is 0x5F (1995) and the
+  shooting gallery (`0x80136B10`) otherwise. **`SHATEKI.BIN`** (the
+  shooting gallery, read to `0x801B0000`; recorded natively with the year
+  set to 1996 in the same stop as the state swap, `extracted/` probe
+  script: set one frame later, the goldfish game's set-up runs first and
+  leaves its CLUTs in VRAM): CLUTs at +0 and +0x200, 8bpp sheets from
+  +0x400 (prizes, the girls as targets, the stall, the shelves).
 - **Sports day** (TAIIKU.EXN; the `sports_spoon`, `sports_borrow` and
   `sports_3leg` scenes, dumped at a frame mid-race): `TAI_BG.BIN` (the
   ground and the stands), `SPOON.BIN`, `KARI.BIN` and `NININ.BIN` (each

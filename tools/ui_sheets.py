@@ -100,6 +100,9 @@ AUTO = [
     ("TACO/TACOETC.NBN", "Minigames", "TACOETC", "Stardust Symphony EX: interface", 4),
     ("TACO/TACOTEX.NBN", "Minigames", "TACOTEX", "Stardust Symphony EX: textures", 4),
     ("TACO/ZK_2.NBN", "Minigames", "ZK_2", "Stardust Symphony EX: enemy textures", 4),
+    # The shrine fair's shooting gallery (EN_NICHI.EXN, state 0x82 in 1996
+    # and 1997), 8bpp, CLUTs +0 and +0x200.
+    ("EN_GAME/SHATEKI.BIN", "Minigames", "SHATEKI", "Shooting gallery", 3),
     # Name entry's label strip (buttons, captions; already English), 4bpp.
     ("NAME_ENT/NAME_ENT.NBN", "Menus", "NAME_ENT", "Name entry: buttons and captions", 1),
     # TwinBee (TT.EXN, state 0xD0): map tiles and sprites, 4bpp.
