@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gdbstub import REG_NAMES, Gdb  # noqa: E402
+import text_trace  # noqa: E402
 
 LOADED_LBA = 0x800B6D40
 
@@ -96,11 +97,33 @@ def apply(g: Gdb, rule) -> str:
 
 
 def run(g: Gdb, rules, lba: int = 37418, timeout: float = 400.0) -> None:
-    """Arm every rule's breakpoint, apply each as asked, then detach."""
+    """Arm every rule's breakpoint, apply each as asked, then detach. Under
+    the scene runner (text_trace.riding()) it also traces the text and holds
+    on until told to stop, since every-hit rules never finish."""
     pending = {r["pc"]: r for r in rules}
     for pc in pending:
         g.break_at(pc)
     t0 = time.time()
+    if text_trace.riding():
+        def on_stop(pc, regs):
+            if pc not in pending or struct.unpack("<I", g.mem(LOADED_LBA, 4))[0] != lba:
+                return
+            rule = pending[pc]
+            rule["hits"] += 1
+            done = apply(g, rule)
+            if rule["hits"] <= 3 or rule["hits"] % 100 == 0:
+                print(f"{time.time() - t0:6.1f}s at {pc:#x} (hit {rule['hits']}): {done}", flush=True)
+            if rule["times"] and rule["hits"] >= rule["times"]:
+                del pending[pc]
+                g.clear_break(pc)
+        try:
+            hits = text_trace.ride(g, on_stop, timeout)
+            print(f"traced {hits} string(s) while holding the stub", flush=True)
+        finally:
+            for pc in pending:
+                g.clear_break(pc)
+            g.detach()
+        return
     try:
         while pending and (left := timeout - (time.time() - t0)) > 0:
             try:

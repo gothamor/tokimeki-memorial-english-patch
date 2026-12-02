@@ -83,8 +83,9 @@ game_window_create :: (title: string) -> bool {
     GetClientRect(hwnd, *rc);
     game_window.width = rc.right - rc.left;
     game_window.height = rc.bottom - rc.top;
-    ShowWindow(hwnd, SW_SHOW);
-    SetForegroundWindow(hwnd);
+    // --hidden: never shown (nor brought to the front), so someone working on
+    // the same desktop can't disturb a test; the harness posts its keys.
+    if !runtime.screen.hidden { ShowWindow(hwnd, SW_SHOW); SetForegroundWindow(hwnd); }
     return true;
 }
 

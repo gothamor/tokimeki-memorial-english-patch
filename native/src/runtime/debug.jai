@@ -206,7 +206,9 @@ hex_bytes :: (b: *String_Builder, data: *u8, count: s64) {
 }
 
 hex_u32le :: (b: *String_Builder, v: u32) {
-    bytes: [4] u8 = .[cast(u8) v, cast(u8) (v >> 8), cast(u8) (v >> 16), cast(u8) (v >> 24)];
+    // cast,trunc: a plain cast(u8) of a register value fails the bounds check
+    // in a non-release tkn.exe (every scene crashed at the forcer's first `g`).
+    bytes: [4] u8 = .[cast,trunc(u8) v, cast,trunc(u8) (v >> 8), cast,trunc(u8) (v >> 16), cast,trunc(u8) (v >> 24)];
     hex_bytes(b, bytes.data, 4);
 }
 

@@ -127,7 +127,7 @@ and how they were identified):
 | P3 Picture | Images, draw list, both renderers, window | Logo, title, English menu; Authentic = DuckStation at 1× | **Done** 2026-11-30 (below): title, menus, album screen and attract images in both renderers (the high-resolution one since removed, P7); Authentic pixel-exact with DuckStation on the title and album. The Konami logo is a movie and name entry's picture an MDEC still (P5) |
 | P4 Input, saves | Controllers, saves | New game to main loop; save/load; `.mcd` import | **Mostly done** 2026-11-30 (below): all three checked in the window; controllers written, not yet button-checked by hand; remapping and the mouse open |
 | P5 Sound, movies | Sequencer, XA, CD-DA, STR, WASAPI | Title music, voiced prologue, opening movie | **Done** 2026-11-30 (below): music, sound effects and XA voices play (the user heard the title music); the Konami logo and the opening movie play with their sound, framed as in DuckStation. Refinements open: XA/reverb resampling filters, CD-DA not yet heard |
-| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | **Paused** 2026-11-30 for P7 (the user's call): GDB stub done; 40 of 42 catalog scenes traced natively with their forcers, no stray accesses; no crashes since the driver fix; the ending plays through the credits to ETC.EXN's save prompt; the shooter plays (its exit freeze fixed). Leftover work: "P6: left for later" below |
+| P6 Whole game | GDB stub, instrumented builds, every scene and minigame | `scene.py` catalog matches DuckStation; ending; 0 stray accesses | **Done** 2026-12-02 ("P6: the whole catalog compared" below): all 49 catalog scenes run natively (hidden, muted), 0 crashes and 0 stray accesses; against DuckStation baselines of the same build every matched string is drawn at the same place and attribute but two shuffled choice options, and every string missing in order is a random pick or a press landing elsewhere; the ending, the album after the credits, the sports races, the goldfish game, TwinBee (its ranking screen fixed), a trip battle and the shooter match DuckStation on screen |
 | P7 Native presentation | Native text, sprites, widescreen, HD art | Text sharp at 4K; Authentic unchanged | **Dropped** 2026-11-30 (the user's call): native text worked in the high-resolution renderer, then both were removed; the port shows only the original's picture ("P7: removed" below). Mouse and saved settings are left for P8 |
 | P8 Product, mods | Launcher, updates, C mod API | Clean PC from disc to play | **Launcher started** 2026-11-30: the patcher app's right side picks the disc, downloads the tools, builds (progress, cancel) and plays (docs/native-app.md "The launcher's two sides"). Updates and the mod API not started |
 
@@ -1048,30 +1048,90 @@ entry and about 40 functions it reaches. The code hash now includes the
 generator's `RECOMP_VERSION` (2), so a generator change rebuilds
 `game.dll` by itself.
 
-### P6: left for later
+### P6: the whole catalog compared (2026-12-02)
 
-Paused on 2026-11-30 to start P7. What's left, smallest first:
+Every run hidden and muted, on both sides (the user shares the desktop):
+`tkn play --hidden` never shows its window (keys still arrive as posted
+messages; a hidden window's Present returns at once, so the loop sleeps
+8 ms instead of drawing) and `--mute` releases each WASAPI buffer as
+silence (`AUDCLNT_BUFFERFLAGS_SILENT`), so the sound keeps its pace;
+`launch_state.ps1 -Muted` sets DuckStation's `OutputMuted`.
+`scene.py ... --hidden --mute` passes both (testing.md "Running the
+emulator hidden"). The sweeps used a release `tkn.exe` copied to
+`native/.build/p6bin/` and named by `TOKI_NATIVE_TKN`, so another
+session's rebuild of `native/.build/bin/tkn.exe` couldn't change it
+mid-sweep.
 
-1. **The other minigames**, one short forced run each (as the shooter:
-   play a minute, screenshots and the log): TwinBee, the goldfish game,
-   the sports day races (the borrowing race, the three-legged race), a
-   school-trip battle (RPG_BAT.EXN).
-2. **DuckStation baselines of the current build** for the comparison:
-   `--build b6 --state .emu/savestates_backup/b6_sunday_0423.sav` is
-   byte-identical to it (old traces in `.emu/trace/pre_b6/`). Start with
-   the scenes that diverged mid-scene before the runner's Load fix:
-   `yuina_walk7`, `miharu_2`, `date_mira_zoo`, `festival_yuko`,
-   `stage_romeo`. Re-run the native side of a scene after its baseline
-   (the native runner was one press behind until `4e81b0f`).
-3. **Forcers that hold the stub**: `walk_nozomi` (`force_walk.py
-   --rank`) and `trip_okinawa` (`force_trip.py --girl/--mood`) act on
-   every hit until their timeout, so the tracer never attaches (on
-   DuckStation too). Their catalog entries (`tools/emu/scenes.json`, the
-   other session's) need rules that let go.
-4. Not compared with DuckStation: the four empty album frames after the
-   ending's credits (probably "nothing collected" on the test save).
-5. The P6 exit criteria then: the catalog's strings matching DuckStation,
-   0 stray accesses over the catalog (none seen so far).
+- **A crash in the stub, only in non-release builds.** A sweep with a
+  debug `tkn.exe` crashed every scene at the forcer's first `g`: "Cast
+  bounds check failed ... Site is native/src/runtime/debug.jai:209"
+  (`hex_u32le`'s `cast(u8)` of a whole register). It now truncates
+  (`cast,trunc`); release builds don't check casts, which is why the
+  earlier sweeps passed.
+- **Forcers that hold the stub now ride.** `walk_nozomi` and
+  `trip_okinawa` act on every hit, so the tracer never got in; their
+  forcers now trace the text themselves (`text_trace.ride`, the scenes'
+  `"rides": true`, testing.md "Forcers that ride"). Both traced on both
+  sides.
+- **The trip's destination is forced.** It's the day-1 menu pick, so the
+  scene's presses chose Okinawa on DuckStation and Kyoto natively, where
+  the trip started 66 s later (an extra day before the forced record).
+  `force_trip.py --dest 1` sets it (v0 at `0x801381D0`, game-internals
+  6y); natively 116 of the 117 strings drawn then matched DuckStation's
+  in order (the native run ended earlier in the trip).
+- **TwinBee's ranking screen was grey.** TT.EXN draws its backdrop as a
+  `0x61` packet (a flat 256x232 rectangle, colour `0x00A6C1`) and its
+  panel and edges as `0x63`/`0x61`, all with bit 0, the "raw texture"
+  bit, set. The hardware ignores that bit on an untextured rectangle;
+  `draw_rect` replaced the colour with the neutral 128 whenever it was
+  set, so they came out (16,16,16) grey, the panel invisible on it.
+  Found by stopping at DrawOTag (`0x8009CB9C`) through the stub and
+  decoding the ordering table from RAM. Now only a textured rectangle
+  takes it (as `draw_polygon` already did); the screen matches
+  DuckStation (cyan backdrop, translucent teal panel, yellow edges).
+
+**Results.** DuckStation baselines of the b6 build (`--build b6 --state
+.emu/savestates_backup/b6_sunday_0423.sav`; its Track 1 has CRC32
+`5a2dcdd1`, the patched CRC in `app/data/english.tkp`'s header, so it is
+the current English build) for all 49 scenes, then the native runs, then
+`tools/emu/compare_traces.py` (testing.md "Comparing two traces"):
+- **0 crashes, stalls, loop reports or stray accesses** over all 49
+  scenes' native logs (`.emu/trace/native/tkn_NAME.log`).
+- About 3,950 of DuckStation's strings were drawn natively in the same
+  order; **all of them at the same x, y and attribute** except two of
+  the museum's choice options, one row apart: that choice list is
+  shuffled.
+- Scenes at 100%: `prologue`, `yuina_walk1`, `yuko_library`,
+  `walk_shiori`, `birthday_shiori`, `christmas`, `sickbed`,
+  `festival_shiori`, `sports_day`, `ending_shiori`. Most others are at
+  92-99%. Every string missing in order was read with `--diff` and is the
+  game's random state or a press landing elsewhere (plan risk 3: loads
+  finish instantly natively): which of Mio's first meetings plays
+  (handkerchief or book, `week`, `meet_yuko`, `date_themepark`), Mira
+  late or on time (`date_mira_zoo`), the place Shiori proposes
+  (`invite_shiori`), whether Mio was met before the festival (so in
+  `stage_romeo` she's in the Drama Club natively, 56%), battle damage
+  and the aliens' random symbols (`yuina_walk7`, `battle`), and the
+  sports day's "Sports" banner, drawn before the native tracer attaches.
+  None is a wrong string.
+- `stage_kintaro`'s seven "runs off screen" warnings come on both sides:
+  the stage show's lines are padded with full-width spaces
+  (`tools/prefixed_lines.py`), which the check counts.
+- **On screen** (`--shots`, the same scenes on both sides): the sports day
+  spoon relay and borrowing race (their instruction cards, then the
+  racer, who doesn't move with ○ alone), the three-legged race with its
+  ひだり/みぎ bubbles through to the following weeks, the goldfish pool
+  (state 0x82, drawn over the main screen as on DuckStation), the
+  trip battle (state 0x81: the alien, Fight/Guard, damage lines, then the
+  title), TwinBee (title, play, game over, the ranking) and the shooter
+  (asteroids, the boss, the stage's end).
+- **The album after the credits:** what looked like "four empty album
+  frames" is the "Album: The Pleasant Daily Life" title held while the
+  scene's presses go on, with Shiori's picture under the tree between;
+  DuckStation shows the same frames at the same presses.
+
+Not done: the polite Three-Legged Race card and other minigame branches
+(the forcers reach one each), the battle's other enemies.
 
 ## P7: removed (2026-11-30)
 
@@ -1111,7 +1171,9 @@ What it showed about the game, for anyone who returns to it:
   build tools (installed, PATH or `TKN_CLANG_DIR`).
 - `app/tests/engine_test.jai` covers `patch_one_sector` (plain, refused,
   grown-file copy); the CLI's `--verify` proves the patcher still writes
-  the reference English track (checked 2026-11-30: CRC32 6ab6f5dc).
+  the reference English track (its patched CRC32 is in the bundle's
+  header: `5a2dcdd1` on 2026-12-02, after the natural-English rewrite;
+  6ab6f5dc on 2026-11-30).
 - From P2 on: DuckStation is the reference. The native build speaks
   the GDB protocol `tools/emu/gdbstub.py` uses (P6), so the forcers,
   `text_trace.py`, `scene.py`, `trace_reads.py` and `ram_census.py` run

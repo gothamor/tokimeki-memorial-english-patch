@@ -26,7 +26,7 @@
 #load "common.jai";
 
 usage :: () {
-    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR] [--crt NAME] [--crt-tweaks TV.KEY=VALUE,...] [--crt-white tv|9300|7500|6500]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
+    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR] [--crt NAME] [--crt-tweaks TV.KEY=VALUE,...] [--crt-white tv|9300|7500|6500] [--hidden] [--mute]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
     exit(2);
 }
 
@@ -100,6 +100,8 @@ main :: () {
         else if a == "--trace-reads" { runtime.trace_reads = true; i += 1; }
         else if a == "--log-stray"   { runtime.log_stray = true; i += 1; }
         else if a == "--log-input" { runtime.screen.log_input = true; i += 1; }
+        else if a == "--hidden"    { runtime.screen.hidden = true; i += 1; }    // play: keys still reach it by posted messages
+        else if a == "--mute"      { audio_out.muted = true; i += 1; }          // play: the sound runs, the device gets silence
         else if a == "--wav" && i + 1 < args.count { spu.wav_path = copy_string(args[i + 1]); i += 2; }
         else if a == "--fast-until" && i + 1 < args.count { runtime.screen.fast_until = cast(u32) string_to_int(args[i + 1]); i += 2; }
         else if a == "--saves" && i + 1 < args.count { runtime.memcards.saves_dir = copy_string(path_absolute(args[i + 1])); i += 2; }

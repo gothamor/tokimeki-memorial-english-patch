@@ -19,6 +19,7 @@ Screen_State :: struct {
     realtime:   bool;            // pace to the console's frame rate (a window is open)
     fast_until: u32;             // tkn play --fast-until: no pacing before this frame
     log_input:  bool;            // tkn play --log-input: print button changes
+    hidden:     bool;            // tkn play --hidden: the window is never shown (tests on a shared desktop)
     last_buttons: u16;
     next_tick:  s64;             // QueryPerformanceCounter time of the next frame
     timer:      HANDLE;

@@ -777,6 +777,19 @@ with a hidden window so their input can't reach it:
 keys to the hidden window and F10 screenshots still work; every G_APPEAR
 test below ran this way. The default stays visible.
 
+**Muted (2026-12-02).** `launch_state.ps1 -Muted` (or
+`$env:TOKI_EMU_MUTED = "1"`) sets `OutputMuted` in
+`.emu/duckstation/settings.ini` before each launch (and clears it
+without the switch). The native port has the same pair: `tkn play
+--hidden` never shows its window (keys still arrive as posted messages,
+F10 still saves screenshots; a hidden window's Present returns at once,
+so it draws nothing and sleeps 8 ms a loop instead) and `tkn play --mute`
+plays silence (the sound still runs at its pace: each WASAPI buffer is
+released with `AUDCLNT_BUFFERFLAGS_SILENT`). `scene.py ... --hidden
+--mute` passes both to whichever side it runs, as do
+`TOKI_EMU_HIDDEN=1`/`TOKI_EMU_MUTED=1`. Never use headless `tkn run` for
+these tests; `tkn play --hidden` is the hidden form.
+
 ### First meetings (G_APPEAR.BIN, 2026-10-08)
 
 `tools/emu/meet_run.ps1 -Girl G [-Scene V] [-Presses K] [-Hidden]`
@@ -1615,6 +1628,25 @@ titles, and no line over its box or past the screen edge. Findings:
   skips them. The player's entries in the same scene have 1
   (game-internals §6ac).
 - The ending scene needs 160 presses to reach the epilogue (90 didn't).
+
+**Forcers that ride (2026-12-02).** The GDB stub takes one client. A
+forcer whose rules act on every hit (`force_walk.py --rank`,
+`force_trip.py --girl/--mood/--dest`) never lets go of it, so the tracer
+never got in (no trace of `walk_nozomi` or `trip_okinawa`, on either
+side). A scene marked `"rides": true` now has the forcer trace the text
+itself: the runner passes `TOKI_TRACE_OUT` (the trace file) and
+`TOKI_TRACE_STOP` (a file it touches when the presses are over), and the
+forcer's loop (`text_trace.ride`) adds add_text's breakpoint to its own,
+logs each string as the tracer would, and applies its rules at its own
+stops. `break_set.run` (behind `force_walk.py`) and `force_trip.py` ride.
+
+**Comparing two traces:** `python tools/emu/compare_traces.py [NAME ...]
+[--diff]` lines up a DuckStation trace with the native port's
+(`.emu/trace/native/`) by their raw bytes and prints how many of
+DuckStation's strings the other drew in the same order, and how many of
+those were drawn at another x/y or attribute. `--diff` decodes the
+strings missing and what came in their place (docs/native-port.md "P6:
+the whole catalog compared").
 
 ### Long dash (2026-11-29)
 

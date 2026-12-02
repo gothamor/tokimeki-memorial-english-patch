@@ -1,5 +1,5 @@
 {
- "about": "Scenes for tools/emu/scene.py. tool: a forcer in tools/emu with its arguments (null: none); start: keys before the first box (default: pick the first weekly command); presses/key/wait: then this many presses of key, wait ms apart; keylist: per-press keys, ';' between presses, '+' within one. covers: the translation files the scene is for. All start from the Sunday 95/4/23 state of the build being tested.",
+ "about": "Scenes for tools/emu/scene.py. tool: a forcer in tools/emu with its arguments (null: none); start: keys before the first box (default: pick the first weekly command); presses/key/wait: then this many presses of key, wait ms apart; keylist: per-press keys, ';' between presses, '+' within one. rides: the forcer's rules act on every hit, so it traces the text itself (scene.py). covers: the translation files the scene is for. All start from the Sunday 95/4/23 state of the build being tested.",
  "scenes": [
   {"name": "week", "what": "one week of study and its natural events", "tool": null, "presses": 30, "wait": 2500,
    "covers": ["main_screen.json"]},
@@ -29,7 +29,7 @@
   {"name": "miharu_4", "what": "Miharu's GEKO scene 4", "tool": "force_event.py 11 4",
    "presses": 40, "covers": ["other_events.json", "event_words.json", "character_names.json"]},
   {"name": "walk_nozomi", "what": "walking home with Nozomi, the player calls out (rank 2): the 8-letter label Kiyokawa and {G}", "tool": "force_walk.py 6 --rank 2",
-   "presses": 20, "covers": ["walk_home.json", "character_names.json"]},
+   "presses": 20, "rides": true, "covers": ["walk_home.json", "character_names.json"]},
   {"name": "walk_shiori", "what": "walking home with Shiori", "tool": "force_walk.py 0", "presses": 20,
    "covers": ["walk_home.json"]},
   {"name": "welcome_mio", "what": "Mio welcomes the player to her club", "tool": "force_club_welcome.py 1 --club 0",
@@ -79,8 +79,8 @@
    "presses": 45, "covers": ["training_camp.json"]},
   {"name": "camp_shiori", "what": "the summer training camp in the Drama Club with Shiori (GASSH_FU)", "tool": "force_camp.py --club 1 --girl 0 --met 0",
    "presses": 45, "covers": ["training_camp.json"]},
-  {"name": "trip_okinawa", "what": "the school trip to Okinawa (an odd-length {S}) asking Yuina", "tool": "force_trip.py --week 7 --year 2 --met 2 --girl 2 --mood 0",
-   "presses": 50, "keylist": ";Down+C", "covers": ["school_trip.json"]},
+  {"name": "trip_okinawa", "what": "the school trip to Okinawa (an odd-length {S}) asking Yuina", "tool": "force_trip.py --week 7 --year 2 --met 2 --girl 2 --mood 0 --dest 1",
+   "presses": 50, "keylist": ";Down+C", "rides": true, "covers": ["school_trip.json"]},
   {"name": "stage_kintaro", "what": "the festival stage show: the Drama Club's Kintaro Samurai (1995)", "tool": "force_festival.py --club 1 --year 0",
    "presses": 70, "wait": 3000, "covers": ["stage_shows.json", "festival_player.json"]},
   {"name": "stage_romeo", "what": "the festival stage show: the Drama Club's Romeo and Julietta (1997)", "tool": "force_festival.py --club 1 --year 2",
@@ -88,6 +88,20 @@
   {"name": "ending_shiori", "what": "the ending with Shiori and her epilogue", "tool": "force_ending.py 0",
    "presses": 160, "wait": 1500, "key": "Up", "keylist": "C;C;C;C;C;C", "covers": ["ending.json", "epilogue.json"]},
   {"name": "career", "what": "career counselling (ETC.EXN)", "tool": "force_event.py 0 0 --type 0x43", "presses": 30,
-   "covers": ["etc_words.json"]}
+   "covers": ["etc_words.json"]},
+  {"name": "sports_spoon", "what": "minigame: the sports day spoon relay, then a minute of presses", "tool": "force_event.py 0 0 --type 0x20",
+   "presses": 30, "wait": 2500, "keylist": "C;C", "covers": ["sports_day.json"]},
+  {"name": "sports_borrow", "what": "minigame: the sports day borrowing race, then a minute of presses", "tool": "force_event.py 0 0 --type 0x20",
+   "presses": 30, "wait": 2500, "keylist": "C;Down+C", "covers": ["sports_day.json"]},
+  {"name": "sports_3leg", "what": "minigame: the sports day three-legged race (Other events, then the first), then a minute of presses",
+   "tool": "force_event.py 0 0 --type 0x20", "presses": 30, "wait": 2500, "keylist": "C;Down+Down+C;Down+C", "covers": ["sports_day.json"]},
+  {"name": "goldfish", "what": "minigame: the shrine fair's goldfish scooping (state 0x82), a minute of presses", "tool": "force_state.py 0x82",
+   "presses": 40, "wait": 1500},
+  {"name": "battle", "what": "minigame: a school-trip RPG battle (state 0x81, RPG_BAT.EXN), a minute of presses", "tool": "force_state.py 0x81",
+   "presses": 40, "wait": 1500, "covers": ["trip_battles.json"]},
+  {"name": "twinbee", "what": "minigame: TwinBee (state 0xD0, TT.EXN), a minute of presses", "tool": "force_state.py 0xD0",
+   "presses": 40, "wait": 1500},
+  {"name": "shooter", "what": "minigame: the game club's shooter Stardust Symphony EX (state 0x90, TACO.EXN), a minute of presses",
+   "tool": "force_state.py 0x90", "presses": 40, "wait": 1500}
  ]
 }

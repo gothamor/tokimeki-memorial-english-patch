@@ -290,7 +290,10 @@ runtime_play :: () {
     while game_window_pump() {
         // The settings page reads the gamepads while the game is paused.
         if runtime.screen.paused  overlay_pad(input_buttons());
-        present_frame();
+        // A hidden window's Present returns at once (occluded): draw nothing
+        // and pump messages about once a frame instead of spinning.
+        if runtime.screen.hidden  Sleep(8);
+        else present_frame();
         reset_temporary_storage();
         // A stall (development): no frame for 5 s while no debugger holds the
         // game and the settings page isn't open.

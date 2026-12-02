@@ -15,11 +15,18 @@ The GDB stub takes one client: when a forcer (force_*.py) holds it, the
 tracer waits up to --wait seconds (default 600) for it to let go. Start the
 tracer with --delay (seconds before the first try) when it starts together
 with a run script, so the forcer connects first. Like the forcers, it only reads RAM.
+
+A forcer whose rules act on every hit (force_walk.py --rank, force_trip.py
+--girl/--mood) never lets go of the stub, so it traces the text itself
+through `ride()`: when TOKI_TRACE_OUT names a trace file, it adds the
+add_text breakpoint to its own and logs it there, until the file named by
+TOKI_TRACE_STOP exists (scene.py's `"rides": true` scenes).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import socket
 import sys
 import time
@@ -66,9 +73,75 @@ def main() -> None:
     print(f"done: {hits} string(s)", flush=True)
 
 
+def record(g: Gdb, log, t0: float, regs=None) -> bool:
+    """Log the add_text call the target is stopped at; False on a garbled reply."""
+    s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v
+    try:
+        r = regs or g.regs()
+        end = min(r["a3"] + MAX_BYTES, 0x80200000)
+        raw = g.mem(r["a3"], end - r["a3"]) if 0x80000000 <= r["a3"] < 0x80200000 else b""
+        slots = int.from_bytes(g.mem(SLOTS, 2), "little", signed=True)
+    except ValueError:          # a garbled reply (another client on the stub?)
+        print("skipped a garbled reply", flush=True)
+        return False
+    raw = raw.split(b"\0", 1)[0]
+    log.write(json.dumps({
+        "t": round(time.time() - t0, 2), "x": s32(r["a0"]), "y": s32(r["a1"]),
+        "attr": r["a2"] & 0xFF, "ra": f"{r['ra']:08x}", "ptr": f"{r['a3']:08x}",
+        "slots": slots, "raw": raw.hex()}) + "\n")
+    log.flush()
+    return True
+
+
+def riding() -> bool:
+    """True when the scene runner asked the forcer to trace (TOKI_TRACE_OUT)."""
+    return bool(os.environ.get("TOKI_TRACE_OUT"))
+
+
+def ride(g: Gdb, on_stop, timeout: float) -> int:
+    """Keep the stub for a forcer's every-hit rules: continue, and at each stop
+    call on_stop(pc, regs) for the forcer's own breakpoints, or log add_text
+    when TOKI_TRACE_OUT is set. Ends when the TOKI_TRACE_STOP file exists or
+    after `timeout` seconds, with the target halted; the caller clears its
+    breakpoints and detaches. Returns the strings logged."""
+    out = os.environ.get("TOKI_TRACE_OUT")
+    stop_file = os.environ.get("TOKI_TRACE_STOP")
+    log = open(out, "a", encoding="utf-8") if out else None
+    if log:
+        g.break_at(ADD_TEXT)
+    t0, hits = time.time(), 0
+
+    def done() -> bool:
+        return time.time() - t0 >= timeout or bool(stop_file and Path(stop_file).exists())
+    try:
+        while True:
+            g._send("c")
+            while True:
+                try:
+                    g.sock.settimeout(1.0)
+                    g._recv()
+                    break
+                except socket.timeout:
+                    if done():
+                        g.sock.settimeout(5)
+                        g.interrupt()
+                        return hits
+            g.sock.settimeout(5)
+            regs = g.regs()
+            if log and regs["pc"] == ADD_TEXT:
+                hits += record(g, log, t0, regs)
+            else:
+                on_stop(regs["pc"], regs)
+            if done():
+                return hits      # halted at this stop
+    finally:
+        if log:
+            g.clear_break(ADD_TEXT)
+            log.close()
+
+
 def trace(g: Gdb, out: Path, stop) -> int:
     """Log add_text calls to `out` until stop() is true; detaches `g`."""
-    s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v
     g.break_at(ADD_TEXT)
     t0, hits = time.time(), 0
     try:
@@ -86,20 +159,8 @@ def trace(g: Gdb, out: Path, stop) -> int:
                             g.interrupt()
                             return hits
                 g.sock.settimeout(5)
-                try:
-                    r = g.regs()
-                    end = min(r["a3"] + MAX_BYTES, 0x80200000)
-                    raw = g.mem(r["a3"], end - r["a3"]) if 0x80000000 <= r["a3"] < 0x80200000 else b""
-                    slots = int.from_bytes(g.mem(SLOTS, 2), "little", signed=True)
-                except ValueError:          # a garbled reply (another client on the stub?)
-                    print("skipped a garbled reply", flush=True)
+                if not record(g, log, t0):
                     continue
-                raw = raw.split(b"\0", 1)[0]
-                log.write(json.dumps({
-                    "t": round(time.time() - t0, 2), "x": s32(r["a0"]), "y": s32(r["a1"]),
-                    "attr": r["a2"] & 0xFF, "ra": f"{r['ra']:08x}", "ptr": f"{r['a3']:08x}",
-                    "slots": slots, "raw": raw.hex()}) + "\n")
-                log.flush()
                 hits += 1
                 if stop():
                     return hits

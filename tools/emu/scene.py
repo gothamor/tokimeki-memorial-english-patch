@@ -3,7 +3,7 @@
 Usage:
   python tools/emu/scene.py list
   python tools/emu/scene.py run NAME [NAME ...] [--all] [--state S] [--build B]
-                                [--hidden] [--shots] [--keep] [--native]
+                                [--hidden] [--mute] [--shots] [--keep] [--native]
   python tools/emu/scene.py report [NAME ...]
 
 One runner for the forcers (force_*.py) and their run scripts. Scenes are
@@ -17,6 +17,11 @@ start the scene and how many presses follow. For each scene `run`:
   4. prints the scene's coverage: strings seen per translation file, Japanese
      text drawn that matches no translation, and warnings (text_coverage.py).
 --shots also takes a screenshot per press (.emu/shots/NAME_NN.png).
+A scene marked "rides": true has a forcer whose rules act on every hit and
+so never let go of the stub: the forcer traces the text itself
+(text_trace.ride, TOKI_TRACE_OUT/TOKI_TRACE_STOP) and stops when told.
+--hidden never shows the game's window and --mute silences it (both the
+emulator and the native game; also TOKI_EMU_HIDDEN=1 / TOKI_EMU_MUTED=1).
 `report` prints the coverage of every scene trace so far (or the named ones).
 The emulator is closed after the last scene unless --keep.
 
@@ -28,7 +33,7 @@ forcers change game state in RAM.
 of the 95/4/23 card, GAME START and the album load fast-forwarded to the
 Sunday-night planning screen (the save state's point), then the same forcer,
 keys and tracer, pointed at the native window and stub (TOKI_GDB_PORT).
-The window is always shown; the player's own cards are never used.
+The player's own cards are never used.
 """
 
 from __future__ import annotations
@@ -58,7 +63,8 @@ PS = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
 # The native port (--native).
 NATIVE_PORT = "2347"
 NATIVE_DIR = ROOT / "native" / ".build" / "scene"
-NATIVE_TKN = ROOT / "native" / ".build" / "bin" / "tkn.exe"
+# TOKI_NATIVE_TKN: a copy of tkn.exe under native/ that other builds won't replace mid-sweep.
+NATIVE_TKN = Path(os.environ.get("TOKI_NATIVE_TKN") or ROOT / "native" / ".build" / "bin" / "tkn.exe")
 NATIVE_CARD = ".emu/memcard_backup/mainloop_Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)_1.mcd"
 NATIVE_CUE = ("Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)/"
               "Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue")
@@ -75,7 +81,7 @@ def stop_native() -> None:
     time.sleep(1)
 
 
-def launch_native() -> None:
+def launch_native(hidden: bool = False, mute: bool = False) -> None:
     """A fresh native game on the test card, at the Sunday-night planning screen."""
     stop_native()
     saves = NATIVE_DIR / "saves"
@@ -87,7 +93,8 @@ def launch_native() -> None:
     with open(log, "w", encoding="utf-8") as out:
         subprocess.Popen([str(NATIVE_TKN), "play", NATIVE_CUE, "--out", "native/.build/game",
                           "--saves", str(saves), "--screenshots", str(shots), "--gdb", NATIVE_PORT,
-                          "--press", NATIVE_LOAD, "--fast-until", str(NATIVE_READY)],
+                          "--press", NATIVE_LOAD, "--fast-until", str(NATIVE_READY)]
+                         + (["--hidden"] if hidden else []) + (["--mute"] if mute else []),
                          cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
     t0 = time.time()
     while time.time() - t0 < 900:   # a first debug build takes minutes
@@ -139,7 +146,8 @@ def native_report(name: str) -> None:
             print("  native: " + line.strip("= "), flush=True)
 
 
-def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built, native: bool = False) -> None:
+def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built, native: bool = False,
+        mute: bool = False) -> None:
     name = scene["name"]
     traces = TRACES / "native" if native else TRACES   # native traces beside, not over, DuckStation's
     traces.mkdir(parents=True, exist_ok=True)
@@ -147,22 +155,29 @@ def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built, n
     out.unlink(missing_ok=True)
     print(f"== {name}: {scene['what']}", flush=True)
     if native:
-        launch_native()
+        launch_native(hidden, mute)
     else:
         launch = PS + [str(HERE / "launch_state.ps1"), "-State", state, "-Build", build]
-        subprocess.run(launch + (["-Hidden"] if hidden else []), cwd=ROOT, capture_output=True)
+        subprocess.run(launch + (["-Hidden"] if hidden else []) + (["-Muted"] if mute else []),
+                       cwd=ROOT, capture_output=True)
     forcer = None
+    rides = bool(scene.get("rides")) and bool(scene.get("tool"))
+    stop_file = traces / f"scene_{name}.stop"
+    stop_file.unlink(missing_ok=True)
     if scene.get("tool"):
         args = scene["tool"].split()
         log = open(traces / f"scene_{name}.tool.log", "w", encoding="utf-8")
+        env = dict(os.environ)
+        if rides:
+            env.update(TOKI_TRACE_OUT=str(out), TOKI_TRACE_STOP=str(stop_file))
         forcer = subprocess.Popen([sys.executable, str(HERE / args[0])] + args[1:] + ["--timeout", "600"],
-                                  cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+                                  cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=env)
         time.sleep(3)
     target = ["-Native", "-EmuDir", str(NATIVE_DIR)] if native else []
     drive = subprocess.Popen(PS + [str(HERE / "drive.ps1"), "-Seq", keys(scene, shots)] + target, cwd=ROOT,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # The stub takes one client cleanly: wait for the forcer to let go.
-    while forcer is not None and forcer.poll() is None:
+    while forcer is not None and not rides and forcer.poll() is None:
         if drive.poll() is not None:
             forcer.kill()
             print("  the forcer never fired; nothing traced", flush=True)
@@ -170,10 +185,10 @@ def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built, n
                 native_report(name)
             return
         time.sleep(0.5)
-    if forcer is not None:
+    if forcer is not None and not rides:
         print("  forcer: " + " / ".join((traces / f"scene_{name}.tool.log").read_text(
             encoding="utf-8", errors="replace").split("\n")[-3:]).strip(), flush=True)
-    g = text_trace.connect(30)
+    g = None if rides else text_trace.connect(30)
     done = []
     # Natively the game runs at full speed while traced, but DuckStation
     # slows down at each traced string, so the same presses cover less of
@@ -198,7 +213,21 @@ def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built, n
         done.append(time.time())
         return time.time() - done[0] > 3
     try:
-        hits = text_trace.trace(g, out, stop)
+        if rides:
+            # The forcer traces: tell it when the presses are over.
+            while not stop() and forcer.poll() is None:
+                time.sleep(0.5)
+            stop_file.touch()
+            try:
+                forcer.wait(30)
+            except subprocess.TimeoutExpired:
+                forcer.kill()
+            stop_file.unlink(missing_ok=True)
+            print("  forcer: " + " / ".join((traces / f"scene_{name}.tool.log").read_text(
+                encoding="utf-8", errors="replace").split("\n")[-3:]).strip(), flush=True)
+            hits = len(out.read_text(encoding="utf-8").splitlines()) if out.exists() else 0
+        else:
+            hits = text_trace.trace(g, out, stop)
     finally:
         if native:
             native_report(name)
@@ -243,7 +272,11 @@ def main() -> int:
             i = args.index(opt)
             opts[opt] = args[i + 1]
             del args[i:i + 2]
-    flags = {f for f in ("--all", "--hidden", "--shots", "--keep", "--native") if f in args}
+    flags = {f for f in ("--all", "--hidden", "--mute", "--shots", "--keep", "--native") if f in args}
+    if os.environ.get("TOKI_EMU_HIDDEN") == "1":
+        flags.add("--hidden")
+    if os.environ.get("TOKI_EMU_MUTED") == "1":
+        flags.add("--mute")
     if "--native" in flags:
         os.environ["TOKI_GDB_PORT"] = NATIVE_PORT   # the forcers, the tracer (gdbstub.py)
     names = [a for a in args[1:] if not a.startswith("--")]
@@ -263,7 +296,7 @@ def main() -> int:
         for n in todo:
             try:
                 run(scenes[n], opts["--state"], opts["--build"], "--hidden" in flags, "--shots" in flags, built,
-                    "--native" in flags)
+                    "--native" in flags, "--mute" in flags)
             except (OSError, RuntimeError) as e:   # the game crashed or never started: go on
                 if "--native" in flags:
                     native_report(n)

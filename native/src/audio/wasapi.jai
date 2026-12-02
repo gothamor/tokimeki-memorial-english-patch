@@ -14,6 +14,7 @@ Audio_Out :: struct {
     write_pos:  u64;          // frames written by the game thread
     read_pos:   u64;          // frames consumed by the render thread
     running:    bool;
+    muted:      bool;         // tkn play --mute: consumed at the same pace, played as silence
     thread:     HANDLE;
     underruns:  s64;
     ctx:        #Context;           // the render thread's own (see audio_out_start)
@@ -205,7 +206,7 @@ feed :: (s: *Stream) -> bool {
     }
     atomic_add(*a.read_pos, cast(u64) n);
     release_buffer := method(s.render, 4, #type (this: *Com, frames: u32, flags: u32) -> HRESULT #c_call);
-    release_buffer(s.render, want, 0);
+    release_buffer(s.render, want, ifx a.muted then cast(u32) 2 /* AUDCLNT_BUFFERFLAGS_SILENT */ else 0);
     return true;
 }
 

@@ -1,7 +1,8 @@
 """Force the school trip (SERIFU/SHUGAKU.BIN) in the isolated emulator.
 
 Usage:  python tools/emu/force_trip.py [--met G,...] [--year N] [--week N]
-            [--girl G] [--mood M] [--invite G] [--sick] [--event-mood] [--timeout S]
+            [--girl G] [--mood M] [--invite G] [--dest D] [--sick] [--event-mood]
+            [--timeout S]
 
 Start it on the Sunday-night planning screen, then pick a weekly command.
 It marks the --met girls as met (bit 1 of 0x800E6448 + 0x38*girl),
@@ -12,6 +13,11 @@ main state 0x51, SHUGAKU.EXN (game-internals 6y). The whole six-day trip
 then plays from that one record and the week goes on. --week N also makes
 the week's records after this one, up to index N-1, trip days: the trip
 then starts over after day 6 (useful only to see it twice).
+
+--dest D: the destination picked on day 1, 0 Kyoto/Nara, 1 Okinawa,
+2 Hokkaido (v0 at 0x801381D0, stored to 0x800CA2CC in the branch's delay
+slot). Without it the pick follows the presses, which land elsewhere when
+the trip starts at another moment (the native port's instant loads).
 
 --sick sets the low nibble of 0x800E6375 (nonzero when the player is
 ill; SHUGAKU's step 0x8013799C then blanks the first line and draws
@@ -50,6 +56,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gdbstub import REG_NAMES, Gdb  # noqa: E402
+import text_trace  # noqa: E402
 
 READ_RECORD = 0x80071DD0
 QUEUE = 0x800E691C
@@ -65,12 +72,13 @@ INVITE_MOOD = 0x80139208                 # v0 = her mood (< 2: she invites him)
 # trip events start (game-internals 6z).
 EVENT_MOODS = (0x80133360, 0x80138758, 0x801388F0)
 GIRL = 0x800E71DF
+DEST = 0x801381D0                        # v0 = the destination picked (-> 0x800CA2CC)
 
 
 def main() -> None:
     args = sys.argv[1:]
     opts = {}
-    for opt in ("--met", "--year", "--week", "--girl", "--mood", "--invite", "--timeout"):
+    for opt in ("--met", "--year", "--week", "--girl", "--mood", "--invite", "--dest", "--timeout"):
         if opt in args:
             i = args.index(opt)
             opts[opt] = args[i + 1]
@@ -120,6 +128,8 @@ def main() -> None:
         rules[PICK] = [("a0", int(opts["--girl"], 0))]
     if "--mood" in opts:
         rules[ANSWER] = [("v0", int(opts["--mood"], 0))]
+    if "--dest" in opts:
+        rules[DEST] = [("v0", int(opts["--dest"], 0))]
     if "--invite" in opts:
         rules[INVITE] = [("s7", int(opts["--invite"], 0))]
         rules[INVITE_MOOD] = [("v0", 0)]
@@ -148,19 +158,16 @@ def main() -> None:
     print(f"SHUGAKU loaded after {time.time() - t0:.1f}s", flush=True)
     for addr in rules:
         g.break_at(addr)
+
+    def on_stop(pc, regs):
+        for reg, value in rules.get(pc, []):
+            g.cmd(f"P{REG_NAMES.index(reg):x}=" + struct.pack("<I", value).hex())
+            print(f"{pc:#x}: {reg} was {regs[reg]}, now {value}", flush=True)
     try:
-        while time.time() - t0 < timeout:
-            try:
-                g.cont(timeout=timeout - (time.time() - t0))
-            except socket.timeout:
-                g.interrupt()
-                print("timed out", flush=True)
-                return
-            pc = g.regs()["pc"]
-            for reg, value in rules.get(pc, []):
-                was = g.regs()[reg]
-                g.cmd(f"P{REG_NAMES.index(reg):x}=" + struct.pack("<I", value).hex())
-                print(f"{pc:#x}: {reg} was {was}, now {value}", flush=True)
+        # Every hit until the timeout, or under the scene runner until it
+        # says stop, tracing the text meanwhile (text_trace.ride).
+        hits = text_trace.ride(g, on_stop, timeout - (time.time() - t0))
+        print(f"done; traced {hits} string(s)" if text_trace.riding() else "timed out", flush=True)
     finally:
         for addr in rules:
             g.clear_break(addr)

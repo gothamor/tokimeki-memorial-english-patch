@@ -259,7 +259,10 @@ draw_rect :: (g: *Gpu, words: [] u32) {
       case 3; w, h = 16, 16;
     }
     r := cast(s32) (cmd & 0xFF); gg := cast(s32) ((cmd >> 8) & 0xFF); b := cast(s32) ((cmd >> 16) & 0xFF);
-    if raw { r, gg, b = 128, 128, 128; }
+    // The raw bit only matters for a textured rectangle: TwinBee's ranking
+    // screen (TT.EXN) draws its backdrop and panel as 0x61/0x63, flat with
+    // the bit set, and they came out grey (128) instead of cyan.
+    if raw && textured { r, gg, b = 128, 128, 128; }
     for j: 0..h - 1 {
         py := y + j;
         if py < s.clip_y0 || py > s.clip_y1  continue;
