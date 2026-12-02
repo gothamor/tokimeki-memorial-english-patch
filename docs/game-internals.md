@@ -3213,7 +3213,7 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   `NOZOKI` (not reached in a recorded run, so their CLUTs aren't known);
   `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
 
-### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`; 2026-12-02)
+### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`; 2026-12-02)
 Sheets whose sprites each pick their own CLUT, some from the EXE, so no
 single CLUT draws a sheet. The pairing comes from the native port: `tkn
 run <cue> --dump-vram F --dump-prims F` (VRAM as a PNG, every primitive of
@@ -3265,6 +3265,22 @@ Circle at 2000/2150/2250, then Down × item, Circle).
   (ball rolling) and the event files `T_KIS_EV`/`T_KIY_EV` weren't drawn in
   the dumped frames. Undrawn parts of a sheet keep its main CLUT (the
   borrowing race's green silhouettes may be shadow masks drawn blended).
+- **The shooter** (Stardust Symphony EX, TACO.EXN, state 0x90; frames
+  3800, 4500 and 6500 of the `shooter` scene): `D_IWA.NBN` (8bpp from
+  +0x200, CLUT +0: the rocks' texture), `TACOETC.NBN` (4bpp chunks from +0,
+  16-colour CLUTs from +0x8880: the score font, gauges, the Japanese
+  instructions), `TACOTEX.NBN` (4bpp +0 and +0xA200, CLUTs from +0xA000:
+  explosions and shots) and `ZK_2.NBN` (one 256x128 8bpp sheet from +0x8000,
+  256-byte rows, its CLUT in `ENE_COL.NBN` +0xA00). The other textures
+  (`T_*.NBN`, `ZK_0`/`ZK_1`, `JIMEN`, `BS00`/`BS01`, …) belong to models and
+  stages that weren't on screen in the dumped frames; the `.TMD` files are
+  3D models.
+- **TwinBee** (TT.EXN, state 0xD0; frames 4300, 4500, 6800): `TBTA.DAT`
+  holds 16-colour CLUTs from +0 and 4bpp chunks: the font, sprites and
+  explosions (+0x4000–0x14000) and the map tiles and title backdrop
+  (+0x42000, +0x44000). Some sheets (the sea, +0x46000, +0x50000,
+  +0x52000) are drawn with CLUTs the game computes (colour cycling), found
+  in no file, so they're left out; +0x4000's water parts use its file CLUT.
 
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,

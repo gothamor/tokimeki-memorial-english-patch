@@ -58,6 +58,14 @@ AUTO = [
     ("TAIIKU/SPOON.BIN", "Sports day", "SPOON", "Sports day: the spoon relay", 4),
     ("TAIIKU/KARI.BIN", "Sports day", "KARI", "Sports day: the borrowing race", 4),
     ("TAIIKU/NININ.BIN", "Sports day", "NININ", "Sports day: the three-legged race", 4),
+    # The game club's shooter (TACO.EXN, state 0x90): textures of its 3D
+    # models and its interface; ZK_2's CLUTs are in ENE_COL.NBN.
+    ("TACO/D_IWA.NBN", "Minigames", "D_IWA", "Stardust Symphony EX: rocks", 4),
+    ("TACO/TACOETC.NBN", "Minigames", "TACOETC", "Stardust Symphony EX: interface", 4),
+    ("TACO/TACOTEX.NBN", "Minigames", "TACOTEX", "Stardust Symphony EX: textures", 4),
+    ("TACO/ZK_2.NBN", "Minigames", "ZK_2", "Stardust Symphony EX: enemy textures", 4),
+    # TwinBee (TT.EXN, state 0xD0): map tiles and sprites, 4bpp.
+    ("TWINSGD/TBTA.DAT", "Minigames", "TBTA", "TwinBee: map tiles and sprites", 4),
 ]
 
 
