@@ -185,4 +185,48 @@ test_bs :: (cue: string) {
     }
     expect(n == 313, tprint("the disc's BS stills are all there (%)", n));
     print("decoded % BS stills (% checked by size)\n", n, by_size);
+    test_portraits(*vd, entries);
+}
+
+// --- The portraits (only with the disc): every pose decodes with all its
+// faces, and the faces differ only inside the face's 48x32 rectangle.
+test_portraits :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
+    files, pictures := 0, 0;
+    for entries {
+        if it.is_dir || !begins_with(it.path, "CDROM/BUSTUP/")  continue;
+        data, read_problem := vdisc_read_file(vd, it.lba, it.size);
+        expect(!read_problem.count, tprint("% reads", it.path));
+        parts, ok := portrait_parts(data);
+        expect(ok, tprint("% has the six parts", it.path));
+        if !ok { array_free(data); continue; }
+        faces := portrait_faces(data);
+        expect(faces.count >= 1 && faces[0] == parts[4].code, tprint("% has its faces, its own first (%)", it.path, faces.count));
+        expect(portrait_who(path_filename(it.path)).count > 0, tprint("% has a name", it.path));
+        _, x0, y0 := portrait_frame(data, parts);
+        fx, fy := parts[4].x - x0, parts[4].y - y0;
+        first: Picture;
+        for face: faces {
+            p, problem := portrait_decode(data, face);
+            expect(!problem.count && p.w >= 128 && p.h >= 160, tprint("% face % decodes (%x%)", it.path, it_index + 1, p.w, p.h));
+            pictures += 1;
+            if it_index == 0 { first = p; continue; }
+            defer free_picture(*p);
+            if p.w != first.w || p.h != first.h { expect(false, tprint("% face % has the pose's size", it.path, it_index + 1)); continue; }
+            outside, inside := 0, 0;
+            for y: 0..p.h - 1  for x: 0..p.w - 1 {
+                o := (y * p.w + x) * 4;
+                if memcmp(p.rgba.data + o, first.rgba.data + o, 4) == 0  continue;
+                if x >= fx && x < fx + 48 && y >= fy && y < fy + 32  inside += 1;
+                else outside += 1;
+            }
+            expect(outside == 0 && inside > 0, tprint("% face % changes only the face (% inside, % outside)", it.path, it_index + 1, inside, outside));
+        }
+        free_picture(*first);
+        array_free(faces);
+        array_free(data);
+        files += 1;
+        reset_temporary_storage();
+    }
+    expect(files == 164, tprint("the disc's portraits are all there (%)", files));
+    print("decoded % portraits: % faces\n", files, pictures);
 }

@@ -378,3 +378,131 @@ save_icon_decode :: (exe: [] u8, k: s64) -> Picture, error: string {
     }
     return p, "";
 }
+
+// --- Portraits (BUSTUP/*.BIN) ------------------------------------------------
+// A bust-up: six parts over five 128x128 8bpp sheets with one CLUT
+// (game-internals §7 "Portraits"). Part 0 is the head, 1 the body under it,
+// 2 and 3 strips beside them (often empty), 4 the 48x32 face and 5 the
+// 16x16 talking mouth. Each expression is a face tile in the top two rows
+// of sheets 2-4 (columns 0 and 64); drawn without the mouth, as the face
+// shows when the character isn't talking.
+PORTRAIT_BYTES  :: 0x160AC;   // header, CLUT block, five sheets
+PORTRAIT_CLUT   :: 0xAC;
+PORTRAIT_SHEETS :: 0x20AC;
+
+Portrait_Part :: struct { x, y, code, w, h: s64; }
+
+portrait_parts :: (file: [] u8) -> [6] Portrait_Part, ok: bool {
+    parts: [6] Portrait_Part;
+    if file.count < PORTRAIT_BYTES || (cast(*u16) file.data).* != 6  return parts, false;
+    for * parts {
+        s := cast(*s16) (file.data + 8 + 14 * it_index);
+        it.* = .{s[0], s[1], s[2], s[5], s[6]};
+        if it.code < 0 || it.code >= 5 * 64 || it.w <= 0 || it.h <= 0 || it.w > 128 || it.h > 128  return parts, false;
+    }
+    return parts, true;
+}
+
+// The byte at (x, y) of the rectangle starting at cell `code` (16x16 cells,
+// eight to a sheet row); 0 outside the sheet.
+portrait_texel :: inline (file: [] u8, code: s64, x: s64, y: s64) -> u8 {
+    sx := (code % 8) * 16 + x;
+    sy := ((code % 64) / 8) * 16 + y;
+    if sx >= 128 || sy >= 128  return 0;
+    return file[PORTRAIT_SHEETS + 0x4000 * (code / 64) + sy * 128 + sx];
+}
+
+portrait_empty :: (file: [] u8, code: s64, w: s64, h: s64) -> bool {
+    for y: 0..h - 1  for x: 0..w - 1  if portrait_texel(file, code, x, y)  return false;
+    return true;
+}
+
+// The face tiles of a portrait: the one it opens with first, then the
+// others in sheet order, without repeats. Empty when the file isn't one.
+portrait_faces :: (file: [] u8) -> [..] s64 {
+    faces: [..] s64;
+    parts, ok := portrait_parts(file);
+    if !ok  return faces;
+    // Two tiles are the same face when they leave the same colours on the
+    // pose: the bytes may differ where the CLUT repeats a colour, or where
+    // one is transparent over the same colour of the head.
+    same :: (file: [] u8, parts: [6] Portrait_Part, a: s64, b: s64) -> bool {
+        clut := cast(*u16) (file.data + PORTRAIT_CLUT);
+        drawn :: (code: s64, x: s64, y: s64) -> u32 #expand {
+            c := psx_color(clut[portrait_texel(file, code, x, y)]);
+            if c  return c;
+            // Under the face: the last part drawn there (0, 1, 2, 3 in order).
+            px, py := parts[4].x + x, parts[4].y + y;
+            for < k: 0..3 {
+                part := parts[k];
+                if px < part.x || py < part.y || px >= part.x + part.w || py >= part.y + part.h  continue;
+                under := psx_color(clut[portrait_texel(file, part.code, px - part.x, py - part.y)]);
+                if under  return under;
+            }
+            return 0;
+        }
+        for y: 0..31  for x: 0..47  if drawn(a, x, y) != drawn(b, x, y)  return false;
+        return true;
+    }
+    candidates: [..] s64;
+    candidates.allocator = temp;
+    array_add(*candidates, parts[4].code);
+    for sheet: 2..4  for row: 0..1  for column: 0..1  array_add(*candidates, sheet * 64 + row * 16 + column * 4);
+    for code: candidates {
+        if portrait_empty(file, code, 48, 32)  continue;
+        seen := false;
+        for faces  if same(file, parts, it, code) { seen = true; break; }
+        if !seen  array_add(*faces, code);
+    }
+    return faces;
+}
+
+// The parts a still draws (not the mouth, nor an empty strip) and the
+// rectangle around them, the same for every face of the pose.
+portrait_frame :: (file: [] u8, parts: [6] Portrait_Part) -> shown: [6] bool, x0: s64, y0: s64, x1: s64, y1: s64 {
+    shown: [6] bool;
+    for k: 0..3  shown[k] = !portrait_empty(file, parts[k].code, parts[k].w, parts[k].h);
+    shown[4] = true;
+    x0, y0, x1, y1 := 1 << 30, 1 << 30, -(1 << 30), -(1 << 30);
+    for parts  if shown[it_index] {
+        x0 = min(x0, it.x); y0 = min(y0, it.y);
+        x1 = max(x1, it.x + it.w); y1 = max(y1, it.y + it.h);
+    }
+    return shown, x0, y0, x1, y1;
+}
+
+portrait_decode :: (file: [] u8, face: s64) -> Picture, error: string {
+    parts, ok := portrait_parts(file);
+    if !ok  return .{}, "This isn't a portrait file.";
+    parts[4].code = face;
+    shown, x0, y0, x1, y1 := portrait_frame(file, parts);
+    clut: [256] u32;
+    for i: 0..255  clut[i] = psx_color((cast(*u16) (file.data + PORTRAIT_CLUT))[i]);
+    p := new_picture(x1 - x0, y1 - y0);
+    for parts  if shown[it_index] {
+        part := it;
+        for y: 0..part.h - 1  for x: 0..part.w - 1 {
+            c := clut[portrait_texel(file, part.code, x, y)];
+            if c  put_pixel(*p, part.x - x0 + x, part.y - y0 + y, c);
+        }
+    }
+    return p, "";
+}
+
+// Where a cell starts in the file.
+portrait_offset :: (code: s64) -> s64 {
+    return PORTRAIT_SHEETS + 0x4000 * (code / 64) + ((code % 64) / 8) * 16 * 128 + (code % 8) * 16;
+}
+
+// Who a portrait file shows, by its first two letters.
+PORTRAIT_NAMES :: struct { prefix: string; name: string; }.[
+    .{"AS", "Yuko"}, .{"HI", "Yuina"}, .{"HU", "Shiori"}, .{"IJ", "Ijuin"},
+    .{"KA", "Ayako"}, .{"KG", "Mira"}, .{"KI", "Mio"}, .{"KO", "Yukari"},
+    .{"KY", "Nozomi"}, .{"MI", "Megumi"}, .{"NI", "Saki"}, .{"SA", "Yumi"},
+    .{"SO", "Sotoi"}, .{"TA", "Miharu"}, .{"YO", "Yoshio"},
+];
+
+portrait_who :: (name: string) -> string {
+    for PORTRAIT_NAMES  if begins_with(name, it.prefix)  return it.name;
+    return "";
+}

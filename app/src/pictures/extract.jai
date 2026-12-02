@@ -98,7 +98,10 @@ pictures_extract_work :: (task: *Task) {
     tims: [..] *Iso_Entry;
     tims.allocator = temp;
     for * entries  if !it.is_dir && ends_with(it.path, ".TIM")  array_add(*tims, it);
-    t.total = stills.count + tims.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
+    portraits: [..] *Iso_Entry;
+    portraits.allocator = temp;
+    for * entries  if !it.is_dir && begins_with(it.path, "CDROM/BUSTUP/") && ends_with(it.path, ".BIN")  array_add(*portraits, it);
+    t.total = stills.count + tims.count + portraits.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
 
     // One picture into the library (consumes p).
     save :: (p: *Picture, category: string, name: string, title: string, source: string, offset: s64) #expand {
@@ -126,6 +129,28 @@ pictures_extract_work :: (task: *Task) {
         if decode_problem { skip(e.path, decode_problem); continue; }
         name := path_strip_extension(path_name(e.path));
         save(*p, bs_category(e.path), name, name, e.path, 0);
+    }
+
+    // --- The portraits: each pose with every face it has.
+    for e: portraits {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
+        if read_problem  fail(read_problem);
+        defer array_free(data);
+        faces := portrait_faces(data);
+        defer array_free(faces);
+        if !faces.count { skip(e.path, "not a portrait file"); continue; }
+        name := path_strip_extension(path_name(e.path));
+        who := portrait_who(name);
+        pose := ifx who then slice(name, 2, name.count - 2) else name;
+        for face: faces {
+            p, decode_problem := portrait_decode(data, face);
+            if decode_problem { skip(e.path, decode_problem); break; }
+            title := ifx who then tprint("% %, face %", who, pose, it_index + 1) else tprint("%, face %", name, it_index + 1);
+            save(*p, "Portraits", tprint("%_%", name, formatInt(it_index + 1, minimum_digits = 2)), title, e.path, portrait_offset(face));
+        }
     }
 
     // --- TIM files.

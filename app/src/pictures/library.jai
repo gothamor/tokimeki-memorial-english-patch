@@ -13,7 +13,7 @@
 //
 // docs/native-app.md "Image Viewer", docs/game-internals.md §7.
 
-PICTURES_FORMAT :: 1;   // pictures.ini's `format`: a library of another format is extracted again
+PICTURES_FORMAT :: 2;   // pictures.ini's `format`: a library of another format is extracted again
 
 Picture_Entry :: struct {
     category: string;   // heap
@@ -33,7 +33,7 @@ Picture_Library :: struct {
 }
 
 // The categories, in the viewer's order.
-PICTURE_CATEGORIES :: string.["Main screen", "Dates", "Events", "Prologue", "Specials", "Menus", "Sports day", "Save icons", "Other"];
+PICTURE_CATEGORIES :: string.["Main screen", "Dates", "Events", "Portraits", "Prologue", "Specials", "Menus", "Sports day", "Save icons", "Other"];
 
 pictures_dir_override: string;   // --pictures (development): another folder
 
@@ -97,7 +97,7 @@ picture_category_rank :: (category: string) -> s64 {
 picture_order :: (a: Picture_Entry, b: Picture_Entry) -> s64 {
     ra, rb := picture_category_rank(a.category), picture_category_rank(b.category);
     if ra != rb  return ra - rb;
-    return compare_nocase(a.title, b.title);
+    return compare_nocase(a.file, b.file);   // by file: a portrait's faces in order (HU02_01, HU02_02, ...)
 }
 
 picture_path :: (lib: *Picture_Library, e: *Picture_Entry) -> string {

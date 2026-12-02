@@ -2915,6 +2915,62 @@ hold the board title 期末試験結果発表 (ink 9, shadow 0xA down-right).
 `CALROM.NBN` (loaded at 0x801A0000 on the main screen) holds the Calendar
 command's month pages, which are already in English (MON TUE …).
 
+### Portraits (`BUSTUP/*.BIN`; 2026-12-02)
+
+The characters' bust-ups beside the dialogue: 164 files of 92,160 bytes
+(45 sectors, checksum trailer), named by character and pose: `AS` Yuko,
+`HI` Yuina, `HU` Shiori, `IJ` Ijuin, `KA` Ayako, `KG` Mira, `KI` Mio, `KO`
+Yukari, `KY` Nozomi, `MI` Megumi, `NI` Saki, `SA` Yumi, `SO` Sotoi, `TA`
+Miharu, `YO` Yoshio. The file is loaded whole to **`0x80180000`**, and the
+pointers in it are absolute for that address. Found from the file and the
+EXE code that uses it (2026-12-02); decoded by the launcher
+(`app/src/pictures/decode.jai`, `portrait_*`), with every file checked by
+`app/tests/pictures_test.jai`.
+
+| File offset | What |
+|---|---|
+| `0x00` | u16 part count (6 in every file), then 3 u16 (varies, `0x50` in all but one, 0; not needed to draw) |
+| `0x08` | 6 parts of 7 s16: x, y, cell, `0x1000`, 0, w, h |
+| `0x5C`, `0x70` | two tables of 5 u32 (e.g. 4,1,1,1,2): the blink and lip-flap timing, by their use |
+| `0x84` | 5 pointers to the sheets (`0x801820AC` + `0x4000`·k), then `0x80180000`, `0x8018005C`, `0x80180070` |
+| `0xA4` | u16 5, 1, 2, 0 (the same in every file) |
+| `0xAC` | CLUT block, 16 × 256 BGR555; only the first CLUT holds colours |
+| `0x20AC` | 5 sheets, 128×128 8bpp each (`0x4000` bytes) |
+| `0x160AC` | a byte 2 (every file), zero padding, then the `[sum16][12 10]` trailer |
+
+- **Cells:** a part's `cell` is sheet × 64 + the 16×16 cell in it (eight
+  to a row), and the part is the w×h rectangle starting at that cell.
+  Colour 0 (`0x0000`) is transparent.
+- **The parts:** 0 the head (128×128, sheet 0), 1 the body under it
+  (128×32 at y 128, sheet 1), 2 and 3 strips beside them (e.g. 16×96 at
+  x 128: an arm, a bag, a racket; 16×16 and empty in most files), 4 the
+  **face** (48×32), 5 the **mouth** (16×16). x can be negative (−8) or 8:
+  the pose isn't always flush with the head's cell.
+- **Faces:** sheets 2–4 each hold 2 × 4 tiles of 64×32: a 48×32 face and,
+  to its right, a 16-wide column of two mouth tiles (the lip flap, more
+  and more open). Rows 0–1 are the expressions, rows 2–3 the same faces
+  with the eyes half-closed or closed (the blink). Part 4 names the face
+  the pose opens with; the head (part 0) already has nearly the same face
+  drawn in, so the pose reads whole without the face part.
+  Most files have 10 different expressions; the minor characters and
+  special poses repeat one face into several slots, down to 1–4
+  different ones (1,436 different in all, of 1,690 non-empty tiles).
+- **The code:** the overlay that shows a portrait checks the pointers at
+  `0x80180084`… (e.g. `0x80083474`, `0x800866E8`) to see whether the file
+  is the one already loaded, then calls `0x80062DBC(CLUT, sheets, header,
+  tables, …)`. It uploads the five sheets and the CLUT (`0x80048514` per
+  sheet), then makes the face and mouth sprites at
+  `0x801217F4`/`0x801217D0` from parts 4 and 5 (UV 0,0 and 48,0 in the
+  face sheet), and parts 2 and 3 when the count is above 3. Bit 31 of the
+  face and mouth sprites' first word is set at setup and by `0x80062D14`,
+  and cleared by `0x80063668`, always for both together (by its use, set
+  means not drawn). The code around `0x80063560` moves both sprites' U by
+  `0x40`, to the next column's face.
+- **The launcher's stills** draw parts 0–3 and each expression's face tile,
+  without the mouth tile (the face's own mouth is the closed one; the
+  mouth tiles are the talking frames). Not compared with the game on
+  screen yet.
+
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,
   character art and 16 CLUTs. Loaded to 0x80180000 and uploaded from there.
@@ -3029,7 +3085,7 @@ command's month pages, which are already in English (MON TUE …).
    can be relocated into free space instead of only fitting in place.
 4. **Data-file LBA tables:** *Mapped (§12, 2026-11-29): 825 of the 841
    read calls take a constant LBA; the picture and sound libraries go
-   through tables.* Still open: the tables' layouts (BS, BUSTUP, VAB_*),
+   through tables.* Still open: the tables' layouts (BS, BUSTUP, VAB_*; a portrait's own layout is in §7 "Portraits"),
    needed before one of those files can grow.
 5. Where `GYOZI.EXN` and `O.BIN` are loaded from. `EVENT.EXN` looks like a
    stale build that is never loaded (§6j).

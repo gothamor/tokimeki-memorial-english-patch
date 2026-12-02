@@ -113,10 +113,9 @@ pictures_window_status :: (w: *Desk_Win) -> string, string {
         if st.image_w  left = tprint("%  ·  % × % pixels", left, st.image_w, st.image_h);
         right := "";
         if st.shown >= 0 && st.shown < lib.entries.count {
-            e := *lib.entries[st.shown];
             list := pictures_in_category(st);
             n := index_in(list, st.shown);
-            right = ifx st.category >= 0 then tprint("% · % of %", e.category, n + 1, list.count) else tprint("% of %", n + 1, list.count);
+            right = tprint("% of %", n + 1, list.count);
         } else if st.other_disc.count  right = "On the disc";
         return left, right;
     }

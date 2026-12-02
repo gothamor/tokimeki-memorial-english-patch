@@ -366,6 +366,9 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         else                     pictures_dir_override = copy_string("Z:\\no-pictures-here");
         w := open_image_viewer();
         if pictures.lib.ok {
+            // "portraits": that category's thumbnails ("portrait": its first picture).
+            if hover_side == "portraits" || hover_side == "portrait"  for pictures.lib.categories  if it == "Portraits"  w.pics.category = it_index;
+            if hover_side == "portrait"  pictures_show(w.pics, pictures_in_category(w.pics)[0]);
             thumbs_want(*pictures.thumbs);
             while pictures.thumbs.task && pictures.thumbs.task.done < pictures.thumbs.task.results.count  Sleep(5);
             thumbs_poll(*pictures.thumbs);

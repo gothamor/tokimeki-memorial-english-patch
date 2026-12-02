@@ -187,7 +187,7 @@ window_about :: (w: *Desk_Win) -> title: string, text: string {
       case .CALC;    return "About Calculator", "Calculator\nVersion 4.00 for ときめき OS\n\nFor working out how many weeks are left until graduation.";
       case .MINES;   return "About Heart Sweeper", "Heart Sweeper\nVersion 1.0 for ときめき OS\n\nOpen every square without a broken heart. Right-click to mark one with a love letter.";
       case .SAVES_VIEWER; return "About Save Viewer", "Save Viewer\nVersion 1.0 for ときめき OS\n\nShows what's on a memory card and what's in Tokimeki Memorial's saves: the date, your stats, the girls you've met. It only reads the card; it never changes a save.";
-      case .IMAGE_VIEWER; return "About Image Viewer", "Image Viewer\nVersion 1.0 for ときめき OS\n\nShows the game's pictures, extracted from your disc: the scenes behind the dialogue, the dates and events, the prologue and more. They're plain PNG files in your Pictures library, so other programs can open them too.";
+      case .IMAGE_VIEWER; return "About Image Viewer", "Image Viewer\nVersion 1.0 for ときめき OS\n\nShows the game's pictures, extracted from your disc: the scenes behind the dialogue, the dates and events, the characters' portraits, the prologue and more. They're plain PNG files in your Pictures library, so other programs can open them too.";
       case .EXPLORER; return "About Exploring", "Exploring\nVersion 4.00 for ときめき OS\n\nShows the folders on your desktop, the game's disc (read-only) and your memory cards.";
     }
     return "About", "ときめき OS";

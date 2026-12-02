@@ -609,18 +609,26 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
 - every BS still (313; categories Main screen, Dates, Events, Prologue,
   Specials, Menus), with the MDEC decoder shared with the PC version
   (`native/src/hle/mdec_decode.jai`) and the tables read from the EXE;
+- the 164 portraits of `BUSTUP/` (Portraits): each pose with each of its
+  different faces, 1,436 pictures, head, body, side strips and face put
+  together as the game does (`portrait_decode`; game-internals §7
+  "Portraits"), named `HU02_03` and titled "Shiori 02, face 3";
 - `FUKUTEST/EFONT162.TIM` (Other);
 - the five sports-day cards (Sports day; the tile pictures of
   `tools/make_sports_cards.py`);
 - the 13 save icons from the EXE (Save icons, the three frames side by
   side).
 
-332 pictures, about 28 MB, 3.6 s in a release build. They're PNG files in
+1,768 pictures, about 50 MB, 10 s in a release build (332, 28 MB and
+3.6 s before the portraits). They're PNG files in
 `%LOCALAPPDATA%\TokimekiPatcher\Pictures\<Category>\NAME.png`, indexed by
-`pictures.ini` (`format=1`, then `pic=category|file|title|w|h|disc
-file|offset`), written as `.part` and renamed last, like `music.ini`. A
+`pictures.ini` (`format=2`, then `pic=category|file|title|w|h|disc
+file|offset`; for a portrait the offset is its face tile's), written as
+`.part` and renamed last, like `music.ini`. Each category lists its
+pictures by file name. A
 higher `PICTURES_FORMAT` (`library.jai`) makes the next patch or build copy
-them again: that's how later families get added to an existing library.
+them again: that's how later families get added to an existing library
+(format 2 added the portraits).
 Problems with single files are skipped and listed, not fatal.
 
 `render/png.jai` writes them compressed (LZ77 with fixed Huffman codes,
@@ -658,10 +666,11 @@ textures are made again after a device loss.
 - `--pictures extract <cue> <dir>`, `--pictures list <dir>`, `--pictures
   decode <exe> <file> <out.png>`.
 - `--screenshot out.png --screen native-pictures [--output dir] [--hover
-  view|smooth|empty|disc] [--disc cue]` draws the viewer on a library
-  (without `--output`, the player's, only read): the thumbnails, the first
-  picture (`smooth` with View ▸ Smooth), the empty window, or a still read
-  off `--disc`.
+  view|smooth|empty|disc|portraits|portrait] [--disc cue]` draws the
+  viewer on a library (without `--output`, the player's, only read): the
+  thumbnails, the first picture (`smooth` with View ▸ Smooth), the empty
+  window, a still read off `--disc`, or the Portraits category's
+  thumbnails and its first picture.
 
 ### Checked (2026-12-02)
 
