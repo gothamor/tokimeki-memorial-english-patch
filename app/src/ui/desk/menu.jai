@@ -255,11 +255,23 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
       case .WINDOW;
         w := target_win;
         if !w  return items;
-        can_max := w.kind != .CHAT && !is_dialog(w.kind);
+        if is_companion(w) {
+            // A companion: back to its owner's side, or closed on its own.
+            o := desk_owner(w);
+            add(tprint("Dock to %", ifx o then companion_owner_name(o) else "its window"), .WIN_DOCK, enabled = !companion_docked(w));
+            sep();
+            add("Close", .WIN_CLOSE, bold = true);
+            return items;
+        }
+        can_max := !is_dialog(w.kind);
         maximized := ifx w.kind == .LAUNCHER then window_maximized else w.maximized;
         add("Restore", .WIN_RESTORE, enabled = w.minimized || (can_max && maximized));
         add("Minimize", .WIN_MINIMIZE, enabled = !w.minimized && !is_dialog(w.kind));
         add("Maximize", .WIN_MAXIMIZE, enabled = can_max && !maximized);
+        // Its companions, shown or not.
+        defs := companion_defs_of(w);
+        if defs.count  sep();
+        for defs  add(COMPANIONS[it].title, .WIN_COMPANION, check = xx ifx companion_shown(w, COMPANIONS[it].kind) then 1 else 0, payload = (w.id << 8) | (it + 1));
         sep();
         add("Close", .WIN_CLOSE, bold = true);
 

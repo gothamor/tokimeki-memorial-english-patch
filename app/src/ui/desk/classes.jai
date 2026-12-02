@@ -4,7 +4,7 @@
 // file in apps/).
 
 Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; EXPLORER; FILE_DIALOG;
-                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; SHUTDOWN; SAVES_VIEWER; IMAGE_VIEWER; }
+                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; SHUTDOWN; SAVES_VIEWER; IMAGE_VIEWER; CRT_PREVIEW; }
 
 Win_Class :: struct {
     kind:       Win_Kind;
@@ -19,7 +19,7 @@ Win_Class :: struct {
 
 WIN_CLASSES :: Win_Class.[
     .{kind = .LAUNCHER, key = "launcher", w = 0, h = 0, resizable = false, status = true},
-    .{kind = .CHAT, key = "chat", w = 0, h = 0, resizable = false, status = false},
+    .{kind = .CHAT, key = "chat_dock", w = 0, h = 0, resizable = false, status = false},
     .{kind = .LETTER, key = "letter", w = 440, h = 440, min_w = 320, min_h = 300},
     .{kind = .PHOTO, key = "photo", w = 540, h = 450},
     .{kind = .NOTEPAD, key = "notepad", w = 480, h = 380, per_item = true},
@@ -41,6 +41,8 @@ WIN_CLASSES :: Win_Class.[
     .{kind = .SHUTDOWN, key = "", w = 460, h = 250, resizable = false, status = false},
     .{kind = .SAVES_VIEWER, key = "saveview", w = 720, h = 520, min_w = 560, min_h = 400},
     .{kind = .IMAGE_VIEWER, key = "imageview", w = 760, h = 540, min_w = 480, min_h = 340},
+    // A companion: its height 0 is its owner's (companion.jai).
+    .{kind = .CRT_PREVIEW, key = "crtpreview", w = 400, h = 0, resizable = false, status = false},
 ];
 #assert WIN_CLASSES.count == #run enum_highest_value(Win_Kind) + 1;
 
@@ -72,7 +74,8 @@ window_menu_bar :: (w: *Desk_Win) -> [] Bar_Menu {
 window_title :: (w: *Desk_Win) -> string {
     if w.kind == {
       case .LAUNCHER;   return "ときめき.exe";
-      case .CHAT;       return "Chat - Launcher";
+      case .CHAT;       return "Chat";
+      case .CRT_PREVIEW; return "Live Preview";
       case .LETTER;     return "love-letter - Letter";
       case .PHOTO;      return "tree.jpg - Picture Viewer";
       case .NOTEPAD;

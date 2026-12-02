@@ -59,6 +59,8 @@ Image_Slot :: struct {
     pixels:  [] u8;                          // heap, premultiplied RGBA
     texture: *ID3D11Texture2D;
     view:    *ID3D11ShaderResourceView;      // null until made (draw_instances)
+    target:  bool;                           // drawn on by the GPU (renderer_create_target): no pixels kept
+    rtv:     *ID3D11RenderTargetView;
 }
 images: [..] Image_Slot;
 DXGI_STATUS_OCCLUDED_ :: cast(HRESULT) 0x087A0001;
@@ -219,11 +221,42 @@ renderer_update_image :: (id: s32, x: s64, y: s64, w: s64, h: s64, rgba: *u8, pi
 renderer_free_image :: (id: s32) {
     slot := image_slot(id);
     if !slot  return;
+    safe_release_and_reset(*slot.rtv);
     safe_release_and_reset(*slot.view);
     safe_release_and_reset(*slot.texture);
     array_free(slot.pixels);
     slot.* = .{};
 }
+
+// A picture the GPU draws on (the CRT preview): w*h, opaque, drawn with
+// draw_image like any other. Its contents are lost with a lost device;
+// its owner draws it again every frame.
+renderer_create_target :: (w: s64, h: s64) -> s32 {
+    if w <= 0 || h <= 0  return 0;
+    slot: *Image_Slot;
+    id: s32;
+    for * images  if !it.used { slot = it; id = cast(s32) it_index + 1; break; }
+    if !slot { slot = array_add(*images); id = cast(s32) images.count; }
+    slot.* = .{used = true, w = w, h = h, target = true};
+    return id;
+}
+
+// What to draw a target picture with (made on first use); null before the
+// device is ready.
+renderer_target_view :: (id: s32) -> *ID3D11RenderTargetView {
+    slot := image_slot(id);
+    if !slot || !slot.target  return null;
+    image_view(id);
+    return slot.rtv;
+}
+
+// A picture's texture, to be read by other GPU work (the CRT preview's source).
+renderer_image_view :: (id: s32) -> *ID3D11ShaderResourceView { return image_view(id); }
+
+// The device and its context, for other GPU work on the launcher's frames
+// (the CRT preview); null until the device is made. It must leave nothing
+// the UI pass relies on: draw_instances sets all of its state again.
+renderer_device :: () -> *ID3D11Device, *ID3D11DeviceContext { return device, ctx; }
 
 renderer_image_size :: (id: s32) -> s64, s64 {
     slot := image_slot(id);
@@ -355,7 +388,7 @@ release_everything :: () {
     if ctx { ID3D11DeviceContext_ClearState(ctx); ID3D11DeviceContext_Flush(ctx); }
     safe_release_and_reset(*rtv);
     safe_release_and_reset(*atlas_view);
-    for * images { safe_release_and_reset(*it.view); safe_release_and_reset(*it.texture); }   // remade from their pixels
+    for * images { safe_release_and_reset(*it.rtv); safe_release_and_reset(*it.view); safe_release_and_reset(*it.texture); }   // remade from their pixels
     safe_release_and_reset(*point_sampler);
     safe_release_and_reset(*sampler);
     safe_release_and_reset(*raster_state);
@@ -410,7 +443,29 @@ premultiply_into :: (dest: *u8, src: *u8, count: s64) {
 image_view :: (id: s32) -> *ID3D11ShaderResourceView {
     slot := image_slot(id);
     if !slot  return null;
-    if !slot.view && device {
+    if !slot.view && device && slot.target {
+        td: D3D11_TEXTURE2D_DESC;
+        td.Width = xx slot.w;
+        td.Height = xx slot.h;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = .R8G8B8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.Usage = .DEFAULT;
+        td.BindFlags = .SHADER_RESOURCE | .RENDER_TARGET;
+        if !check(ID3D11Device_CreateTexture2D(device, *td, null, *slot.texture), "CreateTexture2D(target)")  return null;
+        made := check(ID3D11Device_CreateShaderResourceView(device, xx slot.texture, null, *slot.view), "CreateShaderResourceView(target)");
+        made = made && check(ID3D11Device_CreateRenderTargetView(device, xx slot.texture, null, *slot.rtv), "CreateRenderTargetView(target)");
+        if !made {
+            safe_release_and_reset(*slot.rtv);
+            safe_release_and_reset(*slot.view);
+            safe_release_and_reset(*slot.texture);
+            return null;
+        }
+        black := float.[0, 0, 0, 1];
+        ID3D11DeviceContext_ClearRenderTargetView(ctx, slot.rtv, *black);
+    }
+    if !slot.view && device && !slot.target {
         td: D3D11_TEXTURE2D_DESC;
         td.Width = xx slot.w;
         td.Height = xx slot.h;

@@ -47,6 +47,7 @@
 #load "ui/desk/fs.jai";
 #load "ui/desk/classes.jai";
 #load "ui/desk/wm.jai";
+#load "ui/desk/companion.jai";
 #load "ui/desk/actions.jai";
 #load "ui/desk/icons.jai";
 #load "ui/desk/taskbar.jai";
@@ -64,6 +65,7 @@
 #load "ui/desk/apps/file_dialog.jai";
 #load "ui/desk/apps/find_text.jai";
 #load "ui/desk/apps/control.jai";
+#load "ui/desk/apps/crt_preview.jai";
 #load "ui/desk/apps/help.jai";
 #load "ui/desk/apps/run.jai";
 #load "ui/desk/apps/calc.jai";
@@ -356,6 +358,16 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         if w && begins_with(hover_side, "crt")  dropdown_open_for_shot = hash_id("crt", hash_id(tprint("panel%", w.id)));
         if w && tab_parts.count {
             w.tab = 1;
+            // The Live Preview with it: tab:NAME:window|full|test picks its size or picture.
+            for COMPANIONS  if it.kind == .CRT_PREVIEW {
+                w.companions_offered |= cast(u32) (1 << it_index);
+                c := desk_open_companion(w, it_index);
+                if c && tab_parts.count > 2 {
+                    if tab_parts[2] == "window"  c.preview.size = 1;
+                    if tab_parts[2] == "full"    c.preview.size = 2;
+                    if tab_parts[2] == "test"    c.preview.source = 1;
+                }
+            }
             if tab_parts.count > 2 && tab_parts[2] == "adjust" {
                 look := *game_panel.looks[nat.crt];
                 for CRT_KNOBS {

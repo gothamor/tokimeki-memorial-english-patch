@@ -316,8 +316,13 @@ semi-transparency modes (textured: only texels with bit 15), dithering
 limits; a texel of 0 is transparent. VRAM stays exact for the game's own
 reads.
 
-**CRT display** (render/crt.hlsl, `crt_present` in present_d3d11.jai,
-2026-11-30): an optional presentation filter over the picture, as a
+**CRT display** (render/crt.hlsl, `crt_present` in crt_d3d11.jai,
+2026-11-30; split out of present_d3d11.jai on 2026-12-02 so the
+launcher's Live Preview runs the same pipeline on its own device:
+`crt_init(device, ctx)`, and `crt_present` takes the look, its id, a
+settings serial, the curvature switch, the white point and the target
+it draws into, which the presenter fills from its settings and back
+buffer): an optional presentation filter over the picture, as a
 1995 Japanese TV showed the picture. It only reads the shown frame: the
 Authentic frame, `tkn run` screenshots, F10 shots and VRAM are unchanged,
 and with the preset off the presenter takes its old path. It's our own

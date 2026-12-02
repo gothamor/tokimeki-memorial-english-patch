@@ -503,15 +503,22 @@ desk_body :: (card: Rect, has_status := true, has_menu := false) -> Rect {
     return .{card.x + f, card.y + top, card.w - 2 * f, card.h - top - f - status};
 }
 
-draw_title_gel :: (bar: Rect, title: string, active: bool, id := "", drag: *Desk_Offset = null, buttons := false, maximized: *bool = null, close_only := false) -> Title_Button {
+// A companion window's (companion.jai): `owner_title` names its owner,
+// with a link badge for the heart; `double_clicked` takes a double click
+// on the title instead of maximizing.
+draw_title_gel :: (bar: Rect, title: string, active: bool, id := "", drag: *Desk_Offset = null, buttons := false, maximized: *bool = null, close_only := false,
+                   owner_title := "", double_clicked: *bool = null) -> Title_Button {
     S := ui_scale();
     if active  draw_gel(bar, 4 * S, rgb(0x3E97DE), rgb(0xA6DCF8), rgb(0x1E6AA8, 0.9));
     else       draw_gel(bar, 4 * S, rgb(0xA9B7C4), rgb(0xE1E8EE), rgb(0x8193A4, 0.9), glow = 0.6);
     // The app's icon: a heart on a little white badge. Clicking it, or a
     // right click on the bar, opens the window's menu.
     ic := bar.h / 2;
-    draw_circle(bar.x + 6 * S + ic * 0.62, bar.y + ic, ic * 0.62, rgb(0xFFFFFF, 0.95), border = 1 * S, border_color = rgb(0x1E6AA8, 0.5));
-    draw_heart_small(bar.x + 6 * S + ic * 0.62, bar.y + ic + 0.5 * S, ic * 0.36, rgb(0xE8445E));
+    if owner_title.count  draw_link_badge(bar.x + 6 * S + ic * 0.62, bar.y + ic, ic * 0.62, active);
+    else {
+        draw_circle(bar.x + 6 * S + ic * 0.62, bar.y + ic, ic * 0.62, rgb(0xFFFFFF, 0.95), border = 1 * S, border_color = rgb(0x1E6AA8, 0.5));
+        draw_heart_small(bar.x + 6 * S + ic * 0.62, bar.y + ic + 0.5 * S, ic * 0.36, rgb(0xE8445E));
+    }
     result := Title_Button.NONE;
     if id.count {
         icon_r := Rect.{bar.x + 6 * S, bar.y, ic * 1.24, bar.h};
@@ -525,13 +532,38 @@ draw_title_gel :: (bar: Rect, title: string, active: bool, id := "", drag: *Desk
     bw := bar.h - 10 * S;
     count := ifx close_only then 1 else 3;
     buttons_w := ifx buttons then count * bw + (count - 1) * 2 * S + 8 * S else 0.0;
-    text := ellipsize_middle(title, bar.w - 2 * ic - 14 * S - buttons_w, style);
+    room := bar.w - 2 * ic - 14 * S - buttons_w;
     tx := bar.x + 2 * ic + 8 * S;
     ty := bar.y + (bar.h - text_line_height(style)) / 2;
-    draw_text(text, tx + 1 * S, ty + 1 * S, shadow);
-    draw_text(text, tx, ty, style);
+    if owner_title.count {
+        // "Owner ▸ Title": the owner a little dimmer, a pointer (drawn: the
+        // font has no ▸), the title in full.
+        own := title;
+        title_w := text_width(own, style);
+        joint_w := 18 * S;
+        owner_text := ellipsize_middle(owner_title, max(0.0, room - title_w - joint_w), style);
+        dim := style;
+        dim.color = rgb(0xFFFFFF, ifx active then 0.78 else 0.85);
+        x := tx;
+        if owner_text.count {
+            draw_text(owner_text, x + 1 * S, ty + 1 * S, shadow);
+            x += draw_text(owner_text, x, ty, dim);
+            g := 3.5 * S;
+            ax, ay := x + joint_w / 2, bar.y + bar.h / 2;
+            draw_shape(.TRIANGLE, .{ax - g * 0.8 + 1 * S, ay - g + 1 * S, 2 * g, 1.6 * g}, .{fill = shadow.color, rotation = -PI / 2});
+            draw_shape(.TRIANGLE, .{ax - g * 0.8, ay - g, 2 * g, 1.6 * g}, .{fill = dim.color, rotation = -PI / 2});
+            x += joint_w;
+        }
+        text := ellipsize_middle(own, tx + room - x, style);
+        draw_text(text, x + 1 * S, ty + 1 * S, shadow);
+        draw_text(text, x, ty, style);
+    } else {
+        text := ellipsize_middle(title, room, style);
+        draw_text(text, tx + 1 * S, ty + 1 * S, shadow);
+        draw_text(text, tx, ty, style);
+    }
 
-    if drag || maximized  desk_title_drag(.{bar.x + ic * 1.3 + 6 * S, bar.y, bar.w - buttons_w - ic * 1.3 - 6 * S, bar.h}, hash_id(id, hash_id("desk-title")), drag, maximized);
+    if drag || maximized  desk_title_drag(.{bar.x + ic * 1.3 + 6 * S, bar.y, bar.w - buttons_w - ic * 1.3 - 6 * S, bar.h}, hash_id(id, hash_id("desk-title")), drag, maximized, double_clicked);
 
     // Close, maximize, minimize: Windows 95's square buttons.
     if buttons  for k: 0..count - 1 {
@@ -552,7 +584,7 @@ draw_title_gel :: (bar: Rect, title: string, active: bool, id := "", drag: *Desk
 
 // Dragging a title bar moves its window (`offset`; none while maximized);
 // a double click maximizes it (`maximized`), or else the real window.
-desk_title_drag :: (r: Rect, id: u64, offset: *Desk_Offset, maximized: *bool = null) {
+desk_title_drag :: (r: Rect, id: u64, offset: *Desk_Offset, maximized: *bool = null, double_clicked: *bool = null) {
     S := ui_scale();
     if !desk_interactive()  return;
     _, a := interact(id, r, focusable = false);
@@ -561,7 +593,8 @@ desk_title_drag :: (r: Rect, id: u64, offset: *Desk_Offset, maximized: *bool = n
         if desk.title_click_id == id && ui.time - desk.title_click_time < 0.4 {
             desk.title_click_id = 0;
             ui.active_id = 0;   // no drag: the window changes size under the mouse
-            if maximized  maximized.* = !maximized.*;
+            if double_clicked  double_clicked.* = true;
+            else if maximized  maximized.* = !maximized.*;
             else          window_toggle_maximize();
             return;
         }
@@ -592,18 +625,13 @@ desk_place :: (base: Rect, offset: *Desk_Offset) -> Rect {
     return r;
 }
 
-// The dialogue box as a little chat window: the speaker's name in pink,
-// the line typing itself out, and a blinking text cursor.
+// The dialogue box as a little chat window, ときめき.exe's companion
+// (companion.jai: its title bar names its owner): the speaker's name in
+// pink, the line typing itself out, and a blinking text cursor.
 draw_desk_chat :: (w: *Desk_Win, r: Rect, speaker_name: string, dialogue: string, start: float, active: bool) -> Title_Button {
     S := ui_scale();
     line := max(1.0, floor(S));
-    draw_shadow(r, 8 * S, 18 * S, rgb(0x05303D, 0.4), 8 * S);
-    draw_rect(r, Desk.face, 6 * S, border = line, border_color = rgb(0x2B5568, 0.8));
-    draw_rect(inset(r, line), TRANSPARENT, 5 * S, border = line, border_color = rgb(0xFFFFFF, 0.95));
-    f := DESK_FRAME * S;
-    bar := Rect.{r.x + f, r.y + f, r.w - 2 * f, 22 * S};
-    pressed := draw_title_gel(bar, tprint("Chat  -  %", speaker_name), active, "chat", *w.offset);
-    body := Rect.{r.x + f, bar.y + bar.h + 2 * S, r.w - 2 * f, r.h - (bar.y + bar.h + 2 * S - r.y) - f};
+    body, pressed := draw_companion_frame(w, r, active);
     draw_field(body);
     draw_shape(.SCANLINES, inset(body, 2 * line), .{fill = TRANSPARENT, border_color = Desk.stripe, p1 = 4 * S});
 

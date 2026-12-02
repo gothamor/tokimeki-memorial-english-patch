@@ -37,19 +37,21 @@ draw_native_windows :: (area: Rect, alpha: float, since: float) {
     top := caption + max(8 * S, (room - stack_h) / 2) + 10 * S;
     if stack_h > room { top = caption + 4 * S; gap = 6 * S; }
     base := Rect.{area.x + (area.w - card_w) / 2, top, card_w, card_h};
-    chat_base := Rect.{base.x, min(base.y + card_h + gap, area.h - footer_h - dialogue_h), card_w, dialogue_h};
     if desk.cascade_launcher {
-        // Cascade Windows: the launcher first, the chat after it.
+        // Cascade Windows: the launcher first (its chat docked under it).
         a := desk_area();
         desk.launcher.offset = .{(a.x + 12 * S - base.x) / S, (a.y + 8 * S - base.y) / S};
-        desk.chat.offset = .{(a.x + 40 * S - chat_base.x) / S, (a.y + 36 * S - chat_base.y) / S};
+        desk.chat.offset = .{};
         desk.cascade_launcher = false;
     }
     card := desk_place(base, *desk.launcher.offset);
-    chat := desk_place(chat_base, *desk.chat.offset);
     desk.launcher.home = card;
+    // The chat is ときめき.exe's companion (companion.jai): docked under it,
+    // its width, as tall as its line.
+    chat := companion_rect(desk.chat, card, card_w, dialogue_h);
     desk.chat.home = chat;
-    for desk.wins  if it.kind != .LAUNCHER && it.kind != .CHAT && !it.closed  it.home = desk_app_rect(it);
+    for desk.wins  if it.kind != .LAUNCHER && !is_companion(it) && !it.closed  it.home = desk_app_rect(it);
+    for desk.wins  if is_companion(it) && it.kind != .CHAT && !it.closed  it.home = companion_home(it);   // after their owners
 
     // The note is on the desktop: it stays when the windows move or minimize.
     if show_note {
@@ -68,7 +70,7 @@ draw_native_windows :: (area: Rect, alpha: float, since: float) {
     for w: order {
         if !desk_visible(w)  continue;
         ui.blocked = was_blocked || menu_is_open() || desk.owner != w.id && (desk.owner != 0 || desk.modal != 0);
-        active := front == w;
+        active := front == w || same_group(front, w);   // an owner and its companions are active together
         if w.kind == {
           case .LAUNCHER;
             if morphing {
@@ -86,7 +88,8 @@ draw_native_windows :: (area: Rect, alpha: float, since: float) {
             w.rect = chat;
           case;
             global_alpha = intro.card_a * alpha * others_sa;
-            draw_app_window(w, w.home, active);
+            if is_companion(w)  draw_companion_window(w, active);
+            else                draw_app_window(w, w.home, active);
         }
     }
     ui.blocked = was_blocked;

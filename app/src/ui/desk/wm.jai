@@ -20,7 +20,7 @@ Desk_Win :: struct {
     id:        s64;
     kind:      Win_Kind;
     item:      s64;            // the desktop item it shows (by uid): a note, a Properties sheet
-    minimized: bool;           // the chat goes with the launcher
+    minimized: bool;           // (a companion goes with its owner)
     maximized: bool;           // fills the desktop (the launcher maximizes the real window instead)
     closed:    bool;           // let go of at the next frame's start
     offset:    Desk_Offset;    // moved by its title bar (logical pixels)
@@ -69,6 +69,13 @@ Desk_Win :: struct {
     tab:        s32;               // a property sheet's page
     saves:      *Saves_State;      // the Save Viewer's (heap)
     pics:       *Pictures_View;    // the Image Viewer's (heap)
+
+    // A companion window (companion.jai): its owner, and the side it's docked
+    // to; its offset is from that docked place.
+    companion_of: s64;
+    dock:       Dock_Side;
+    companions_offered: u32;       // an owner: the companions it opened by itself once (bits, COMPANIONS)
+    preview:    Crt_Preview;       // the Live Preview's (crt_preview.jai)
 }
 
 desk: struct {
@@ -196,7 +203,7 @@ desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
         }
     } else {
         step := 0;
-        for desk.wins  if !it.closed && it.kind != .LAUNCHER && it.kind != .CHAT && !is_dialog(it.kind)  step += 1;
+        for desk.wins  if !it.closed && it.kind != .LAUNCHER && !is_companion(it) && !is_dialog(it.kind)  step += 1;
         shift := ifx is_dialog(kind) then 0.0 else ((step % 6) - 2) * 26.0;
         w.frame = .{clamp((aw - size_w) / 2 + shift, 0, aw - size_w), clamp((ah - size_h) / 2 + shift - 10, 0, ah - size_h), size_w, size_h};
     }
@@ -217,12 +224,13 @@ desk_free_window :: (w: *Desk_Win) {
     free(w.msg_text);
     saves_free(w.saves);
     pictures_view_free(w.pics);
+    crt_preview_free(w);
     free(w);
 }
 
 desk_visible :: (w: *Desk_Win) -> bool {
     if !w || w.closed  return false;
-    if w.kind == .CHAT  return desk_visible(desk.launcher);
+    if is_companion(w)  return desk_visible(desk_owner(w));   // shown with its owner
     if w.minimized  return false;
     if desk.zoom_t < 1 && desk.zoom_in && desk.zoom_win == w.id  return false;
     return true;
@@ -235,9 +243,17 @@ desk_top :: () -> *Desk_Win {
     return top;
 }
 
+// To the front, with its group: the owner, then its companions over it
+// (the one raised in front of the others).
 desk_raise :: (w: *Desk_Win) {
-    array_ordered_remove_by_value(*desk.wins, w);
-    array_add(*desk.wins, w);
+    root := group_root(w);
+    to_front :: (x: *Desk_Win) { array_ordered_remove_by_value(*desk.wins, x); array_add(*desk.wins, x); }
+    to_front(root);
+    companions: [..] *Desk_Win;
+    companions.allocator = temp;
+    for desk.wins  if it.companion_of == root.id && it != w  array_add(*companions, it);
+    for companions  to_front(it);
+    if w != root  to_front(w);
     // A message box stays in front of everything.
     modal := desk_find(desk.modal);
     if modal && modal != w { array_ordered_remove_by_value(*desk.wins, modal); array_add(*desk.wins, modal); }
@@ -258,7 +274,7 @@ desk_zoom :: (w: *Desk_Win, from: Rect, to: Rect, zoom_in: bool) {
 }
 
 desk_minimize :: (w: *Desk_Win) {
-    if w.kind == .CHAT  w = desk.launcher;
+    w = group_root(w);   // a companion minimizes its owner (and goes with it)
     if w.minimized || is_dialog(w.kind)  return;
     w.minimized = true;
     desk_zoom(w, w.home, w.task, false);
@@ -266,7 +282,7 @@ desk_minimize :: (w: *Desk_Win) {
 }
 
 desk_restore :: (w: *Desk_Win) {
-    if w.kind == .CHAT  w = desk.launcher;
+    w = group_root(w);
     if !w.minimized  return;
     w.minimized = false;
     desk_raise(w);
@@ -282,12 +298,20 @@ desk_toggle_maximize :: (w: *Desk_Win) {
 }
 
 desk_close :: (w: *Desk_Win) {
-    if w.kind == .CHAT  w = desk.launcher;   // the chat is part of the launcher: they close together
     if !w || w.closed  return;
-    if w.kind == .LAUNCHER {
+    if is_companion(w) {
+        // Just it: its owner's window menu shows it again.
         remember_window(w);
         w.closed = true;
-        if desk.focus == w.id || desk.focus == desk.chat.id  desk.focus = -1;
+        if desk.focus == w.id { o := desk_owner(w); desk.focus = ifx o && desk_visible(o) then o.id else -1; }
+        files_changed();
+        return;
+    }
+    if w.kind == .LAUNCHER {
+        remember_window(w);
+        close_companions(w);
+        w.closed = true;
+        if desk.focus == w.id  desk.focus = -1;
         return;
     }
     if w.kind == .MUSIC  music_window_closed();
@@ -304,10 +328,20 @@ desk_close :: (w: *Desk_Win) {
         }
     }
     remember_window(w);
+    close_companions(w);
     w.closed = true;
     if desk.modal == w.id  desk.modal = 0;
     if desk.focus == w.id  desk.focus = -1;
     files_changed();
+}
+
+// An owner closing: its companions go with it.
+close_companions :: (w: *Desk_Win) {
+    for desk.wins  if it.companion_of == w.id && !it.closed {
+        remember_window(it);
+        it.closed = true;
+        if desk.focus == it.id  desk.focus = -1;
+    }
 }
 
 // ときめき.exe: the launcher's window and its chat back after a close (or
@@ -319,7 +353,7 @@ open_launcher :: (from := Rect.{}) {
     reopened := w.closed;
     w.closed = false;
     w.minimized = false;
-    desk_raise(desk.chat);
+    if reopened && desk.chat  desk.chat.closed = false;   // its chat comes back with it
     desk_raise(w);
     desk.focus = w.id;
     if reopened && from.w > 0 && w.home.w > 0  desk_zoom(w, from, w.home, true);
@@ -351,7 +385,7 @@ desk_open_window :: (kind: Win_Kind, item := 0, from := Rect.{}) -> *Desk_Win {
 desk_task_click :: (w: *Desk_Win) {
     top := desk_top();
     if w.minimized  desk_restore(w);
-    else if top == w || (w == desk.launcher && top == desk.chat)  desk_minimize(w);
+    else if top == w || (top && group_root(top) == w)  desk_minimize(w);
     else { desk_raise(w); desk.focus = w.id; }
 }
 
@@ -420,7 +454,7 @@ desk_arrange_windows :: (tile: bool, vertical := false) {
     a := desk_area();
     list: [..] *Desk_Win;
     list.allocator = temp;
-    for desk.wins  if !it.closed && it.kind != .LAUNCHER && it.kind != .CHAT && !is_dialog(it.kind) { it.minimized = false; it.maximized = false; array_add(*list, it); }
+    for desk.wins  if !it.closed && it.kind != .LAUNCHER && !is_companion(it) && !is_dialog(it.kind) { it.minimized = false; it.maximized = false; array_add(*list, it); }
     aw, ah := a.w / S, a.h / S;
     if tile {
         n := list.count;
@@ -445,7 +479,7 @@ desk_arrange_windows :: (tile: bool, vertical := false) {
 }
 
 desk_minimize_all :: () {
-    for desk.wins  if desk_visible(it) && it.kind != .CHAT && !is_dialog(it.kind)  { it.minimized = true; }
+    for desk.wins  if desk_visible(it) && !is_companion(it) && !is_dialog(it.kind)  { it.minimized = true; }
     desk.focus = 0;
 }
 
@@ -462,8 +496,10 @@ desk_reset_for_open :: () {
 // raises it and gives it the keyboard.
 desk_begin_frame :: () {
     if !desk.launcher {
-        desk.chat = desk_new_window(.CHAT);
-        desk.launcher = desk_new_window(.LAUNCHER);   // in front
+        desk.launcher = desk_new_window(.LAUNCHER);
+        desk.chat = desk_new_window(.CHAT);           // ときめき.exe's companion
+        desk.chat.companion_of = desk.launcher.id;
+        desk.chat.dock = .BELOW;
         desk.focus = desk.launcher.id;
     }
     files_load();
@@ -471,8 +507,8 @@ desk_begin_frame :: () {
     i := 0;
     while i < desk.wins.count {
         w := desk.wins[i];
-        // (the launcher stays, closed: ときめき.exe opens it again)
-        if w.closed && !w.save && w.kind != .LAUNCHER { array_ordered_remove_by_index(*desk.wins, i); desk_free_window(w); continue; }
+        // (the launcher and its chat stay, closed: ときめき.exe opens them again)
+        if w.closed && !w.save && w.kind != .LAUNCHER && w.kind != .CHAT { array_ordered_remove_by_index(*desk.wins, i); desk_free_window(w); continue; }
         if w.save && task_finished(w.save) { free_settings_task(w.save); w.save = null; }
         i += 1;
     }
@@ -525,7 +561,8 @@ desk_covered :: (x: float, y: float) -> bool {
 // the launcher is the focused window; otherwise a menu, a message box, the
 // rename field, the desktop's icons or another window take it.
 desk_end_frame :: () {
-    launcher_focused := desk_visible(desk.launcher) && (desk.focus == desk.launcher.id || desk.focus == desk.chat.id || desk.focus < 0);
+    focused := desk_find(desk.focus);
+    launcher_focused := desk_visible(desk.launcher) && (desk.focus < 0 || (focused && group_root(focused) == desk.launcher));
     ui.keyboard_taken = desk_interactive() && (menu_is_open() || desk.modal != 0 || desk.renaming != 0 || !launcher_focused);
 }
 
@@ -755,7 +792,7 @@ remember_window :: (w: *Desk_Win) {
     S := ui_scale();
     c := win_class(w.kind);
     if !c.key.count || is_dialog(w.kind)  return;
-    if w.kind == .LAUNCHER || w.kind == .CHAT { set_window_memory(c.key, .{w.offset.x, w.offset.y, 0, 0}, false); return; }
+    if w.kind == .LAUNCHER || is_companion(w) { set_window_memory(c.key, .{w.offset.x, w.offset.y, 0, 0}, false); return; }   // (a companion: from its docked place)
     a := desk_area();
     r := ifx w.last.w > 0 then w.last else w.home;
     if r.w <= 0 || a.w < 300 * S  return;
@@ -772,7 +809,7 @@ remember_window :: (w: *Desk_Win) {
 // (after a move or a resize).
 desk_track_places :: () {
     if input.mouse_down || desk.resizing  return;
-    for desk.wins  if !it.closed && !it.minimized && (it.last.w > 0 || it.kind == .LAUNCHER)  remember_window(it);
+    for desk.wins  if !it.closed && !it.minimized && (it.last.w > 0 || it.kind == .LAUNCHER) && !(is_companion(it) && !desk_visible(it))  remember_window(it);
 }
 
 // desktop.ini's window=<key>|x|y|w|h|maximized lines.
@@ -783,13 +820,14 @@ window_memory_lines :: (b: *String_Builder) {
 read_window_record :: (value: string) {
     parts := split(value, "|",, allocator = temp);
     if parts.count < 6  return;
+    if parts[0] == "chat"  return;   // the chat's place before it was docked (now "chat_dock"): dropped
     f: [4] float;
     for k: 0..3 { v, _ := string_to_float(parts[k + 1]); f[k] = v; }
     m, _ := string_to_int(parts[5]);
     set_window_memory(parts[0], .{f[0], f[1], f[2], f[3]}, m != 0);
     // The launcher and chat start where they were left.
     if parts[0] == "launcher" && desk.launcher  desk.launcher.offset = .{f[0], f[1]};
-    if parts[0] == "chat" && desk.chat  desk.chat.offset = .{f[0], f[1]};
+    if parts[0] == "chat_dock" && desk.chat  desk.chat.offset = .{f[0], f[1]};
 }
 
 // --- Keys for the windows ---
@@ -820,7 +858,8 @@ desk_alt_f4 :: () {
     if menu.open { menu_close(); return; }
     modal := desk_find(desk.modal);
     if modal { answer_message(modal, .CANCEL); return; }
-    top := desk_top();
-    if top && (desk.focus == top.id || (top.kind == .CHAT && desk.focus == desk.launcher.id)) { desk_close(top); return; }
+    // The focused window (a companion on its own, an owner with its companions).
+    focused := desk_find(desk.focus);
+    if focused && desk_visible(focused) { desk_close(focused); return; }
     desk_do(.SHUT_DOWN);
 }

@@ -34,6 +34,7 @@
 #load "audio/spu.jai";
 #load "audio/cd.jai";
 #load "render/crt_looks.jai";
+#load "render/crt_d3d11.jai";
 #load "render/present_d3d11.jai";
 #load "render/overlay.jai";
 #load "platform/game_window.jai";

@@ -328,7 +328,20 @@ draw_crt_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     inner_w := page.w - 32 * S;
     right := page.x + page.w - 14 * S;
 
-    desk_heading("TV", x, y, right);
+    // The Live Preview beside it (a companion, companion.jai): opened by
+    // itself the first time this tab shows, then by this box or the
+    // window menu.
+    preview_def := -1;
+    for COMPANIONS  if it.kind == .CRT_PREVIEW  preview_def = it_index;
+    if preview_def >= 0 && !(w.companions_offered & cast(u32) (1 << preview_def)) {
+        w.companions_offered |= cast(u32) (1 << preview_def);
+        desk_open_companion(w, preview_def);
+    }
+    preview_label := "Live preview";
+    box_w := text_width(preview_label, style) + 30 * S;
+    shown := companion_shown(w, .CRT_PREVIEW);
+    if desk_checkbox(right - box_w, y - 5 * S, box_w, preview_label, *shown, salt)  desk_toggle_companion(w, preview_def);
+    desk_heading("TV", x, y, right - box_w - 8 * S);
     y += 22 * S;
     restore_w := 136 * S;
     pick := desk_dropdown(.{x + 8 * S, y, inner_w - 16 * S - restore_w, 28 * S}, CRT_PRESET_TITLES, w.crt, hash_id("crt", salt));

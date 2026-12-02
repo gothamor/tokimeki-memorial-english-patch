@@ -13,6 +13,8 @@ Desk_Action :: enum u8 {
     ARRANGE_NAME; ARRANGE_TYPE; AUTO_ARRANGE; LINE_UP; REFRESH; UNDO_DELETE; DISPLAY_PROPERTIES; SELECT_ALL;
     // Windows
     WIN_RESTORE; WIN_MINIMIZE; WIN_MAXIMIZE; WIN_CLOSE;
+    WIN_COMPANION;   // target: (owner id << 8) | (COMPANIONS index + 1)
+    WIN_DOCK;
     CASCADE; TILE_H; TILE_V; MINIMIZE_ALL;
     // Text
     TEXT_UNDO; TEXT_CUT; TEXT_COPY; TEXT_PASTE; TEXT_DELETE; TEXT_SELECT_ALL;
@@ -232,6 +234,8 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         if w.minimized  desk_restore(w);
         if !w.maximized  desk_toggle_maximize(w);
       case .WIN_CLOSE;    if w  desk_close(w);
+      case .WIN_COMPANION; desk_toggle_companion(desk_find(target >> 8), (target & 0xFF) - 1);
+      case .WIN_DOCK;      if is_companion(w)  companion_dock(w);
       case .CASCADE;      desk_arrange_windows(tile = false);
       case .TILE_H;       desk_arrange_windows(tile = true, vertical = false);
       case .TILE_V;       desk_arrange_windows(tile = true, vertical = true);

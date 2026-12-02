@@ -397,6 +397,69 @@ another control. Changes are kept per TV in `game_panel.looks` until OK
 or Apply (`crt_looks`, `save_settings`); Cancel drops them. The game
 gets them at Play as `--crt-tweaks`. The PC side's Display row says
 "Adjusted in Control Panel." before the description of an adjusted TV.
+A "Live preview" box on the TV heading's line shows or hides the Live
+Preview beside the panel (below); it opens by itself the first time the
+tab shows in a panel window (`companions_offered`).
+
+**Companion windows** (`ui/desk/companion.jai`, 2026-12-02): a window
+that belongs to another, its owner, and lives beside it. `COMPANIONS`
+lists which windows have which: the launcher's chat (ときめき.exe's, below
+it) and the Live Preview (Game Properties', right of it). A companion
+(`Desk_Win.companion_of`, `dock`):
+
+- is docked to one side of its owner (`companion_docked_rect`, a 10 px
+  gap) and moves with it: its `offset` is from the docked place, so a
+  companion dragged away stays linked and keeps its distance. Dropped
+  within 18 px of a docked place on any side, it docks there
+  (`companion_settle`); a double click on its title, or "Dock to Owner"
+  in its window menu, docks it on its own side. It's kept on the desktop
+  without changing the offset, so it stays docked when its owner goes
+  near an edge. Opening beside an owner near the edge moves the owner
+  over to make room (`companion_make_room`);
+- hides while its owner is minimized (`desk_visible`), and minimizing or
+  restoring it does its owner; closes when its owner closes
+  (`close_companions`); closed on its own (its ×), the owner's window
+  menu lists its companions with a check mark to show it again
+  (`WIN_COMPANION`). The chat and the launcher are kept when closed:
+  ときめき.exe opens both again; an important line while the chat isn't
+  shown is a tray balloon;
+- has no taskbar button (the owner's stands for the group and is pressed
+  while any of it is in front); `desk_raise` raises the group (the owner,
+  then its companions, the one clicked in front); an owner and its
+  companions show active together; a companion's keyboard focus counts
+  as its owner's (the launcher's widgets keep the keys while its chat has
+  the focus); Alt+F4 closes the focused window, a companion on its own;
+  Cascade and Tile leave companions with their owners;
+- shows its owner in its title bar (`draw_companion_frame`, a 22 px bar):
+  a link badge (two chain links) for the heart, "Owner ▸ Title" with the
+  owner's name dimmer (the ▸ is drawn: the font has none), only a close
+  button; while docked, two gel clasps in the title bar's colour cross
+  the gap (`draw_companion_clasps`);
+- remembers its offset (desktop.ini `window=`, the class's key; the
+  chat's is now `chat_dock`, and its old free-standing `chat` place is
+  dropped). The class's `w`/`h` is its size; 0 is the owner's along the
+  docked side.
+
+**Live Preview** (`apps/crt_preview.jai`, 400 px wide, the owner's
+height): a picture through the game's own CRT pipeline
+(`native/src/render/crt_d3d11.jai`, the same code the game presents
+with), run on the launcher's device (`renderer_device`) into a GPU
+target picture (`renderer_create_target`) every frame, with the TV and
+settings being edited, before Apply. Every frame is a new source frame,
+so afterglow, dot crawl and RF snow move as in the game. *Picture*: a
+scene (a date background from the Image Viewer's library, `D_01_54`, or a
+painted sky without the library, over a dialogue box as the game draws
+it) or a test card (bars, a grey ramp, 1 and 2 px stripes, a 1 px
+checkerboard, text, a grid and a circle), both 320 x 240, drawn once with
+the UI's own drawing offscreen (`renderer_capture`). *Size*: Fit (the
+whole screen in the window; the phosphor mask only shows from 900 lines,
+as in the game, which the caption says), Game window (the size the game's
+window opens at on this monitor: 720 lines at 96 DPI, scaled) or Full
+screen (the monitor), each one pixel for one and dragged to look around.
+With no TV it shows the picture's pixels as squares. The caption names
+the TV (", adjusted", "(not applied yet)"). On another device (after a
+device loss) the pipeline is made again on the new one (`crt_release`,
+`crt_init`).
 
 **Names.** The launcher loads the native sources (`native/src/port.jai`)
 next to its own, so names can't clash: the native `Input`/`input` became
@@ -942,7 +1005,7 @@ dropped on the exe), plus developer flags:
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
   `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
-  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask):
+  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`
@@ -958,7 +1021,7 @@ dropped on the exe), plus developer flags:
 | `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
 | `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens) |
-| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper), `saves` (the Save Viewer); `sounds.jai` makes and plays the system sounds; `system.jai` the boot and shutdown screens, the screen savers, the clock's calendar, the tray's balloons and build icon, the Shut Down dialog and the windows reopened |
+| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `companion.jai` (companion windows), `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `crt_preview` (the Live Preview), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper), `saves` (the Save Viewer); `sounds.jai` makes and plays the system sounds; `system.jai` the boot and shutdown screens, the screen savers, the clock's calendar, the tray's balloons and build icon, the Shut Down dialog and the windows reopened |
 | `app/src/saves/` | `tokisave.jai`: Tokimeki Memorial's saves on a card, read for the Save Viewer (game-internals §15) |
 | `app/src/music/` | The Music Player's library (`library.jai`, `titles.jai`), copy from the disc (`extract.jai`), playback thread (`player.jai`) and SEQ sequencer (`seq.jai`) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |

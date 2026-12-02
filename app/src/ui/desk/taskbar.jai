@@ -43,7 +43,7 @@ draw_desk_taskbar :: (area: Rect) {
     room := max(0.0, desk_footer_right() - 12 * S - shortest - 8 * S - x);
     tasks: [..] *Desk_Win;
     tasks.allocator = temp;
-    for desk.wins  if !it.closed && it.kind != .CHAT && !is_dialog(it.kind)  array_add(*tasks, it);
+    for desk.wins  if !it.closed && !is_companion(it) && !is_dialog(it.kind)  array_add(*tasks, it);   // (a companion is under its owner's)
     // In the order they were opened (by id), as a taskbar keeps them.
     quick_sort(tasks, (a: *Desk_Win, b: *Desk_Win) -> s64 { return a.id - b.id; });
     gap := 4 * S;
@@ -54,8 +54,8 @@ draw_desk_taskbar :: (area: Rect) {
         if app.mode != .NATIVE  break;   // (on the split screen the buttons would run into the footer)
         r := Rect.{x, start.y, bw, start.h};
         w.task = r;
-        if w == desk.launcher  desk.chat.task = r;
-        active := app.mode == .NATIVE && desk_visible(w) && (top == w || (w == desk.launcher && top == desk.chat));
+        for desk.wins  if it.companion_of == w.id  it.task = r;
+        active := app.mode == .NATIVE && desk_visible(w) && (top == w || (top && group_root(top) == w));
         title := window_title(w);
         b_clicked, ba := interact(hash_id(tprint("%", w.id), hash_id("desk-task")), ifx live && !menu_is_open() then r else Rect.{}, focusable = false);
         if b_clicked  desk_task_click(w);

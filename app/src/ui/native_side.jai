@@ -71,7 +71,7 @@ native_init :: (saved_disc: string, saved_crt: string) {
 // isn't seen: an `important` line (an answer to something the player did,
 // an error, a result) shows as a tray balloon too, whose click opens it.
 nat_say :: (text: string, important := false) {
-    if important && desk.launcher && !desk_visible(desk.launcher)  desk_balloon("ときめき.exe", text, .APP, .LAUNCHER);
+    if important && desk.launcher && !desk_visible(desk.chat)  desk_balloon("ときめき.exe", text, .APP, .LAUNCHER);
     if text == nat.dialogue  return;
     free(nat.dialogue);
     nat.dialogue = copy_string(text);
