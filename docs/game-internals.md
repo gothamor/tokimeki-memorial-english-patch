@@ -2933,7 +2933,15 @@ entry, whose screen came out scrambled natively, so only the records were
 used).
 
 `CALROM.NBN` (loaded at 0x801A0000 on the main screen) holds the Calendar
-command's month pages, which are already in English (MON TUE …).
+command's month pages, which are already in English (MON TUE …). The file
+starts with 36 pointers (to 0x801A0000 + offset), one per month from April
+1995 to March 1998; each points to a 128-texel-wide 4bpp page (64-byte
+rows, about 0x2100 bytes, not row-aligned in the file: the first is at
++0x90). Recorded natively (2026-12-02, the calendar icon on the main
+screen, frame 3700 of a `tkn run` from the mainloop card): April and May
+1995 are drawn as two sprites each, the whole page in the EXE's CLUT
+0x859A0 and the month number (x 48-71, y 0-15) in 0x85980; the Image
+Viewer draws all 36 pages that way.
 
 ### Portraits (`BUSTUP/*.BIN`; 2026-12-02)
 
@@ -3217,12 +3225,12 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   sheets (the album screen), `JOHO.NBN` (the info card's faces, CLUT
   `0x10200`), `OPEN.NBN` (the opening's close-ups, 20 sheets from `0x4000`,
   CLUT 0). `TITLE`, `OPTION` and `MAINROM` are in "Menu and minigame sheets" below.
-  **Not drawn:** `EXAMINE` (a copy of MAINROM's chunks 4 and 9), `CALROM`,
+  **Not drawn:** `EXAMINE` (a copy of MAINROM's chunks 4 and 9),
   `ALBUM`, `GIRLINFO`, `STAFF_R`, `STAFF_T`, `MEMCARD`, `NAME_KAN`, `XA`,
   `NOZOKI` (not reached in a recorded run, so their CLUTs aren't known);
   `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
 
-### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`, `NAME_ENT`; 2026-12-02)
+### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`, `NAME_ENT`, `CALROM`; 2026-12-02)
 Sheets whose sprites each pick their own CLUT, some from the EXE, so no
 single CLUT draws a sheet. The pairing comes from the native port: `tkn
 run <cue> --dump-vram F --dump-prims F` (VRAM as a PNG, every primitive of

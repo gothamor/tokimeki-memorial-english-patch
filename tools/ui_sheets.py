@@ -32,7 +32,9 @@ EXE = "SLPM_86.053"
 # (file, category, name, title, bpp, stride, columns, sheets). A sheet is
 # 128 rows of `stride` bytes (stride·8/bpp texels wide): its
 # offset (CLUTs from the records), or (offset, CLUT offset in the same file)
-# for a sheet the game draws whole in several CLUTs (one copy each).
+# for a sheet the game draws whole in several CLUTs (one copy each), or
+# (offset, (CLUT file, CLUT offset), [((x0, y0, x1, y1), (file, offset))...])
+# for sheets drawn like a recorded one.
 SPEC = [
     ("FUKUTEST/TITLE.NBN", "Menus", "TITLE_LAWN", "Title screen: the lawn", 8, 128, 3,
      [0x34000, 0x38000, 0x3C000, 0x40000, 0x44000, 0x48000]),
@@ -59,6 +61,16 @@ SPEC = [
     # Shiori, six 8bpp sheets from +0x2200 with its CLUT at +0x1A200.
     ("NAME_ENT/NAME_ENT.NBN", "Menus", "NAME_ENT_SHIORI", "Name entry: Shiori", 8, 128, 3,
      [(0x2200 + 0x4000 * k, 0x1A200) for k in range(6)]),
+    # The Calendar command's month pages, April 1995 to March 1998, in the
+    # order of the file's pointer table (+0, pointers to 0x801A0000 + offset).
+    # Recorded for April and May 1995: each page whole in the EXE's CLUT
+    # 0x859A0 and its header's month number (x 48-71, y 0-15) in 0x85980;
+    # every page goes through the same drawing code.
+    ("FUKUTEST/CALROM.NBN", "Menus", "CALROM", "Calendar: the month pages", 4, 64, 6,
+     [(o, (EXE, 0x859A0), [((48, 0, 71, 15), (EXE, 0x85980))]) for o in (
+         0x8490, 0x12990, 0x1CE90, 0x27370, 0x31870, 0x39C70, 0x42070, 0x90, 0xA590, 0x14A90, 0x1EF90, 0x29470,
+         0x33970, 0x3BD70, 0x44170, 0x2190, 0xC690, 0x16B90, 0x21080, 0x2B570, 0x35A70, 0x3DE70, 0x46270, 0x4290,
+         0xE790, 0x18C90, 0x23180, 0x2D670, 0x37B70, 0x3FF70, 0x48360, 0x6390, 0x10890, 0x1AD90, 0x25280, 0x2F770)]),
 ]
 
 
@@ -124,6 +136,10 @@ def plan(regions):
     for path, category, name, title, bpp, stride, columns, bases in expand(regions):
         sheets = []
         for base in bases:
+            if isinstance(base, tuple) and len(base) == 3:
+                sheets.append((base[0], (disc_path(base[1][0]), base[1][1]),
+                               [(r, (disc_path(f), o)) for r, (f, o) in base[2]]))
+                continue
             if isinstance(base, tuple):
                 sheets.append((base[0], ("CDROM/" + path, base[1]), []))
                 continue
