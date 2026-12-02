@@ -390,6 +390,9 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
                 }
                 game_panel.scroll = 17 * 30 * ui_scale();
             }
+            // tab:NAME:signal: the Connection drop-down open.
+            if tab_parts.count > 2 && tab_parts[2] == "signal"
+                dropdown_open_for_shot = hash_id("signal", hash_id(tprint("panel%", w.id)));
         }
         // page:window, page:controls[:capture|:pads|:mouse]: the Window or
         // Controls tab (capture: Circle's first box waiting for a key, with

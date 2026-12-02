@@ -459,7 +459,11 @@ draw_crt_page :: (w: *Desk_Win, page: Rect, salt: u64) {
         if !enabled  ls.color = Desk.ink_dim;
         draw_text(ellipsize_middle(k.title, label_w - 8 * S, ls), lx, ry + (rh - text_line_height(ls)) / 2, ls);
         if k.kind == .SIGNAL || k.kind == .MASK {
-            choices := ifx k.kind == .SIGNAL then CRT_SIGNAL_TITLES else CRT_MASK_TITLES;
+            // A view of the constant itself: `choices := ifx ...` would copy
+            // the [4] string onto the stack, and the open menu keeps the
+            // view (dropdown.choices) after this frame.
+            choices: [] string = CRT_MASK_TITLES;
+            if k.kind == .SIGNAL  choices = CRT_SIGNAL_TITLES;
             got := desk_dropdown(.{cx, ry + 3 * S, min(end - cx, 190 * S), rh - 6 * S}, choices, cast(s64) v, kid);
             if got >= 0  crt_knob_set(look, k, cast(float) got);
             continue;
