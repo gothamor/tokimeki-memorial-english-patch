@@ -9,7 +9,7 @@ PANEL_NAMES :: string.["Display", "Game", "Date/Time", "Mouse", "Taskbar", "Soun
 PANEL_ICONS :: Icon_Kind.[.MONITOR, .GAMEPAD, .CLOCK, .MOUSE, .KEYS, .SOUND];
 PANEL_TIPS  :: string.[
     "Changes the wallpaper and the effects of the screen.",
-    "Chooses the game's disc, its TV and where its saves and build are.",
+    "Chooses the game's disc, its TV and how each TV looks, and where its saves and build are.",
     "Shows the date and the time, and how the clock reads.",
     "Changes how fast a double click must be.",
     "Changes what the taskbar shows.",
@@ -23,7 +23,16 @@ open_panel :: (panel: Panel, from := Rect.{}) {
     if ui.time - w.opened_at < 0.01 {
         w.display = files.display;
         w.crt = nat.crt;
+        game_panel.looks = crt_looks;
+        game_panel.scroll = 0;
     }
+}
+
+// The Game panel's CRT settings before Apply (one Game panel at a time).
+game_panel: struct {
+    looks:  [CRT_LOOKS.count] Crt_Look;
+    scroll: float;    // the settings list, in pixels (whole rows)
+    grab:   float;
 }
 
 draw_control_panel :: (w: *Desk_Win, body: Rect, active: bool) {
@@ -73,6 +82,13 @@ draw_control_panel :: (w: *Desk_Win, body: Rect, active: bool) {
     }
 }
 
+// The Game panel is taller than the others: its CRT settings list.
+panel_size :: (item: s64) -> w: float, h: float {
+    c := win_class(.PANEL);
+    if item == cast(s64) Panel.GAME + 1  return 470, 580;
+    return c.w, c.h;
+}
+
 panel_of :: (w: *Desk_Win) -> Panel { return cast(Panel) clamp(w.item - 1, 0, PANEL_NAMES.count - 1); }
 
 panel_title :: (w: *Desk_Win) -> string {
@@ -87,10 +103,12 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
     draw_rect(body, Desk.face);
     salt := hash_id(tprint("panel%", w.id));
     p := panel_of(w);
-    tabs: [1] string;
-    tabs[0] = ifx p == .GAME then "Tokimeki Memorial" else ifx p == .DATE_TIME then "Date & Time" else ifx p == .TASKBAR then "Taskbar Options" else PANEL_NAMES[p];
-    tab: s32;
-    page := desk_property_sheet(body, tabs, *tab, salt);
+    tab_names: [2] string;
+    tab_names[0] = ifx p == .GAME then "Tokimeki Memorial" else ifx p == .DATE_TIME then "Date & Time" else ifx p == .TASKBAR then "Taskbar Options" else PANEL_NAMES[p];
+    tab_names[1] = "CRT settings";
+    tabs: [] string = tab_names;
+    if p != .GAME { tabs.count = 1; w.tab = 0; }
+    page := desk_property_sheet(body, tabs, *w.tab, salt);
     d := *w.display;
     style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
     soft := Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink_soft};
@@ -101,42 +119,45 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
 
     if p == {
       case .GAME;
-        draw_icon_glyph(.CDROM, x + 18 * S, y, 36 * S);
-        draw_text("Tokimeki Memorial ~forever with you~", x + 48 * S, y + 2 * S, Text_Style.{font = .HEAVY, size = 13.5 * S, color = Desk.ink});
-        status := ifx !nat.has_check then "No disc chosen yet" else ifx nat.state == .CURRENT then "Built for this PC, ready to play" else "Not built yet (or out of date)";
-        draw_text(status, x + 48 * S, y + 22 * S, soft);
-        y += 52 * S;
-        draw_etched(page.x + 12 * S, page.x + page.w - 12 * S, y);
-        y += 12 * S;
-        desk_heading("TV", x, y, page.x + page.w - 14 * S);
-        y += 22 * S;
-        pick := desk_dropdown(.{x + 8 * S, y, min(inner_w - 8 * S, 280 * S), 28 * S}, CRT_PRESET_TITLES, w.crt, hash_id("crt", salt));
-        if pick >= 0  w.crt = cast(s32) pick;
-        y += 34 * S;
-        for line: wrap_text(CRT_PRESET_ABOUT[w.crt], inner_w - 8 * S, soft) {
-            draw_text(line, x + 8 * S, y, soft);
-            y += text_line_height(soft);
-        }
-        y += 14 * S;
-        desk_heading("FOLDERS", x, y, page.x + page.w - 14 * S);
-        y += 24 * S;
-        row :: (label: string, path: string, id: string) #expand {
-            draw_text(label, `x, `y + 5 * `S, `style);
-            box := Rect.{`x + 70 * `S, `y, `inner_w - 70 * `S - 84 * `S, 26 * `S};
-            draw_bevel(box, sunken = true, face = rgb(0xF4F7FA));
-            draw_text(ellipsize_middle(path, box.w - 12 * `S, `soft), box.x + 6 * `S, box.y + (box.h - text_line_height(`soft)) / 2, `soft);
-            if button("Open", .{box.x + box.w + 8 * `S, `y - 1 * `S, 76 * `S, 28 * `S}, .GEL_SMALL, id, enabled = path.count > 0)  open_folder(path);
-            `y += 34 * `S;
-        }
-        row("Saves:", nat.saves_dir, tprint("saves%", w.id));
-        row("Build:", nat.build_dir, tprint("build%", w.id));
-        y += 6 * S;
-        busy := native_busy();
-        built := nat.has_check && nat.state == .CURRENT;
-        if button("Choose Disc...", .{x, y, 130 * S, 28 * S}, .GEL_SMALL, tprint("disc%", w.id), enabled = !nat.build)  desk_do(.DISC);
-        if button(ifx built then "Rebuild" else "Build", .{x + 138 * S, y, 100 * S, 28 * S}, .GEL_SMALL, tprint("rb%", w.id), enabled = nat.has_check && !busy)
-            desk_do(ifx built then Desk_Action.REBUILD else .BUILD);
         changed = w.crt != nat.crt;
+        for crt_looks  if crt_look_differs(*game_panel.looks[it_index], *it)  changed = true;
+        if w.tab == 1  draw_crt_page(w, page, salt);
+        else {
+            draw_icon_glyph(.CDROM, x + 18 * S, y, 36 * S);
+            draw_text("Tokimeki Memorial ~forever with you~", x + 48 * S, y + 2 * S, Text_Style.{font = .HEAVY, size = 13.5 * S, color = Desk.ink});
+            status := ifx !nat.has_check then "No disc chosen yet" else ifx nat.state == .CURRENT then "Built for this PC, ready to play" else "Not built yet (or out of date)";
+            draw_text(status, x + 48 * S, y + 22 * S, soft);
+            y += 52 * S;
+            draw_etched(page.x + 12 * S, page.x + page.w - 12 * S, y);
+            y += 12 * S;
+            desk_heading("TV", x, y, page.x + page.w - 14 * S);
+            y += 24 * S;
+            tv := CRT_PRESET_TITLES[w.crt];
+            def := crt_default_look(w.crt);
+            if crt_look_differs(*game_panel.looks[w.crt], *def)  tv = tprint("%, adjusted", tv);
+            draw_text(tv, x + 8 * S, y, style);
+            y += text_line_height(style) + 2 * S;
+            draw_text("The TV and how it looks are on the CRT settings tab.", x + 8 * S, y, soft);
+            y += text_line_height(soft) + 14 * S;
+            desk_heading("FOLDERS", x, y, page.x + page.w - 14 * S);
+            y += 24 * S;
+            row :: (label: string, path: string, id: string) #expand {
+                draw_text(label, `x, `y + 5 * `S, `style);
+                box := Rect.{`x + 70 * `S, `y, `inner_w - 70 * `S - 84 * `S, 26 * `S};
+                draw_bevel(box, sunken = true, face = rgb(0xF4F7FA));
+                draw_text(ellipsize_middle(path, box.w - 12 * `S, `soft), box.x + 6 * `S, box.y + (box.h - text_line_height(`soft)) / 2, `soft);
+                if button("Open", .{box.x + box.w + 8 * `S, `y - 1 * `S, 76 * `S, 28 * `S}, .GEL_SMALL, id, enabled = path.count > 0)  open_folder(path);
+                `y += 34 * `S;
+            }
+            row("Saves:", nat.saves_dir, tprint("saves%", w.id));
+            row("Build:", nat.build_dir, tprint("build%", w.id));
+            y += 6 * S;
+            busy := native_busy();
+            built := nat.has_check && nat.state == .CURRENT;
+            if button("Choose Disc...", .{x, y, 130 * S, 28 * S}, .GEL_SMALL, tprint("disc%", w.id), enabled = !nat.build)  desk_do(.DISC);
+            if button(ifx built then "Rebuild" else "Build", .{x + 138 * S, y, 100 * S, 28 * S}, .GEL_SMALL, tprint("rb%", w.id), enabled = nat.has_check && !busy)
+                desk_do(ifx built then Desk_Action.REBUILD else .BUILD);
+        }
 
       case .DATE_TIME;
         now := to_calendar(current_time_consensus(), .LOCAL);
@@ -220,7 +241,7 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
     }
 
     apply :: () #expand {
-        if `p == .GAME && `w.crt != nat.crt { nat.crt = `w.crt; save_settings(); }
+        if `p == .GAME { nat.crt = `w.crt; crt_looks = game_panel.looks; save_settings(); }
         else {
             files.display = `d.*;
             files_changed();
@@ -291,4 +312,117 @@ draw_analog_clock :: (cx: float, cy: float, r: float, now: Calendar_Time) {
     hand(minutes * TAU / 60, r * 0.75, 3 * S, Desk.ink);
     hand(seconds * TAU / 60, r * 0.82, 1.4 * S, Desk.pink);
     draw_circle(cx, cy, 3 * S, Desk.pink);
+}
+
+// The Game panel's CRT settings tab: the TV, its description, Restore
+// Defaults, and what can be adjusted in that TV's look (present_d3d11.jai's
+// CRT_KNOBS) as a list scrolled a row at a time. A change touches only the
+// chosen TV; Apply keeps it in settings.ini (crt.TV.KEY=VALUE) and the game
+// gets it when it starts (--crt-tweaks).
+draw_crt_page :: (w: *Desk_Win, page: Rect, salt: u64) {
+    S := ui_scale();
+    style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
+    soft := Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink_soft};
+    x := page.x + 16 * S;
+    y := page.y + 14 * S;
+    inner_w := page.w - 32 * S;
+    right := page.x + page.w - 14 * S;
+
+    desk_heading("TV", x, y, right);
+    y += 22 * S;
+    restore_w := 136 * S;
+    pick := desk_dropdown(.{x + 8 * S, y, inner_w - 16 * S - restore_w, 28 * S}, CRT_PRESET_TITLES, w.crt, hash_id("crt", salt));
+    if pick >= 0 && pick != w.crt { w.crt = cast(s32) pick; game_panel.scroll = 0; }
+    look := *game_panel.looks[w.crt];
+    def := crt_default_look(w.crt);
+    adjusted := crt_look_differs(look, *def);
+    if button("Restore Defaults", .{x + inner_w - restore_w, y - 1 * S, restore_w, 28 * S}, .GEL_SMALL, tprint("crtdef%", w.id), enabled = adjusted)
+        look.* = def;
+    y += 34 * S;
+    about := CRT_PRESET_ABOUT[w.crt];
+    if adjusted  about = tprint("% Adjusted: the changes have a pink dot.", about);
+    for line: wrap_text(about, inner_w - 8 * S, soft) {
+        draw_text(line, x + 8 * S, y, soft);
+        y += text_line_height(soft);
+    }
+    y += 8 * S;
+    draw_etched(page.x + 12 * S, page.x + page.w - 12 * S, y);
+    y += 8 * S;
+    if w.crt == 0 {
+        y += 6 * S;
+        for line: wrap_text("With no TV, the game's picture is shown as it is, pixel for pixel, so there's nothing to adjust. Choose a TV above to change its screen, signal, scanlines, mask, glow and colour.", inner_w - 8 * S, soft) {
+            draw_text(line, x + 8 * S, y, soft);
+            y += text_line_height(soft);
+        }
+        return;
+    }
+
+    // The rows: a heading before each group, then its knobs.
+    Row :: struct { heading: string; knob: s64; }
+    rows: [..] Row;
+    rows.allocator = temp;
+    for CRT_KNOBS {
+        if it.group.count  array_add(*rows, .{heading = it.group, knob = -1});
+        array_add(*rows, .{knob = it_index});
+    }
+    rh := 30 * S;
+    list := Rect.{page.x + 4 * S, y, page.w - 8 * S, page.y + page.h - 6 * S - y};
+    visible := max(1, cast(s64) (list.h / rh));
+    sb_w := 16 * S;
+    sb := Rect.{list.x + list.w - sb_w, list.y, sb_w, visible * rh};
+    sb_salt := hash_id("crtsb", salt);
+    if !ui.blocked && desk.owner == w.id && contains(list, input.mouse_x, input.mouse_y) && input.wheel != 0
+        game_panel.scroll -= input.wheel * rh;
+    draw_v_scrollbar(sb, *game_panel.scroll, *game_panel.grab, rows.count * rh, visible * rh, rh, sb_salt);
+    first := clamp(cast(s64) (game_panel.scroll / rh + 0.5), 0, max(0, rows.count - visible));
+    if ui.active_id != hash_id("thumb", sb_salt)  game_panel.scroll = first * rh;   // whole rows, except while the thumb is dragged
+
+    lx := list.x + 14 * S;
+    label_w := 150 * S;
+    value_w := 50 * S;
+    end := sb.x - 8 * S;
+    cx := lx + label_w;
+    cw := end - value_w - 6 * S - cx;
+    curved := crt_knob_get(look, CRT_KNOBS[0]) != 0;
+    for r: 0..visible - 1 {
+        i := first + r;
+        if i >= rows.count  break;
+        ry := list.y + r * rh;
+        row := rows[i];
+        if row.knob < 0 {
+            desk_heading(row.heading, lx - 6 * S, ry + 9 * S, end);
+            continue;
+        }
+        k := CRT_KNOBS[row.knob];
+        v := crt_knob_get(look, k);
+        moved := !crt_knob_same(v, crt_knob_get(*def, k));
+        kid := hash_id(k.key, salt);
+        if moved  draw_circle(lx - 7 * S, ry + rh / 2, 2.5 * S, Desk.pink);
+        if k.kind == .ON || k.kind == .CURVED {
+            on := v != 0;
+            if desk_checkbox(lx, ry + 3 * S, end - lx, k.title, *on, kid)  crt_knob_set(look, k, ifx on then 1.0 else 0.0);
+            continue;
+        }
+        // The bends mean nothing on a flat screen.
+        enabled := curved || (k.key != "bend_x" && k.key != "bend_y");
+        ls := style;
+        if !enabled  ls.color = Desk.ink_dim;
+        draw_text(ellipsize_middle(k.title, label_w - 8 * S, ls), lx, ry + (rh - text_line_height(ls)) / 2, ls);
+        if k.kind == .SIGNAL || k.kind == .MASK {
+            choices := ifx k.kind == .SIGNAL then CRT_SIGNAL_TITLES else CRT_MASK_TITLES;
+            got := desk_dropdown(.{cx, ry + 3 * S, min(end - cx, 190 * S), rh - 6 * S}, choices, cast(s64) v, kid);
+            if got >= 0  crt_knob_set(look, k, cast(float) got);
+            continue;
+        }
+        value := v;
+        desk_trackbar(.{cx, ry + 2 * S, cw, rh - 4 * S}, *value, k.lo, k.hi, kid, ticks = 5, enabled = enabled);
+        if enabled && value != v  crt_knob_set(look, k, value);
+        v = crt_knob_get(look, k);
+        digits := ifx k.step >= 1 then 0 else ifx k.step >= 0.1 then 1 else ifx k.step >= 0.01 then 2 else 3;
+        text := ifx k.kind == .KELVIN then tprint("%K", cast(s64) v) else tprint("%", formatFloat(v, trailing_width = digits, zero_removal = .NO));
+        vs := soft;
+        if !enabled       vs.color = Desk.ink_dim;
+        else if moved     vs.color = Desk.pink;
+        draw_text(text, end - text_width(text, vs), ry + (rh - text_line_height(vs)) / 2, vs);
+    }
 }

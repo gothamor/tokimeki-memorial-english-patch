@@ -2,7 +2,7 @@
 // native PC version (Windows, Direct3D 11).
 //
 //   TokimekiPatcher.exe [game.cue | folder]
-//   TokimekiPatcher.exe --play <game.cue> [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--out DIR] [--saves DIR]
+//   TokimekiPatcher.exe --play <game.cue> [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
@@ -245,7 +245,8 @@ play_mode :: (args: [] string) -> s32 {
         if a == "--crt" {
             preset, found := crt_preset_from_name(args[i + 1]);
             if found  crt_preset = preset;
-        } else if a == "--out"   out = copy_string(args[i + 1]);
+        } else if a == "--crt-tweaks"  crt_apply_tweaks(crt_looks, args[i + 1]);   // Control Panel ▸ Game ▸ CRT settings
+        else if a == "--out"   out = copy_string(args[i + 1]);
         else if a == "--saves"   saves = copy_string(args[i + 1]);
         i += 2;
     }
@@ -338,13 +339,33 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         native_fake(.CURRENT);
         native_go(.PLAY);
       case "native-game";
-        // Control Panel > Game; --hover crt[:NAME] opens its TV drop-down.
+        // Control Panel > Game; --hover crt[:NAME] opens its TV drop-down;
+        // tab:NAME[:adjust] the CRT settings tab on that TV (adjust: some
+        // of it changed and the list scrolled to the mask).
         native_fake(.CURRENT);
         native_go(.PLAY);
         screenshot_crt(hover_side);
+        tab_parts: [] string;
+        if begins_with(hover_side, "tab:") {
+            tab_parts = split(hover_side, ":",, temp);
+            preset, found := crt_preset_from_name(tab_parts[1]);
+            if found  nat.crt = cast(s32) preset;
+        }
         open_panel(.GAME);
         w := desk_find_kind(.PANEL);
         if w && begins_with(hover_side, "crt")  dropdown_open_for_shot = hash_id("crt", hash_id(tprint("panel%", w.id)));
+        if w && tab_parts.count {
+            w.tab = 1;
+            if tab_parts.count > 2 && tab_parts[2] == "adjust" {
+                look := *game_panel.looks[nat.crt];
+                for CRT_KNOBS {
+                    if it.key == "curved"         crt_knob_set(look, it, 0);
+                    if it.key == "mask_strength"  crt_knob_set(look, it, 0.8);
+                    if it.key == "coarse_mask"    crt_knob_set(look, it, 0);
+                }
+                game_panel.scroll = 17 * 30 * ui_scale();
+            }
+        }
       case "native-playing";
         native_fake(.CURRENT);
         nat.play = New(Play_Task);

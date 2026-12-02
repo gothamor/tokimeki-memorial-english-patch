@@ -378,7 +378,25 @@ How it works, all off the UI thread (`Task`s):
 
 `settings.ini` (`%APPDATA%\TokimekiPatcher`) now holds `last_folder=`,
 `native_disc=` and `crt=`, written by a `Settings_Task` (the disc check
-no longer writes it).
+no longer writes it), and since 2026-12-02 one `crt.TV.KEY=VALUE` line for
+each TV setting the player changed from the TV's own (below).
+
+**Control Panel ▸ Game** (`apps/control.jai`, 470 x 580, taller than the
+other panels: `panel_size`). Two tabs. *Tokimeki Memorial*: the disc and
+build status, the TV chosen (", adjusted" when it is), the Saves and
+Build folders, Choose Disc and Build/Rebuild. *CRT settings*
+(`draw_crt_page`): the TV drop-down, Restore Defaults (enabled when that
+TV differs from its own look; it puts back only that TV), its description,
+and a list of every knob of `CRT_KNOBS` (native-port.md "Adjusting a TV")
+under the headings Screen, Signal, Scanlines, Mask, Glow and Colour:
+checkboxes, trackbars with their value, and drop-downs for the connection
+and the mask. A changed setting has a pink dot and a pink value; the
+bends are dimmed while the screen isn't curved. The list scrolls a whole
+row at a time (wheel, arrows, thumb), so no row is ever half hidden under
+another control. Changes are kept per TV in `game_panel.looks` until OK
+or Apply (`crt_looks`, `save_settings`); Cancel drops them. The game
+gets them at Play as `--crt-tweaks`. The PC side's Display row says
+"Adjusted in Control Panel." before the description of an adjusted TV.
 
 **Names.** The launcher loads the native sources (`native/src/port.jai`)
 next to its own, so names can't clash: the native `Input`/`input` became
@@ -924,7 +942,7 @@ dropped on the exe), plus developer flags:
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
   `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
-  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed):
+  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`
@@ -947,6 +965,7 @@ dropped on the exe), plus developer flags:
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |
 | `app/tests/save_test.jai` | The save parser on a card built in the test, and on `.emu/memcard_backup/` when present |
+| `app/tests/crt_test.jai` | The TVs' knobs (every field found, every TV's value in range, keys unique) and the `crt.TV.KEY=VALUE` / `--crt-tweaks` text: one TV's change stays on it, snapping, clamping, skipped input, round trips |
 | `tools/app/capture.ps1` | Launches the app, sends clicks/keys, saves a picture of its own window |
 
 ## The engine

@@ -181,6 +181,7 @@ desk_new_window :: (kind: Win_Kind, item := 0) -> *Desk_Win {
     aw, ah := a.w / S, a.h / S;
     size_w := min(c.w, aw - 20);
     size_h := min(c.h, ah - 10);
+    if kind == .PANEL { pw, ph := panel_size(item); size_w = min(pw, aw - 20); size_h = min(ph, ah - 10); }
     // Where this kind was last; else cascaded from the middle, a step down
     // and right for each window already open.
     m := window_memory(c.key);

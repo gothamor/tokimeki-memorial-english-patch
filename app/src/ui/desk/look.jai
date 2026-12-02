@@ -921,23 +921,23 @@ desk_dropdown :: (r: Rect, choices: [] string, current: s64, id: u64, enabled :=
 dropdown_open_for_shot: u64;   // screenshots (--hover crt): opens that drop-down
 
 // A trackbar (Windows 95's slider): a groove and a pointer, from lo to hi.
-// Returns true while it's being changed.
-desk_trackbar :: (r: Rect, value: *float, lo: float, hi: float, salt: u64, ticks := 7) -> bool {
+// Returns true while it's being changed; a disabled one is drawn dimmed.
+desk_trackbar :: (r: Rect, value: *float, lo: float, hi: float, salt: u64, ticks := 7, enabled := true) -> bool {
     S := ui_scale();
     id := hash_id("track", salt);
-    interact(id, r, focusable = false);
+    interact(id, ifx enabled then r else Rect.{}, focusable = false);
     groove := Rect.{r.x + 6 * S, r.y + r.h / 2 - 2 * S, r.w - 12 * S, 4 * S};
     draw_bevel(groove, sunken = true, face = rgb(0xFFFFFF));
     for k: 0..ticks - 1 {
         tx := groove.x + groove.w * k / max(ticks - 1, 1);
-        draw_rect(.{tx, r.y + r.h - 5 * S, max(1.0, floor(S)), 5 * S}, Desk.ink_soft);
+        draw_rect(.{tx, r.y + r.h - 5 * S, max(1.0, floor(S)), 5 * S}, ifx enabled then Desk.ink_soft else Desk.ink_dim);
     }
-    changing := ui.active_id == id && input.mouse_down;
+    changing := enabled && ui.active_id == id && input.mouse_down;
     if changing  value.* = lo + clamp((input.mouse_x - groove.x) / groove.w, 0, 1) * (hi - lo);
     t := clamp((value.* - lo) / (hi - lo), 0, 1);
     px := groove.x + groove.w * t;
     thumb := Rect.{px - 6 * S, r.y + 2 * S, 12 * S, r.h - 10 * S};
-    draw_bevel(thumb);
+    draw_bevel(thumb, face = ifx enabled then Desk.face else rgb(0xE6EBF0));
     return changing;
 }
 

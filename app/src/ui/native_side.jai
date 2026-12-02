@@ -379,6 +379,8 @@ start_play :: () {
     array_add(*t.args, copy_string(exe), copy_string("--play"), copy_string(nat.disc_path),
               copy_string("--crt"), copy_string(CRT_PRESET_NAMES[nat.crt]),
               copy_string("--out"), copy_string(nat.build_dir), copy_string("--saves"), copy_string(nat.saves_dir));
+    tweaks := crt_tweaks_text(crt_looks, "", ",");   // every TV's, for F4 in the game
+    if tweaks.count  array_add(*t.args, copy_string("--crt-tweaks"), copy_string(tweaks));
     t.log_path = default_play_log();
     work :: (task: *Task) {
         t := cast(*Play_Task) task;
@@ -705,7 +707,10 @@ native_screen_play :: (c: Rect) -> float {
     pick := desk_dropdown(box, CRT_PRESET_TITLES, nat.crt, hash_id("crt", hash_id("native")));
     if pick >= 0 && pick != nat.crt { nat.crt = cast(s32) pick; save_settings(); }
     about := Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink_dim};
-    draw_text(ellipsize_middle(CRT_PRESET_ABOUT[nat.crt], c.w - label_w, about), c.x + label_w, y + 37 * S, about);
+    about_text := CRT_PRESET_ABOUT[nat.crt];
+    def := crt_default_look(nat.crt);
+    if crt_look_differs(*crt_looks[nat.crt], *def)  about_text = tprint("Adjusted in Control Panel. %", about_text);
+    draw_text(ellipsize_middle(about_text, c.w - label_w, about), c.x + label_w, y + 37 * S, about);
     y += 66 * S;
 
     // Controls, as keycaps.

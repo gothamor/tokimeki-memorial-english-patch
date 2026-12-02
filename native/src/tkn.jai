@@ -26,7 +26,7 @@
 #load "common.jai";
 
 usage :: () {
-    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR] [--crt NAME] [--crt-white tv|9300|7500|6500]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
+    print("usage:\n  tkn build <disc> [--out DIR] [--jobs N] [--clang-dir DIR] [--O1] [--emit-only]\n  tkn run <disc> [--out DIR] [--saves DIR] [--frames N] [--press ...] [--shots ...] [--screenshot FILE]\n  tkn play <disc> [--out DIR] [--saves DIR] [--crt NAME] [--crt-tweaks TV.KEY=VALUE,...] [--crt-white tv|9300|7500|6500]\n  tkn import-card <card file> [--slot 1|2] [--saves DIR]\n");
     exit(2);
 }
 
@@ -90,6 +90,7 @@ main :: () {
             if !found { print("--crt: one of %\n", join(..CRT_PRESET_NAMES, ", ")); exit(2); }
             i += 2;
         }
+        else if a == "--crt-tweaks" && i + 1 < args.count { crt_apply_tweaks(crt_looks, args[i + 1]); i += 2; }
         else if a == "--crt-white" && i + 1 < args.count {
             found: bool;
             crt_white, found = crt_white_from_name(args[i + 1]);

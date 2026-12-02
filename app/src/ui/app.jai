@@ -139,6 +139,7 @@ app_init :: (picked_on_start: string) {
                 if begins_with(l, "last_folder=")  app.last_folder = copy_string(slice(l, 12, l.count - 12));
                 if begins_with(l, "native_disc=")  saved_disc = copy_string(slice(l, 12, l.count - 12),, temp);
                 if begins_with(l, "crt=")          saved_crt = copy_string(slice(l, 4, l.count - 4),, temp);
+                if begins_with(l, "crt.")          crt_apply_tweak(crt_looks, slice(l, 4, l.count - 4));   // a TV's adjustment
             }
         }
     }
@@ -207,6 +208,8 @@ mode_target :: (m: Mode) -> float {
 save_settings :: () {
     if !app.settings_path.count  return;
     text := tprint("last_folder=%\nnative_disc=%\ncrt=%\n", app.last_folder, nat.disc_path, CRT_PRESET_NAMES[nat.crt]);
+    tweaks := crt_tweaks_text(crt_looks, "crt.", "\n");   // the TVs' adjustments: crt.TV.KEY=VALUE
+    if tweaks.count  text = tprint("%1%2\n", text, tweaks);
     if app.settings_task {
         free(app.settings_queued);
         app.settings_queued = copy_string(text);

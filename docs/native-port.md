@@ -290,7 +290,8 @@ Keys: arrows, C Circle (confirm), X Cross (back), S Square, D Triangle,
 Enter Start, Backspace Select, Q/W L1/R1, E/R L2/R2; Esc the settings
 page ("Settings page and notifications" below); F4 the next TV (the CRT
 display; `tkn play --crt NAME` starts with one), Shift+F4 its curvature,
-F5 its colour temperature (`--crt-white tv|9300|7500|6500`), F11 or
+F5 its colour temperature (`--crt-white tv|9300|7500|6500`;
+`--crt-tweaks TV.KEY=VALUE,...` adjusts a TV, "Adjusting a TV" below), F11 or
 Alt+Enter fullscreen. `--press FRAME:BUTTON[+BUTTON],...` holds buttons for 6 frames in a
 headless run (circle cross square triangle start select up down left
 right l1 r1 l2 r2); `--shots` saves the given frames next to
@@ -377,6 +378,25 @@ no code is taken from them). Passes, each a full-target triangle:
 **Colour temperature** (the settings page, F5, `--crt-white`): the TV's
 own white (the table), or 9300K, 7500K or 6500K for every TV (Japanese
 sets had a cool/medium/warm setting too).
+
+**Adjusting a TV** (2026-12-02): the table above is `CRT_LOOKS`, in
+`render/crt_looks.jai` (no Direct3D there, so the launcher and
+`app/tests/crt_test.jai` load it too). The looks in use are `crt_looks`, a
+copy the player can adjust per TV through `CRT_KNOBS`: 33 knobs, each one
+`Crt_Look` field (or array element) with a key, a range and a step (curved
+screen and its two bends, overscan, corners, vignette; connection,
+softness, colour bleed, RF ghost/distance/snow; beam width, the two line
+heights, brightness, even scanlines; mask type, strength, make-up, coarse
+pitch; glow size, halation, bloom, afterglow; white point, each phosphor,
+the red and blue beams' offsets). "Curved screen" is the new `flat` field
+(the PVM is flat by default; its bends stay 0 until the player raises
+them), separate from Shift+F4, which turns curvature off for every TV.
+`tkn play --crt-tweaks TV.KEY=VALUE,...` (and the launcher's `--play`)
+applies adjustments at start and prints each one taken or skipped; values
+are clamped and snapped to the knob's steps. The launcher writes every
+TV's adjustments (all of them, so F4 in the game shows each TV as
+adjusted). The colour matrix is also rebuilt when `crt_settings_serial`
+changes.
 
 **RF** (`ps_encode`): the composite signal plus its reflection a little
 later (multipath ghosting; the level kept) and triangular noise per game
