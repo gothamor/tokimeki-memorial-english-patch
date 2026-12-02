@@ -970,15 +970,16 @@ sheet_set_decode :: (file: [] u8, s: Sheet_Set) -> Picture, error: string {
     return p, "";
 }
 
-// --- Menu sheets (TITLE, OPTION, MAINROM) -----------------------------------
+// --- Menu and minigame sheets (TITLE, OPTION, MAINROM, KINGYO) --------------
 // (game-internals §7 "Menu sheets".) Sheets whose sprites each pick their own
 // CLUT, some from the EXE. The tables (ui_sheets.jai) come from the native
 // port's VRAM and primitive dumps (tools/ui_sheets.py): for each sheet, the
 // CLUT that covered most of what the game drew from it, and the rectangles
 // drawn with another. Texels nothing drew use the sheet's CLUT.
 Ui_Picture :: struct {
-    path:    string;
-    name:    string;
+    path:     string;
+    category: string;
+    name:     string;
     title:   string;
     bpp:     s64;     // 4 or 8
     stride:  s64;     // bytes per row; a sheet is 128 rows, 128 texels wide

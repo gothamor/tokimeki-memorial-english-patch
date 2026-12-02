@@ -298,11 +298,14 @@ text), and `apps/` (one file per kind of window).
 **Elements fade in, in place** (`fade_in`, `app.open_time`; since
 2026-12-02, at the user's request, instead of sliding in from their side
 with an overshoot): when a side opens, its card fades in, its contents a
-beat later, then the dialogue box, then the version tag (0.34 s each,
+beat later, then the dialogue box, then the version tag (0.46 s each,
 an ease-out, staggered). Back on the split screen, the two cards and
-the Guide's box fade in the same way. A side's screen change fades the
-old screen out and the new one in (`screen_fade`), without the old
-26 px slide. The first appearance (`intro`) is fades only too.
+the Guide's box fade in the same way. A side's screen change is a
+crossfade over 0.6 s (`screen_fades`, `SCREEN_CHANGE_TIME`; the user
+found the earlier 0.36 s fade-out-then-in too abrupt): the old screen
+(`prev_screen`) fades out over the first 60% while the new one fades in
+from 30%, drawn over it; neither takes clicks until 60%. There's no
+slide (there was a 26 px one). The first appearance (`intro`) is fades only too.
 
 **The launcher morphs** (`draw_launcher_morph`, `launcher.jai`;
 `app.morph_*`, `morph_progress`): the split screen's ときめき.exe card and
@@ -674,10 +677,11 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
   §7 "Sprite sheets"), titled "Festival stage: Kintaro Samurai";
 - the menu sheets of `TITLE.NBN`, `OPTION.NBN` and `MAINROM.NBN` (Menus;
   5 pictures: the attract photos, the lawn, the title's sprites, the
-  Options page, the main screen), each sprite in the CLUT the game drew it
-  with, from tables made from the native port's VRAM dumps
-  (`UI_PICTURES`, `ui_sheets.jai`, `ui_picture_decode`; game-internals §7
-  "Menu sheets"), titled "Title screen: the photos";
+  Options page, the main screen) and the goldfish game's sheets
+  (Minigames), each sprite in the CLUT the game drew it with, from tables
+  made from the native port's VRAM dumps (`UI_PICTURES`, `ui_sheets.jai`,
+  `ui_picture_decode`; game-internals §7 "Menu and minigame sheets"),
+  titled "Title screen: the photos";
 - the school trip's seven battle backgrounds (Battles; 320×168, frame 0
   of each `BATTLE/` file's own frame table, `battle_decode`;
   game-internals §7 "BATTLE"), titled "Battle: the habu snake"; and the
@@ -690,10 +694,10 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
 - the 13 save icons from the EXE (Save icons, the three frames side by
   side).
 
-2,121 pictures, about 61 MB, 13 s in a release build (332, 28 MB and
+2,122 pictures, about 61 MB, 13 s in a release build (332, 28 MB and
 3.6 s before the portraits). They're PNG files in
 `%LOCALAPPDATA%\TokimekiPatcher\Pictures\<Category>\NAME.png`, indexed by
-`pictures.ini` (`format=10`, then `pic=category|file|title|w|h|disc
+`pictures.ini` (`format=11`, then `pic=category|file|title|w|h|disc
 file|offset`; for a portrait the offset is its face tile's), written as
 `.part` and renamed last, like `music.ini`. Each category lists its
 pictures by file name. A
@@ -702,7 +706,7 @@ them again: that's how later families get added to an existing library
 (format 2 added the portraits, 3 the event pictures, 4 the scene
 animations, 5 the ending pictures, 6 the sprite sheets, 7 the battle
 backgrounds, 8 the battle sprites, 9 the party's and helpers'
-sprites, 10 the menu sheets).
+sprites, 10 the menu sheets, 11 the goldfish game).
 Problems with single files are skipped and listed, not fatal.
 
 `render/png.jai` writes them compressed (LZ77 with fixed Huffman codes,
@@ -912,7 +916,7 @@ dropped on the exe), plus developer flags:
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
-  `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `--hover SECONDS` after the switch;
+  `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, and `fade-ready` the patcher's crossfade from Choose to Ready, `--hover SECONDS` after the switch;
   `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it

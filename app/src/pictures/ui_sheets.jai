@@ -2,11 +2,12 @@
 // (game-internals §7 "Menu sheets".) Offsets and CLUT places only.
 
 UI_PICTURES :: Ui_Picture.[
-    .{"CDROM/FUKUTEST/TITLE.NBN", "TITLE_LAWN", "Title screen: the lawn", 8, 128, 3, 0, 6},
-    .{"CDROM/FUKUTEST/TITLE.NBN", "TITLE_PHOTOS", "Title screen: the photos", 8, 128, 5, 6, 13},
-    .{"CDROM/FUKUTEST/TITLE.NBN", "TITLE_SPRITES", "Title screen: Shiori, the logo and the menu", 8, 128, 5, 19, 5},
-    .{"CDROM/FUKUTEST/OPTION.NBN", "OPTION", "Options page", 8, 128, 3, 24, 3},
-    .{"CDROM/FUKUTEST/MAINROM.NBN", "MAINROM", "Main screen", 4, 64, 4, 27, 4},
+    .{"CDROM/FUKUTEST/TITLE.NBN", "Menus", "TITLE_LAWN", "Title screen: the lawn", 8, 128, 3, 0, 6},
+    .{"CDROM/FUKUTEST/TITLE.NBN", "Menus", "TITLE_PHOTOS", "Title screen: the photos", 8, 128, 5, 6, 13},
+    .{"CDROM/FUKUTEST/TITLE.NBN", "Menus", "TITLE_SPRITES", "Title screen: Shiori, the logo and the menu", 8, 128, 5, 19, 5},
+    .{"CDROM/FUKUTEST/OPTION.NBN", "Menus", "OPTION", "Options page", 8, 128, 3, 24, 3},
+    .{"CDROM/FUKUTEST/MAINROM.NBN", "Menus", "MAINROM", "Main screen", 4, 64, 4, 27, 4},
+    .{"CDROM/EN_GAME/KINGYO.BIN", "Minigames", "KINGYO", "Goldfish scooping", 8, 128, 3, 31, 6},
 ];
 
 UI_SHEETS :: Ui_Sheet.[
@@ -41,6 +42,12 @@ UI_SHEETS :: Ui_Sheet.[
     .{0x8000, "SLPM_86.053", 0x85A00, 103, 18},
     .{0xA000, "SLPM_86.053", 0x859C0, 121, 5},
     .{0x12000, "SLPM_86.053", 0x85920, 126, 15},
+    .{0xA000, "", 0x0, 141, 0},
+    .{0xE000, "", 0x200, 141, 0},
+    .{0xE000, "", 0x400, 141, 0},
+    .{0xE000, "", 0x600, 141, 0},
+    .{0x12000, "", 0x200, 141, 0},
+    .{0x16000, "", 0x200, 141, 1},
 ];
 
 UI_REGIONS :: Ui_Region.[
@@ -185,4 +192,5 @@ UI_REGIONS :: Ui_Region.[
     .{96, 0, 127, 39, "SLPM_86.053", 0x85A20},
     .{96, 40, 127, 79, "SLPM_86.053", 0x85A20},
     .{96, 80, 127, 119, "SLPM_86.053", 0x85A20},
+    .{96, 96, 127, 127, "", 0x400},
 ];

@@ -3205,13 +3205,13 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   `CLUBMAST.NBN` (a second set of contest effects), `FILESEL.NBN`'s first 8
   sheets (the album screen), `JOHO.NBN` (the info card's faces, CLUT
   `0x10200`), `OPEN.NBN` (the opening's close-ups, 20 sheets from `0x4000`,
-  CLUT 0). `TITLE`, `OPTION` and `MAINROM` are in "Menu sheets" below.
+  CLUT 0). `TITLE`, `OPTION` and `MAINROM` are in "Menu and minigame sheets" below.
   **Not drawn:** `EXAMINE` (a copy of MAINROM's chunks 4 and 9), `CALROM`,
   `ALBUM`, `GIRLINFO`, `STAFF_R`, `STAFF_T`, `MEMCARD`, `NAME_KAN`, `XA`,
   `NOZOKI` (not reached in a recorded run, so their CLUTs aren't known);
   `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
 
-### Menu sheets (`TITLE`, `OPTION`, `MAINROM`; 2026-12-02)
+### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`; 2026-12-02)
 Sheets whose sprites each pick their own CLUT, some from the EXE, so no
 single CLUT draws a sheet. The pairing comes from the native port: `tkn
 run <cue> --dump-vram F --dump-prims F` (VRAM as a PNG, every primitive of
@@ -3241,6 +3241,16 @@ Circle at 2000/2150/2250, then Down × item, Circle).
 - **`MAINROM.NBN`:** the 4bpp chunks 0x0, 0x8000, 0xA000 and 0x12000 (64-byte
   rows) at VRAM (896/768/960/832, 384), each sprite with a 16-colour CLUT
   from the EXE (file offsets 0x85840–0x86160).
+- **`EN_GAME/KINGYO.BIN`** (the shrine fair's goldfish scooping,
+  EN_NICHI.EXN, state 0x82; recorded natively through
+  `tools/emu/scene.py`'s `goldfish` scene with `tkn play --dump-vram`): CLUTs
+  at +0 (rows 0x10-0x13 from +0, +0x200, +0x400, +0x600; row 0x1F from +0),
+  8bpp sheets +0xA000 (a 64-texel water tile, repeated: slots 7-9 and
+  0x27-0x29, CLUT +0), +0xE000 (the fish, drawn whole in CLUTs +0x200,
+  +0x400 and +0x600: red, blue and gold), +0x12000 (the score panel) and
+  +0x16000 (turtles and the scoop). `KINGYO.NBN` is a near copy (577 bytes
+  differ) that nothing reads. `SHATEKI.BIN` (the shooting gallery, slot 5
+  from +0x24400) wasn't reached.
 
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,

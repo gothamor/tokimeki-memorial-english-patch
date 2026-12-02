@@ -275,7 +275,7 @@ pictures_extract_work :: (task: *Task) {
         save(*p, s.category, path_strip_extension(path_name(s.path)), s.title, s.path, s.first);
     }
 
-    // --- Menu sheets whose sprites pick their own colours (some from the EXE).
+    // --- Menu and minigame sheets whose sprites pick their own colours (some from the EXE).
     for u: UI_PICTURES {
         if t.cancel  return;
         defer t.done += 1;
@@ -287,7 +287,7 @@ pictures_extract_work :: (task: *Task) {
         defer array_free(data);
         p, decode_problem := ui_picture_decode(data, exe, u);
         if decode_problem { skip(u.path, decode_problem); continue; }
-        save(*p, "Menus", u.name, u.title, u.path, UI_SHEETS[u.first].base);
+        save(*p, u.category, u.name, u.title, u.path, UI_SHEETS[u.first].base);
     }
 
     // --- The school trip's battle backgrounds.

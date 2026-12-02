@@ -29,17 +29,24 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "app" / "src" / "pictures" / "ui_sheets.jai"
 EXE = "SLPM_86.053"
 
-# (file, name, title, bpp, stride, columns, sheet offsets). A sheet is 128
-# rows of `stride` bytes (128 texels wide at 4bpp/64 and 8bpp/128).
+# (file, category, name, title, bpp, stride, columns, sheets). A sheet is
+# 128 rows of `stride` bytes (128 texels wide at 4bpp/64 and 8bpp/128): its
+# offset (CLUTs from the records), or (offset, CLUT offset in the same file)
+# for a sheet the game draws whole in several CLUTs (one copy each).
 SPEC = [
-    ("FUKUTEST/TITLE.NBN", "TITLE_LAWN", "Title screen: the lawn", 8, 128, 3,
+    ("FUKUTEST/TITLE.NBN", "Menus", "TITLE_LAWN", "Title screen: the lawn", 8, 128, 3,
      [0x34000, 0x38000, 0x3C000, 0x40000, 0x44000, 0x48000]),
-    ("FUKUTEST/TITLE.NBN", "TITLE_PHOTOS", "Title screen: the photos", 8, 128, 5,
+    ("FUKUTEST/TITLE.NBN", "Menus", "TITLE_PHOTOS", "Title screen: the photos", 8, 128, 5,
      [0x0 + 0x4000 * k for k in range(13)]),
-    ("FUKUTEST/TITLE.NBN", "TITLE_SPRITES", "Title screen: Shiori, the logo and the menu", 8, 128, 5,
+    ("FUKUTEST/TITLE.NBN", "Menus", "TITLE_SPRITES", "Title screen: Shiori, the logo and the menu", 8, 128, 5,
      [0x4E200, 0x52200, 0x56200, 0x5A200, 0x62200]),
-    ("FUKUTEST/OPTION.NBN", "OPTION", "Options page", 8, 128, 3, [0x200, 0xC200, 0x17CF0]),
-    ("FUKUTEST/MAINROM.NBN", "MAINROM", "Main screen", 4, 64, 4, [0x0, 0x8000, 0xA000, 0x12000]),
+    ("FUKUTEST/OPTION.NBN", "Menus", "OPTION", "Options page", 8, 128, 3, [0x200, 0xC200, 0x17CF0]),
+    ("FUKUTEST/MAINROM.NBN", "Menus", "MAINROM", "Main screen", 4, 64, 4, [0x0, 0x8000, 0xA000, 0x12000]),
+    # The goldfish game (EN_NICHI.EXN, state 0x82): the water tile (slots
+    # 7-9 and 0x27-0x29 from +0xA000, CLUT row 0x1F from +0), the fish in
+    # their three colours (CLUT rows 0x11-0x13), the score panel and the rest.
+    ("EN_GAME/KINGYO.BIN", "Minigames", "KINGYO", "Goldfish scooping", 8, 128, 3,
+     [(0xA000, 0x0), (0xE000, 0x200), (0xE000, 0x400), (0xE000, 0x600), 0x12000, 0x16000]),
 ]
 
 
@@ -65,9 +72,12 @@ def collect(files):
 
 def plan(regions):
     pictures = []
-    for path, name, title, bpp, stride, columns, bases in SPEC:
+    for path, category, name, title, bpp, stride, columns, bases in SPEC:
         sheets = []
         for base in bases:
+            if isinstance(base, tuple):
+                sheets.append((base[0], ("CDROM/" + path, base[1]), []))
+                continue
             seen = regions.get((path, base, stride, bpp))
             if not seen:
                 raise SystemExit(f"{path} +{base:#x}: no records")
@@ -82,7 +92,7 @@ def plan(regions):
                 if c != default or overlaps:
                     keep.append((r, c))
             sheets.append((base, default, keep))
-        pictures.append(("CDROM/" + path, name, title, bpp, stride, columns, sheets))
+        pictures.append(("CDROM/" + path, category, name, title, bpp, stride, columns, sheets))
     return pictures
 
 
@@ -94,11 +104,15 @@ def jai(pictures) -> str:
         "UI_PICTURES :: Ui_Picture.[",
     ]
     sheet_rows, region_rows = [], []
-    for path, name, title, bpp, stride, columns, sheets in pictures:
-        out.append(f'    .{{"{path}", "{name}", "{title}", {bpp}, {stride}, {columns}, {len(sheet_rows)}, {len(sheets)}}},')
+    for path, category, name, title, bpp, stride, columns, sheets in pictures:
+        out.append(f'    .{{"{path}", "{category}", "{name}", "{title}", {bpp}, {stride}, {columns}, {len(sheet_rows)}, {len(sheets)}}},')
         for base, (dpath, dat), keep in sheets:
             sheet_rows.append(f'    .{{0x{base:X}, "{dpath if dpath != path else ""}", 0x{dat:X}, {len(region_rows)}, {len(keep)}}},')
+            if dpath not in (path, "CDROM/" + EXE) and dpath != EXE:
+                raise SystemExit(f"{path} +{base:#x}: a CLUT in {dpath}")
             for (x0, y0, x1, y1), (cpath, cat) in keep:
+                if cpath not in (path, EXE):
+                    raise SystemExit(f"{path} +{base:#x}: a CLUT in {cpath}")
                 region_rows.append(f'    .{{{x0}, {y0}, {x1}, {y1}, "{cpath if cpath != path else ""}", 0x{cat:X}}},')
     out.append("];")
     out += ["", "UI_SHEETS :: Ui_Sheet.["] + sheet_rows + ["];", "", "UI_REGIONS :: Ui_Region.["] + region_rows + ["];", ""]
@@ -112,7 +126,7 @@ def preview(pictures, folder: Path) -> None:
     def read(p):
         return (en / p).read_bytes()
 
-    for path, name, title, bpp, stride, columns, sheets in pictures:
+    for path, category, name, title, bpp, stride, columns, sheets in pictures:
         data = read(path)
         rows = (len(sheets) + columns - 1) // columns
         W, H = columns * 128, rows * 128
