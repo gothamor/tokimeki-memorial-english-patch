@@ -20,8 +20,8 @@ draw_native_windows :: (area: Rect, alpha: float, since: float) {
     show_note := area.w - card_w >= 2 * 100 * S;
     if show_note  card_w = min(card_w, area.w - 2 * 104 * S);
 
-    morph_e, morphing := morph_progress();
-    grew := app.morph_open && app.morph_start == app.open_time[Mode.NATIVE];   // this opening was a morph
+    morph_e, morphing := morph_progress(.NATIVE);
+    grew := app.morph_side == .NATIVE && app.morph_open && app.morph_start == app.open_time[Mode.NATIVE];   // this opening was a morph
     after := ifx grew then MORPH_TIME * 0.6 else 0.0;
     card_sa := fade_in(since, 0.02);
     inner_sa := fade_in(since, 0.12);

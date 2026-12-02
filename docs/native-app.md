@@ -315,9 +315,14 @@ ahead of the divider, so the divider's clip never cuts it), with a soft
 light behind it; the card's contents fade out in the first 45% and the
 launcher's screen fades in from 38%, each at its own size and centred.
 It takes no input while it runs. The chat, the version note and other
-windows fade in after it. Opening the PC side from the patcher's side
-(its strip) has no card to grow from: everything fades. Not with
-reduced motion.
+windows fade in after it. **The patcher's card morphs the same way**
+(`draw_patch_morph`, `app.jai`): its wooden card grows into the open
+patcher card and back, with a warm light behind it, the split screen's
+contents fading out and the screen fading in, and the gold title tab
+widening from "PlayStation" to the screen's name (`draw_title_tab`'s
+`to`/`t`, the two names crossfading); the dialogue box and the version
+tag fade in after it. Opening a side from the other side's strip has no
+card to grow from: everything fades. Not with reduced motion.
 
 **Clicking a side opens it**: the divider (`app.divider`, a spring over
 the window width's fraction) sweeps to the far edge, the opening side's
@@ -679,10 +684,10 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
 - the 13 save icons from the EXE (Save icons, the three frames side by
   side).
 
-2,116 pictures, about 61 MB, 14 s in a release build (332, 28 MB and
+2,121 pictures, about 61 MB, 13 s in a release build (332, 28 MB and
 3.6 s before the portraits). They're PNG files in
 `%LOCALAPPDATA%\TokimekiPatcher\Pictures\<Category>\NAME.png`, indexed by
-`pictures.ini` (`format=9`, then `pic=category|file|title|w|h|disc
+`pictures.ini` (`format=10`, then `pic=category|file|title|w|h|disc
 file|offset`; for a portrait the offset is its face tile's), written as
 `.part` and renamed last, like `music.ini`. Each category lists its
 pictures by file name. A
@@ -691,7 +696,7 @@ them again: that's how later families get added to an existing library
 (format 2 added the portraits, 3 the event pictures, 4 the scene
 animations, 5 the ending pictures, 6 the sprite sheets, 7 the battle
 backgrounds, 8 the battle sprites, 9 the party's and helpers'
-sprites).
+sprites, 10 the menu sheets).
 Problems with single files are skipped and listed, not fatal.
 
 `render/png.jai` writes them compressed (LZ77 with fixed Huffman codes,
@@ -901,7 +906,7 @@ dropped on the exe), plus developer flags:
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
-  `morph-open`, `morph-close` and `morph-patch` show the PC side opening from the split screen (the launcher's morph), going back, and the patcher's side opening, `--hover SECONDS` after the switch;
+  `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `--hover SECONDS` after the switch;
   `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it

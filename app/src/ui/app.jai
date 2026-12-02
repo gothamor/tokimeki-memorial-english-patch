@@ -37,12 +37,16 @@ app: struct {
                                 // when the divider only passes the middle going from side to side)
     split_dialogue_start: float;
     open_time:     [3] float = .[-100, -100, -100];   // when each Mode last opened: its elements fade in
-    // The launcher's morph: the split screen's ときめき.exe card and the PC
-    // side's launcher are one window, growing into each other (launcher.jai).
-    morph_from:    Rect;        // where the window was when the side opened (or closed)
+    // The morph between a side's card on the split screen and the open
+    // side: the ときめき.exe card and the PC side's launcher are one window
+    // (launcher.jai), the patcher's card and its open card one card
+    // (draw_patch_morph); they grow into each other.
+    morph_side:    Mode;        // PATCH or NATIVE
+    morph_from:    Rect;        // where it was when the side opened (or closed)
     morph_start:   float = -100;
-    morph_open:    bool;        // true: card -> launcher; false: launcher -> card
-    teaser_card:   Rect;        // the PC side's card, where it was last drawn on the split screen
+    morph_open:    bool;        // true: card -> open side; false: back to the card
+    teaser_cards:  [3] Rect;    // each side's card, where it was last drawn on the split screen
+    patch_card:    Rect;        // the open patcher card, where it was last drawn
 
     screen:        Screen;
     shown_screen:  Screen;      // what's drawn (lags `screen` during the transition)
@@ -158,17 +162,21 @@ set_mode :: (m: Mode, snap := false) {
     old := app.mode;
     app.mode = m;
     if m == .NATIVE  desk_reset_for_open();
-    // Between the split screen and the PC side, the card and the launcher morph.
+    // Between the split screen and a side, its card and the open side morph.
     app.morph_start = -100;
-    if !snap && !reduced_motion && desk.launcher {
-        if old == .SPLIT && m == .NATIVE && app.teaser_card.w > 0 && app.split_fade > 0.98 {
-            app.morph_from = app.teaser_card;
-            app.morph_open = true;
-            app.morph_start = ui.time;
-        } else if old == .NATIVE && m == .SPLIT && desk_visible(desk.launcher) && desk.launcher.last.w > 0 {
-            app.morph_from = desk.launcher.last;
-            app.morph_open = false;
-            app.morph_start = ui.time;
+    morph :: (side: Mode, from: Rect, opening: bool) #expand {
+        app.morph_side = side;
+        app.morph_from = from;
+        app.morph_open = opening;
+        app.morph_start = ui.time;
+    }
+    if !snap && !reduced_motion {
+        if old == .SPLIT && m != .SPLIT && app.teaser_cards[m].w > 0 && app.split_fade > 0.98 {
+            if m == .PATCH || desk.launcher  morph(m, app.teaser_cards[m], true);
+        } else if old == .NATIVE && m == .SPLIT && desk.launcher && desk_visible(desk.launcher) && desk.launcher.last.w > 0 {
+            morph(.NATIVE, desk.launcher.last, false);
+        } else if old == .PATCH && m == .SPLIT && app.patch_card.w > 0 {
+            morph(.PATCH, app.patch_card, false);
         }
     }
     app.open_time[m] = ifx snap then ui.time - 100 else ui.time;
@@ -607,11 +615,12 @@ screen_fade :: (transition: float) -> float {
     return ease_out_cubic((transition - 0.5) * 2);
 }
 
-// The launcher's morph (set_mode): how far it is, 0..1, eased; false when
-// none is running.
+// A side's morph (set_mode): how far it is, 0..1, eased; false when none
+// is running for that side.
 MORPH_TIME :: 0.5;
 
-morph_progress :: () -> float, bool {
+morph_progress :: (side: Mode) -> float, bool {
+    if side != app.morph_side  return 1, false;
     t := (ui.time - app.morph_start) / MORPH_TIME;
     if t < 0 || t >= 1  return 1, false;
     return ease_out_cubic(t), true;
@@ -625,10 +634,10 @@ draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
     W := cast(float) window_w;
     push_clip(pane);
 
-    // (The PC side's card is the launcher's window while they morph.)
-    morph_e, morphing := morph_progress();
+    // (While a side morphs, its card is the morphing one.)
+    morph_e, morphing := morph_progress(side);
     teaser_fade := (1 - smoothstep(0.06, 0.45, max(open, closed))) * intro.card_a * app.split_fade;
-    if teaser_fade > 0.01 && !(side == .NATIVE && morphing) {
+    if teaser_fade > 0.01 && !morphing {
         a := fade_in(ui.time - app.open_time[Mode.SPLIT], ifx side == .PATCH then 0.0 else 0.07);
         ui.blocked = teaser_fade * a < 0.9;
         draw_teaser(side, pane, teaser_fade * a);
@@ -645,12 +654,12 @@ draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
         draw_side_content(side, area, ifx opened then 1.0 else smoothstep(0.5, 1.0, open), since);
     }
 
-    // The launcher shrinking back into its card, which rests where the
-    // split screen puts it.
-    if side == .NATIVE && morphing && !app.morph_open {
-        rest_x := app.divider.target * W;   // where the divider is going (with the hover's lean)
-        rest := Rect.{rest_x, 0, W - rest_x, xx window_h};
-        draw_launcher_morph(app.morph_from, teaser_card_rect(.NATIVE, rest), 1 - morph_e);
+    // The open side shrinking back into its card, which rests where the
+    // split screen puts it (where the divider is going, with the hover's lean).
+    if morphing && !app.morph_open {
+        rest_x := app.divider.target * W;
+        if side == .NATIVE  draw_launcher_morph(app.morph_from, teaser_card_rect(.NATIVE, .{rest_x, 0, W - rest_x, xx window_h}), 1 - morph_e);
+        else                draw_patch_morph(app.morph_from, teaser_card_rect(.PATCH, .{0, 0, rest_x, xx window_h}), 1 - morph_e);
     }
 
     strip_a := smoothstep(0.55, 1.0, closed);
@@ -672,10 +681,15 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float) {
     show_version := area.w - card_w >= 2 * 100 * S;
     if show_version  card_w = min(card_w, area.w - 2 * 104 * S);
 
+    // Grown out of the split screen's card: the dialogue box and the
+    // version tag wait for it.
+    morph_e, morphing := morph_progress(.PATCH);
+    grew := app.morph_side == .PATCH && app.morph_open && app.morph_start == app.open_time[Mode.PATCH];
+    after := ifx grew then MORPH_TIME * 0.6 else 0.0;
     card_sa := fade_in(since, 0.02);
     inner_sa := fade_in(since, 0.12);
-    dlg_sa := fade_in(since, 0.09);
-    tag_sa := fade_in(since, 0.18);
+    dlg_sa := fade_in(since, 0.09 + after);
+    tag_sa := fade_in(since, 0.18 + after);
 
     dialogue_h := dialogue_height(card_w, app.dialogue);
     spring_update(*app.panel_height, dt, 220, 26);
@@ -686,35 +700,37 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float) {
     top := caption + max(8 * S, (area.h - caption - footer_h - stack_h) / 2);
     card := Rect.{area.x + (area.w - card_w) / 2, top + tab_h, card_w, card_h};
 
+    app.patch_card = card;
     card_a := intro.card_a * alpha * card_sa;
-    global_alpha = card_a;
-    draw_card(card);
-    panel := inset(card, CARD_FRAME * S);
-    content := Rect.{panel.x + PANEL_PADDING * S, panel.y + PANEL_PADDING * S, panel.w - 2 * PANEL_PADDING * S, 0};
+    if morphing {
+        // Growing out of its card here; shrinking back, it's drawn by
+        // draw_side, towards its card.
+        global_alpha = intro.card_a * alpha;
+        if app.morph_open  draw_patch_morph(card, app.morph_from, morph_e);
+    } else {
+        global_alpha = card_a;
+        draw_card(card);
+        panel := inset(card, CARD_FRAME * S);
+        content := Rect.{panel.x + PANEL_PADDING * S, panel.y + PANEL_PADDING * S, panel.w - 2 * PANEL_PADDING * S, 0};
 
-    // Content: on a screen change the old one fades out, then the new one in.
-    transition := app.transition;
-    content_alpha := screen_fade(transition);
+        // Content: on a screen change the old one fades out, then the new one in.
+        transition := app.transition;
+        content_alpha := screen_fade(transition);
 
-    was_blocked := ui.blocked;
-    ui.blocked = was_blocked || transition < 0.5 || card_a * inner_sa < 0.9;
-    global_alpha = content_alpha * card_a * inner_sa;
-    used: float;
-    {
-        push_clip(panel);
-        if app.shown_screen == {
-          case .SELECT;   used = screen_select(content);
-          case .READY;    used = screen_ready(content);
-          case .PATCHING; used = screen_patching(content);
-          case .DONE;     used = screen_done(content);
-          case .FAILED;   used = screen_failed(content);
+        was_blocked := ui.blocked;
+        ui.blocked = was_blocked || transition < 0.5 || card_a * inner_sa < 0.9;
+        global_alpha = content_alpha * card_a * inner_sa;
+        used: float;
+        {
+            push_clip(panel);
+            used = patch_screen(content);
         }
-    }
-    global_alpha = card_a;
-    ui.blocked = was_blocked;
-    app.panel_height.target = used + 2 * PANEL_PADDING * S;
+        global_alpha = card_a;
+        ui.blocked = was_blocked;
+        app.panel_height.target = used + 2 * PANEL_PADDING * S;
 
-    draw_title_tab(card, patch_tab_label());
+        draw_title_tab(card, patch_tab_label());
+    }
     if show_version {
         global_alpha = intro.tag_a * alpha * tag_sa;
         draw_version_tag(card);
@@ -724,6 +740,58 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float) {
     dialogue := Rect.{card.x, card.y + card.h + gap, card.w, dialogue_h};
     draw_dialogue(dialogue, "Patcher", app.dialogue, app.dialogue_start);
     global_alpha = 1;
+}
+
+// The patcher's screen in `content` (x, y, width). Returns the height used.
+patch_screen :: (content: Rect) -> float {
+    if app.shown_screen == {
+      case .SELECT;   return screen_select(content);
+      case .READY;    return screen_ready(content);
+      case .PATCHING; return screen_patching(content);
+      case .DONE;     return screen_done(content);
+      case .FAILED;   return screen_failed(content);
+    }
+    return 0;
+}
+
+// The patcher's card on the split screen and its open card are one card:
+// opening the side grows it into place, going back shrinks it into the
+// split screen's card. As the launcher's morph (draw_launcher_morph): the
+// wooden frame moves and resizes with an ease-out and a warm light behind
+// it, the split screen's contents fade out early and the open screen fades
+// in late, each at its own size and centred, and the title tab widens
+// from "PlayStation" to the screen's name, the two crossfading. `l` is how
+// far it is the open card, 0 to 1. It takes no input.
+draw_patch_morph :: (open_card: Rect, teaser: Rect, l: float) {
+    S := ui_scale();
+    r := lerp_rect(teaser, open_card, l);
+    was_blocked := ui.blocked;
+    ui.blocked = true;
+    defer ui.blocked = was_blocked;
+    base_alpha := global_alpha;
+    defer global_alpha = base_alpha;
+
+    glow := sin(PI * clamp(l, 0, 1));
+    if glow > 0.01  draw_shape(.ROUND_RECT, inset(r, -14 * S), .{fill = rgb(0xFFF1A0, 0.30 * glow), radius = 24 * S, softness = 24 * S});
+    draw_card(r);
+    panel := inset(r, CARD_FRAME * S);
+
+    card_a := 1 - smoothstep(0.0, 0.45, l);
+    if card_a > 0.01 {
+        push_clip(panel);
+        global_alpha = base_alpha * card_a;
+        draw_teaser_body(.PATCH, .{r.x + (r.w - teaser.w) / 2, r.y, teaser.w, teaser.h}, 0);
+    }
+    {
+        push_clip(panel);
+        global_alpha = base_alpha * smoothstep(0.38, 0.95, l);
+        content_w := open_card.w - 2 * (CARD_FRAME + PANEL_PADDING) * S;
+        used := patch_screen(.{panel.x + (panel.w - content_w) / 2, panel.y + PANEL_PADDING * S, content_w, 0});
+        app.panel_height.target = used + 2 * PANEL_PADDING * S;
+    }
+    global_alpha = base_alpha;
+    draw_title_tab(r, "PlayStation", patch_tab_label(), l);
+    ui.hand_target_set = false;   // the pointing hand waits for the card to settle
 }
 
 // --- The split screen: a card for each side ---
@@ -776,7 +844,7 @@ draw_teaser :: (side: Mode, pane: Rect, alpha: float) {
     h := a.hover.value;
 
     card := teaser_card_rect(side, pane);
-    if native  app.teaser_card = card;
+    app.teaser_cards[side] = card;
     card.y -= 2 * S * h;   // hovered, it lifts a little
 
     global_alpha = alpha;
@@ -1204,16 +1272,27 @@ patch_tab_label :: () -> string {
     return "";
 }
 
-draw_title_tab :: (card: Rect, label: string) {
+// The gold tab on a card's top edge. Morphing (`to`, `t` 0..1), it widens
+// or narrows from `label`'s width to `to`'s, the two names crossfading.
+draw_title_tab :: (card: Rect, label: string, to := "", t := 0.0) {
     S := ui_scale();
     style := Text_Style.{font = .HEAVY, size = 17 * S, color = Theme.gold_text};
     w := text_width(label, style) + 52 * S;
+    if to.count  w += (text_width(to, style) + 52 * S - w) * t;
     tab := Rect.{card.x + 26 * S, card.y - 20 * S, w, 40 * S};
     draw_shadow(tab, 20 * S, 6 * S, rgb(0x5A2A00, 0.30), 3 * S);
     draw_rect(tab, Theme.gold_top, 20 * S, fill_bottom = Theme.gold_bottom, border = 2 * S, border_color = Theme.gold_edge);
     draw_rect(.{tab.x + 8 * S, tab.y + 4 * S, tab.w - 16 * S, 13 * S}, rgb(0xFFFFFF, 0.45), 7 * S, fill_bottom = rgb(0xFFFFFF, 0.05));
     draw_heart_small(tab.x + 15 * S, tab.y + tab.h / 2, 5.5 * S, Theme.heart_red);
-    draw_label_centered(label, .{tab.x + 14 * S, tab.y, tab.w - 14 * S, tab.h}, style);
+    text_r := Rect.{tab.x + 14 * S, tab.y, tab.w - 14 * S, tab.h};
+    if !to.count { draw_label_centered(label, text_r, style); return; }
+    base_alpha := global_alpha;
+    defer global_alpha = base_alpha;
+    push_clip(.{tab.x + 22 * S, tab.y, tab.w - 30 * S, tab.h});
+    global_alpha = base_alpha * (1 - smoothstep(0.25, 0.55, t));
+    draw_label_centered(label, text_r, style);
+    global_alpha = base_alpha * smoothstep(0.45, 0.8, t);
+    draw_label_centered(to, text_r, style);
 }
 
 draw_heart_small :: (cx: float, cy: float, r: float, color: Color) {
