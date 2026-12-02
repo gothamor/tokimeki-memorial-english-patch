@@ -19,9 +19,9 @@
 //   game.ff_toggle=0|1      the key starts and stops it (else: while held)
 //   game.ff_sound=0|1       the sound while fast-forwarding (sped up), or none
 //   game.state_slot=1..10   the save state slot the keys use
-//   game.pacing=auto|display|vrr|timer   frame pacing (display.jai)
+//   game.pacing=auto|vrr|timer   frame pacing (render/pacing.jai)
 //   game.beam=0|1           the CRT beam simulator (120 Hz and faster displays)
-//   game.hdr=0|1, game.hdr_white=NITS    HDR output, and how bright white is
+//   game.beam_gain=40..100  its brightness against clarity (percent)
 //
 // The launcher passes the file to the game (--settings PATH). The game
 // reads it before its window opens and writes back what the player changes
@@ -67,12 +67,11 @@ PAD_FF_BITS   :: u16.[0, PAD_L3, PAD_R3];
 FF_SPEEDS :: s32.[2, 3, 4, 6, 8, 0];   // 0: as fast as it goes
 STATE_SLOTS :: 10;
 
-// Frame pacing (render/display.jai "Frame pacing").
-Pacing :: enum u8 { AUTO; DISPLAY; VRR; TIMER; }
-PACING_NAMES :: string.["auto", "display", "vrr", "timer"];
+// Frame pacing (render/pacing.jai).
+Pacing :: enum u8 { AUTO; VRR; TIMER; }
+PACING_NAMES :: string.["auto", "vrr", "timer"];
 
-HDR_WHITE_MIN :: 80;
-HDR_WHITE_MAX :: 480;
+BEAM_GAINS :: s32.[100, 85, 70, 55, 40];   // game.beam_gain's choices (the Display tab)
 
 WINDOW_SCALE_MAX :: 5;
 
@@ -91,8 +90,7 @@ Game_Settings :: struct {
     state_slot: s32 = 1;
     pacing: Pacing;
     beam: bool;
-    hdr: bool;
-    hdr_white: s32 = 200;
+    beam_gain: s32 = 70;
 }
 
 // The keys (Japanese convention, as the test harness: C = Circle confirms,
@@ -171,8 +169,8 @@ game_settings_parse_line :: (s: *Game_Settings, line: string) -> bool {
     if key == "ff_toggle"  { s.ff_toggle = value == "1"; return true; }
     if key == "ff_sound"   { s.ff_sound = value != "0"; return true; }
     if key == "beam"       { s.beam = value == "1"; return true; }
-    if key == "hdr"        { s.hdr = value == "1"; return true; }
-    if key == "hdr_white"  { s.hdr_white = cast(s32) clamp(string_to_int(value), HDR_WHITE_MIN, HDR_WHITE_MAX); return true; }
+    if key == "beam_gain"  { s.beam_gain = cast(s32) clamp(string_to_int(value), 40, 100); return true; }
+    if key == "pacing" && value == "display"  { s.pacing = .AUTO; return true; }
     if key == "state_slot" { s.state_slot = cast(s32) clamp(string_to_int(value), 1, STATE_SLOTS); return true; }
     if key == "ff_speed" {
         v := cast(s32) string_to_int(value);
@@ -257,8 +255,7 @@ game_settings_lines :: (s: *Game_Settings) -> [] string {
     array_add(*lines, tprint("game.state_slot=%", s.state_slot));
     array_add(*lines, tprint("game.pacing=%", PACING_NAMES[s.pacing]));
     array_add(*lines, tprint("game.beam=%", cast(s32) s.beam));
-    array_add(*lines, tprint("game.hdr=%", cast(s32) s.hdr));
-    array_add(*lines, tprint("game.hdr_white=%", s.hdr_white));
+    array_add(*lines, tprint("game.beam_gain=%", s.beam_gain));
     return lines;
 }
 
@@ -283,7 +280,7 @@ game_settings_load :: (path: string, s: *Game_Settings) -> bool {
 game_settings_options_differ :: (a: *Game_Settings, b: *Game_Settings) -> bool {
     if memcmp(a.hotkeys.data, b.hotkeys.data, size_of(type_of(a.hotkeys))) != 0  return true;
     return a.pad_ff != b.pad_ff || a.ff_speed != b.ff_speed || a.ff_toggle != b.ff_toggle || a.ff_sound != b.ff_sound ||
-           a.state_slot != b.state_slot || a.pacing != b.pacing || a.beam != b.beam || a.hdr != b.hdr || a.hdr_white != b.hdr_white;
+           a.state_slot != b.state_slot || a.pacing != b.pacing || a.beam != b.beam || a.beam_gain != b.beam_gain;
 }
 
 game_settings_copy_options :: (to: *Game_Settings, from: *Game_Settings) {
@@ -295,8 +292,7 @@ game_settings_copy_options :: (to: *Game_Settings, from: *Game_Settings) {
     to.state_slot = from.state_slot;
     to.pacing = from.pacing;
     to.beam = from.beam;
-    to.hdr = from.hdr;
-    to.hdr_white = from.hdr_white;
+    to.beam_gain = from.beam_gain;
 }
 
 // After reading every line: a key a button has (from before hotkeys

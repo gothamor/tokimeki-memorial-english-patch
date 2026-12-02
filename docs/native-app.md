@@ -382,7 +382,11 @@ no longer writes it), and since 2026-12-02 one `crt.TV.KEY=VALUE` line for
 each TV setting the player changed from the TV's own (below).
 
 **Control Panel ▸ Game** (`apps/control.jai`, 520 x 580, taller than the
-other panels: `panel_size`). Five tabs. *Play* (2026-12-03,
+other panels: `panel_size`). Five tabs; *Window* is called *Display*
+since 2026-12-03 and has a Motion section: frame pacing (Automatic,
+Variable refresh, the console's own clock; in the game, a line on what
+the display does), the CRT beam simulator and its brightness
+(native-port.md "Frame pacing", "CRT beam simulator"). *Play* (2026-12-03,
 `draw_play_page`): fast-forward's speed (2 to 8 times, or as fast as it
 goes), how its key works (held, or press to start and stop), the sound
 sped up or silent; the save state slot, with what the keys do. In the

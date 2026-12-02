@@ -151,7 +151,7 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
     tab_names: [5] string;
     tab_names[0] = ifx p == .GAME then "Tokimeki Memorial" else ifx p == .DATE_TIME then "Date & Time" else ifx p == .TASKBAR then "Taskbar Options" else PANEL_NAMES[p];
     tab_names[1] = "CRT settings";
-    tab_names[2] = "Window";
+    tab_names[2] = "Display";
     tab_names[3] = "Controls";
     tab_names[4] = "Play";
     tabs: [] string = tab_names;
@@ -518,7 +518,7 @@ draw_crt_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     }
 }
 
-// --- Game Properties ▸ Window ---
+// --- Game Properties ▸ Display ---
 
 WINDOW_SIZE_CHOICES :: string.["As I left it", "640 x 480 (2x)", "960 x 720 (3x)", "1280 x 960 (4x)", "1600 x 1200 (5x)"];
 
@@ -545,7 +545,7 @@ draw_window_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     y += 24 * S;
     desk_checkbox(x + 8 * S, y, inner_w - 8 * S, ifx desk_in_game then "Fullscreen" else "Start in fullscreen", *gs.fullscreen, hash_id("fullscreen", salt));
     y += 28 * S;
-    para("F11 or Alt+Enter switch between fullscreen and the window while you play, and the game starts the way you left it.");
+    para("F11 or Alt+Enter switch while you play; the game starts the way you left it.");
     y += 14 * S;
 
     desk_heading("WINDOW", x, y, right);
@@ -564,10 +564,35 @@ draw_window_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     }
     y += 14 * S;
 
-    desk_heading("WHILE YOU PLAY", x, y, right);
+    desk_heading("MOTION", x, y, right);
     y += 24 * S;
-    para("Esc pauses the game and opens these same settings over it, with your desktop's notes. F4 changes the TV, Shift+F4 its curve, F5 its colour temperature. What you change in the game is kept here, and the other way round.");
+    draw_text("Frame pacing:", x + 8 * S, y + 6 * S, style);
+    label_w := 118 * S;
+    pick = desk_dropdown(.{x + label_w, y, min(300 * S, inner_w - label_w), 28 * S}, PACING_TITLES, cast(s64) gs.pacing, hash_id("pacing", salt));
+    if pick >= 0  gs.pacing = cast(Pacing) pick;
+    y += 36 * S;
+    para(PACING_ABOUT[gs.pacing]);
+    status := ifx desk_in_game then pacing_status() else "";
+    if status.count { y += 2 * S; para(status); }
+    y += 10 * S;
+    desk_checkbox(x + 8 * S, y, inner_w - 8 * S, "CRT beam simulator (displays of 120 Hz and more)", *gs.beam, hash_id("beam", salt));
+    y += 30 * S;
+    draw_text("Brightness:", x + 8 * S, y + 6 * S, style);
+    gain := 2;
+    for BEAM_GAINS  if it == gs.beam_gain  gain = it_index;
+    pick = desk_dropdown(.{x + label_w, y, min(300 * S, inner_w - label_w), 28 * S}, BEAM_GAIN_TITLES, gain, hash_id("beamgain", salt), enabled = gs.beam);
+    if pick >= 0  gs.beam_gain = BEAM_GAINS[pick];
+    y += 36 * S;
+    para("Each refresh lights only the band a TV's beam would be drawing, fading like a phosphor: motion as clear as on a tube, which it flickers like.");
 }
+
+PACING_TITLES :: string.["Automatic", "Variable refresh (G-SYNC, FreeSync)", "The console's own clock"];
+PACING_ABOUT :: string.[
+    "On a 60, 120 or 240 Hz display the game follows its refresh, so every frame is shown equally long. Otherwise, the console's own clock.",
+    "For G-SYNC and FreeSync displays: each frame is shown as soon as it's made, so the display refreshes at the console's own 59.83 frames a second.",
+    "The console's 59.83 frames a second, shown at each refresh: a frame is now and then shown twice.",
+];
+BEAM_GAIN_TITLES :: string.["Brightest (less clear)", "Brighter", "Balanced", "Clearer", "Clearest (dimmer)"];
 
 // --- Game Properties ▸ Controls ---
 

@@ -30,6 +30,8 @@ point_sampler: *ID3D11SamplerState;
 constants:    *ID3D11Buffer;
 shown_serial: u64;
 frame_w, frame_h: s32;
+checked_at: s64;          // check_output's count
+output_monitor: HMONITOR;
 copy:         [] u32;
 
 ok :: (hr: HRESULT, what: string) -> bool {
@@ -71,8 +73,8 @@ crt_frame :: (target: *ID3D11RenderTargetView, width: s32, height: s32) -> bool 
     return true;
 }
 
-// The game's newest frame into the texture (when there's a new one).
-upload_frame :: () {
+// The game's newest frame into the texture (when there's a new one: true).
+upload_frame :: () -> bool {
     s := *runtime.screen;
     lock(*s.lock);
     fresh := s.latest.serial != shown_serial;
@@ -89,13 +91,14 @@ upload_frame :: () {
             ID3D11DeviceContext_Unmap(ctx, texture, 0);
         }
     }
+    return fresh;
 }
 
 // The picture as the window shows it, into `target`: the frame (through
-// the CRT), then the Esc window and the notifications.
-draw_window :: (target: *ID3D11RenderTargetView, width: s32, height: s32) {
+// the CRT), then (with_overlay) the Esc window and the notifications.
+draw_window :: (target: *ID3D11RenderTargetView, width: s32, height: s32, with_overlay := true) {
     if crt_preset != .OFF && crt_ready() && crt_frame(target, width, height) {
-        overlay_draw(ctx, target, width, height);
+        if with_overlay  overlay_draw(ctx, target, width, height);
         return;
     }
     mapped: D3D11_MAPPED_SUBRESOURCE;
@@ -126,7 +129,7 @@ draw_window :: (target: *ID3D11RenderTargetView, width: s32, height: s32) {
     ID3D11DeviceContext_Draw(ctx, 3, 0);
     none: *ID3D11ShaderResourceView;
     ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, *none);
-    overlay_draw(ctx, target, width, height);   // the Esc window and notifications
+    if with_overlay  overlay_draw(ctx, target, width, height);   // the Esc window and notifications
 }
 
 #scope_export
@@ -150,6 +153,14 @@ present_init :: (hwnd: HWND) -> bool {
         if !ok(IDXGIObject_GetParent(adapter, *uid(IDXGIFactory2_UUID), xx *factory), "IDXGIFactory2")  return false;
     }
     defer IUnknown_Release(factory);
+    // One frame queued, not three (render/pacing.jai).
+    {
+        dxgi1: *IDXGIDevice1;
+        if SUCCEEDED(IUnknown_QueryInterface(device, *uid(IDXGIDevice1_UUID), xx *dxgi1)) {
+            IDXGIDevice1_SetMaximumFrameLatency(dxgi1, 1);
+            IUnknown_Release(dxgi1);
+        }
+    }
 
     desc: DXGI_SWAP_CHAIN_DESC1;
     desc.Format = .B8G8R8A8_UNORM;
@@ -197,7 +208,40 @@ present_init :: (hwnd: HWND) -> bool {
     copy = NewArray(FRAME_MAX_W * FRAME_MAX_H, u32);
     if !crt_init(device, ctx)  print("The CRT display is unavailable.\n");
     if !overlay_init(device)  print("The settings page is unavailable.\n");
+    if !beam_init(device)  print("The CRT beam simulator is unavailable.\n");
+    pacing_start(window_output());
     return true;
+}
+
+// The monitor the window is on (the first one, when Windows can't say: a
+// hidden window).
+window_output :: () -> *IDXGIOutput {
+    out: *IDXGIOutput;
+    // TOKI_PACING_OUTPUT=N (development): the adapter's output N instead
+    // (a hidden window is on no monitor).
+    forced := env("TOKI_PACING_OUTPUT");
+    if !forced.count && SUCCEEDED(IDXGISwapChain_GetContainingOutput(swap_chain, *out)) && out  return out;
+    dxgi_device: *IDXGIDevice;
+    adapter: *IDXGIAdapter;
+    if FAILED(IUnknown_QueryInterface(device, *uid(IDXGIDevice_UUID), xx *dxgi_device))  return null;
+    defer IUnknown_Release(dxgi_device);
+    if FAILED(IDXGIDevice_GetAdapter(dxgi_device, *adapter))  return null;
+    defer IUnknown_Release(adapter);
+    if FAILED(IDXGIAdapter_EnumOutputs(adapter, cast(u32) ifx forced.count then string_to_int(forced) else 0, *out))  return null;
+    return out;
+}
+
+// Now and then: the window may have moved to another monitor.
+check_output :: () {
+    checked_at += 1;
+    if checked_at % 60 != 0  return;
+    out := window_output();
+    if !out  return;
+    desc: DXGI_OUTPUT_DESC;
+    IDXGIOutput_GetDesc(out, *desc);
+    if desc.Monitor == output_monitor { IUnknown_Release(out); return; }
+    output_monitor = desc.Monitor;
+    pacing_set_output(out);
 }
 
 // The function keys: change a setting, say so on screen, and keep it
@@ -220,8 +264,9 @@ present_next_white :: () {
     game_settings_save();
 }
 
-// Draw the latest frame.
-present_frame :: () {
+// Draw the latest frame. With the beam simulator (fph > 0): this
+// refresh's part of the CRT frame, `raster` (0..1) into it (beam.hlsl).
+present_frame :: (fph: float = 0, raster: float = 0) {
     if game_window.resized {
         game_window.resized = false;
         release(*rtv);
@@ -231,9 +276,57 @@ present_frame :: () {
         }
     }
     if !rtv  return;
-    upload_frame();
-    draw_window(rtv, game_window.width, game_window.height);
+    check_output();
+    fresh := upload_frame();
+    w, h := game_window.width, game_window.height;
+    if fph > 0 && beam_ready() {
+        if fresh || beam_needs_frame(w, h) {
+            target := beam_next_target(w, h);
+            if target { draw_window(target, w, h, with_overlay = false); beam_frame_done(); }
+        }
+        if beam_draw(ctx, rtv, w, h, fph, raster, game_settings.beam_gain / 100.0) {
+            overlay_draw(ctx, rtv, w, h);
+            IDXGISwapChain_Present(swap_chain, 1, 0);
+            return;
+        }
+    }
+    draw_window(rtv, w, h);
     IDXGISwapChain_Present(swap_chain, 1, 0);
+}
+
+// TOKI_BEAM_SHOTS=1 (development): F10 saves each refresh of a CRT frame as
+// the beam simulator draws it (the window hidden: from the current frame).
+save_beam_pictures :: (dir: string, fph: float) -> s64 {
+    w := game_window.width; h := game_window.height;
+    if w <= 0 || h <= 0 || fph <= 0 || !beam_ready()  return 0;
+    upload_frame();
+    for 1..2 {   // the frame as both the newest and the one before
+        target := beam_next_target(w, h);
+        if !target  return 0;
+        draw_window(target, w, h, with_overlay = false);
+        beam_frame_done();
+    }
+    tex, staging: *ID3D11Texture2D;
+    target: *ID3D11RenderTargetView;
+    defer { release(*target); release(*tex); release(*staging); }
+    if !make_texture(w, h, .B8G8R8A8_UNORM, .RENDER_TARGET, *tex, rt = *target)  return 0;
+    td: D3D11_TEXTURE2D_DESC;
+    ID3D11Texture2D_GetDesc(tex, *td);
+    td.Usage = .STAGING; td.BindFlags = 0; td.CPUAccessFlags = .READ;
+    if FAILED(ID3D11Device_CreateTexture2D(device, *td, null, *staging))  return 0;
+    count := cast(s64) (fph + 0.999);
+    for k: 0..count - 1 {
+        if !beam_draw(ctx, target, w, h, fph, k / fph, game_settings.beam_gain / 100.0)  return k;
+        ID3D11DeviceContext_CopyResource(ctx, staging, tex);
+        mapped: D3D11_MAPPED_SUBRESOURCE;
+        if FAILED(ID3D11DeviceContext_Map(ctx, staging, 0, .READ, 0, *mapped))  return k;
+        bgra := NewArray(w * h * 4, u8,, temp);
+        for y: 0..h - 1  memcpy(bgra.data + y * w * 4, cast(*u8) mapped.pData + y * cast(s64) mapped.RowPitch, w * 4);
+        ID3D11DeviceContext_Unmap(ctx, staging, 0);
+        for i: 0..w * h - 1  bgra[i * 4 + 3] = 255;
+        write_png_bgra(tprint("%/beam_%.png", dir, k), w, h, bgra);
+    }
+    return count;
 }
 
 // The window's picture as it's shown (the game, the CRT, the Esc window),

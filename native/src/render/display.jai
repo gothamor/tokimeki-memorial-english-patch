@@ -84,6 +84,7 @@ capture_display :: () {
         }
     }
     f.serial += 1;
+    pacing_frame_made();
 }
 
 // TOKI_FRAME_STATS=1: every 5 s, how long the game's frames took (from one
@@ -108,8 +109,8 @@ frame_stats :: (now: s64, freq: s64, remaining: s64) {
         if remaining <= 0  st.late += 1;
     } else st.start = now;
     if now - st.start >= 5 * freq && st.frames {
-        print("[frames] % frames, work avg % ms, max % ms, late %\n", st.frames,
-              formatFloat(st.work_sum / st.frames, trailing_width = 2), formatFloat(st.work_max, trailing_width = 1), st.late);
+        print("[frames] % frames, work avg % ms, max % ms, late %, sound queued %\n", st.frames,
+              formatFloat(st.work_sum / st.frames, trailing_width = 2), formatFloat(st.work_max, trailing_width = 1), st.late, audio_out_queued());
         st.frames = 0; st.late = 0; st.work_sum = 0; st.work_max = 0; st.start = now;
     }
     // The next frame's work starts when this wait ends: at the tick.
@@ -121,9 +122,23 @@ pace_frame :: () {
     s := *runtime.screen;
     if s.fast_until && runtime.libetc.vblanks == s.fast_until  print("[ready] frame %, now at normal speed\n", s.fast_until);
     if !s.realtime || runtime.libetc.vblanks < s.fast_until  return;
-    if s.fast < 0 { s.next_tick = 0; return; }   // fast-forward, as fast as it goes
+    if s.fast < 0 { s.next_tick = 0; s.lock_rate = 0; return; }   // fast-forward, as fast as it goes
     freq: s64;
     QueryPerformanceFrequency_(*freq);
+    // Following the display (render/pacing.jai): its vertical blank ticks
+    // the frame, and the sound adjusts to the rate (audio_lock_step).
+    if s.fast == 0 && pacing.locked {
+        before, after: s64;
+        QueryPerformanceCounter_(*before);
+        frame_stats(before, freq, 1);
+        pacing_wait_tick();
+        QueryPerformanceCounter_(*after);
+        frame_stats_state.last = after;   // the next frame's work starts at the tick
+        s.lock_rate = pacing_lock_rate();
+        s.next_tick = after;
+        return;
+    }
+    s.lock_rate = 0;
     // The console's frame rate, nudged to keep the sound ring at its level
     // (audio/wasapi.jai, audio_pace_factor: at most 0.5%); fast-forward
     // divides it (the sound follows the game then, audio_out_frame).

@@ -13,6 +13,9 @@ compile_native_shaders :: (compile: (source: string, entry: string, target: stri
     ok &&= compile(crt_hlsl, "vs_main", "vs_4_0", tprint("%/crt_vs.cso", gen_dir));
     for string.["source", "signal", "encode", "decode", "phosphor", "blur_h", "blur_v", "hline", "screen"]
         ok &&= compile(crt_hlsl, tprint("ps_%", it), "ps_4_0", tprint("%/crt_%_ps.cso", gen_dir, it));
+    beam_hlsl := tprint("%src/render/beam.hlsl", root);   // the CRT beam simulator
+    ok &&= compile(beam_hlsl, "vs_main", "vs_4_0", tprint("%/beam_vs.cso", gen_dir));
+    ok &&= compile(beam_hlsl, "ps_main", "ps_4_0", tprint("%/beam_ps.cso", gen_dir));
     overlay_hlsl := tprint("%src/render/overlay.hlsl", root);   // the settings page and notifications
     ok &&= compile(overlay_hlsl, "vs_main", "vs_4_0", tprint("%/overlay_vs.cso", gen_dir));
     ok &&= compile(overlay_hlsl, "ps_main", "ps_4_0", tprint("%/overlay_ps.cso", gen_dir));

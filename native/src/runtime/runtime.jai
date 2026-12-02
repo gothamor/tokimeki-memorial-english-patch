@@ -226,6 +226,7 @@ runtime_frame_hook :: () {
         while r.screen.menu_open && !r.screen.quit  sleep_milliseconds(5);
         r.screen.paused = false;
         r.screen.next_tick = 0;   // pace from now on
+        pacing_drain();
     }
     update_pads();
     if r.screen.quit { memcards_flush(now = true); spu_write_wav(); game_allow_foreground(); ExitProcess(0); }
@@ -295,6 +296,7 @@ runtime_play :: () {
     last := runtime.libetc.vblanks;
     last_change := current_time_monotonic();
     reported := false;
+    beam_crt_frame: s64 = -1;
     while game_window_pump() {
         state_poll();
         // The settings page reads the gamepads while the game is paused.
@@ -302,7 +304,21 @@ runtime_play :: () {
         // A hidden window's Present returns at once (occluded): draw nothing
         // and pump messages about once a frame instead of spinning.
         if runtime.screen.hidden  Sleep(8);
-        else present_frame();
+        else if beam_wanted() && runtime.screen.fast == 0 {
+            // The CRT beam simulator: every refresh, its band of the CRT
+            // frame; on the blank where a CRT frame starts, the game's frame
+            // for it first (render/pacing.jai, beam.hlsl).
+            pacing_wait_refresh();
+            crt_frame_now := pacing.crt_frames;
+            raster := pacing.raster;
+            if crt_frame_now != beam_crt_frame { pacing_wait_frame(); beam_crt_frame = crt_frame_now; }
+            present_frame(cast(float) pacing.beam_fph, cast(float) raster);
+        } else {
+            // Following the display, or on a variable-refresh display: the
+            // game's next frame decides when to present (render/pacing.jai).
+            pacing_wait_frame();
+            present_frame();
+        }
         reset_temporary_storage();
         // A stall (development): no frame for 5 s while no debugger holds the
         // game and the settings page isn't open.

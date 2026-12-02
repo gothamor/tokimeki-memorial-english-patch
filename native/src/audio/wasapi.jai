@@ -38,6 +38,8 @@ Audio_Out :: struct {
     // rate converter.
     level:      float64;
     conv:       Rate_Converter;
+    draining:   bool;         // far too much queued: dropping until it's back at the target
+    trace_dry:  bool;         // TOKI_FRAME_STATS=1: say when it runs dry
     ctx:        #Context;           // the render thread's own (see audio_out_start)
     temp:       Temporary_Storage;
 }
@@ -74,6 +76,16 @@ audio_out_frame :: (frames: [] s16) {
         audio_out_queue(convert_rate(*a.conv, frames, cast(float64) fast));
         return;
     }
+    // Far too much queued (the game ran unpaced: tkn's --fast-until, a
+    // stall): the small steering would take a minute to bring it back, so
+    // let what's there play and drop the game's sound until it's down to
+    // the target again.
+    queued := audio_out_queued();
+    if queued > AUDIO_TARGET * 4 && a.open && a.primed  a.draining = true;
+    if a.draining {
+        if queued > AUDIO_TARGET + frames.count / 2 && a.open && a.primed { a.conv = .{}; return; }
+        a.draining = false;
+    }
     step := audio_lock_step();
     if step == 1 && a.conv.pos == 0 { audio_out_queue(frames); return; }
     audio_out_queue(convert_rate(*a.conv, frames, step));
@@ -84,9 +96,10 @@ audio_out_frame :: (frames: [] s16) {
 audio_lock_step :: () -> float64 {
     a := *audio_out;
     lock_rate := runtime.screen.lock_rate;
-    if lock_rate <= 0 || !a.open || !a.primed || !a.running { a.level = AUDIO_TARGET; return 1; }
+    if lock_rate <= 0 || !a.open || !a.primed || !a.running { a.level = AUDIO_TARGET + cast(float64) AUDIO_RATE / NTSC_FRAME_RATE; return 1; }
     a.level += (cast(float64) audio_out_queued() - a.level) * 0.03;
-    error := (a.level - AUDIO_TARGET) / AUDIO_TARGET;
+    target := AUDIO_TARGET + cast(float64) AUDIO_RATE / NTSC_FRAME_RATE;   // plus the frame just queued
+    error := (a.level - target) / AUDIO_TARGET;
     return lock_rate / NTSC_FRAME_RATE * (1 + clamp(error * 0.01, -0.005, 0.005));
 }
 
@@ -166,7 +179,10 @@ audio_pace_factor :: () -> float64 {
     return 1 + clamp(error * 0.01, -0.005, 0.005);
 }
 
-audio_out_start :: () { audio_out_start_from(runtime.main_ctx); }
+audio_out_start :: () {
+    audio_out.trace_dry = env("TOKI_FRAME_STATS") == "1";
+    audio_out_start_from(runtime.main_ctx);
+}
 
 // The same from a process that has no runtime (the launcher's music player):
 // `base` is copied, so the render thread never shares a context struct.
@@ -336,7 +352,7 @@ feed :: (s: *Stream) -> bool {
             a.last_l, a.last_r = l, r;
             a.fade_out = FADE_FRAMES;
         } else {
-            if a.primed { a.primed = false; a.underruns += 1; }
+            if a.primed { a.primed = false; a.underruns += 1; if a.trace_dry  print("[sound] ran dry at frame %\n", runtime.libetc.vblanks); }
             // Dry: the last frame fades to silence instead of stopping.
             if a.fade_out > 0 {
                 a.fade_out -= 1;

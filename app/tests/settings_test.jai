@@ -66,7 +66,7 @@ main :: () {
         a.pad_ff = 1;
         a.ff_speed = 0; a.ff_toggle = true; a.ff_sound = false;
         a.state_slot = 7;
-        a.pacing = .VRR; a.beam = true; a.hdr = true; a.hdr_white = 300;
+        a.pacing = .VRR; a.beam = true; a.beam_gain = 55;
         lines := game_settings_lines(*a);
         expect(has_line(lines, "game.hotkey.fast_forward=33") && has_line(lines, "game.hotkey.load_state=0"), "changed hotkeys");
         expect(!has_line(lines, "game.hotkey.save_state=113"), "a default hotkey has no line");
@@ -164,8 +164,8 @@ main :: () {
         game_settings_parse_line(*u, "game.pacing=warp");
         game_settings_parse_line(*u, "game.hotkey.load_state=27");   // Esc is the game's
         game_settings_parse_line(*u, "game.state_slot=99");
-        game_settings_parse_line(*u, "game.hdr_white=5000");
-        expect(u.ff_speed == 3 && u.pacing == .AUTO && u.hotkeys[Hotkey.LOAD_STATE] == 0 && u.state_slot == STATE_SLOTS && u.hdr_white == HDR_WHITE_MAX, "refused or clamped");
+        game_settings_parse_line(*u, "game.beam_gain=5");
+        expect(u.ff_speed == 3 && u.pacing == .AUTO && u.hotkeys[Hotkey.LOAD_STATE] == 0 && u.state_slot == STATE_SLOTS && u.beam_gain == 40, "refused or clamped");
     }
 
     // Keys and pads through the remapping.

@@ -29,6 +29,7 @@
 #load "hle/gte.jai";
 #load "render/soft.jai";
 #load "render/display.jai";
+#load "render/pacing.jai";
 #load "input/input.jai";
 #load "audio/gauss.jai";
 #load "audio/wasapi.jai";
@@ -37,6 +38,7 @@
 #load "render/crt_looks.jai";
 #load "settings.jai";
 #load "render/crt_d3d11.jai";
+#load "render/beam_d3d11.jai";
 #load "render/present_d3d11.jai";
 #load "render/overlay.jai";
 #load "platform/game_window.jai";

@@ -286,7 +286,9 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
                     name := tprint("shot_%.png", formatInt(runtime.screenshot_count, minimum_digits = 4));
                     // With the Esc window open: the window as it's shown (the game's frame alone otherwise;
                     // TOKI_WINDOW_SHOTS=1, development: always the window, with the badges and the CRT).
-                    if overlay_menu_open() || env("TOKI_WINDOW_SHOTS") == "1" { if save_window_picture(tprint("%/%", runtime.screenshot_dir, name))  print("Saved the window's picture: %\n", name); }
+                    if env("TOKI_BEAM_SHOTS") == "1" && beam_wanted() {
+                        print("Saved % beam refreshes\n", save_beam_pictures(runtime.screenshot_dir, cast(float) pacing.beam_fph));
+                    } else if overlay_menu_open() || env("TOKI_WINDOW_SHOTS") == "1" { if save_window_picture(tprint("%/%", runtime.screenshot_dir, name))  print("Saved the window's picture: %\n", name); }
                     else save_screenshot(tprint("%/%", runtime.screenshot_dir, name));
                     unlock(*runtime.screen.lock);
                     game_notify("Screenshot", name);

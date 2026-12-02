@@ -15,7 +15,8 @@ goes from album creation through name entry and the English prologue into
 the main game; an in-game save, quitting and loading it back work. Keys
 and gamepad buttons can be remapped, the mouse plays as a PlayStation
 Mouse, and the settings (TV, window, fullscreen, controls) are kept
-between runs since 2026-12-02. Not done yet: other controllers than the
+between runs since 2026-12-02. Fast-forward, save states, frame pacing
+that follows the display, and the CRT beam simulator since 2026-12-03. Not done yet: other controllers than the
 DualSense tried on hardware. Music, sound effects, the XA voices and the two movies play since
 2026-11-30. BS stills (the main screen's scenes, name
 entry, the prologue) are decoded natively since 2026-11-30.
@@ -881,6 +882,92 @@ save states"):
   memory card access; the sound across a load (muted runs); with the
   second memory card in use; a state kept across a rebuild (refused by
   design).
+
+### Frame pacing (2026-12-03)
+
+The console shows 59.826 frames a second; a PC display refreshes at its
+own rate. With the game on its own clock (`pace_frame`) and the newest
+frame presented every refresh, a 60 Hz display showed one frame twice
+every 6 s and a 144 Hz display showed frames for two and three refreshes
+in turn: a judder on every scroll. The presenter also let Windows queue
+three frames (about 50 ms). Now (render/pacing.jai, `game.pacing`,
+Control Panel ▸ Game ▸ Display):
+
+- **One frame queued** (`IDXGIDevice1::SetMaximumFrameLatency(1)`).
+- **A vertical-blank clock.** A thread at high priority waits on the
+  monitor's own blank (`IDXGIOutput::WaitForVBlank` on the window's
+  output, checked again every 60 presents; the first output when a hidden
+  window is on none, or `TOKI_PACING_OUTPUT=N`, development). It counts
+  blanks (a second return within half a refresh is the same blank; a wake
+  1.6 refreshes or more after the last counts the blanks it slept
+  through) and measures the rate as blanks over 8 seconds of the clock,
+  so one late wake doesn't move it. Measured here: 59.99 Hz and 144.00 Hz.
+- **Automatic** (the default): when the rate is within 1% of a multiple of
+  59.826 Hz (59.94, 60, 120, 180, 240 Hz), the game follows it. The clock
+  thread releases a semaphore on each blank where a game frame starts
+  (a phase accumulator, so a rate that moves a little as it's measured
+  never skips one), `pace_frame` waits on it, and the window thread
+  presents each new frame as soon as it's made (waiting for it up to 60%
+  of a refresh), so every frame stays on screen the same number of
+  refreshes. The game then runs at the display's rate (0.27% fast at
+  59.99 Hz); the sound is resampled by that difference, steered by the
+  ring's level (`audio_lock_step`). Otherwise the console's own clock.
+  Ticks that pile up while the Esc window has the game paused are dropped.
+- **Variable refresh** (G-SYNC, FreeSync): the console's own clock, and a
+  frame presented as soon as it's made and only then, so the display can
+  refresh at 59.826 Hz. Not tried: neither monitor here has it on.
+- **The console's own clock**: the old behaviour, minus two queued frames.
+- The sound ring is also kept from piling up: when far more than its
+  target is queued (the game ran unpaced: `--fast-until`, a stall), the
+  game's sound is dropped until it's back at the target, instead of
+  steering it down by 0.5% for a minute.
+
+Tested (hidden, muted, `TOKI_FRAME_STATS=1`, which now also prints the
+sound queued and, from the clock thread, `[blanks]` counted and frames
+released): on the 59.99 Hz monitor, Automatic locked, 300 frames per 5 s
+(299 on the console's clock), frame to frame within 0.3 ms, the queue
+steady at about 3,140 sample frames, no dry-out in 30 s; on the 144 Hz
+monitor it kept the console's clock (144 isn't a multiple). **Not checked:**
+the picture with the window shown (the judder gone, to the eye), a
+120/240 Hz display, variable refresh, moving the window between monitors.
+
+### CRT beam simulator (2026-12-03)
+
+On a display of 100 Hz or more (`game.beam`, Display ▸ "CRT beam
+simulator"), each refresh lights only the band of the picture a CRT's
+beam would be drawing then, and lets it fade like a phosphor, so motion is
+as clear as on a tube. The algorithm is Blur Busters' CRT Beam Simulator
+(Mark Rejhon and Timothy Lottes, MIT; `getPixelFromSimulatedCRT` of
+`crt-simulator.glsl`), written again in HLSL in render/beam.hlsl with its
+license and credit: in linear light, a channel of brightness L, scaled by
+refreshes per CRT frame and a gain (`game.beam_gain`, the Brightness
+drop-down: 100 to 40%), stays lit for that many refreshes from when the
+beam reaches its line; a refresh shows how much of that falls in it, from
+the frame being scanned and the tail of the one before. The original's
+third term (the next frame lighting the top edge on a fractional ratio)
+is left out: that frame isn't made yet.
+
+It runs over the finished picture (the frame through the TV, at the
+window's size: beam_d3d11.jai keeps the last two), before the Esc window
+and notifications, which stay steady. It paces the game itself: a CRT
+frame every `fph` refreshes, a whole number where the display fits (2 at
+120 Hz), else the rate over the console's (2.407 at 144 Hz), the game
+ticked on the blank where each starts and the window thread presenting
+every blank with that refresh's place in the CRT frame. Fast-forward
+turns it off while it runs.
+
+Tested (hidden, on the 144 Hz monitor with the composite TV):
+`TOKI_BEAM_SHOTS=1` makes F10 save each refresh of a CRT frame
+(beam_K.png): the top, middle and bottom bands lit in turn with bright
+parts fading into the next; 720 blanks and 299 game frames per 5 s, the
+sound queue steady (its one dry-out was F10's own stall: the frame lock
+is held while the pictures are written). **Not checked:** how it looks
+and flickers on the real display (the window was hidden), 120/240 Hz,
+the brightness choices by eye.
+
+HDR output (to run the masks and the beam at full strength) was looked
+at and left for later: neither monitor here has HDR on, so it couldn't be
+checked.
 
 ## MDEC: the pictures (2026-11-30)
 

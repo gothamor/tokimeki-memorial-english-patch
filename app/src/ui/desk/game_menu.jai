@@ -46,7 +46,7 @@ game_menu_install :: () {
 user32_gm :: #system_library "user32";
 gm_dpi_for :: (hwnd: HWND) -> u32 #foreign user32_gm "GetDpiForWindow";
 
-GM_TABS :: string.["TV", "Window", "Controls", "Play", "Notes"];
+GM_TABS :: string.["TV", "Display", "Controls", "Play", "Notes"];
 GM_NOTES_TAB :: 4;
 GM_W :: 640.0;   // the window, logical pixels
 GM_H :: 600.0;
