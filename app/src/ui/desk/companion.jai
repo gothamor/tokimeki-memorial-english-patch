@@ -278,7 +278,7 @@ draw_companion_link :: (w: *Desk_Win, owner_rect: Rect, active: bool) {
     // both thinner the farther it's pulled.
     stretch := clamp((dist - COMPANION_GAP) / (COMPANION_REACH - COMPANION_GAP), 0, 1);
     R := LINK_RADIUS * S * (1 - 0.3 * stretch);
-    waist := R * (0.55 - 0.3 * stretch);
+    waist := R * (0.75 - 0.5 * stretch);   // docked about three quarters as thick as its ends
     // Parting, it breaks in the middle and each half draws back (round-tipped)
     // while it thins into its window; joining, the reverse.
     reach := 0.5 * clamp(k, 0, 1) * clamp(k, 0, 1);

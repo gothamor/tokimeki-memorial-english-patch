@@ -476,7 +476,8 @@ it) and the Live Preview (Game Properties', right of it). A companion
   hourglass tube, like water between the windows (the shader's `LINK`
   shape, `shade_link`: two halves, each curving in from its window to the
   middle): 13 px half thick where it meets the windows, pinched to about
-  half between them, both thinner the farther it's pulled. Past 60 px
+  three quarters of that between them when docked, both thinner the
+  farther it's pulled (to a quarter at its reach). Past 60 px
   between its ends it breaks in the middle (no longer linked): each half
   draws back into its window, its tip rounded (a round cap that thickens
   a little after the break, never fuller than the half where it meets its

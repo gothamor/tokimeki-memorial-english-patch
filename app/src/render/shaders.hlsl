@@ -250,7 +250,7 @@ float4 shade_link(float2 p, float2 h, float r_end, float r_neck, float reach, fl
     // Parting, each tip thickens a little to a blunt round end (never
     // fuller than where it meets its window).
     float part = saturate((1.0 - 2.0 * reach) * 5.0);   // 0 joined .. 1 soon after it breaks
-    float r_tip = min(lerp(r_neck, max(r_neck, 0.4 * r_end), part), 0.55 * r_end);
+    float r_tip = min(lerp(r_neck, max(r_neck, 0.4 * r_end), part), lerp(r_end, 0.55 * r_end, part));
     float2 off1, off2;
     float r1, r2;
     float d1 = link_half(p, -h, dir, reach * L, r_end, r_tip, off1, r1);
