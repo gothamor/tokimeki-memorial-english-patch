@@ -3054,7 +3054,11 @@ the files and the overlays' code (2026-12-02); decoded by the launcher
   row 0x11, sheets from +0x2000); the Image Viewer shows them with the
   sprite sheets. **Not pictures:** `UFOCATCH.BIN` (DATE, to `0x801D0000`, the crane game) and
   `KATA_KAR.BIN` (1 sector, to `0x801E4000`) are sprite sets for their own
-  code.
+  code. A native dump of Yuko's crane game (2026-12-02, the
+  `date_yuko_arcade` scene at frame 8600) shows the crane and the prizes
+  are `EV_AS02`'s picture; from `UFOCATCH.BIN` only a 48×16 strip of light
+  dots (+0x2094, CLUT +0x200) was drawn. `KATA_KAR.BIN` starts with
+  halfword triples (a table), not pixels.
 - **ETC.EXN** has a table of the event files' LBAs at
   `0x8014F6C0` (−1 for none) and their sector counts at `0x8014F828`
   (bytes); `0x8013EB90` reads entry k to `0x801B0000` (in its mode 2;
@@ -3241,7 +3245,9 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   **Not drawn:** `EXAMINE` (a copy of MAINROM's chunks 4 and 9),
   `ALBUM`, `GIRLINFO`, `STAFF_R`, `STAFF_T`, `MEMCARD`, `XA` (not reached in
   a recorded run, so their CLUTs aren't known; `NAME_KAN` and `XA` start
-  with tables), `NOZOKI` (in "Event pictures");
+  with tables; the main screen's Save/Load pages draw MAINROM's pieces,
+  not `MEMCARD`; the `ending_shiori` scene stops before the staff roll),
+  `NOZOKI` (in "Event pictures");
   `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
 
 ### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`, `NAME_ENT`, `CALROM`, `SHIAI`, `SHATEKI`; 2026-12-02)
