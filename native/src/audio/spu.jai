@@ -57,9 +57,27 @@ Reverb :: struct {
     regs:    [32] u16;    // dAPF1 .. vRIN, in psx-spx's order (0x1F801DC0 + 2k)
     base:    u32;         // mBASE, bytes
     current: u32;         // the buffer address, bytes
-    out_l, out_r: s32;
-    in_l, in_r: s32;      // accumulated over two output samples
+    out_l, out_r: s32;    // the last 22 kHz output
     odd:     bool;
+    // The resampling filters' histories (REVERB_FIR), 44.1 kHz: the wet
+    // input, and the output with zeros between its 22 kHz samples.
+    down_l, down_r: [39] s16;
+    up_l, up_r:     [39] s16;
+    down_pos, up_pos: s64;
+}
+
+// psx-spx "Reverb Buffer Resampling": 39 taps, symmetric, every other one
+// zero but the middle (0x4000). Checked against DuckStation's executable
+// (2026-12-02: the same half, -1 .. 0x2806, stored as 16-bit pairs).
+REVERB_FIR :: s32.[-0x0001, 0, 0x0002, 0, -0x000A, 0, 0x0023, 0, -0x0067, 0, 0x010A, 0, -0x0268, 0, 0x0534, 0, -0x0B90, 0, 0x2806,
+                   0x4000,
+                   0x2806, 0, -0x0B90, 0, 0x0534, 0, -0x0268, 0, 0x010A, 0, -0x0067, 0, 0x0023, 0, -0x000A, 0, 0x0002, 0, -0x0001];
+
+// The filter over a history whose oldest sample is at `pos`.
+reverb_fir :: (hist: *[39] s16, pos: s64, shift: s32) -> s32 {
+    sum: s32;
+    for k: 0..38  sum += REVERB_FIR[k] * cast(s32) hist.*[(pos + k) % 39];
+    return clamp16(sum >> shift);
 }
 
 Spu :: struct {
@@ -171,6 +189,9 @@ spu_frame :: () {
 // tkn --wav FILE (development): everything mixed, as a 44.1 kHz stereo WAV,
 // written when the game stops.
 spu_write_wav :: () {
+    // Where the sound broke up (development): CD audio that ran short while
+    // playing and went on, and the output running dry (each a fade out and in).
+    if runtime.trace_reads || spu.wav_path  print("[sound] CD audio gaps %; output ran dry % time(s)\n", cd_audio.starved, audio_out.underruns);
     if !spu.wav_path  return;
     data_bytes := spu.wav.count * 2;
     header: [44] u8;
@@ -332,16 +353,21 @@ sample_voice :: (k: s64) -> s32, s32, s32 {
     return l, r, s;
 }
 
+// psx-spx "SPU Noise Generator": a timer counts down by the step (4..7,
+// SPUCNT bits 9-8) each sample; when it goes below zero the level shifts
+// in a parity bit and the timer is reloaded with 0x20000 >> shift (bits
+// 13-10), twice if once isn't enough. (It used to count up without a
+// bound at the fastest clocks.)
 tick_noise :: () {
-    // psx-spx "Noise Generator": the clock's shift (bits 13-10) and step (9-8).
     shift := cast(s32) ((spu.noise_clock >> 2) & 0xF);
     step := cast(s32) (spu.noise_clock & 3) + 4;
-    spu.noise_count += step << shift;   // simplified to one rate a sample
-    if spu.noise_count < 0x20000  return;
-    spu.noise_count -= 0x20000;
+    spu.noise_count -= step;
+    if spu.noise_count >= 0  return;
     n := cast,no_check(u16) spu.noise_level;
     parity := ((n >> 15) ^ (n >> 12) ^ (n >> 11) ^ (n >> 10) ^ 1) & 1;
     spu.noise_level = cast,no_check(s16) ((((cast(u32) n) << 1) | parity) & 0xFFFF);
+    spu.noise_count += cast(s32) 0x20000 >> shift;
+    if spu.noise_count < 0  spu.noise_count += cast(s32) 0x20000 >> shift;
 }
 
 // --- Reverb (psx-spx "SPU Reverb Formula", at 22,050 Hz) ---------------
@@ -436,17 +462,29 @@ spu_sample :: () -> s32, s32 {
         dry_l += cl; dry_r += cr;
         if spu.cd_reverb { wet_l += cl; wet_r += cr; }
     }
-    // Reverb runs at half the rate, on the inputs of the two samples.
+    // Reverb runs at half the rate: its input is filtered down to 22,050 Hz
+    // and its output filtered back up, through the hardware's 39-tap filter
+    // (psx-spx "Reverb Buffer Resampling").
     rv := *spu.reverb;
-    rv.in_l += wet_l; rv.in_r += wet_r;
+    rv.down_l[rv.down_pos] = cast(s16) clamp16(wet_l);
+    rv.down_r[rv.down_pos] = cast(s16) clamp16(wet_r);
+    rv.down_pos = (rv.down_pos + 1) % REVERB_FIR.count;
     rv.odd = !rv.odd;
+    made := false;
     if !rv.odd {
-        reverb_step(clamp16(rv.in_l >> 1), clamp16(rv.in_r >> 1));
-        rv.in_l = 0; rv.in_r = 0;
+        reverb_step(reverb_fir(*rv.down_l, rv.down_pos, 15), reverb_fir(*rv.down_r, rv.down_pos, 15));
+        made = true;
     }
+    // The 22 kHz output with a zero between samples, filtered with twice
+    // the gain (the zeros carry no energy).
+    rv.up_l[rv.up_pos] = cast(s16) ifx made then rv.out_l else 0;
+    rv.up_r[rv.up_pos] = cast(s16) ifx made then rv.out_r else 0;
+    rv.up_pos = (rv.up_pos + 1) % REVERB_FIR.count;
+    rev_l := reverb_fir(*rv.up_l, rv.up_pos, 14);
+    rev_r := reverb_fir(*rv.up_r, rv.up_pos, 14);
     out_l := clamp16(dry_l); out_r := clamp16(dry_r);
-    out_l = clamp16(out_l + ((rv.out_l * spu.reverb_vol_l) >> 15));
-    out_r = clamp16(out_r + ((rv.out_r * spu.reverb_vol_r) >> 15));
+    out_l = clamp16(out_l + ((rev_l * spu.reverb_vol_l) >> 15));
+    out_r = clamp16(out_r + ((rev_r * spu.reverb_vol_r) >> 15));
     out_l = clamp16((out_l * spu.main_l.level) >> 15);
     out_r = clamp16((out_r * spu.main_r.level) >> 15);
     tick_volume(*spu.main_l);

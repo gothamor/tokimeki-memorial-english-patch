@@ -115,7 +115,9 @@ pace_frame :: () {
     if !s.realtime || runtime.libetc.vblanks < s.fast_until  return;
     freq: s64;
     QueryPerformanceFrequency_(*freq);
-    period := cast(s64) (cast(float64) freq / NTSC_FRAME_RATE);
+    // The console's frame rate, nudged to keep the sound ring at its level
+    // (audio/wasapi.jai, audio_pace_factor: at most 0.5%).
+    period := cast(s64) (cast(float64) freq / NTSC_FRAME_RATE * audio_pace_factor());
     now: s64;
     QueryPerformanceCounter_(*now);
     if !s.next_tick || now - s.next_tick > period * 4  s.next_tick = now;   // first frame, or far behind: resync

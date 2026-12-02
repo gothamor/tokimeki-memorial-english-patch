@@ -4175,6 +4175,13 @@ Track 2 is 256 s of 44.1 kHz stereo, starting with the 2 s pregap. It holds
 two pieces separated by silence: sectors 244–3342 (41 s) and 3628–19071
 (206 s).
 
+**The game never plays it** (found 2026-12-02): the only CdlPlay is case 3
+of the CD request queue `0x800455C4` (CdControl(3) at `0x800456A8`),
+queued only through `0x80045414` with command 3, and no call to
+`0x80045414` in the EXE or any overlay passes 3 (they pass 0, 6, 9, 10,
+13, 14, 0x74). The two pieces are for a CD player (docs/native-port.md
+"Pops, and the hardware's filters").
+
 ### How the game plays the sequences
 
 This is the game's libsnd, read from the recompiled code; the launcher's

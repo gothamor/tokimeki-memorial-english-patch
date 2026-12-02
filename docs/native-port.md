@@ -818,8 +818,10 @@ output.
   in the DuckStation executable by its property that each index's four
   taps sum to about 0x8000, 512 values consistent across their two
   appearances), pitch and pitch modulation, ADSR as a rate counter
-  (DuckStation's model), volume sweeps, noise, the reverb (psx-spx's
-  formula at 22,050 Hz, work area from mBase to the end of sound RAM), the
+  (DuckStation's model), volume sweeps, noise (psx-spx's timer, since
+  2026-12-02), the reverb (psx-spx's formula at 22,050 Hz, work area from
+  mBase to the end of sound RAM; its input filtered down and its output
+  back up through the hardware's 39-tap filter since 2026-12-02), the
   CD input with its volume and the capture buffers at sound RAM
   0x000/0x400 (the game reads their peak for the speakers' mouth,
   `0x8007C030`), main volume. 737.1 stereo frames per video frame, at the
@@ -827,13 +829,17 @@ output.
 - **CD audio** (audio/cd.jai): libcd's streaming read moves the head at
   the drive's speed; each frame the real-time audio sectors it passed that
   match the game's file/channel filter are decoded (XA ADPCM, 4/8-bit,
-  mono/stereo, 37.8/18.9 kHz) and resampled linearly to 44.1 kHz; CdlPlay
-  reads Track 2 (CD-DA, `vdisc_read_audio`: the cue's second FILE starts
-  at LBA 298500). `--trace-reads` logs each stream's start.
+  mono/stereo, 37.8/18.9 kHz) and resampled to 44.1 kHz as the drive does
+  (since 2026-12-02, below); CdlPlay reads Track 2 (CD-DA,
+  `vdisc_read_audio`: the cue's second FILE starts at LBA 298500), which
+  the game never asks for (below). `--trace-reads` logs each stream's
+  start.
 - **Output** (audio/wasapi.jai): the default endpoint in shared mode,
   44.1 kHz 16-bit stereo with Windows' converter (AUTOCONVERTPCM), an
   event-driven thread reading a ring the game thread fills; reopened when
-  the device goes away. `tkn play --wav FILE` records the mix (dev).
+  the device goes away. `tkn play --wav FILE` records the mix (dev);
+  with it or `--trace-reads`, the game prints at the end how often CD
+  audio had a gap and the output ran dry (`[sound]`).
 
 **Three bugs found on the way** (all would have kept it silent):
 - `0x800AD310` is `VSyncCallback(func)` (libetc's table +0x14 with slot
@@ -871,10 +877,74 @@ is byte-identical before and after. `audio_out_start_from(ctx)` and
 `tick_noise` casts the noise level with `no_check`: a negative level
 failed the bounds check in debug builds (release builds behaved the same).
 
-**Not done:** the drive's 7-tap XA resampling filter (linear here) and
-reverb's resampling FIR; noise generator rate detail; a sample-level
-comparison with DuckStation (it has no audio dump); CD-DA (Track 2) is
-wired but no scene reached so far plays it.
+### Pops, and the hardware's filters (2026-12-02)
+
+**Pops.** The user heard the sound "peak and pop" now and then. Two
+causes, both measured on a hidden, muted run from boot through the
+narrated attract sequence (4,300 frames, `--trace-reads --wav`):
+- **The output ran dry** 9 times. The game paces its frames by the PC's
+  clock (`pace_frame`) and the sound card plays by its own; nothing kept
+  the ring between them filled, so it sat near empty, and a late frame,
+  the settings page's pause or the clocks drifting apart left the device a
+  burst of silence in the middle of a wave. Now (`audio/wasapi.jai`) the
+  render thread waits until `AUDIO_TARGET` (1,800 frames, 40 ms) is queued
+  before playing, again after running dry; running dry fades the last
+  frame out over 96 frames (2 ms) and starting again fades in; and
+  `audio_pace_factor` lengthens or shortens each frame by up to 0.5% so
+  the ring stays at that level (its level smoothed over about a second;
+  1 while no device plays). After: 0 times in the same run; a 3-second
+  pause on the settings page, once (the pause itself, faded).
+- **CD audio had gaps**: sectors are decoded once a video frame, so the
+  next sector could land after the samples before it ran out; in the
+  narration, two frames in thirty began with 562 or 703 of their 737
+  frames, and the voice stopped for the rest of the frame. Now a stream
+  (`cd_audio_frame`) is held back until one sector (`sector_frames`,
+  1,176 to 4,704 frames by format) and `CD_PREBUFFER` (1,500 frames) are
+  decoded: 1,500 frames (34 ms) later than before, which the speakers'
+  mouth follows too (it reads what is played). The counter (`starved`: a playing stream
+  ran short and then went on) gave 0 gaps; with the hold-back at 0 it
+  gave 102, so it sees them.
+- No sample of either recording reaches full scale (before or after).
+
+**The drive's XA resampling** (`xa_resample`): psx-spx's zigzag
+interpolation, seven outputs for every six 37,800 Hz inputs, each a
+29-tap filter of the last samples (18,900 Hz samples go in twice), with
+the tables read from DuckStation's executable (its second copy of seven
+rows of 29 values starting 0, 0, 0, 0, 0, -2, 10, -34: the start of
+psx-spx's Table1; each sums to about 0x7400, so the drive's XA is about
+0.9 dB below full scale). Which way the taps run was checked with a
+1 kHz sine: newest sample first gives a clean 1 kHz at 44.1 kHz (0.11%
+residual), the other way 53%. The narration's level went down by about
+that (RMS 4,632 to 4,284). The launcher's Music Player uses the same
+function.
+
+**The reverb's resampling** (`spu_sample`, `reverb_fir`): the wet input
+is filtered down to 22,050 Hz and the reverb's output, with zeros
+between its samples, filtered back up with twice the gain, through
+psx-spx's 39-tap filter (every other tap zero but the middle 0x4000; the
+other half, -1 .. 0x2806, is in DuckStation's executable as 16-bit
+pairs). It replaced averaging two inputs and holding each output for two
+samples.
+
+**The noise generator** (`tick_noise`): psx-spx's countdown (the step
+subtracted each sample, a reload of 0x20000 >> shift, twice if once
+isn't enough). The old version counted up by step << shift and took off
+0x20000 once a sample, so at the fastest clocks its counter grew without
+end.
+
+**Track 2 is never played.** The only CdlPlay in the code is case 3 of
+the CD request queue (`0x800455C4`, sending CdControl(3) at
+`0x800456A8`); requests come through `0x80045414` (command 3 queues
+SetMode, SetLoc and Play), and no call to it anywhere on the disc (the
+EXE and every overlay, scanned for `jal 0x80045414`) passes 3: they pass
+0, 6, 9, 10, 13, 14 or 0x74. The other direct CdControl calls take their
+command from a register: TwinBee's (TT.EXN `0x80142FA4`) is a SetLoc
+before a CdRead. So Track 2's two pieces (41 s and 206 s) are for a CD
+player; the CD-DA path stays wired but can't be heard in the game.
+
+**Not done:** a sample-level comparison with DuckStation (it has no audio
+dump); the sound heard on the user's speakers since these changes (the
+runs were muted).
 
 ## Movies (2026-11-30)
 

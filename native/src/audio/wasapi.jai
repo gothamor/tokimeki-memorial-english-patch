@@ -9,6 +9,17 @@
 AUDIO_RATE :: 44100;
 RING_FRAMES :: 16384;   // stereo frames, about 0.37 s
 
+// Pops (2026-12-02): the game paces itself by the PC's clock and the sound
+// card plays by its own, and nothing kept the ring between them filled, so
+// it sat near empty: a late frame, the settings page's pause or the two
+// clocks drifting apart ran it dry, and the device got a burst of silence
+// in the middle of a wave. Now the ring is filled to AUDIO_TARGET before
+// playing starts (again after running dry), the game's pace follows the
+// ring's level (audio_pace_factor, display.jai's pace_frame), and running
+// dry or starting again is a FADE_FRAMES fade, never a step.
+AUDIO_TARGET :: 1800;   // stereo frames queued ahead of the device's own buffer, about 40 ms
+FADE_FRAMES  :: 96;     // about 2 ms
+
 Audio_Out :: struct {
     ring:       [RING_FRAMES * 2] s16;
     write_pos:  u64;          // frames written by the game thread
@@ -16,7 +27,15 @@ Audio_Out :: struct {
     running:    bool;
     muted:      bool;         // tkn play --mute: consumed at the same pace, played as silence
     thread:     HANDLE;
-    underruns:  s64;
+    underruns:  s64;          // times the ring ran dry while playing
+    // The render thread's.
+    open:       bool;         // a device is playing (the game's pace follows the ring then)
+    primed:     bool;         // playing from the ring (else waiting for AUDIO_TARGET frames)
+    fade_in:    s32;          // frames into the fade after priming
+    fade_out:   s32;          // frames left of the fade after running dry
+    last_l, last_r: s32;      // the last frame played (what fades out)
+    // The game thread's: the ring's level, smoothed.
+    level:      float64;
     ctx:        #Context;           // the render thread's own (see audio_out_start)
     temp:       Temporary_Storage;
 }
@@ -40,6 +59,20 @@ audio_out_queue :: (frames: [] s16) {
 
 // Frames waiting in the ring (the game thread paces sound generation by it).
 audio_out_queued :: () -> s64 { return cast(s64) (audio_out.write_pos - audio_out.read_pos); }
+
+// The game thread, once a frame after queuing the frame's samples: how much
+// longer this frame should be, so the ring stays at AUDIO_TARGET (plus the
+// frame just queued) whatever the two clocks do: up to 0.5% either way (a
+// 59.826 Hz frame between 59.53 and 60.13 Hz, which nobody hears or sees).
+// 1 while nothing plays.
+audio_pace_factor :: () -> float64 {
+    a := *audio_out;
+    target := AUDIO_TARGET + cast(float64) AUDIO_RATE / NTSC_FRAME_RATE;
+    if !a.open || !a.primed || !a.running { a.level = target; return 1; }
+    a.level += (cast(float64) audio_out_queued() - a.level) * 0.03;
+    error := (a.level - target) / AUDIO_TARGET;
+    return 1 + clamp(error * 0.01, -0.005, 0.005);
+}
 
 audio_out_start :: () { audio_out_start_from(runtime.main_ctx); }
 
@@ -194,15 +227,33 @@ feed :: (s: *Stream) -> bool {
     get_buffer := method(s.render, 3, #type (this: *Com, frames: u32, data: **s16) -> HRESULT #c_call);
     if FAILED(get_buffer(s.render, want, *data))  return false;
     have := cast(s64) (a.write_pos - a.read_pos);
-    n := min(have, cast(s64) want);
-    for k: 0..n - 1 {
-        slot := cast(s64) ((a.read_pos + cast(u64) k) % RING_FRAMES);
-        data[k * 2] = a.ring[slot * 2];
-        data[k * 2 + 1] = a.ring[slot * 2 + 1];
-    }
-    if n < cast(s64) want {
-        memset(data + n * 2, 0, (cast(s64) want - n) * 4);
-        if a.write_pos > 0  a.underruns += 1;
+    if !a.primed && have >= AUDIO_TARGET { a.primed = true; a.fade_in = 0; }
+    n: s64;
+    for k: 0..cast(s64) want - 1 {
+        l, r: s32;
+        if a.primed && n < have {
+            slot := cast(s64) ((a.read_pos + cast(u64) n) % RING_FRAMES);
+            l = a.ring[slot * 2];
+            r = a.ring[slot * 2 + 1];
+            n += 1;
+            if a.fade_in < FADE_FRAMES {   // starting again: from silence
+                l = l * a.fade_in / FADE_FRAMES;
+                r = r * a.fade_in / FADE_FRAMES;
+                a.fade_in += 1;
+            }
+            a.last_l, a.last_r = l, r;
+            a.fade_out = FADE_FRAMES;
+        } else {
+            if a.primed { a.primed = false; a.underruns += 1; }
+            // Dry: the last frame fades to silence instead of stopping.
+            if a.fade_out > 0 {
+                a.fade_out -= 1;
+                l = a.last_l * a.fade_out / FADE_FRAMES;
+                r = a.last_r * a.fade_out / FADE_FRAMES;
+            }
+        }
+        data[k * 2] = cast(s16) l;
+        data[k * 2 + 1] = cast(s16) r;
     }
     atomic_add(*a.read_pos, cast(u64) n);
     release_buffer := method(s.render, 4, #type (this: *Com, frames: u32, flags: u32) -> HRESULT #c_call);
@@ -221,10 +272,13 @@ audio_thread :: () {
             Sleep_(1000);
             continue;
         }
+        audio_out.primed = false;   // a new device starts from silence
+        audio_out.open = true;
         while audio_out.running {
             WaitForSingleObject(s.event, 200);
             if !feed(*s)  break;   // device lost: reopen on the current default
         }
+        audio_out.open = false;
         close_stream(*s);
     }
 }
