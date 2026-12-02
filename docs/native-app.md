@@ -683,7 +683,7 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
 - the menu sheets of `TITLE.NBN`, `OPTION.NBN` and `MAINROM.NBN` (Menus;
   5 pictures: the attract photos, the lawn, the title's sprites, the
   Options page, the main screen), the goldfish game's, the shooter's and
-  TwinBee's sheets (Minigames), the ending's two layers (Endings) and the sports day races' (Sports day), each sprite in the CLUT the game drew it with, from tables
+  TwinBee's sheets (Minigames), the ending's two layers (Endings), name entry's strip and Shiori picture (Menus) and the sports day races' (Sports day), each sprite in the CLUT the game drew it with, from tables
   made from the native port's VRAM dumps (`UI_PICTURES`, `ui_sheets.jai`,
   `ui_picture_decode`; game-internals §7 "Menu and minigame sheets"),
   titled "Title screen: the photos";
@@ -699,10 +699,10 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
 - the 13 save icons from the EXE (Save icons, the three frames side by
   side).
 
-2,134 pictures, about 61 MB, 13 s in a release build (332, 28 MB and
+2,136 pictures, about 61 MB, 13 s in a release build (332, 28 MB and
 3.6 s before the portraits). They're PNG files in
 `%LOCALAPPDATA%\TokimekiPatcher\Pictures\<Category>\NAME.png`, indexed by
-`pictures.ini` (`format=14`, then `pic=category|file|title|w|h|disc
+`pictures.ini` (`format=15`, then `pic=category|file|title|w|h|disc
 file|offset`; for a portrait the offset is its face tile's), written as
 `.part` and renamed last, like `music.ini`. Each category lists its
 pictures by file name. A
@@ -711,7 +711,7 @@ them again: that's how later families get added to an existing library
 (format 2 added the portraits, 3 the event pictures, 4 the scene
 animations, 5 the ending pictures, 6 the sprite sheets, 7 the battle
 backgrounds, 8 the battle sprites, 9 the party's and helpers'
-sprites, 10 the menu sheets, 11 the goldfish game, 12 the sports day's races and `EV_HI06`, 13 the shooter and TwinBee, 14 the ending's layers).
+sprites, 10 the menu sheets, 11 the goldfish game, 12 the sports day's races and `EV_HI06`, 13 the shooter and TwinBee, 14 the ending's layers, 15 name entry).
 Problems with single files are skipped and listed, not fatal.
 
 `render/png.jai` writes them compressed (LZ77 with fixed Huffman codes,

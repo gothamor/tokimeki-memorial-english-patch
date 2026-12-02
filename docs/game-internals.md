@@ -2923,7 +2923,14 @@ results) is 4bpp with 64-byte rows: file `0x0000`–`0x1FFF` and `0x2000`–
 `exam_results.json` applies the same image patches there; rows 314–325
 hold the board title 期末試験結果発表 (ink 9, shadow 0xA down-right).
 `NAME_ENT/NAME_ENT.NBN` is the same 4bpp/64-byte layout (render it at
-128-byte rows and it looks like two half-height copies).
+128-byte rows and it looks like two half-height copies) for its first
+sheet only (the label strip, +0x200, 16-colour CLUTs from +0). From
++0x2200 come six 8bpp 128x128 sheets (3 columns, 2 rows: a 384x256
+picture of Shiori in uniform), with their 256-colour CLUT right after them
+at +0x1A200; the frame table follows at +0x1AF58. The Image Viewer shows
+both (2026-12-02; the strip's CLUTs from a native dump of the forced name
+entry, whose screen came out scrambled natively, so only the records were
+used).
 
 `CALROM.NBN` (loaded at 0x801A0000 on the main screen) holds the Calendar
 command's month pages, which are already in English (MON TUE …).
@@ -3215,7 +3222,7 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   `NOZOKI` (not reached in a recorded run, so their CLUTs aren't known);
   `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
 
-### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`; 2026-12-02)
+### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`, `NAME_ENT`; 2026-12-02)
 Sheets whose sprites each pick their own CLUT, some from the EXE, so no
 single CLUT draws a sheet. The pairing comes from the native port: `tkn
 run <cue> --dump-vram F --dump-prims F` (VRAM as a PNG, every primitive of
