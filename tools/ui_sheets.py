@@ -47,6 +47,14 @@ SPEC = [
     # their three colours (CLUT rows 0x11-0x13), the score panel and the rest.
     ("EN_GAME/KINGYO.BIN", "Minigames", "KINGYO", "Goldfish scooping", 8, 128, 3,
      [(0xA000, 0x0), (0xE000, 0x200), (0xE000, 0x400), (0xE000, 0x600), 0x12000, 0x16000]),
+    # The ending's layers (game-internals §7 "Ending pictures", from
+    # ENDING.EXN's setups): the tree's leaves over the top of the screen
+    # (three sheets side by side, CLUT +0x1A000), and the silhouetted tree
+    # and slope (six sheets from +0x4000), in both of its CLUTs (+0, +0x200).
+    ("END_OBJ/END_TREE.BIN", "Endings", "END_TREE", "Ending: the tree's leaves", 8, 128, 3,
+     [(0x2000 + 0x4000 * k, 0x1A000) for k in range(3)]),
+    ("END_OBJ/RUNNING.BIN", "Endings", "RUNNING", "Ending: the tree and the slope", 8, 128, 6,
+     [(0x4000 + 0x4000 * k, c) for c in (0x0, 0x200) for k in range(6)]),
 ]
 
 

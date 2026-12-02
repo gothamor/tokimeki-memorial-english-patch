@@ -3137,7 +3137,9 @@ by `app/tests/pictures_test.jai`. Most are grids of 128×128 8bpp sheets
   with a second CLUT at `0x0`) and `RUNNING.BIN` (read `0x801349B8` to
   `0x80180000`, setup `0x80133C10`; CLUTs at `0x0` and `0x200`, six sheets
   from `0x4000` at VRAM y `0x80`: a tree in silhouette and a slope). Both are layers over other pictures; the launcher
-  doesn't draw them.
+  shows END_TREE's three leaf sheets (the other three are empty) and
+  RUNNING's six sheets in a row, once in each CLUT (they differ in the
+  rim's colour, red or white; which shows when wasn't looked into).
 - **The staff roll** (`END_OBJ/STAFTXxx.BIN`, `STAFF2/STAF2xx.NBN`, 14 each:
   the 13 girls and Yoshio): ETC.EXN reads five at a time (`0x80142F74`…,
   to `0x801C8000`–`0x801E8000`) and uploads each as three 128×128 4bpp
