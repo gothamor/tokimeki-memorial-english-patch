@@ -115,7 +115,10 @@ pictures_extract_work :: (task: *Task) {
         if etc_problem  fail(etc_problem);
     }
     defer array_free(etc);
-    t.total = stills.count + tims.count + portraits.count + events.count + scenes.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
+    endings: [..] *Iso_Entry;
+    endings.allocator = temp;
+    for * entries  if !it.is_dir && ending_title(path_strip_extension(path_name(it.path))) && (begins_with(it.path, "CDROM/END_OBJ/") || begins_with(it.path, "CDROM/LASTPHOT/") || begins_with(it.path, "CDROM/STAFF2/"))  array_add(*endings, it);
+    t.total = stills.count + tims.count + portraits.count + events.count + scenes.count + endings.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
 
     // One picture into the library (consumes p).
     save :: (p: *Picture, category: string, name: string, title: string, source: string, offset: s64) #expand {
@@ -219,6 +222,41 @@ pictures_extract_work :: (task: *Task) {
             file := ifx takes > 1 then tprint("%_%", name, k + 1) else name;
             save(*p, "Animations", file, title, e.path, anim.sheets[0]);
         }
+    }
+
+    // --- The ending pictures: the girl at the tree, the ending alone, the
+    // last photos and the staff roll's pictures (END_TREE and RUNNING are
+    // layers over other pictures: not drawn alone).
+    staff_colors: [2] [] u8;   // STAFFCOL.BIN, STAF2COL.NBN
+    for path, k: string.["CDROM/END_OBJ/STAFFCOL.BIN", "CDROM/STAFF2/STAF2COL.NBN"] {
+        e := iso_find(entries, path);
+        if !e  continue;
+        problem: string;
+        staff_colors[k], problem = vdisc_read_file(*vd, e.lba, e.size);
+        if problem  fail(problem);
+    }
+    defer for staff_colors  array_free(it);
+    for e: endings {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
+        if read_problem  fail(read_problem);
+        defer array_free(data);
+        name := path_strip_extension(path_name(e.path));
+        p: Picture;
+        decode_problem: string;
+        offset := 0;
+        if begins_with(name, "STAFTX")      p, decode_problem = staff_decode(data, staff_colors[0], 0x20);
+        else if begins_with(name, "STAF2")  p, decode_problem = staff_decode(data, staff_colors[1], 0);
+        else {
+            grid := ifx begins_with(name, "LASTP_") then LAST_PHOTO else ifx name == "ALL_C" then ALL_CLEAR
+                    else ifx name == "END_AL" then ENDING_ALONE else ENDING_GIRL;
+            p, decode_problem = grid_decode(data, grid);
+            offset = grid.sheets;
+        }
+        if decode_problem { skip(e.path, decode_problem); continue; }
+        save(*p, "Endings", name, ending_title(name), e.path, offset);
     }
 
     // --- TIM files.

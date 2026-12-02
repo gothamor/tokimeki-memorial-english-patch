@@ -773,3 +773,89 @@ sd_board :: (file: [] u8, anim: Sd_Anim, take: s64) -> Picture, error: string {
     }
     return pic, "";
 }
+
+// --- Endings (END_OBJ, LASTPHOT, STAFF2) ----------------------------------
+// (game-internals §7 "Ending pictures".) Most are grids of 128x128 8bpp
+// sheets with a 256-colour CLUT, sheet k at column k % columns, row
+// k / columns, cut to what the screen shows:
+// - END_xx.BIN (ENDING.EXN): the girl at the tree, 12 sheets from 0x2000 as
+//   12 sprites three to a row (0x801364xx-0x801365F8), CLUT at 0: 384x512.
+// - END_AL.BIN: the ending alone, six sheets from 0xA000 as the event
+//   pictures' drawer 0x80084E90 places them (from (-160, -120)), shown on
+//   the whole 320x240 screen; its CLUTs at 0 and 0x22000 are the same.
+// - LASTPHOT/LASTP_xx.NBN (ETC.EXN): the last photo, 2x2 sheets from 0 at
+//   (-128, -120) through 0x8004A1A0, CLUT at 0x10000: 256x240 on screen.
+//   ALL_C.NBN, the all-clear picture: 3x2 at (-160, -120), CLUT at 0x18000.
+// The staff roll's pictures (END_OBJ/STAFTXxx.BIN, STAFF2/STAF2xx.NBN) are
+// 4bpp instead: three 256x64 chunks (0x80048514 mode 2), each two 128x64
+// frames, with the one 16-colour CLUT of STAFFCOL.BIN (+0x20) or
+// STAF2COL.NBN (+0).
+Sheet_Grid :: struct { clut: s64; sheets: s64; columns: s64; rows: s64; w: s64; h: s64; }
+
+ENDING_GIRL :: Sheet_Grid.{0,       0x2000, 3, 4, 384, 512};
+ENDING_ALONE :: Sheet_Grid.{0,       0xA000, 3, 2, 320, 240};
+LAST_PHOTO  :: Sheet_Grid.{0x1_0000, 0,     2, 2, 256, 240};
+ALL_CLEAR   :: Sheet_Grid.{0x1_8000, 0,     3, 2, 320, 240};
+
+grid_decode :: (file: [] u8, g: Sheet_Grid) -> Picture, error: string {
+    if g.clut + 512 > file.count || g.sheets + g.columns * g.rows * 0x4000 > file.count  return .{}, "This file is shorter than its picture.";
+    if g.w > g.columns * 128 || g.h > g.rows * 128  return .{}, "The picture is larger than its sheets.";
+    clut: [256] u32;
+    for i: 0..255  clut[i] = psx_color((cast(*u16) (file.data + g.clut))[i]);
+    p := new_picture(g.w, g.h);
+    for y: 0..g.h - 1  for x: 0..g.w - 1 {
+        sheet := (y / 128) * g.columns + x / 128;
+        put_pixel(*p, x, y, clut[file[g.sheets + sheet * 0x4000 + (y % 128) * 128 + x % 128]]);
+    }
+    return p, "";
+}
+
+STAFF_W :: 256;
+STAFF_H :: 192;
+
+staff_decode :: (file: [] u8, colors: [] u8, clut_at: s64) -> Picture, error: string {
+    if file.count < STAFF_W * STAFF_H / 2  return .{}, "This file is shorter than its picture.";
+    if clut_at + 32 > colors.count  return .{}, "The staff roll's colours aren't there.";
+    clut: [16] u32;
+    for i: 0..15  clut[i] = psx_color((cast(*u16) (colors.data + clut_at))[i]);
+    p := new_picture(STAFF_W, STAFF_H);
+    for y: 0..STAFF_H - 1  for x: 0..STAFF_W - 1 {
+        b := file[y * (STAFF_W / 2) + x / 2];
+        put_pixel(*p, x, y, clut[ifx x & 1 then b >> 4 else b & 15]);
+    }
+    return p, "";
+}
+
+// Who the ending files show, by their letters (the portraits' and more:
+// LASTPHOT's IZ and YU, STAFF2's KS, KT, MK and NZ, matched by comparing
+// each with its STAFTX twin).
+ending_who :: (code: string) -> string {
+    MORE :: struct { prefix: string; name: string; }.[
+        .{"IZ", "Ijuin"}, .{"YU", "Yumi"}, .{"KS", "Mio"}, .{"KT", "Ayako"}, .{"MK", "Megumi"}, .{"NZ", "Saki"},
+    ];
+    for MORE  if code == it.prefix  return it.name;
+    for PORTRAIT_NAMES  if code == it.prefix  return it.name;
+    return "";
+}
+
+// The title of an ending picture by its file's name; empty for the files
+// that aren't one (END_TREE, RUNNING, the staff roll's colours).
+ending_title :: (name: string) -> string {
+    who :: (code: string) -> string #expand {
+        w := ending_who(code);
+        return ifx w then w else code;
+    }
+    if name == "END_AL"  return "Ending, alone";
+    if name == "ALL_C"  return "All clear";
+    if name == "EBD_KY"  return "Nozomi's ending (unused)";
+    if name == "END_KI2"  return "Mio's ending (without glasses)";
+    if name == "END_KY2"  return "Nozomi's ending (2)";
+    if begins_with(name, "END_") && name.count == 6 && name != "END_AL" {
+        code := slice(name, 4, 2);
+        if ending_who(code)  return tprint("%'s ending", ending_who(code));
+    }
+    if begins_with(name, "LASTP_") && name.count == 8  return tprint("Last photo: %", who(slice(name, 6, 2)));
+    if begins_with(name, "STAFTX") && name.count == 8  return tprint("Staff roll: %", who(slice(name, 6, 2)));
+    if begins_with(name, "STAF2") && name.count == 7 && name != "STAF2COL"  return tprint("Staff roll: % (2)", who(slice(name, 5, 2)));
+    return "";
+}

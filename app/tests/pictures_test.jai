@@ -188,6 +188,7 @@ test_bs :: (cue: string) {
     test_portraits(*vd, entries);
     test_events(*vd, entries);
     test_scenes(*vd, entries);
+    test_endings(*vd, entries);
 }
 
 // --- The portraits (only with the disc): every pose decodes with all its
@@ -300,4 +301,46 @@ test_scenes :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     }
     expect(files == 72 && boards == 139, tprint("the disc's scene animations are all there (% files, % storyboards)", files, boards));
     print("drew % scene storyboards from % files (% with the girl)\n", boards, files, with_girl);
+}
+
+// --- The ending pictures (only with the disc): every file the extraction
+// takes decodes and draws something.
+test_endings :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
+    read :: (path: string) -> [] u8 #expand {
+        e := iso_find(entries, path);
+        if !e  return .[];
+        data, problem := vdisc_read_file(vd, e.lba, e.size);
+        expect(!problem.count, tprint("% reads", path));
+        return data;
+    }
+    colors := read("CDROM/END_OBJ/STAFFCOL.BIN");
+    defer array_free(colors);
+    colors2 := read("CDROM/STAFF2/STAF2COL.NBN");
+    defer array_free(colors2);
+    girls, photos, staff := 0, 0, 0;
+    for entries {
+        if it.is_dir  continue;
+        if !begins_with(it.path, "CDROM/END_OBJ/") && !begins_with(it.path, "CDROM/LASTPHOT/") && !begins_with(it.path, "CDROM/STAFF2/")  continue;
+        name := path_strip_extension(path_filename(it.path));
+        title := ending_title(name);
+        if !title  continue;
+        data, problem := vdisc_read_file(vd, it.lba, it.size);
+        expect(!problem.count, tprint("% reads", it.path));
+        p: Picture;
+        decode_problem: string;
+        if begins_with(name, "STAFTX")      { p, decode_problem = staff_decode(data, colors, 0x20); staff += 1; }
+        else if begins_with(name, "STAF2")  { p, decode_problem = staff_decode(data, colors2, 0); staff += 1; }
+        else if begins_with(name, "LASTP_") { p, decode_problem = grid_decode(data, LAST_PHOTO); photos += 1; }
+        else if name == "ALL_C"             { p, decode_problem = grid_decode(data, ALL_CLEAR); photos += 1; }
+        else if name == "END_AL"            { p, decode_problem = grid_decode(data, ENDING_ALONE); girls += 1; }
+        else                                { p, decode_problem = grid_decode(data, ENDING_GIRL); girls += 1; }
+        opaque := 0;
+        for i: 0..p.w * p.h - 1  if p.rgba.count && p.rgba[i * 4 + 3]  opaque += 1;
+        expect(!decode_problem.count && opaque > p.w * p.h / 10, tprint("% (%) is drawn (%, % opaque)", it.path, title, decode_problem, opaque));
+        free_picture(*p);
+        array_free(data);
+        reset_temporary_storage();
+    }
+    expect(girls == 17 && photos == 14 && staff == 28, tprint("the disc's ending pictures are all there (% endings, % photos, % staff roll)", girls, photos, staff));
+    print("decoded % ending pictures, % last photos, % staff roll sheets\n", girls, photos, staff);
 }

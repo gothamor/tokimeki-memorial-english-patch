@@ -3084,6 +3084,68 @@ launcher (`sd_lookup`, `sd_parse`, `sd_board`), every file checked by
   girl over the player), and the thought bubbles in the sheets no frame
   uses (Shiori's hearts in `SD_P00`).
 
+### Ending pictures (`END_OBJ`, `LASTPHOT`, `STAFF2`; 2026-12-02)
+
+The pictures of the ending (ENDING.EXN) and of the staff roll and last
+photo after it (ETC.EXN). Worked out from the files and the overlays' code
+(2026-12-02, listings of ENDING.EXN at base `0x80132000` and ETC.EXN);
+decoded by the launcher (`grid_decode`, `staff_decode`), every file checked
+by `app/tests/pictures_test.jai`. Most are grids of 128×128 8bpp sheets
+(`0x4000` bytes, sheet k at column k % columns, row k / columns) with a
+256-colour CLUT.
+
+- **The girl at the tree** (`END_xx.BIN`, letters as the portraits'):
+  ENDING.EXN switches on the girl byte `0x800E71DF` (table `0x8013C040`),
+  reads her file to **`0x801A0000`** (Shiori's at `0x80136F20`) and calls a
+  setup per girl (`0x80134DE0` Shiori … `0x80135AA0` Ijuin) that fills a
+  descriptor: three animation lists, a halfword, the CLUT (the file's
+  start) and 12 sheets from file `0x2000`. `0x801362E0`–`0x80136470`
+  uploads the CLUT (`0x80043914`) and the sheets (0–5 to VRAM y `0x80`,
+  6–11 to y `0x100`, x `0x140` + `0x40`·k); `0x80136514` makes 12 sprites,
+  sprite k at x = (k % 3)·128 − `0xA0`, y = (k / 3)·128 − `0x188`: **one
+  384×512 picture**, transparent around her, taller than the screen. The sheets after
+  the twelfth hold the tiles that animate (eyes at (112, 104), 48×32),
+  not decoded further. Two girls have a second file: **`END_KI2`** (Mio
+  without her glasses, setup `0x80135BB0`) when bit 14 of `0x800E6480` is
+  set, and **`END_KY2`** (Nozomi, `0x80135CC0`, differing only by a lock
+  of hair behind her neck) by bit 0 of `0x800E67C2`. `END_IJ` is Ijuin's
+  secret ending (the blonde girl). **`EBD_KY`** is a third Nozomi that no
+  code read so far loads.
+- **`END_AL.BIN`**, the ending alone (the player sitting in a spotlight):
+  read at `0x8013B8F4` to `0x801A0000`, setup `0x8013B6A0`; two CLUTs at
+  file `0x0` and `0x22000` (the same colours) and six sheets from `0xA000`
+  drawn by the event pictures' `0x80084E90`, which places sprite k at
+  ((k % 3)·128 − `0xA0`, (k / 3)·128 − `0x78`): the whole 320×240 screen.
+- **Not pictures by themselves:** `END_TREE.BIN` (read `0x80137138` to
+  `0x80180000`, setup `0x80134D20`; a CLUT at `0x1A000` and three sheets
+  from `0x2000` uploaded side by side at VRAM y 0 make a 384×128 strip of
+  the tree's leaves that hangs over the top of the screen, and sprites
+  with a second CLUT at `0x0`) and `RUNNING.BIN` (read `0x801349B8` to
+  `0x80180000`, setup `0x80133C10`; CLUTs at `0x0` and `0x200`, six sheets
+  from `0x4000` at VRAM y `0x80`: a tree in silhouette and a slope). Both are layers over other pictures; the launcher
+  doesn't draw them.
+- **The staff roll** (`END_OBJ/STAFTXxx.BIN`, `STAFF2/STAF2xx.NBN`, 14 each:
+  the 13 girls and Yoshio): ETC.EXN reads five at a time (`0x80142F74`…,
+  to `0x801C8000`–`0x801E8000`) and uploads each as three 256×64 4bpp
+  chunks (`0x801436E4`, `0x80048514` mode 2, `0x2000` bytes apart):
+  **256×192, six 128×64 frames** of the girl, two to a row (the second of
+  each pair a small change: eyes, a hand). The colours are one 16-colour
+  CLUT uploaded to 14 CLUT rows: `STAFFCOL.BIN` + `0x20` for `STAFTX`,
+  `STAF2COL.NBN` + `0` for `STAF2` (`0x80142EE8`–`0x80142F4C`). The word
+  `0x8015014C` picks the set; what sets it isn't known. `STAF2` uses other
+  letters for four girls: `KS` (Mio), `KT` (Ayako), `MK` (Megumi), `NZ`
+  (Saki), matched by comparing each with its `STAFTX` twin (the two sets
+  are redrawn, not copies).
+- **The last photo** (`LASTPHOT/LASTP_xx.NBN`, 13: `IZ` is Ijuin's, `YU`
+  Yumi's): ETC.EXN's LBA table `0x80150390` (in the order of the endings' girl
+  table), read at
+  `0x80145DCC` to `0x80180000`; `0x8004A1A0(sheets, …, columns 2, rows 2,
+  x −0x80, y −0x78)` uploads and places four sheets from file `0x0`, CLUT
+  at `0x10000`: 256×256, of which the screen shows 256×240. `ALL_C.NBN`
+  (LBA `0x801503C4`, read at `0x80145CD0` when bit 11 of `0x800E7200` is
+  set) is the all-clear picture, 3×2 sheets at
+  (−`0xA0`, −`0x78`), CLUT at `0x18000`: 320×240.
+
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,
   character art and 16 CLUTs. Loaded to 0x80180000 and uploaded from there.
