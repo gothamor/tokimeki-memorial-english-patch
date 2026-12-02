@@ -410,17 +410,20 @@ test_battle_sprites :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     drawn := 0;
     for s: BATTLE_SPRITES {
         e := iso_find(entries, s.path);
-        expect(e != null, tprint("% is on the disc", s.path));
-        if !e  continue;
+        c := ifx s.clut_path.count then iso_find(entries, s.clut_path) else e;
+        expect(e != null && c != null, tprint("% is on the disc", s.path));
+        if !e || !c  continue;
         data, problem := vdisc_read_file(vd, e.lba, e.size);
-        expect(!problem.count, tprint("% reads", s.path));
-        p, decode_problem := battle_sprites_decode(data, s);
+        colors, problem2 := vdisc_read_file(vd, c.lba, c.size);
+        expect(!problem.count && !problem2.count, tprint("% reads", s.path));
+        p, decode_problem := battle_sprites_decode(data, colors, s);
         opaque := 0;
         for i: 0..p.w * p.h - 1  if p.rgba.count && p.rgba[i * 4 + 3]  opaque += 1;
         expect(!decode_problem.count && opaque > 1000, tprint("% (%) decodes (%, %x%, % pixels)", s.name, s.path, decode_problem, p.w, p.h, opaque));
         if !decode_problem.count  drawn += 1;
         free_picture(*p);
         array_free(data);
+        array_free(colors);
         reset_temporary_storage();
     }
     expect(drawn == BATTLE_SPRITES.count, "every battle sprite set decodes");

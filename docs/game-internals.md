@@ -3299,14 +3299,18 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   them was found) and the other `VS_*.BIN`
   (below).
 - **Sprite sets** (2026-12-02). The descriptor has one triple per set:
-  a sheet list, then directly after it the set's frame table, which ends
-  where the set's next table starts (EE8C/EEA4/EEBC the UI and background
-  above, 66 frames; **EE90/EEA8/EEC0 the enemy**; **EE98/EEB0/EEC8 the
-  hero**; EE94/EEAC/EEC4, EE9C/EEB4/EECC and EEA0/EEB8/EED0 others,
-  below\). `0x801410DC`…`0x801419A4` put them into sprite objects: the
+  a sheet list, the set's frame table (in the enemy files right after
+  the list), and a third table where the frames end (EE8C/EEA4/EEBC the
+  UI and background above, 66 frames; **EE90/EEA8/EEC0 the enemy**;
+  **EE94/EEAC/EEC4 the helper**; **EE98/EEB0/EEC8 the hero**;
+  **EE9C/EEB4/EECC the club skill**; **EEA0/EEB8/EED0 the companion**).
+  The per-battle switch's first store of each case takes its `lui` from
+  the branch delay slot before the case (`0x8014D390`–`0x8014D3CC`):
+  e.g. SIKA's EE94 is `0x801B781C` (`lui t3` at `0x8014D3A8`, `ori` at
+  `0x8014D4E8`). `0x801410DC`…`0x801419A4` put them into sprite objects: the
   sheet list at object +0x34, the frame table at +0x0C, and a **CLUT row
-  in byte +0x43** (0 for the UI, `0x12` the enemy, `0x1E` the hero, `0x18`,
-  `0x1C`, `0x1D` the others). The EXE's drawer (`0x80047C24`) uses that
+  in byte +0x43** (0 for the UI, `0x12` the enemy, `0x18` the helper,
+  `0x1E` the hero, `0x1D` the club skill, `0x1C` the companion). The EXE's drawer (`0x80047C24`) uses that
   row (VRAM y `0x1E0` + byte & `0x1F`) instead of the part's texture word
   when it's nonzero; with 0 the row is `0x10` + bits 8–11 of the word
   (object +5 bit 7 set). It finds the part's sheet in the object's own
@@ -3321,20 +3325,42 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   `0x42C98`; the Boss in VS_BAN (`0x8018_8AC0`, kind `0x10`) `0x8AC0`×7,
   `0x8ADC`×29, `0x27190`; the hero in
   VS_HABU `0x3F9A4`×2, `0x14598`×29, `0x3B94C` (identical copies in
-  VS_SIKA and VS_KUMA; ROBO, UFO and the Boss don't set EE98). Decoded by
+  VS_SIKA, VS_KUMA, VS_UFO `0x188CC`/`0x1C8CC` (list `0x4C360`), VS_ROBO
+  (list `0x4A1CC`) and VS_BAN (list `0x30BC8`)). The **helper** (row
+  `0x18`, from EEDC + 512·k, k = 0/1/2): VS_HABU `0xC1F8`×3, `0xC204`×18,
+  `0x3994C` (a mongoose); VS_SIKA `0x3781C`×1, `0x4160`×12, `0x31A14` (a
+  monk in a basket hat); VS_KUMA `0x37864`×1, `0x41FC`×16, `0x31C2C` (the
+  hunter with a rifle). Decoded by
   the launcher (`battle_sprites_decode`, `BATTLE_SPRITES`) as a grid of
   every frame, each cropped to its parts; checked by
   `app/tests/pictures_test.jai` and looked at whole.
-- **Not drawn: the party.** Row `0x1C` comes from the EEE0 bank + 512·k
-  and row `0x1D` from EEE4 + 512·k, k picked by `0x8015EB9C` (15 cases,
-  `0x801435D8`) and another 12-way switch (`0x80143374`), so the colours
-  depend on who's in the party; the EE9C set's sheets aren't set by the
-  per-battle switch, and the UFO's EEA0 set (6 sheets at file `0x8CC`)
-  uses row `0x1C`. The files RPG_BAT reads to `0x801C7000` (VS_ASA,
-  VS_HIMO, VS_HUJI, VS_KAGA, VS_KATA, VS_KISA, VS_KIYO, VS_KOSI, VS_MIKI,
-  VS_NIJI, VS_YOSI, VS_YUMI: by their names the companions) and to
-  `0x801D8000` (VS_ACT … VS_YAKY: by their names the clubs) are probably
-  these sprites; which file, set and CLUT go together isn't worked out.
+- **The party** (2026-12-02). `0x8015EBA4` picks it: when it's 1,
+  `0x8015EBA0`, the player's club (0–11 in the club table's order:
+  Literature, Drama, Science, Computer, Art, Band, Baseball, Soccer,
+  Tennis, Swimming, Basketball, none), gives his club skill; otherwise
+  `0x8015EB9C` the companion (0–10, 13). Reads: `0x8013DE5C` (jump table `0x8015BD0C`)
+  reads the club's file to **`0x801D8000`** (VS_BUN, VS_ACT, VS_SCIE,
+  VS_DENN, VS_ARTS, VS_BLOW, VS_YAKY, VS_SOCC, VS_TENN, VS_SWIM, VS_BASK,
+  VS_HOME), `0x8013E094` (table `0x8015BD3C`) the companion's to
+  **`0x801C7000`** (VS_HUJI Shiori, VS_KISA Mio, VS_HIMO Yuina, VS_KATA
+  Ayako, VS_NIJI Saki, VS_KOSI Yukari, VS_KIYO Nozomi, VS_KAGA Mira,
+  VS_ASA Yuko, VS_MIKI Megumi, VS_YUMI Yumi, VS_YOSI Yoshio; 11, 12 and 14
+  read nothing). In the UFO battle Yuina's file isn't read (`0x8013E114`):
+  her set (with her robot) is in VS_UFO, EEA0 `0x80180790`. Descriptors:
+  `0x8014D9E4` (table `0x8015CEA0`) fills EE9C/EEB4/EECC per club,
+  `0x8014DCB0` (table `0x8015CED0`) EEA0/EEB8/EED0 per companion, all
+  constants into those files. Colours: row `0x1D` from the EEE4 bank +
+  512·k, k per club 6, 7, 9, 8, 10, 11, 1, 2, 4, 5, 3, 12 (`0x80143374`,
+  table `0x8015C3B0`); row `0x1C` from EEE0 + 512·k, k = the companion's
+  number, except Yuina in the UFO battle, 3 (`0x801435D8`, table
+  `0x8015C3E0`). Both banks are the same in every enemy file except
+  VS_UFO's EEE0 bank, whose colours differ; the launcher reads the banks
+  from VS_HABU and Yuina's UFO set with VS_UFO's. The club sets are the
+  player's club skill (the hero performing it, the effects and the
+  enemy's reactions, e.g. the Boss turned to stone in Drama's). All
+  decoded (`BATTLE_SPRITES`, 25 sets), file offsets in the table there.
+  **Not checked:** against the game's screen; the other companions'
+  colours in the UFO battle (VS_UFO's bank).
 
 ### Sports day instruction cards (`TAIIKU/*SETU.BIN`, `TAIIKU.EXN`)
 - Each event opens with a parchment card explaining the controls, drawn by

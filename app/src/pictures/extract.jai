@@ -301,11 +301,18 @@ pictures_extract_work :: (task: *Task) {
         defer t.done += 1;
         auto_release_temp();
         e := iso_find(entries, s.path);
-        if !e { skip(s.path, "not on this disc"); continue; }
+        c := ifx s.clut_path.count then iso_find(entries, s.clut_path) else e;
+        if !e || !c { skip(s.path, "not on this disc"); continue; }
         data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
         if read_problem  fail(read_problem);
         defer array_free(data);
-        p, decode_problem := battle_sprites_decode(data, s);
+        colors := data;
+        if c != e {
+            colors, read_problem = vdisc_read_file(*vd, c.lba, c.size);
+            if read_problem  fail(read_problem);
+        }
+        defer if c != e  array_free(colors);
+        p, decode_problem := battle_sprites_decode(data, colors, s);
         if decode_problem { skip(s.path, decode_problem); continue; }
         save(*p, "Battles", s.name, s.title, s.path, s.frames);
     }

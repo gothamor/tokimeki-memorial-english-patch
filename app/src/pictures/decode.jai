@@ -1041,16 +1041,20 @@ battle_decode :: (file: [] u8, colors: [] u8, b: Battle_Background) -> Picture, 
 
 // --- Battle sprites (BATTLE/*.BIN) ------------------------------------------
 // (game-internals §7 "BATTLE".) Besides the background, RPG_BAT's descriptor
-// names sprite sets in the same file: a sheet list (0x8015EE90 the enemy,
-// 0x8015EE98 the hero) followed at once by its frame table (0x8015EEA8,
-// 0x8015EEB0), which ends where the next table (0x8015EEC0, 0x8015EEC8)
-// starts. Their sprite objects (0x80141838, 0x801418AC) carry a CLUT row in
-// byte +0x43 (0x12 the enemy, 0x1E the hero), which the EXE's drawer
-// (0x80047C24) uses instead of the parts' texture word; RPG_BAT uploads row
-// 0x12 from the 0x8015EED8 bank + 512·n (n by battle) and row 0x1E from
-// the 0x8015EEE4 bank. A part's cell c is 8x8 tile c % 256 of sheet c / 256
-// of the object's list (0x80048C84 reads the sheet from the object's list, +0x34, by that index). Each
-// frame is cropped to its parts and laid out in a grid.
+// names sprite sets: a sheet list, a frame table, and the table after it
+// (where the frames end). 0x8015EE90/EEA8/EEC0 the enemy, EE94/EEAC/EEC4
+// the helper, EE98/EEB0/EEC8 the hero, all in the enemy's file; EE9C/EEB4/
+// EECC the player's club skill (VS_BUN ... VS_HOME at 0x801D8000, by club)
+// and EEA0/EEB8/EED0 the companion (VS_HUJI ... VS_YOSI at 0x801C7000).
+// Their sprite objects carry a CLUT row in byte +0x43 (0x12, 0x18, 0x1E,
+// 0x1D, 0x1C), which the EXE's drawer (0x80047C24) uses instead of the
+// parts' texture word; RPG_BAT uploads those rows from the enemy file's
+// banks (0x8015EED8, EEDC, EEE4, EEE4, EEE0) + 512 * k, k by battle, club
+// or companion. The party's banks are the same in every enemy file (the
+// UFO's companion bank aside), so they're read from VS_HABU. A part's
+// cell c is 8x8 tile c % 256 of sheet c / 256 of the object's list
+// (0x80048C84 reads it from the object's list, +0x34). Each frame is
+// cropped to its parts and laid out in a grid.
 Battle_Sprites :: struct {
     path:    string;
     title:   string;
@@ -1060,29 +1064,58 @@ Battle_Sprites :: struct {
     count:   s64;   // its length
     frames:  s64;   // file offset of the frame table
     frame_count: s64;
-    clut:    s64;   // file offset of the 256-colour CLUT
+    clut_path: string;  // the file with the CLUT ("": this one)
+    clut:    s64;   // offset of the 256-colour CLUT there
 }
 
 BATTLE_SPRITES :: Battle_Sprites.[
-    .{"CDROM/BATTLE/VS_HABU.BIN", "Battle sprites: the habu snake", "VS_HABU_SPRITES", 0x8018_0000, 0x148E0, 3, 0x148EC, 24, 0x3594C},
-    .{"CDROM/BATTLE/VS_SIKA.BIN", "Battle sprites: the deer", "VS_SIKA_SPRITES", 0x8018_0000, 0xC7E4, 3, 0xC7F0, 21, 0x2DA14},
-    .{"CDROM/BATTLE/VS_KUMA.BIN", "Battle sprites: the bear", "VS_KUMA_SPRITES", 0x8018_0000, 0xC810, 3, 0xC81C, 16, 0x2DC2C},
-    .{"CDROM/BATTLE/VS_ROBO.BIN", "Battle sprites: the robot", "VS_ROBO_SPRITES", 0x8018_0000, 0x9030, 7, 0x904C, 74, 0x40994},
-    .{"CDROM/BATTLE/VS_UFO.BIN",  "Battle sprites: the UFO", "VS_UFO_SPRITES", 0x8018_0000, 0x21234, 3, 0x21240, 29, 0x42C98},
-    .{"CDROM/BATTLE/VS_BAN.BIN",  "Battle sprites: the Boss", "VS_BAN_SPRITES", 0x8018_0000, 0x8AC0, 7, 0x8ADC, 29, 0x27190},
-    .{"CDROM/BATTLE/VS_HABU.BIN", "Battle sprites: the hero", "HERO_SPRITES", 0x8018_0000, 0x3F9A4, 2, 0x14598, 29, 0x3B94C},
+    .{"CDROM/BATTLE/VS_HABU.BIN", "Battle sprites: the habu snake", "VS_HABU_SPRITES", 0x8018_0000, 0x148E0, 3, 0x148EC, 24, "", 0x3594C},
+    .{"CDROM/BATTLE/VS_SIKA.BIN", "Battle sprites: the deer", "VS_SIKA_SPRITES", 0x8018_0000, 0xC7E4, 3, 0xC7F0, 21, "", 0x2DA14},
+    .{"CDROM/BATTLE/VS_KUMA.BIN", "Battle sprites: the bear", "VS_KUMA_SPRITES", 0x8018_0000, 0xC810, 3, 0xC81C, 16, "", 0x2DC2C},
+    .{"CDROM/BATTLE/VS_ROBO.BIN", "Battle sprites: the robot", "VS_ROBO_SPRITES", 0x8018_0000, 0x9030, 7, 0x904C, 74, "", 0x40994},
+    .{"CDROM/BATTLE/VS_UFO.BIN",  "Battle sprites: the UFO", "VS_UFO_SPRITES", 0x8018_0000, 0x21234, 3, 0x21240, 29, "", 0x42C98},
+    .{"CDROM/BATTLE/VS_BAN.BIN",  "Battle sprites: the Boss", "VS_BAN_SPRITES", 0x8018_0000, 0x8AC0, 7, 0x8ADC, 29, "", 0x27190},
+    .{"CDROM/BATTLE/VS_HABU.BIN", "Battle sprites: the hero", "HERO_SPRITES", 0x8018_0000, 0x3F9A4, 2, 0x14598, 29, "", 0x3B94C},
+    .{"CDROM/BATTLE/VS_HABU.BIN", "Battle sprites: helper (habu battle)", "VS_HABU_HELPER", 0x8018_0000, 0xC1F8, 3, 0xC204, 18, "", 0x3994C},
+    .{"CDROM/BATTLE/VS_SIKA.BIN", "Battle sprites: helper (deer battle)", "VS_SIKA_HELPER", 0x8018_0000, 0x3781C, 1, 0x4160, 12, "", 0x31A14},
+    .{"CDROM/BATTLE/VS_KUMA.BIN", "Battle sprites: helper (bear battle)", "VS_KUMA_HELPER", 0x8018_0000, 0x37864, 1, 0x41FC, 16, "", 0x31C2C},
+    .{"CDROM/BATTLE/VS_UFO.BIN", "Battle sprites: Yuina (UFO battle)", "VS_UFO_YUINA", 0x8018_0000, 0x790, 6, 0x7A8, 47, "", 0x46898},
+    .{"CDROM/BATTLE/VS_HUJI.BIN", "Battle sprites: Shiori", "VS_HUJI", 0x801C_7000, 0x4164, 1, 0x114, 9, "CDROM/BATTLE/VS_HABU.BIN", 0x3794C},
+    .{"CDROM/BATTLE/VS_KISA.BIN", "Battle sprites: Mio", "VS_KISA", 0x801C_7000, 0x82CC, 2, 0x8250, 16, "CDROM/BATTLE/VS_HABU.BIN", 0x37B4C},
+    .{"CDROM/BATTLE/VS_HIMO.BIN", "Battle sprites: Yuina", "VS_HIMO", 0x801C_7000, 0x1076C, 4, 0x1077C, 46, "CDROM/BATTLE/VS_HABU.BIN", 0x37D4C},
+    .{"CDROM/BATTLE/VS_KATA.BIN", "Battle sprites: Ayako", "VS_KATA", 0x801C_7000, 0xC1F0, 3, 0xC1FC, 16, "CDROM/BATTLE/VS_HABU.BIN", 0x37F4C},
+    .{"CDROM/BATTLE/VS_NIJI.BIN", "Battle sprites: Saki", "VS_NIJI", 0x801C_7000, 0x8380, 2, 0x82EC, 24, "CDROM/BATTLE/VS_HABU.BIN", 0x3814C},
+    .{"CDROM/BATTLE/VS_KOSI.BIN", "Battle sprites: Yukari", "VS_KOSI", 0x801C_7000, 0x8228, 2, 0x81B8, 15, "CDROM/BATTLE/VS_HABU.BIN", 0x3834C},
+    .{"CDROM/BATTLE/VS_KIYO.BIN", "Battle sprites: Nozomi", "VS_KIYO", 0x801C_7000, 0xC2F4, 3, 0xC300, 22, "CDROM/BATTLE/VS_HABU.BIN", 0x3854C},
+    .{"CDROM/BATTLE/VS_KAGA.BIN", "Battle sprites: Mira", "VS_KAGA", 0x801C_7000, 0xC348, 2, 0xC2AC, 22, "CDROM/BATTLE/VS_HABU.BIN", 0x3874C},
+    .{"CDROM/BATTLE/VS_ASA.BIN", "Battle sprites: Yuko", "VS_ASA", 0x801C_7000, 0x82B0, 2, 0x230, 18, "CDROM/BATTLE/VS_HABU.BIN", 0x3894C},
+    .{"CDROM/BATTLE/VS_MIKI.BIN", "Battle sprites: Megumi", "VS_MIKI", 0x801C_7000, 0x41FC, 1, 0x418C, 11, "CDROM/BATTLE/VS_HABU.BIN", 0x38B4C},
+    .{"CDROM/BATTLE/VS_YUMI.BIN", "Battle sprites: Yumi", "VS_YUMI", 0x801C_7000, 0x82EC, 2, 0x8254, 20, "CDROM/BATTLE/VS_HABU.BIN", 0x38D4C},
+    .{"CDROM/BATTLE/VS_YOSI.BIN", "Battle sprites: Yoshio", "VS_YOSI", 0x801C_7000, 0xC2C8, 3, 0xC2D4, 22, "CDROM/BATTLE/VS_HABU.BIN", 0x3934C},
+    .{"CDROM/BATTLE/VS_BUN.BIN", "Battle sprites: club skill (Literature)", "VS_BUN", 0x801D_8000, 0x106C0, 4, 0x106D0, 42, "CDROM/BATTLE/VS_HABU.BIN", 0x3C54C},
+    .{"CDROM/BATTLE/VS_ACT.BIN", "Battle sprites: club skill (Drama)", "VS_ACT", 0x801D_8000, 0x2A0, 4, 0x2B0, 17, "CDROM/BATTLE/VS_HABU.BIN", 0x3C74C},
+    .{"CDROM/BATTLE/VS_SCIE.BIN", "Battle sprites: club skill (Science)", "VS_SCIE", 0x801D_8000, 0x868, 4, 0x878, 45, "CDROM/BATTLE/VS_HABU.BIN", 0x3CB4C},
+    .{"CDROM/BATTLE/VS_DENN.BIN", "Battle sprites: club skill (Computer)", "VS_DENN", 0x801D_8000, 0x14528, 5, 0x1453C, 24, "CDROM/BATTLE/VS_HABU.BIN", 0x3C94C},
+    .{"CDROM/BATTLE/VS_ARTS.BIN", "Battle sprites: club skill (Art)", "VS_ARTS", 0x801D_8000, 0x268, 5, 0x27C, 16, "CDROM/BATTLE/VS_HABU.BIN", 0x3CD4C},
+    .{"CDROM/BATTLE/VS_BLOW.BIN", "Battle sprites: club skill (Band)", "VS_BLOW", 0x801D_8000, 0x814, 4, 0x824, 33, "CDROM/BATTLE/VS_HABU.BIN", 0x3CF4C},
+    .{"CDROM/BATTLE/VS_YAKY.BIN", "Battle sprites: club skill (Baseball)", "VS_YAKY", 0x801D_8000, 0xC308, 3, 0xC314, 20, "CDROM/BATTLE/VS_HABU.BIN", 0x3BB4C},
+    .{"CDROM/BATTLE/VS_SOCC.BIN", "Battle sprites: club skill (Soccer)", "VS_SOCC", 0x801D_8000, 0xC9B0, 3, 0xC9BC, 44, "CDROM/BATTLE/VS_HABU.BIN", 0x3BD4C},
+    .{"CDROM/BATTLE/VS_TENN.BIN", "Battle sprites: club skill (Tennis)", "VS_TENN", 0x801D_8000, 0x1458C, 5, 0x145A0, 36, "CDROM/BATTLE/VS_HABU.BIN", 0x3C14C},
+    .{"CDROM/BATTLE/VS_SWIM.BIN", "Battle sprites: club skill (Swimming)", "VS_SWIM", 0x801D_8000, 0x15374, 5, 0x15388, 126, "CDROM/BATTLE/VS_HABU.BIN", 0x3C34C},
+    .{"CDROM/BATTLE/VS_BASK.BIN", "Battle sprites: club skill (Basketball)", "VS_BASK", 0x801D_8000, 0xC3C8, 3, 0xC3D4, 27, "CDROM/BATTLE/VS_HABU.BIN", 0x3BF4C},
+    .{"CDROM/BATTLE/VS_HOME.BIN", "Battle sprites: club skill (no club)", "VS_HOME", 0x801D_8000, 0x1370, 6, 0x1388, 114, "CDROM/BATTLE/VS_HABU.BIN", 0x3D14C},
 ];
 
 BATTLE_SPRITE_COLUMNS :: 8;
 
-battle_sprites_decode :: (file: [] u8, s: Battle_Sprites) -> Picture, error: string {
+battle_sprites_decode :: (file: [] u8, colors: [] u8, s: Battle_Sprites) -> Picture, error: string {
     word :: (at: s64) -> s64 #expand {
         if at < 0 || at + 4 > file.count  `return .{}, "A pointer leaves the file.";
         return cast(s64) (cast(*u32) (file.data + at)).* - cast(s64) s.base;
     }
     Box :: struct { at: s64; parts: s64; x0, y0, w, h: s64; }
     if s.count <= 0 || s.count > 16 || s.frame_count <= 0 || s.frame_count > 256  return .{}, "The sprite set has no size.";
-    if s.clut < 0 || s.clut + 512 > file.count  return .{}, "The CLUT isn't there.";
+    if s.clut < 0 || s.clut + 512 > colors.count  return .{}, "The CLUT isn't there.";
     sheets: [16] s64;
     for k: 0..s.count - 1  sheets[k] = word(s.sheets + 4 * k);
     boxes: [256] Box;
@@ -1118,7 +1151,7 @@ battle_sprites_decode :: (file: [] u8, s: Battle_Sprites) -> Picture, error: str
     columns := min(BATTLE_SPRITE_COLUMNS, drawn);
     rows := (drawn + columns - 1) / columns;
     clut: [256] u32;
-    for i: 0..255  clut[i] = psx_color((cast(*u16) (file.data + s.clut))[i]);
+    for i: 0..255  clut[i] = psx_color((cast(*u16) (colors.data + s.clut))[i]);
     p := new_picture(columns * cell_w - PAD, rows * cell_h - PAD);
     slot := 0;
     for f: 0..s.frame_count - 1 {
