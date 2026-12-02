@@ -125,7 +125,15 @@ button :: (label: string, r: Rect, kind := Button_Kind.SECONDARY, id_salt: strin
         // Muted, not clickable.
         radius := r.h / 2;
         size := ifx kind == .PRIMARY || kind == .GEL then 17.0 else 15.0;
-        if kind == .GEL || kind == .GEL_SMALL {
+        if kind == .GEL_SMALL {
+            // The same gel button as when enabled (shape, shadow, font and
+            // size), in a paler, greyed blue.
+            draw_shadow(r, radius, 5 * S, rgb(0x1A3A50, 0.10), 2 * S);
+            draw_gel(r, radius, rgb(0xC4D8EA), rgb(0xF3F8FC), rgb(0xA9BDCF), glow = 0.6);
+            draw_label_centered(label, r, .{font = .BOLD, size = 13 * S, color = rgb(0x8AA4BC)});
+            return false;
+        }
+        if kind == .GEL {
             draw_rect(r, rgb(0xE6EBF0), radius, border = 1 * S, border_color = rgb(0xB5C2CE));
             draw_label_centered(label, r, .{font = .HEAVY, size = size * S, color = rgb(0x9AA8B6)});
             return false;
