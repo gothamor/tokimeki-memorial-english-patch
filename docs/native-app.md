@@ -662,7 +662,9 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
 - the event pictures of `EVENT/` (Events, beside the `I_` stills): 77
   pictures of 320×160 from 75 files, two of them (Mira's and Mio's
   event 10) in a summer and a winter version (`event_decode`;
-  game-internals §7 "Event pictures"), titled "Shiori event 01";
+  game-internals §7 "Event pictures"), titled "Shiori event 01", and
+  the prologue's eight cut-ins (`PROLODIR/CUT_xx`, Prologue, the same
+  layout with the CLUT at `0x18000`);
 - the scene animations of `MAIN_SD/`, `CLUB_SD/`, `HOLI_SD/` and
   `ETC_SD/` (Animations): 139 storyboards from 72 files, one per outcome,
   the player and the girl who joins in placed as the game places them, a
