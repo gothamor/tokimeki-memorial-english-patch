@@ -6,7 +6,7 @@
 Desk_Action :: enum u8 {
     NONE;
     // The launcher's
-    DISC; EJECT; PLAY; BUILD; REBUILD; SAVES; CARD; PATCHER; WEB; SHUT_DOWN; CONFIRM_SHUT_DOWN;
+    DISC; EJECT; PLAY; BUILD; REBUILD; SAVES; CARD; PATCHER; WEB; SHUT_DOWN; CONFIRM_SHUT_DOWN; LAUNCHER;
     // Desktop items
     OPEN_ITEM; RENAME; DELETE; PROPERTIES; EMPTY_TRASH; RESTORE; DELETE_FOR_GOOD;
     NEW_NOTE; NOTEPAD; PICTURES; MUSIC; MUSIC_EXTRACT;
@@ -39,12 +39,12 @@ Desk_Action :: enum u8 {
 // window opens from; `at`: where on the desktop (a new note).
 desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_y := -1.0) {
     busy := native_busy();
-    need_disc :: () #expand { nat_say("First I need your game: double-click the CD-ROM, or drop the disc image on me."); }
+    need_disc :: () #expand { nat_say("First I need your game: double-click the CD-ROM, or drop the disc image on me.", important = true); }
     item := find_item(target);
     w := desk_find(target);
     if action == {
       case .DISC;
-        if nat.build  nat_say("Not right now, I'm building! Let me finish first.");
+        if nat.build  nat_say("Not right now, I'm building! Let me finish first.", important = true);
         else          nat_browse();
       case .EJECT;
         if nat.build || !nat.has_check  return;
@@ -56,21 +56,22 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         native_go(.SELECT);
         nat_say("Ejected! Put in a disc whenever you like.");
       case .PLAY;
-        if nat.play                     nat_say("The game's already running, in its own window ♥");
-        else if nat.build               nat_say("Still building! Just a little longer.");
+        if nat.play                     nat_say("The game's already running, in its own window ♥", important = true);
+        else if nat.build               nat_say("Still building! Just a little longer.", important = true);
         else if !nat.has_check          need_disc();
         else if nat.state == .CURRENT   start_play();
         else                            start_build();
       case .BUILD; #through;
       case .REBUILD;
-        if busy                 nat_say("Not right now, I'm busy! Let me finish first.");
+        if busy                 nat_say("Not right now, I'm busy! Let me finish first.", important = true);
         else if !nat.has_check  need_disc();
         else                    start_build(fresh = action == .REBUILD);
+      case .LAUNCHER; open_launcher(from);
       case .SAVES;   open_explorer(.SAVES, from = from);
       case .SAVES_IN_WINDOWS; open_folder(nat.saves_dir);
       case .CARD;   open_save_viewer(from = from);
       case .CARD_IMPORT;
-        if nat.play  nat_say("The game is using the memory cards right now. Import one after you quit it.");
+        if nat.play  nat_say("The game is using the memory cards right now. Import one after you quit it.", important = true);
         else if nat.dialog_task || app.dialog_task  window_focus_popup();
         else nat.dialog_task = start_dialog_task(.CARD, "Choose a memory card file to import (.mcd, .mcr or .gme)", app.last_folder);
       case .SAVES_OPEN;
@@ -285,7 +286,10 @@ open_item :: (it: *Desk_Item, from: Rect) {
       case .FILE;
         if ends_with_nocase(it.name, ".png") { open_image_viewer_on(item_path(it), from = from); return; }
         desk_message(.INFO, it.name, tprint("There's no program on ときめき OS that opens this file.\n\nIt's in the Desktop folder: %", item_path(it)));
-      case .APP;    desk_do(.PLAY);
+      case .APP;
+        // ときめき.exe: its window when it's closed or minimized; when it's showing, Play.
+        if !desk_visible(desk.launcher)  desk_do(.LAUNCHER, from = from);
+        else                             desk_do(.PLAY);
       case .SAVES;  desk_do(.SAVES, from = from);
       case .CARD;   desk_do(.CARD, from = from);
       case .PATCH;  desk_do(.PATCHER);
@@ -317,6 +321,7 @@ item_tooltip :: (it: *Desk_Item) -> string {
         if nat.has_check  return "Tokimeki Memorial is in the drive. Open to see the disc's files.";
         return "Open to choose your game's disc image (.cue or .bin).";
       case .APP;
+        if !desk_visible(desk.launcher)  return "Open to show the launcher.";
         if nat.has_check && nat.state == .CURRENT  return "Open to play Tokimeki Memorial.";
         return "Open to build the PC version from your disc.";
       case .SAVES;  return "Your memory cards. Open to see what's on them.";

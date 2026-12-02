@@ -184,7 +184,7 @@ drop_icons :: () {
     if desk.drop_trash || (under && under.kind == .TRASH) || (desk.drag.last_valid && desk.drag.last_trash && desk.drag.last_window == desk.owner && desk.owner > 0) {
         for files.items  if it.selected && item_deletable(it)  it.place = it.before_drag;   // Undo puts them back where they were
         n := trash_selected();
-        if !n  nat_say("Those can't go in the Trash. They're part of the computer!");
+        if !n  nat_say("Those can't go in the Trash. They're part of the computer!", important = true);
     } else if into {
         // Into a folder (its icon, or a folder window): files go, the rest stay where they were.
         back_where_they_were();
@@ -192,7 +192,7 @@ drop_icons :: () {
         if input.ctrl  copy_items(uids, folder);
         else {
             n := move_items(uids, folder);
-            if !n  nat_say("Only files and folders go in folders. The rest belong on the desktop!");
+            if !n  nat_say("Only files and folders go in folders. The rest belong on the desktop!", important = true);
         }
     } else if under {
         back_where_they_were();   // dropped on a window that takes nothing

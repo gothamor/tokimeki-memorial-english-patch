@@ -6,7 +6,7 @@
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
-//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game]
+//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game|native-closed]
 //                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue] [--hover left|right|crt[:NAME]|tv:NAME]
 //
 // The screenshot mode renders one frame offscreen and saves it, for checking
@@ -321,6 +321,11 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         // --hover crt[:NAME]: the TV drop-down open (on that TV); tv:NAME closed.
         screenshot_crt(hover_side);
         if begins_with(hover_side, "crt")  dropdown_open_for_shot = hash_id("crt", hash_id("native"));
+      case "native-closed";
+        // The launcher closed (its chat with it) once the desktop is up;
+        // --hover reopen: then opened again from ときめき.exe.
+        native_fake(.CURRENT);
+        native_go(.PLAY);
       case "native-game";
         // Control Panel > Game; --hover crt[:NAME] opens its TV drop-down.
         native_fake(.CURRENT);
@@ -446,6 +451,18 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         input_end_frame();
         reset_temporary_storage();
         t += dt;
+    }
+    if screen_name == "native-closed" && desk.launcher {
+        desk_close(desk.launcher);
+        if hover_side == "reopen"  desk_do(.LAUNCHER);
+        settle := 0.0;
+        while settle < 0.6 {
+            array_reset_keeping_memory(*draw_list);
+            app_frame(dt);
+            input_end_frame();
+            reset_temporary_storage();
+            settle += dt;
+        }
     }
     if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" {
         // In front of the launcher's window, which the desktop puts up first.

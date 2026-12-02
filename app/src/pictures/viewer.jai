@@ -29,7 +29,7 @@ pictures_poll :: () {
             picture_library_load(*pictures.lib);
             for desk.wins  if it.kind == .IMAGE_VIEWER && it.pics  pictures_view_reset(it.pics);
             n := pictures.lib.entries.count;
-            if n  nat_say(tprint("I extracted the game's pictures from your disc: % of them. Open the Image Viewer on the desktop to look ♥", n));
+            if n  nat_say(tprint("I extracted the game's pictures from your disc: % of them. Open the Image Viewer on the desktop to look ♥", n), important = true);
         } else if !t.cancel {
             desk_message(.ERROR, "Image Viewer", tprint("Couldn't extract the pictures from the disc.\n%", t.error));
         }

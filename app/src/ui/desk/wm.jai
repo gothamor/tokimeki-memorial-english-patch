@@ -281,8 +281,14 @@ desk_toggle_maximize :: (w: *Desk_Win) {
 }
 
 desk_close :: (w: *Desk_Win) {
-    if w.kind == .LAUNCHER { set_mode(.SPLIT); return; }
-    if w.kind == .CHAT  return;
+    if w.kind == .CHAT  w = desk.launcher;   // the chat is part of the launcher: they close together
+    if !w || w.closed  return;
+    if w.kind == .LAUNCHER {
+        remember_window(w);
+        w.closed = true;
+        if desk.focus == w.id || desk.focus == desk.chat.id  desk.focus = -1;
+        return;
+    }
     if w.kind == .MUSIC  music_window_closed();
     if w.kind == .IMAGE_VIEWER  pictures_window_closed(w);
     if w.kind == .NOTEPAD {
@@ -301,6 +307,21 @@ desk_close :: (w: *Desk_Win) {
     if desk.modal == w.id  desk.modal = 0;
     if desk.focus == w.id  desk.focus = -1;
     files_changed();
+}
+
+// ときめき.exe: the launcher's window and its chat back after a close (or
+// restored, or brought forward), zooming out of `from`.
+open_launcher :: (from := Rect.{}) {
+    w := desk.launcher;
+    if !w  return;
+    if w.minimized && !w.closed { desk_restore(w); return; }
+    reopened := w.closed;
+    w.closed = false;
+    w.minimized = false;
+    desk_raise(desk.chat);
+    desk_raise(w);
+    desk.focus = w.id;
+    if reopened && from.w > 0 && w.home.w > 0  desk_zoom(w, from, w.home, true);
 }
 
 // Opens one of the desktop's windows (or brings it forward), zooming out of `from`.
@@ -428,7 +449,7 @@ desk_minimize_all :: () {
 }
 
 desk_reset_for_open :: () {
-    if desk.launcher  desk.launcher.minimized = false;
+    if desk.launcher { desk.launcher.minimized = false; desk.launcher.closed = false; }
     desk.zoom_t = 1;
     menu_close();
 }
@@ -449,7 +470,8 @@ desk_begin_frame :: () {
     i := 0;
     while i < desk.wins.count {
         w := desk.wins[i];
-        if w.closed && !w.save { array_ordered_remove_by_index(*desk.wins, i); desk_free_window(w); continue; }
+        // (the launcher stays, closed: ときめき.exe opens it again)
+        if w.closed && !w.save && w.kind != .LAUNCHER { array_ordered_remove_by_index(*desk.wins, i); desk_free_window(w); continue; }
         if w.save && task_finished(w.save) { free_settings_task(w.save); w.save = null; }
         i += 1;
     }
@@ -502,7 +524,7 @@ desk_covered :: (x: float, y: float) -> bool {
 // the launcher is the focused window; otherwise a menu, a message box, the
 // rename field, the desktop's icons or another window take it.
 desk_end_frame :: () {
-    launcher_focused := desk.launcher && (desk.focus == desk.launcher.id || desk.focus == desk.chat.id || desk.focus < 0);
+    launcher_focused := desk_visible(desk.launcher) && (desk.focus == desk.launcher.id || desk.focus == desk.chat.id || desk.focus < 0);
     ui.keyboard_taken = desk_interactive() && (menu_is_open() || desk.modal != 0 || desk.renaming != 0 || !launcher_focused);
 }
 
@@ -798,6 +820,6 @@ desk_alt_f4 :: () {
     modal := desk_find(desk.modal);
     if modal { answer_message(modal, .CANCEL); return; }
     top := desk_top();
-    if top && top.kind != .LAUNCHER && top.kind != .CHAT && desk.focus == top.id { desk_close(top); return; }
+    if top && (desk.focus == top.id || (top.kind == .CHAT && desk.focus == desk.launcher.id)) { desk_close(top); return; }
     desk_do(.SHUT_DOWN);
 }

@@ -66,7 +66,11 @@ native_init :: (saved_disc: string, saved_crt: string) {
     }
 }
 
-nat_say :: (text: string) {
+// What the launcher says, in its chat. With the launcher closed the chat
+// isn't seen: an `important` line (an answer to something the player did,
+// an error, a result) shows as a tray balloon too, whose click opens it.
+nat_say :: (text: string, important := false) {
+    if important && desk.launcher && !desk_visible(desk.launcher)  desk_balloon("ときめき.exe", text, .APP, .LAUNCHER);
     if text == nat.dialogue  return;
     free(nat.dialogue);
     nat.dialogue = copy_string(text);
@@ -164,6 +168,7 @@ native_check_finished :: (t: *Native_Check_Task) {
         if !quiet {
             free(app.last_folder);
             app.last_folder = copy_string(nat.check.disc.folder);
+            open_launcher();   // chosen with the launcher closed (the CD-ROM, a drop): it shows what's next
         }
         save_settings();
         if nat.play {
@@ -190,6 +195,7 @@ native_check_finished :: (t: *Native_Check_Task) {
         title, text := describe(*t.check);
         if usable { title = "Couldn't read the game's code"; text = t.problem; }
         nat_set_error(title, text);
+        open_launcher();
         nat_say(tprint("Hmm... I can't use that one. %.", title));
         native_go(.SELECT);
     }
@@ -401,11 +407,11 @@ poll_play :: () {
     window_restore();
     if t.error.count {
         native_failed("The game didn't start", t.error);
-        nat_say("Oh no, I couldn't start the game.");
+        nat_say("Oh no, I couldn't start the game.", important = true);
     } else if t.exit_code != 0 {
         text := ifx t.log_tail.count then t.log_tail else tprint("It ended with code %.", t.exit_code);
         native_failed("The game stopped unexpectedly", tprint("%\n(The whole report is in %.)", text, t.log_path));
-        nat_say("Oh no, the game stopped. Your saves are written as you go, so you can pick up again.");
+        nat_say("Oh no, the game stopped. Your saves are written as you go, so you can pick up again.", important = true);
     } else {
         native_go(ifx !nat.has_check then Native_Screen.SELECT else ifx nat.state == .CURRENT then Native_Screen.PLAY else .BUILD);
         nat_say("Welcome back! Your saves are kept on the memory cards in the saves folder.");
@@ -456,7 +462,7 @@ poll_card :: () {
     nat.note = copy_string(t.message);
     if t.ok  nat_say("Got it! Your saves are on memory card 1 now; the card that was there is kept as card1.mcd.bak.");
     if t.ok  desk_balloon("Memory card imported", tprint("%\nClick here to look at its saves.", t.message), .CARD, .CARD);
-    else     nat_say("Hmm, I couldn't use that file as a memory card.");
+    else     nat_say("Hmm, I couldn't use that file as a memory card.", important = true);
     free(t.source);
     free(t.message);
     free(t);

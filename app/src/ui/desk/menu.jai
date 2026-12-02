@@ -261,7 +261,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
         add("Minimize", .WIN_MINIMIZE, enabled = !w.minimized && !is_dialog(w.kind));
         add("Maximize", .WIN_MAXIMIZE, enabled = can_max && !maximized);
         sep();
-        add(ifx w.kind == .LAUNCHER then "Close (back to the start)" else "Close", .WIN_CLOSE, enabled = w.kind != .CHAT, bold = true);
+        add("Close", .WIN_CLOSE, bold = true);
 
       case .TASKBAR;
         add("Cascade Windows", .CASCADE);
@@ -314,7 +314,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
           case .PROGRAMS;
             submenu("Accessories", .ACCESSORIES, .FOLDER, true);
             submenu("Games", .GAMES, .FOLDER, true);
-            add("ときめき.exe", .PLAY, enabled = nat.has_check && !busy, icon = .APP, has_icon = true);
+            add("ときめき.exe", .LAUNCHER, icon = .APP, has_icon = true);
             add("Music Player", .MUSIC, icon = .MUSIC, has_icon = true);
             add("Image Viewer", .IMAGE_VIEWER, icon = .IMAGE_VIEWER, has_icon = true);
             add("Save Viewer", .CARD, icon = .CARD, has_icon = true);

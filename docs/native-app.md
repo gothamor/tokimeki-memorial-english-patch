@@ -114,7 +114,17 @@ text), and `apps/` (one file per kind of window).
   fill the desktop. The mouse belongs to the topmost window under it, so
   the widgets of windows behind don't react. Message boxes are modal: a
   click elsewhere makes them flash; Enter is yes (OK), Esc no.
-- *The windows:* the launcher and its chat; love-letter; tree.jpg in a
+- *The windows:* the launcher and its chat (since 2026-12-02 the
+  launcher closes like any other window, from its title bar's ×, its
+  window menu or Alt+F4, and its chat closes with it: both are hidden,
+  not freed, `open_launcher` in `wm.jai`. ときめき.exe, the desktop icon or
+  Programs ▸ ときめき.exe, opens them again; while the launcher shows, the
+  icon plays as before. Coming back from the split screen or a Restart
+  opens it too, and so does choosing a disc (the CD-ROM, a drop). While
+  it's closed the chat's important lines (answers to what the player
+  did, errors, results; `nat_say(..., important = true)`) also show as a
+  tray balloon whose click opens it. Before, its close went back to the
+  split screen; the English Patch icon still does); love-letter; tree.jpg in a
   picture viewer; Notepad, one window per note (word wrap, a selection
   with the mouse, Shift and double clicks, Ctrl+A/C/X/V, Windows 95's
   one-step Undo that undoes itself, the wheel and a scrollbar; a toolbar
@@ -150,7 +160,7 @@ text), and `apps/` (one file per kind of window).
   last space, between Japanese characters (never before 、。」 and the
   like), and inside a word too long for the line, as Notepad does. The picture viewer zooms (View, the
   wheel, + and -) and is dragged around when bigger than its window.
-  Alt+F4 closes the active window; with none (or the launcher), Shut Down
+  Alt+F4 closes the active window (the launcher too); with none, Shut Down
   asks, as on a desktop; off the PC side it closes the app. On the
   desktop the arrows move the selection and typing selects an icon by its
   name (the same letter again, the next one); icons pushed together when
@@ -870,8 +880,9 @@ The GUI accepts a path too (`TokimekiPatcher.exe game.cue`, or a file
 dropped on the exe), plus developer flags:
 - `--timing`: startup phases and frame times;
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
-- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
-  (`native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed):
+- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
+  (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
+  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`

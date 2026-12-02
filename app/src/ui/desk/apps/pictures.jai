@@ -198,7 +198,7 @@ pictures_copy_to_desktop :: (w: *Desk_Win) {
     }
     if !ok { desk_message(.ERROR, "Image Viewer", tprint("Couldn't copy the picture to the desktop:\n%", target)); return; }
     files_refresh();
-    nat_say(tprint("I put a copy of % on the desktop ♥", path_name(target)));
+    nat_say(tprint("I put a copy of % on the desktop ♥", path_name(target)), important = true);
 }
 
 #scope_file

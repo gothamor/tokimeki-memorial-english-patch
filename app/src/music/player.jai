@@ -106,7 +106,7 @@ music_poll :: () {
         if t.ok {
             music_library_load(*music.lib);
             n := music.lib.tracks.count;
-            if n  nat_say(tprint("I copied the game's music for you: % pieces. Open the Music Player on the desktop to listen ♥", n));
+            if n  nat_say(tprint("I copied the game's music for you: % pieces. Open the Music Player on the desktop to listen ♥", n), important = true);
         } else if !t.cancel {
             desk_message(.ERROR, "Music Player", tprint("Couldn't copy the music from the disc.\n%", t.error));
         }

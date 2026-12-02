@@ -476,5 +476,5 @@ reopen_windows :: () {
     for system.reopen  free(it);
     array_reset_keeping_memory(*system.reopen);
     // The launcher stays in front, as it was the window last used to start.
-    if desk.launcher { desk_raise(desk.launcher); desk.focus = desk.launcher.id; }
+    if desk.launcher { desk.launcher.closed = false; desk_raise(desk.launcher); desk.focus = desk.launcher.id; }
 }
