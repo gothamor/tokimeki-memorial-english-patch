@@ -108,6 +108,7 @@ hle_vsync :: (t: *Tk) {
     while e.vblanks < target  frame_tick();
     e.last_vsync = e.vblanks;
     hle_ret(t, (e.vblanks - start) * HSYNCS_PER_FRAME);
+    state_point(t);   // a save state asked for: taken or loaded here (runtime/states.jai)
 }
 
 // --- Root counters (libapi rcnt; game-internals §13) ---

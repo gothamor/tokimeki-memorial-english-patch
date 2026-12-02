@@ -34,8 +34,10 @@ Audio_Out :: struct {
     fade_in:    s32;          // frames into the fade after priming
     fade_out:   s32;          // frames left of the fade after running dry
     last_l, last_r: s32;      // the last frame played (what fades out)
-    // The game thread's: the ring's level, smoothed.
+    // The game thread's: the ring's level, smoothed, and audio_out_frame's
+    // rate converter.
     level:      float64;
+    conv:       Rate_Converter;
     ctx:        #Context;           // the render thread's own (see audio_out_start)
     temp:       Temporary_Storage;
 }
@@ -55,6 +57,96 @@ audio_out_queue :: (frames: [] s16) {
         a.ring[slot * 2 + 1] = frames[k * 2 + 1];
     }
     atomic_add(*a.write_pos, cast(u64) count);
+}
+
+// The game thread, once a video frame: its sound into the ring, at the pace
+// the game runs. Fast-forward plays it sped up (a higher pitch: N times
+// fewer samples, each the average of the N it stands for) or not at all
+// (the ring runs dry, faded, and fills again afterwards). Locked to the
+// display (display.jai "Frame pacing"), the game runs at the display's
+// rate, so the sound is resampled by that small difference, steered by the
+// ring's level (audio_lock_step).
+audio_out_frame :: (frames: [] s16) {
+    a := *audio_out;
+    fast := runtime.screen.fast;
+    if fast != 0 {
+        if fast < 0 || !game_settings.ff_sound { a.conv = .{}; return; }
+        audio_out_queue(convert_rate(*a.conv, frames, cast(float64) fast));
+        return;
+    }
+    step := audio_lock_step();
+    if step == 1 && a.conv.pos == 0 { audio_out_queue(frames); return; }
+    audio_out_queue(convert_rate(*a.conv, frames, step));
+}
+
+// 1, or while the game is locked to the display: how many of the game's
+// samples make one of the sound card's.
+audio_lock_step :: () -> float64 {
+    a := *audio_out;
+    lock_rate := runtime.screen.lock_rate;
+    if lock_rate <= 0 || !a.open || !a.primed || !a.running { a.level = AUDIO_TARGET; return 1; }
+    a.level += (cast(float64) audio_out_queued() - a.level) * 0.03;
+    error := (a.level - AUDIO_TARGET) / AUDIO_TARGET;
+    return lock_rate / NTSC_FRAME_RATE * (1 + clamp(error * 0.01, -0.005, 0.005));
+}
+
+// A stream's rate converter: `pos` is where the next output sample falls,
+// in input samples from the start of the next chunk (-1: the last one of
+// the chunk before, kept in prev).
+Rate_Converter :: struct {
+    pos:    float64;
+    prev_l, prev_r: s16;
+}
+
+// `step` input samples per output sample: linear interpolation near 1, the
+// average of each output sample's inputs when it's 1.5 or more. The result
+// is in temporary storage.
+convert_rate :: (c: *Rate_Converter, input: [] s16, step: float64) -> [] s16 {
+    n := input.count / 2;
+    out: [..] s16;
+    out.allocator = temp;
+    if n <= 0  return out;
+    array_reserve(*out, cast(s64) (n / step + 4) * 2);
+    sample :: (i: s64, ch: s64) -> s32 #expand {
+        if i < 0  return cast(s32) ifx ch == 0 then c.prev_l else c.prev_r;
+        return cast(s32) input[i * 2 + ch];
+    }
+    p := c.pos;
+    if step >= 1.5 {
+        while true {
+            first := floor_s64(p);
+            last := floor_s64(p + step) - 1;
+            if last > n - 1  break;
+            if last < first  last = first;
+            l, r: s32;
+            for i: first..last { l += sample(i, 0); r += sample(i, 1); }
+            k := cast(s32) (last - first + 1);
+            array_add(*out, cast(s16) (l / k), cast(s16) (r / k));
+            p += step;
+        }
+    } else {
+        while true {
+            i := floor_s64(p);
+            if i > n - 2  break;
+            f := cast(float32) (p - cast(float64) i);
+            for ch: 0..1 {
+                v0 := cast(float32) sample(i, ch);
+                v1 := cast(float32) sample(i + 1, ch);
+                array_add(*out, cast(s16) (v0 + (v1 - v0) * f));
+            }
+            p += step;
+        }
+    }
+    c.pos = p - cast(float64) n;
+    c.prev_l = input[(n - 1) * 2];
+    c.prev_r = input[(n - 1) * 2 + 1];
+    return out;
+}
+
+floor_s64 :: (x: float64) -> s64 {
+    i := cast(s64) x;
+    if cast(float64) i > x  i -= 1;
+    return i;
 }
 
 // Frames waiting in the ring (the game thread paces sound generation by it).

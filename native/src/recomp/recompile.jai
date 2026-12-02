@@ -320,9 +320,27 @@ recompile_program :: (p: *Program, opts: Recompile_Options) -> Recompile_Result 
             }
             print_to_builder(*b, "    }\n    return 0;\n}\n\n");
         }
+        // A save state's resume: the function holding a return site, entered there.
+        for m: p.modules {
+            print_to_builder(*b, "static int resume_%(Tk *t, u32 a) {\n    switch (a) {\n", m.prefix);
+            done: Table(u32, bool);
+            done.allocator = temp;
+            for f: funcs {
+                if f.module != m  continue;
+                for site: return_sites(p, f) {
+                    if table_contains(*done, site)  continue;   // shared code: the first function holding it
+                    table_set(*done, site, true);
+                    print_to_builder(*b, "    case 0x%u: t->enter_pc = a; %(t); return 1;\n", formatInt(site, base = 16), func_name(f));
+                }
+            }
+            print_to_builder(*b, "    }\n    return 0;\n}\n\n");
+        }
         print_to_builder(*b, "#define TK_MODULES %\n", p.modules.count);
         print_to_builder(*b, "static int (*const dispatch[TK_MODULES])(Tk *, u32) = {");
         for p.modules  print_to_builder(*b, " dispatch_%,", it.prefix);
+        print_to_builder(*b, " };\n");
+        print_to_builder(*b, "static int (*const resume[TK_MODULES])(Tk *, u32) = {");
+        for p.modules  print_to_builder(*b, " resume_%,", it.prefix);
         print_to_builder(*b, " };\n");
         print_to_builder(*b, "static const char *const module_names[TK_MODULES] = {");
         for p.modules  print_to_builder(*b, " \"%\",", it.name);
@@ -351,6 +369,24 @@ int tk_dcall(Tk *t, u32 a) {
     if (k >= 0x80132000u && k < 0x80162000u)
         return t->overlay > 0 && t->overlay < TK_MODULES && dispatch[t->overlay](t, k);
     return dispatch[0](t, k);
+}
+
+/* A save state's resume (native/src/runtime/states.jai): the guest's call
+ * chain is in its registers and RAM, the return addresses on its own stack.
+ * Enter the function holding pc there; when it returns (jr ra), go on in
+ * its caller at r31, and so on up. The outermost function never returns. */
+static int tk_resume_one(Tk *t, u32 a) {
+    u32 k = (a & 0x1FFFFFFFu) | 0x80000000u;
+    if (k >= 0x80132000u && k < 0x80162000u)
+        return t->overlay > 0 && t->overlay < TK_MODULES && resume[t->overlay](t, k);
+    return resume[0](t, k);
+}
+
+__declspec(dllexport) void tk_continue(Tk *t, u32 pc) {
+    for (;;) {
+        if (!tk_resume_one(t, pc)) { t->api->bad_jump(t, pc, 0); return; }
+        pc = t->r[31];
+    }
 }
 
 __declspec(dllexport) u32 tk_abi_version(void) { return TK_ABI_VERSION; }

@@ -142,6 +142,7 @@ app_init :: (picked_on_start: string) {
                 if begins_with(l, "crt.")          crt_apply_tweak(crt_looks, slice(l, 4, l.count - 4));   // a TV's adjustment
                 else if !begins_with(l, "crt=")    game_settings_parse_line(*game_settings, l);   // the game's window, controls, white and curve
             }
+            game_settings_resolve(*game_settings);
         }
     }
 

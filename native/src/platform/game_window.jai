@@ -284,8 +284,9 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
                     runtime.screenshot_count += 1;
                     lock(*runtime.screen.lock);
                     name := tprint("shot_%.png", formatInt(runtime.screenshot_count, minimum_digits = 4));
-                    // With the Esc window open: the window as it's shown (the game's frame alone otherwise).
-                    if overlay_menu_open() { if save_window_picture(tprint("%/%", runtime.screenshot_dir, name))  print("Saved the window's picture: %\n", name); }
+                    // With the Esc window open: the window as it's shown (the game's frame alone otherwise;
+                    // TOKI_WINDOW_SHOTS=1, development: always the window, with the badges and the CRT).
+                    if overlay_menu_open() || env("TOKI_WINDOW_SHOTS") == "1" { if save_window_picture(tprint("%/%", runtime.screenshot_dir, name))  print("Saved the window's picture: %\n", name); }
                     else save_screenshot(tprint("%/%", runtime.screenshot_dir, name));
                     unlock(*runtime.screen.lock);
                     game_notify("Screenshot", name);
@@ -294,6 +295,15 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             }
             if overlay_message(hwnd, msg, wparam, lparam)  return 0;   // Esc, and every key while its window is open
             if overlay_menu_open()  return DefWindowProcW(hwnd, msg, wparam, lparam);   // Alt's own keys
+            // The PC's own keys (Controls ▸ Hotkeys): fast-forward is read
+            // while held (settings.jai, fast_forward_input), the others act
+            // once per press.
+            hotkey := hotkey_of(vk);
+            if hotkey >= 0 && vk < 256 {
+                controllers.keys_down[vk] = true;
+                if !repeat  hotkey_pressed(cast(Hotkey) hotkey);
+                return 0;
+            }
             pressed := key_buttons(vk);
             if pressed && vk < 256 {
                 controllers.keys_down[vk] = true;

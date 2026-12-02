@@ -810,6 +810,20 @@ keys are the defaults (C ○, X ×, ...), so `drive.ps1` and `scene.py
 --native` are unchanged; a test file with other keys must not be passed
 to them.
 
+**Fast-forward and save states, hidden (2026-12-03).** The same setup:
+`tkn play` (or the launcher's `--play`, which takes `--press` and
+`--fast-until` too) with `--press 1400:start,2000:circle,2400:circle
+--fast-until 2900` to reach the Sunday-night screen, keys posted to that
+process's window (Tab held for fast-forward, F2/F3/F6/F7 for states, F10
+for a picture). `TOKI_FRAME_STATS=1` prints the frames per 5 s (300 at
+normal speed). `TOKI_WINDOW_SHOTS=1` (development) makes F10 save the
+window's picture always, badges and the CRT included, not only with the
+Esc window open. A hidden window draws only for F10's picture, so a
+posted click in the Esc window is acted on when the next picture is
+taken: click, then F10. The posting script must be DPI-aware. With
+scripted presses, a state saved before a press and loaded later replays
+the press by itself (the frame count is part of the state).
+
 ### First meetings (G_APPEAR.BIN, 2026-10-08)
 
 `tools/emu/meet_run.ps1 -Girl G [-Scene V] [-Presses K] [-Hidden]`

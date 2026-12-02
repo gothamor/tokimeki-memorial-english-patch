@@ -47,6 +47,7 @@ game_panel: struct {
     capture: s32 = -1;         // the key box waiting for a key: button * 2 + slot
     controls_scroll, controls_grab: float;
     note:   string;            // a constant or temporary line under the Controls' intro
+    close_menu: bool;          // the game's Esc window: go back to the game (a slot's Save or Load)
 }
 
 // What the Window and Controls tabs change (the window's last size is the
@@ -56,6 +57,7 @@ game_panel_changed :: () -> bool {
     b := *game_settings;
     if a.fullscreen != b.fullscreen || a.window_scale != b.window_scale || a.mouse != b.mouse  return true;
     if game_panel.white != crt_white || game_panel.curvature != crt_curvature  return true;
+    if game_settings_options_differ(a, b)  return true;
     for 0..PAD_BUTTON_COUNT - 1 {
         if a.keys[it][0] != b.keys[it][0] || a.keys[it][1] != b.keys[it][1] || a.pad[it] != b.pad[it]  return true;
     }
@@ -70,6 +72,7 @@ game_panel_apply :: () {
     b.mouse = a.mouse;
     b.keys = a.keys;
     b.pad = a.pad;
+    game_settings_copy_options(b, a);
     crt_white = game_panel.white;
     crt_curvature = game_panel.curvature;
     crt_settings_serial += 1;
@@ -127,7 +130,7 @@ draw_control_panel :: (w: *Desk_Win, body: Rect, active: bool) {
 // The Game panel is taller than the others: its CRT settings list.
 panel_size :: (item: s64) -> w: float, h: float {
     c := win_class(.PANEL);
-    if item == cast(s64) Panel.GAME + 1  return 470, 580;
+    if item == cast(s64) Panel.GAME + 1  return 520, 580;
     return c.w, c.h;
 }
 
@@ -145,11 +148,12 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
     draw_rect(body, Desk.face);
     salt := hash_id(tprint("panel%", w.id));
     p := panel_of(w);
-    tab_names: [4] string;
+    tab_names: [5] string;
     tab_names[0] = ifx p == .GAME then "Tokimeki Memorial" else ifx p == .DATE_TIME then "Date & Time" else ifx p == .TASKBAR then "Taskbar Options" else PANEL_NAMES[p];
     tab_names[1] = "CRT settings";
     tab_names[2] = "Window";
     tab_names[3] = "Controls";
+    tab_names[4] = "Play";
     tabs: [] string = tab_names;
     if p != .GAME { tabs.count = 1; w.tab = 0; }
     page := desk_property_sheet(body, tabs, *w.tab, salt);
@@ -169,6 +173,7 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
         if w.tab == 1  draw_crt_page(w, page, salt);
         else if w.tab == 2  draw_window_page(w, page, salt);
         else if w.tab == 3  draw_controls_page(w, page, salt);
+        else if w.tab == 4  draw_play_page(w, page, salt);
         else {
             draw_icon_glyph(.CDROM, x + 18 * S, y, 36 * S);
             draw_text("Tokimeki Memorial ~forever with you~", x + 48 * S, y + 2 * S, Text_Style.{font = .HEAVY, size = 13.5 * S, color = Desk.ink});
@@ -574,6 +579,9 @@ PAD_PLACE_TITLES :: string.["D-pad up", "D-pad down", "D-pad left", "D-pad right
 
 MOUSE_ABOUT :: "The game was made for the PlayStation Mouse too. Move the mouse over the game or click, and it takes over: the game's pointer follows yours, left click is ○, right click ×. A key or a gamepad button brings the pad back.";
 
+HOTKEY_CAPTURE :: 100;   // game_panel.capture for hotkey H: HOTKEY_CAPTURE + H
+PAD_FF_TITLES :: string.["None", "Left stick click (L3)", "Right stick click (R3)"];
+
 // The keys for each of the PlayStation pad's buttons (two each), what the
 // gamepads' buttons send, and the mouse. A click on a key box waits for a
 // key; a right-click clears it. A key belongs to one button: giving it to
@@ -590,8 +598,10 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     // A key for the box waiting for one (Esc gives up).
     if game_panel.capture >= 0 && input.vk_pressed {
         vk := input.vk_pressed;
+        hotkey := game_panel.capture - HOTKEY_CAPTURE;   // a hotkey's box (else a button's)
         button := game_panel.capture / 2;
         slot := game_panel.capture % 2;
+        title := ifx hotkey >= 0 then HOTKEY_TITLES[hotkey] else PAD_BUTTON_TITLES[button];
         reserved := array_find(RESERVED_KEYS, vk) || vk >= 256;
         if vk == 0x1B {
             game_panel.note = "";
@@ -600,11 +610,17 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
             game_panel.note = "Esc, F4, F5, F10, F11, Alt, Shift and the Windows key are the game's own.";
         } else {
             game_panel.note = "";
-            for *k, b: gs.keys  for s: 0..1  if k.*[s] == vk && !(b == button && s == slot) {
+            // A key is one button's or one hotkey's: it leaves the other.
+            for *k, b: gs.keys  for s: 0..1  if k.*[s] == vk && !(hotkey < 0 && b == button && s == slot) {
                 k.*[s] = 0;
-                game_panel.note = tprint("% was the key for %; now it's for %.", key_name(vk), PAD_BUTTON_TITLES[b], PAD_BUTTON_TITLES[button]);
+                game_panel.note = tprint("% was the key for %; now it's for %.", key_name(vk), PAD_BUTTON_TITLES[b], title);
             }
-            gs.keys[button][slot] = vk;
+            for *h, i: gs.hotkeys  if h.* == vk && i != hotkey {
+                h.* = 0;
+                game_panel.note = tprint("% was the key for %; now it's for %.", key_name(vk), HOTKEY_TITLES[i], title);
+            }
+            if hotkey >= 0  gs.hotkeys[hotkey] = vk;
+            else gs.keys[button][slot] = vk;
             game_panel.capture = -1;
         }
         input.key_count = 0;   // the key is the box's, not the window's
@@ -612,7 +628,7 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
 
     restore_w := 136 * S;
     defaults: Game_Settings;
-    differs := gs.mouse != defaults.mouse;
+    differs := gs.mouse != defaults.mouse || memcmp(gs.hotkeys.data, defaults.hotkeys.data, size_of(type_of(gs.hotkeys))) != 0 || gs.pad_ff != defaults.pad_ff;
     for 0..PAD_BUTTON_COUNT - 1 {
         if gs.keys[it][0] != defaults.keys[it][0] || gs.keys[it][1] != defaults.keys[it][1] || gs.pad[it] != defaults.pad[it]  differs = true;
     }
@@ -624,6 +640,8 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
         gs.keys = defaults.keys;
         gs.pad = defaults.pad;
         gs.mouse = defaults.mouse;
+        gs.hotkeys = defaults.hotkeys;
+        gs.pad_ff = defaults.pad_ff;
         game_panel.capture = -1;
         game_panel.note = "";
     }
@@ -632,7 +650,7 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     y += 20 * S;
 
     // The rows, scrolled a row at a time as the CRT settings are.
-    Row_Kind :: enum u8 { HEADING; KEY; SWAP; PAD; MOUSE; TEXT; }
+    Row_Kind :: enum u8 { HEADING; KEY; HOTKEY; SWAP; PAD; PAD_FF; MOUSE; TEXT; }
     Row :: struct { kind: Row_Kind; index: s64; text: string; }
     rows: [..] Row;
     rows.allocator = temp;
@@ -641,9 +659,12 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     sb_w := 16 * S;
     array_add(*rows, .{kind = .HEADING, text = "KEYBOARD"});
     for 0..PAD_BUTTON_COUNT - 1  array_add(*rows, .{kind = .KEY, index = it});
+    array_add(*rows, .{kind = .HEADING, text = "HOTKEYS"});
+    for 0..HOTKEY_COUNT - 1  array_add(*rows, .{kind = .HOTKEY, index = it});
     array_add(*rows, .{kind = .HEADING, text = "GAMEPADS"});
     array_add(*rows, .{kind = .SWAP});
     for 0..PAD_BUTTON_COUNT - 1  array_add(*rows, .{kind = .PAD, index = it});
+    array_add(*rows, .{kind = .PAD_FF});
     array_add(*rows, .{kind = .HEADING, text = "MOUSE"});
     array_add(*rows, .{kind = .MOUSE});
     for wrap_text(MOUSE_ABOUT, list.w - sb_w - 30 * S, soft)  array_add(*rows, .{kind = .TEXT, text = it});
@@ -705,6 +726,34 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
                 else if !vk  ks.color = Desk.ink_dim;
                 draw_text_centered(ellipsize_middle(text, box.w - 8 * S, ks), box.x + box.w / 2, box.y + (box.h - text_line_height(ks)) / 2, ks);
             }
+          case .HOTKEY;
+            h := row.index;
+            if gs.hotkeys[h] != DEFAULT_HOTKEYS[h]  draw_circle(lx - 7 * S, ry + rh / 2, 2.5 * S, Desk.pink);
+            draw_text(HOTKEY_TITLES[h], lx, ry + (rh - text_line_height(style)) / 2, style);
+            box_w := (end - lx - 130 * S - 8 * S) / 2;
+            box := Rect.{lx + 130 * S, ry + 3 * S, box_w, rh - 6 * S};
+            code := cast(s32) (HOTKEY_CAPTURE + h);
+            waiting := game_panel.capture == code;
+            clicked, _ := interact(hash_id(tprint("hotkey%", h), salt), box, focusable = false);
+            if clicked { game_panel.capture = code; game_panel.note = ""; clicked_box = true; waiting = true; }
+            if over_page && input.right_pressed && contains(box, m_x, m_y) {
+                gs.hotkeys[h] = 0;
+                if waiting { game_panel.capture = -1; waiting = false; }
+            }
+            draw_field(box, ifx waiting then rgb(0xFFF0F6) else rgb(0xFFFFFF));
+            if waiting  draw_rect(inset(box, 1 * S), TRANSPARENT, 3 * S, border = 1.5 * S, border_color = Desk.pink);
+            vk := gs.hotkeys[h];
+            text := ifx waiting then "Press a key..." else ifx vk then key_name(vk) else "-";
+            ks := style;
+            if waiting   ks.color = Desk.pink;
+            else if !vk  ks.color = Desk.ink_dim;
+            draw_text_centered(ellipsize_middle(text, box.w - 8 * S, ks), box.x + box.w / 2, box.y + (box.h - text_line_height(ks)) / 2, ks);
+          case .PAD_FF;
+            if gs.pad_ff != 2  draw_circle(lx - 7 * S, ry + rh / 2, 2.5 * S, Desk.pink);
+            draw_text(ellipsize_middle("Fast-forward", label_w - 8 * S, style), lx, ry + (rh - text_line_height(style)) / 2, style);
+            got := desk_dropdown(.{lx + label_w, ry + 3 * S, min(end - lx - label_w, 170 * S), rh - 6 * S}, PAD_FF_TITLES, gs.pad_ff,
+                                 hash_id("padff", salt));
+            if got >= 0  gs.pad_ff = cast(u8) got;
           case .PAD;
             b := row.index;
             if gs.pad[b] != DEFAULT_PAD[b]  draw_circle(lx - 7 * S, ry + rh / 2, 2.5 * S, Desk.pink);
@@ -716,4 +765,100 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     }
     // A click anywhere else stops waiting for a key.
     if game_panel.capture >= 0 && input.mouse_pressed && !clicked_box  game_panel.capture = -1;
+}
+
+// --- Game Properties ▸ Play ---
+
+FF_SPEED_TITLES :: string.["2 times as fast", "3 times as fast", "4 times as fast", "6 times as fast", "8 times as fast", "As fast as it goes"];
+FF_MODE_TITLES  :: string.["While the key is held", "Press to start, press to stop"];
+STATE_SLOT_TITLES :: string.["Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5", "Slot 6", "Slot 7", "Slot 8", "Slot 9", "Slot 10"];
+
+// A hotkey's key for a sentence ("Tab", or "no key").
+hotkey_words :: (gs: *Game_Settings, h: Hotkey) -> string {
+    vk := gs.hotkeys[h];
+    return ifx vk then key_name(vk) else "(no key)";
+}
+
+// Fast-forward and save states: what the PC adds to the game.
+draw_play_page :: (w: *Desk_Win, page: Rect, salt: u64) {
+    S := ui_scale();
+    style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
+    soft := Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink_soft};
+    x := page.x + 16 * S;
+    y := page.y + 14 * S;
+    inner_w := page.w - 32 * S;
+    right := page.x + page.w - 14 * S;
+    gs := *game_panel.settings;
+    label_w := 96 * S;
+    field_w := min(240 * S, inner_w - label_w - 8 * S);
+    para :: (text: string) #expand {
+        for line: wrap_text(text, `inner_w - 8 * `S, `soft) {
+            draw_text(line, `x + 8 * `S, `y, `soft);
+            `y += text_line_height(`soft);
+        }
+    }
+
+    desk_heading("FAST-FORWARD", x, y, right);
+    y += 24 * S;
+    draw_text("Speed:", x + 8 * S, y + 6 * S, style);
+    speed := 1;
+    for FF_SPEEDS  if it == gs.ff_speed  speed = it_index;
+    pick := desk_dropdown(.{x + label_w, y, field_w, 28 * S}, FF_SPEED_TITLES, speed, hash_id("ffspeed", salt));
+    if pick >= 0  gs.ff_speed = FF_SPEEDS[pick];
+    y += 36 * S;
+    draw_text("The key:", x + 8 * S, y + 6 * S, style);
+    pick = desk_dropdown(.{x + label_w, y, field_w, 28 * S}, FF_MODE_TITLES, cast(s64) gs.ff_toggle, hash_id("ffmode", salt));
+    if pick >= 0  gs.ff_toggle = pick == 1;
+    y += 36 * S;
+    desk_checkbox(x + 8 * S, y, inner_w - 8 * S, "Play the sound sped up (off: silent)", *gs.ff_sound, hash_id("ffsound", salt));
+    y += 30 * S;
+    pad := ifx gs.pad_ff then tprint(", and so does a gamepad's %", ifx gs.pad_ff == 1 then "left stick click" else "right stick click") else "";
+    para(tprint("% fast-forwards%. ▶▶ shows at the top right while it runs; as fast as it goes, there's no sound.", hotkey_words(gs, .FAST_FORWARD), pad));
+    y += 14 * S;
+
+    desk_heading("SAVE STATES", x, y, right);
+    y += 24 * S;
+    if desk_in_game {
+        // In the game: every slot, and Save or Load there (done as the
+        // window closes, at the paused frame).
+        // Two columns of five.
+        rh := 27 * S;
+        bw := 50 * S;
+        col_w := (inner_w - 12 * S) / 2;
+        for info, i: state_slots() {
+            n := cast(s32) i + 1;
+            cx := x + (i / 5) * (col_w + 12 * S);
+            ry := y + (i % 5) * rh;
+            current := n == gs.state_slot;
+            if current  draw_rect(.{cx, ry, col_w, rh - 2 * S}, rgb(0xFFF0F6), 4 * S);
+            draw_text(tprint("%", n), cx + 8 * S, ry + (rh - 2 * S - text_line_height(style)) / 2, style);
+            when_text := ifx info.exists then state_time_text(info.saved_at) else "Empty";
+            draw_text(when_text, cx + 32 * S, ry + (rh - 2 * S - text_line_height(soft)) / 2, soft);
+            salt_n := tprint("slot%", n);
+            if button("Save", .{cx + col_w - 2 * bw - 6 * S, ry + 1 * S, bw, rh - 4 * S}, .GEL_SMALL, salt_n) {
+                gs.state_slot = n; game_settings.state_slot = n;
+                state_request(.SAVE);
+                game_panel.close_menu = true;
+            }
+            if button("Load", .{cx + col_w - bw - 2 * S, ry + 1 * S, bw, rh - 4 * S}, .GEL_SMALL, salt_n, enabled = info.exists) {
+                gs.state_slot = n; game_settings.state_slot = n;
+                state_request(.LOAD);
+                game_panel.close_menu = true;
+            }
+        }
+        y += 5 * rh + 8 * S;
+        para(tprint("% saves, % loads, % and % change the slot while you play.",
+                    hotkey_words(gs, .SAVE_STATE), hotkey_words(gs, .LOAD_STATE), hotkey_words(gs, .PREV_SLOT), hotkey_words(gs, .NEXT_SLOT)));
+        return;
+    }
+    draw_text("Slot:", x + 8 * S, y + 6 * S, style);
+    pick = desk_dropdown(.{x + label_w, y, min(140 * S, field_w), 28 * S}, STATE_SLOT_TITLES, clamp(gs.state_slot - 1, 0, STATE_SLOTS - 1), hash_id("slot", salt));
+    if pick >= 0  gs.state_slot = cast(s32) pick + 1;
+    y += 38 * S;
+    para(tprint("% keeps the game exactly as it is in the slot, % brings it back, % and % change the slot.",
+                hotkey_words(gs, .SAVE_STATE), hotkey_words(gs, .LOAD_STATE), hotkey_words(gs, .PREV_SLOT), hotkey_words(gs, .NEXT_SLOT)));
+    y += 6 * S;
+    para("States are apart from the memory card: loading one never changes your saves. They're kept beside the card, and only fit the build of the game they were made with: after the game is built again, older states may not load.");
+    y += 14 * S;
+    para("The keys can be changed on the Controls tab, under Hotkeys.");
 }

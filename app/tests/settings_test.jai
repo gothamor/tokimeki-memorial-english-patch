@@ -36,7 +36,7 @@ same :: (a: *Game_Settings, b: *Game_Settings) -> bool {
     if a.fullscreen != b.fullscreen || a.window_scale != b.window_scale || a.mouse != b.mouse  return false;
     if a.window_w != b.window_w || a.window_h != b.window_h  return false;
     for 0..PAD_BUTTON_COUNT - 1  if a.keys[it][0] != b.keys[it][0] || a.keys[it][1] != b.keys[it][1] || a.pad[it] != b.pad[it]  return false;
-    return true;
+    return !game_settings_options_differ(a, b);
 }
 
 main :: () {
@@ -61,7 +61,16 @@ main :: () {
         a.keys[4] = .[0x5A, 0x20];   // Z and Space for circle
         a.keys[9] = .[0, 0];         // no Select
         a.pad[4], a.pad[5] = 5, 4;   // confirm with the bottom button
+        a.hotkeys[Hotkey.FAST_FORWARD] = 0x20 + 1;   // Page Up
+        a.hotkeys[Hotkey.LOAD_STATE] = 0;
+        a.pad_ff = 1;
+        a.ff_speed = 0; a.ff_toggle = true; a.ff_sound = false;
+        a.state_slot = 7;
+        a.pacing = .VRR; a.beam = true; a.hdr = true; a.hdr_white = 300;
         lines := game_settings_lines(*a);
+        expect(has_line(lines, "game.hotkey.fast_forward=33") && has_line(lines, "game.hotkey.load_state=0"), "changed hotkeys");
+        expect(!has_line(lines, "game.hotkey.save_state=113"), "a default hotkey has no line");
+        expect(has_line(lines, "game.pacing=vrr") && has_line(lines, "game.pad_ff=l3") && has_line(lines, "game.ff_speed=0"), "the options");
         expect(has_line(lines, "game.key.circle=90,32"), "circle's keys");
         expect(has_line(lines, "game.key.select=0,0"), "a cleared button");
         expect(has_line(lines, "game.pad.circle=cross") && has_line(lines, "game.pad.cross=circle"), "the swap");
@@ -135,6 +144,28 @@ main :: () {
         game_settings_path = "";
         crt_preset = .OFF;
         crt_looks = CRT_LOOKS;
+    }
+
+    // Hotkeys and buttons never share a key: a button's key line (written
+    // before hotkeys existed) keeps it from the default hotkey; a hotkey's
+    // own line takes it from the button. Nonsense options are refused.
+    {
+        s: Game_Settings;
+        game_settings_parse_line(*s, "game.key.cross=88,9");   // Tab for Cross too
+        game_settings_resolve(*s);
+        expect(s.hotkeys[Hotkey.FAST_FORWARD] == 0 && s.keys[5][1] == 9, "the button keeps an old key");
+        t: Game_Settings;
+        game_settings_parse_line(*t, "game.key.circle=67,113");     // F2 for Circle...
+        game_settings_parse_line(*t, "game.hotkey.save_state=113"); // ...then the hotkey's own line
+        game_settings_resolve(*t);
+        expect(t.keys[4][1] == 0 && t.hotkeys[Hotkey.SAVE_STATE] == 113, "the hotkey's line takes it");
+        u: Game_Settings;
+        game_settings_parse_line(*u, "game.ff_speed=5");
+        game_settings_parse_line(*u, "game.pacing=warp");
+        game_settings_parse_line(*u, "game.hotkey.load_state=27");   // Esc is the game's
+        game_settings_parse_line(*u, "game.state_slot=99");
+        game_settings_parse_line(*u, "game.hdr_white=5000");
+        expect(u.ff_speed == 3 && u.pacing == .AUTO && u.hotkeys[Hotkey.LOAD_STATE] == 0 && u.state_slot == STATE_SLOTS && u.hdr_white == HDR_WHITE_MAX, "refused or clamped");
     }
 
     // Keys and pads through the remapping.

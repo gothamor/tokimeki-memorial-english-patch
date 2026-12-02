@@ -1,7 +1,7 @@
 // The Jai side of native/c/tk_runtime.h. The layouts must match; the
 // generated game.dll reports sizeof(Tk) and sizeof(Tk_Api), checked at load.
 
-TK_ABI_VERSION :: 3;
+TK_ABI_VERSION :: 4;
 
 Tk :: struct {
     r:        [32] u32;
@@ -12,8 +12,10 @@ Tk :: struct {
     overlay:  s32;
     dbg:      u32;   // debugger attached (debug builds): 1 instruction checks, 2 memory watches
     resume_pc: u32;  // where TK_DBG resumes after the debugger changed pc
+    enter_pc:  u32;  // a save state's resume: the next function called starts at this return site (states.jai)
+    reserved:  u32;
 }
-#assert size_of(Tk) == 176;
+#assert size_of(Tk) == 184;
 
 Tk_Api :: struct {
     read:        #type (t: *Tk, addr: u32, size: u32, pc: u32) -> u32 #c_call;

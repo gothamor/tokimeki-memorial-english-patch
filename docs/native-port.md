@@ -789,6 +789,99 @@ FRAME[,...]` (development: the 2 MB of guest RAM to
 `<screenshot>_ram_FRAME.bin`; never commit it). `--press` holds take
 `*FRAMES` (e.g. `2150:left*30`).
 
+### Fast-forward and save states (2026-12-03)
+
+Two things the PC adds to the game, on keys the player can change
+(Control Panel ▸ Game ▸ Controls ▸ Hotkeys, `game.hotkey.NAME=VK`;
+settings.jai `Hotkey`). A key belongs to one button or one hotkey: a
+hotkey's key never reaches the game, and a key line from before hotkeys
+existed keeps its key (`game_settings_resolve`).
+
+**Fast-forward** (Tab, or a gamepad's stick click, `game.pad_ff`, R3 by
+default). The PlayStation's digital pad has no stick clicks, so the game
+never reads them: they're decoded now (XInput 0x40/0x80, the DualShock 4
+and DualSense shoulder byte's bits 6 and 7, the Switch Pro's shared byte
+0x04/0x08, generic buttons 11 and 12) and cleared before the pad buffer.
+The game thread reads the key each frame (`fast_forward_update`): while
+held, or switched on and off by presses (`game.ff_toggle`). Its speed
+(`game.ff_speed`: 2, 3, 4, 6, 8, or 0 as fast as it goes) divides
+`pace_frame`'s period; as fast as it goes skips the wait. The sound
+follows (`audio_out_frame`, wasapi.jai): each frame's samples go through
+`convert_rate` with N input samples per output sample, the average of the
+N (a higher pitch, no aliasing to speak of), or none at all when the
+setting is off or there's no limit (the ring runs dry with its fade and
+fills again afterwards). A badge ("▶▶ 3×", overlay.jai `ov_build_fast`)
+sits at the top right while it runs; `[fast] 3x at frame N` is logged.
+Losing the window's focus releases every key, fast-forward's too.
+
+**Save states** (F2 save, F3 load, F6/F7 the slot; ten slots,
+`game.state_slot`; runtime/states.jai). A state holds the guest machine
+(registers, 2 MB RAM, scratchpad, COP0, GTE) and every native library's
+state: the BIOS's events and pads, libetc (callbacks, frame count), the
+root counters, libcd with its sector, the CD audio stream (decoder,
+resampler, what's decoded and not yet played), the MDEC's tables and
+pending output, the GPU (drawing state, display, 1 MB VRAM), the sound
+chip with its 512 KB of sound RAM, the open memory card files, and the
+last frame (shown at once after a load). Not the memory cards: a state
+never changes the player's saves. A file is a header (magic, version,
+resume address, frame, time, the frame's size, game.dll's code hash) and
+named sections, about 4 MB, at `SAVES/states/slot_N.tks`; it's written
+to a `.new` file and moved over the old one. Loading checks the code hash
+("Made with another build of the game") and every fixed section's size
+(the runtime's layouts: "Made by another version") before changing
+anything.
+
+*Where a state is taken.* Only at the end of VSync (`hle_vsync` calls
+`state_point`), and only when the game called VSync from its own code,
+not from a callback the runtime ran (`call_guest` counts the nesting).
+The recompiled code keeps the guest's whole call chain in the guest's
+registers and RAM: every function saved its return address on the
+guest's own stack. So loading needs no native stack at all: it ends the
+game thread (`ExitThread`: its stack holds the chain being left) and
+starts a new one in game.dll's `tk_continue(t, pc)`, which calls the
+function holding `pc` with `t->enter_pc = pc`; the function's entry
+switch (emitted only for functions with calls) jumps to the label there.
+When that function returns (`jr ra`), `tk_continue` goes on at `r31` in
+its caller, and so on up to the game's main loop, which never returns.
+The recompiler emits a resume table per module (`resume_PREFIX`, every
+return site: the instruction after a call's delay slot, `return_sites`
+in emit_c.jai), and functions that return through a computed jump
+(`jr a0` after `move a0, ra`) take it as a return when resumed (their
+entry `ra` is unknown, 1). This bumped `RECOMP_VERSION` to 4 and the ABI
+to 4 (`Tk.enter_pc`): an older game.dll is refused and rebuilt. The
+check costs one load and branch per call.
+
+One trap, found the hard way: every service pushes `runtime.ctx`, and
+Jai's `push_context` works on that variable itself, so its stack-trace
+pointer still pointed into the ended thread's stack. Every procedure's
+entry reads the node before it (for the depth), so the new thread crashed
+on its first call (and with the pointer set to null, on reading address
+0x18). `state_point` now points it at a static root node first.
+
+The window thread asks (`state_request`) and the game thread acts at its
+next VSync; what happened comes back as a notification (`state_poll`).
+In the Esc window the Play tab lists the ten slots with their times,
+each with Save and Load (done as the window closes, at the paused frame).
+Refused while a debugger is attached.
+
+Tested (hidden, muted, the 95/4/23 card; testing.md "Fast-forward and
+save states"):
+- Fast-forward: 300 frames per 5 s, 898 with Tab held (3×), back to 300
+  after; the toggle and "as fast as it goes" with the badge in a window
+  picture; 20 s at 3× with the sound sped up and the ring never ran dry.
+- Save states: saved on Sunday night, played the week, loaded: Sunday
+  again with the same stats, and the replayed week ended on Saturday 4/29
+  with the same stats as the first time; a state loaded by a new process
+  from the attract loop; a state saved on the album screen (an overlay)
+  loaded from the main game, the scripted presses then replaying by
+  themselves (the frame count goes back too); a state saved during the
+  week's animation (Wednesday's classroom) loaded back; loading from the
+  Esc window's Load button in the launcher's play mode.
+- Not checked: loading during a movie, a minigame, a voiced line or a
+  memory card access; the sound across a load (muted runs); with the
+  second memory card in use; a state kept across a rebuild (refused by
+  design).
+
 ## MDEC: the pictures (2026-11-30)
 
 The game's scene pictures are BS stills (MDEC-compressed). libpress's

@@ -9,6 +9,7 @@ Game_Dll :: struct {
     handle:      HMODULE;
     run:         #type (t: *Tk) #c_call;
     call:        #type (t: *Tk, addr: u32) #c_call;
+    cont:        #type (t: *Tk, pc: u32) #c_call;   // tk_continue: a save state's resume
     module_count: u32;
     module_names: [..] string;
     module_lbas:  [..] u32;
@@ -32,8 +33,9 @@ load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
     code_hash  := cast(#type () -> *u8 #c_call) get(*g, "tk_code_hash");
     g.run    = cast(type_of(g.run)) get(*g, "tk_run");
     g.call   = cast(type_of(g.call)) get(*g, "tk_call");
+    g.cont   = cast(type_of(g.cont)) get(*g, "tk_continue");
     // A rejected DLL is unloaded, so it can be rebuilt in place.
-    if !abi || !size_tk || !size_api || !count || !name || !lba || !g.run || !g.call || !hook_count || !hook_name || !code_hash {
+    if !abi || !size_tk || !size_api || !count || !name || !lba || !g.run || !g.call || !g.cont || !hook_count || !hook_name || !code_hash {
         FreeLibrary(g.handle);
         return g, false, tprint("% isn't a game build of this version (missing exports); rebuild it", path);
     }
@@ -90,6 +92,7 @@ Runtime :: struct {
     iso:      [..] Iso_Entry;
     trace_reads: bool;    // print every CdRead (the boot trace)
     max_frames: u32;      // headless runs stop after this many frames (0: no limit)
+    game_thread: HANDLE;  // the game's thread (a save state's load starts a new one)
 }
 
 runtime: Runtime;   // the one machine; the services below are C callbacks and reach it through here
@@ -260,19 +263,24 @@ save_screenshot :: (path: string) {
 // Run the game on a thread with a large stack (guest calls are C calls).
 GAME_STACK :: 256 * 1024 * 1024;
 
-runtime_start :: () -> HANDLE {
+// From the start, or (resume_pc) going on from a save state's VSync
+// (states.jai: game.dll's tk_continue).
+runtime_start :: (resume_pc: u32 = 0) -> HANDLE {
     proc :: (param: *void) -> u32 #c_call {
         guarantee: u32 = 256 * 1024;   // stack left for the crash report after an overflow
         SetThreadStackGuarantee(*guarantee);
         marker: u64;
         runtime.stack_top = cast(u64) *marker;
-        runtime.game.run(*runtime.tk);
+        pc := cast(u32) cast(u64) param;
+        if pc  runtime.game.cont(*runtime.tk, pc);
+        else   runtime.game.run(*runtime.tk);
         push_context runtime.ctx { report_and_stop("The game's entry function returned", 0); }
         return 0;
     }
-    install_crash_report();
-    thread := CreateThread(null, GAME_STACK, cast(*void) proc, null, STACK_SIZE_PARAM_IS_A_RESERVATION, null);
+    if !resume_pc  install_crash_report();
+    thread := CreateThread(null, GAME_STACK, cast(*void) proc, cast(*void) cast(u64) resume_pc, STACK_SIZE_PARAM_IS_A_RESERVATION, null);
     if !thread { print("Couldn't start the game thread: %\n", os_error_string()); exit(1); }
+    runtime.game_thread = thread;
     return thread;
 }
 
@@ -283,11 +291,12 @@ runtime_play :: () {
     if !present_init(game_window.hwnd) { print("Couldn't start Direct3D 11\n"); exit(1); }
     input_init(game_window.hwnd);
     audio_out_start();
-    thread := runtime_start();
+    runtime_start();
     last := runtime.libetc.vblanks;
     last_change := current_time_monotonic();
     reported := false;
     while game_window_pump() {
+        state_poll();
         // The settings page reads the gamepads while the game is paused.
         if runtime.screen.paused  overlay_pad(input_buttons());
         // A hidden window's Present returns at once (occluded): draw nothing
@@ -300,7 +309,7 @@ runtime_play :: () {
         if runtime.libetc.vblanks != last || debugger.stopped || runtime.screen.menu_open {
             last = runtime.libetc.vblanks; last_change = current_time_monotonic(); reported = false;
         } else if !reported && to_seconds(current_time_monotonic() - last_change) >= 5 {
-            report_stall(thread);
+            report_stall(runtime.game_thread);
             reported = true;
         }
     }
@@ -308,23 +317,23 @@ runtime_play :: () {
     // the process; give it a moment.
     runtime.screen.quit = true;
     game_allow_foreground();
-    WaitForSingleObject(thread, 3000);
+    WaitForSingleObject(runtime.game_thread, 3000);
     ExitProcess(0);
 }
 
 // Headless (development).
 runtime_run :: () {
-    thread := runtime_start();
+    runtime_start();
     // Watchdog (development): if no frame passes for 5 seconds, show where
     // the game thread is, as offsets into game.dll; `llvm-symbolizer
     // --obj=game.dll 0xOFFSET` turns them into function names.
     last := runtime.libetc.vblanks;
     still := 0;
-    while WaitForSingleObject(thread, 1000) == WAIT_TIMEOUT {
+    while WaitForSingleObject(runtime.game_thread, 1000) == WAIT_TIMEOUT {
         if runtime.libetc.vblanks != last { last = runtime.libetc.vblanks; still = 0; continue; }
         still += 1;
         if still < 5  continue;
-        report_stall(thread);
+        report_stall(runtime.game_thread);
         ExitProcess(4);
     }
 }

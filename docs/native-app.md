@@ -381,8 +381,16 @@ How it works, all off the UI thread (`Task`s):
 no longer writes it), and since 2026-12-02 one `crt.TV.KEY=VALUE` line for
 each TV setting the player changed from the TV's own (below).
 
-**Control Panel ▸ Game** (`apps/control.jai`, 470 x 580, taller than the
-other panels: `panel_size`). Four tabs. *Tokimeki Memorial*: the disc and
+**Control Panel ▸ Game** (`apps/control.jai`, 520 x 580, taller than the
+other panels: `panel_size`). Five tabs. *Play* (2026-12-03,
+`draw_play_page`): fast-forward's speed (2 to 8 times, or as fast as it
+goes), how its key works (held, or press to start and stop), the sound
+sped up or silent; the save state slot, with what the keys do. In the
+game's Esc window the same tab lists the ten slots with their times and
+Save and Load buttons (native-port.md "Fast-forward and save states").
+*Controls* has a Hotkeys section (fast-forward, save and load state, the
+previous and next slot: one key box each, the same rules as the buttons'
+boxes) and a gamepad row for the stick click that fast-forwards. *Tokimeki Memorial*: the disc and
 build status, the TV chosen (", adjusted" when it is), the Saves and
 Build folders, Choose Disc and Build/Rebuild. *CRT settings*
 (`draw_crt_page`): the TV drop-down, Restore Defaults (enabled when that
@@ -1101,7 +1109,7 @@ dropped on the exe), plus developer flags:
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
   `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
-  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:signal` with the Connection drop-down open, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card, `tab:NAME:apart` with the preview pulled away (the link stretched), `tab:NAME:part` pulled past its reach 1.5 s in (`--time 1.6`: the link parting), `tab:NAME:far` far away (no link) and Game Properties moved 1.5 s in (the preview stays), `tab:NAME:move` docked and Game Properties moved 1.5 s in (the preview follows); `page:window`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:pads` and `page:controls:mouse` for the Window and Controls tabs):
+  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:signal` with the Connection drop-down open, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card, `tab:NAME:apart` with the preview pulled away (the link stretched), `tab:NAME:part` pulled past its reach 1.5 s in (`--time 1.6`: the link parting), `tab:NAME:far` far away (no link) and Game Properties moved 1.5 s in (the preview stays), `tab:NAME:move` docked and Game Properties moved 1.5 s in (the preview follows); `page:window`, `page:play`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:hotkeys`, `page:controls:pads` and `page:controls:mouse` for the Window, Play and Controls tabs):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`

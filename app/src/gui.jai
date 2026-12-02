@@ -264,6 +264,13 @@ play_mode :: (args: [] string) -> s32 {
         }
         else if a == "--out"   out = copy_string(args[i + 1]);
         else if a == "--saves"   saves = copy_string(args[i + 1]);
+        // Tests, as tkn play: scripted presses, no pacing before a frame.
+        else if a == "--press" {
+            ok: bool;
+            runtime.presses, ok = parse_presses(args[i + 1]);
+            if !ok  return 2;
+        }
+        else if a == "--fast-until"  runtime.screen.fast_until = cast(u32) string_to_int(args[i + 1]);
         i += 2;
     }
     game_menu_install();   // Esc: Game Properties over the game, in the desk's look
@@ -401,12 +408,12 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             if tab_parts.count > 2 && tab_parts[2] == "signal"
                 dropdown_open_for_shot = hash_id("signal", hash_id(tprint("panel%", w.id)));
         }
-        // page:window, page:controls[:capture|:pads|:mouse]: the Window or
+        // page:window, page:play, page:controls[:capture|:hotkeys|:pads|:mouse]: the Window, Play or
         // Controls tab (capture: Circle's first box waiting for a key, with
         // some keys and buttons changed; pads/mouse: scrolled there).
         if w && begins_with(hover_side, "page:") {
             parts := split(hover_side, ":",, temp);
-            w.tab = ifx parts[1] == "window" then cast(s32) 2 else 3;
+            w.tab = ifx parts[1] == "window" then cast(s32) 2 else ifx parts[1] == "play" then cast(s32) 4 else 3;
             if parts.count > 2 {
                 gs := *game_panel.settings;
                 if parts[2] == "capture" {
@@ -414,7 +421,8 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
                     gs.pad[4] = 5; gs.pad[5] = 4;
                     game_panel.capture = 8;
                 }
-                if parts[2] == "pads"   game_panel.controls_scroll = 15 * 30 * ui_scale();
+                if parts[2] == "hotkeys" game_panel.controls_scroll = 15 * 30 * ui_scale();
+                if parts[2] == "pads"   game_panel.controls_scroll = 21 * 30 * ui_scale();
                 if parts[2] == "mouse"  game_panel.controls_scroll = 40 * 30 * ui_scale();
             }
         }

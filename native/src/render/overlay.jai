@@ -180,7 +180,8 @@ overlay_draw :: (ctx: *ID3D11DeviceContext, rtv: *ID3D11RenderTargetView, width:
     if !o.ready || width <= 0 || height <= 0  return;
     now := seconds_since_init();
     toast := !o.open && o.toast_title.count && now - o.toast_start < OV_TOAST_TIME;
-    if !o.open && !toast  return;
+    fast := ifx o.open then 0 else runtime.screen.fast;
+    if !o.open && !toast && !fast  return;
 
     if o.open && game_menu_hooks.draw {
         game_menu_hooks.draw(o.device, ctx, rtv, width, height);
@@ -190,6 +191,7 @@ overlay_draw :: (ctx: *ID3D11DeviceContext, rtv: *ID3D11RenderTargetView, width:
     array_reset_keeping_memory(*o.verts);
     if o.open  ov_build_paused(cast(float) width, cast(float) height);
     if toast   ov_build_toast(cast(float) width, now - o.toast_start);
+    if fast    ov_build_fast(cast(float) width, fast);
     if !o.verts.count  return;
 
     if o.atlas_dirty {
@@ -488,6 +490,21 @@ ov_build_paused :: (width: float, height: float) {
     ov_text(.EXTRABOLD, 28, x + (w - ov_text_width(.EXTRABOLD, 28, title)) / 2, y + 58 * s, title, ov_rgb(CREAM));
     keys := "Esc  Back to the game      Q  Quit";
     ov_text(.REGULAR, 15, x + (w - ov_text_width(.REGULAR, 15, keys)) / 2, y + 108 * s, keys, ov_rgb(CREAM, 0.7));
+}
+
+// Fast-forward's badge, at the top right while it runs: "▶▶ 3×".
+ov_build_fast :: (width: float, speed: s32) {
+    s := overlay.scale;
+    text := ifx speed > 0 then tprint("▶▶ %×", speed) else "▶▶ Max";
+    tw := ov_text_width(.BOLD, 16, text);
+    pad := 14 * s;
+    w := tw + pad * 2;
+    h := 34 * s;
+    x := width - w - 16 * s;
+    y := 16 * s;
+    ov_rect(.{x, y + 3 * s, w, h}, ov_rgb(0x000000, 0.3), h / 2, 10 * s);
+    ov_rect(.{x, y, w, h}, ov_rgb(NAVY, 0.85), h / 2);
+    ov_text(.BOLD, 16, x + pad, y + h / 2 + 6 * s, text, ov_rgb(CREAM));
 }
 
 // The notification: a pill at the top, faded in and out.

@@ -147,6 +147,8 @@ sony_buttons :: (face: u8, shoulders: u8) -> u16 {
     if shoulders & 0x08  b |= PAD_R2;
     if shoulders & 0x10  b |= PAD_SELECT;   // Share / Create
     if shoulders & 0x20  b |= PAD_START;    // Options
+    if shoulders & 0x40  b |= PAD_L3;       // the stick clicks (not the game's: fast-forward)
+    if shoulders & 0x80  b |= PAD_R3;
     return b;
 }
 
@@ -184,6 +186,8 @@ parse_switch_pro :: (r: [] u8) -> u16 {
         if right & 0x80  b |= PAD_R2;       // ZR
         if shared & 0x01  b |= PAD_SELECT;  // -
         if shared & 0x02  b |= PAD_START;   // +
+        if shared & 0x04  b |= PAD_R3;      // the stick clicks
+        if shared & 0x08  b |= PAD_L3;
         if left & 0x01  b |= PAD_DOWN;
         if left & 0x02  b |= PAD_UP;
         if left & 0x04  b |= PAD_RIGHT;
@@ -213,8 +217,9 @@ parse_switch_pro :: (r: [] u8) -> u16 {
 }
 
 // Generic: buttons 1-10 in the usual PC order (1 bottom, 2 right, 3 left,
-// 4 top, 5/6 L1/R1, 7/8 L2/R2, 9 Select, 10 Start), X/Y and the hat.
-GENERIC_BUTTONS :: u16.[FACE_DOWN, FACE_RIGHT, FACE_LEFT, FACE_UP, PAD_L1, PAD_R1, PAD_L2, PAD_R2, PAD_SELECT, PAD_START];
+// 4 top, 5/6 L1/R1, 7/8 L2/R2, 9 Select, 10 Start, 11/12 the stick clicks),
+// X/Y and the hat.
+GENERIC_BUTTONS :: u16.[FACE_DOWN, FACE_RIGHT, FACE_LEFT, FACE_UP, PAD_L1, PAD_R1, PAD_L2, PAD_R2, PAD_SELECT, PAD_START, PAD_L3, PAD_R3];
 
 parse_generic :: (pad: *Hid_Pad, r: [] u8) -> u16 {
     if !pad.preparsed.count  return 0;
@@ -405,6 +410,8 @@ input_buttons :: () -> u16 {
             if x & 0x0008  p |= PAD_RIGHT;
             if x & 0x0010  p |= PAD_START;
             if x & 0x0020  p |= PAD_SELECT;     // Back / View
+            if x & 0x0040  p |= PAD_L3;         // the stick clicks: not the game's (fast-forward)
+            if x & 0x0080  p |= PAD_R3;
             if x & 0x0100  p |= PAD_L1;
             if x & 0x0200  p |= PAD_R1;
             if x & 0x1000  p |= FACE_DOWN;      // A

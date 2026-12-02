@@ -46,8 +46,8 @@ game_menu_install :: () {
 user32_gm :: #system_library "user32";
 gm_dpi_for :: (hwnd: HWND) -> u32 #foreign user32_gm "GetDpiForWindow";
 
-GM_TABS :: string.["TV", "Window", "Controls", "Notes"];
-GM_NOTES_TAB :: 3;
+GM_TABS :: string.["TV", "Window", "Controls", "Play", "Notes"];
+GM_NOTES_TAB :: 4;
 GM_W :: 640.0;   // the window, logical pixels
 GM_H :: 600.0;
 
@@ -204,6 +204,7 @@ gm_draw :: (device: *ID3D11Device, ctx: *ID3D11DeviceContext, rtv: *ID3D11Render
       case 0; draw_crt_page(*gm.win, page, salt);
       case 1; draw_window_page(*gm.win, page, salt);
       case 2; draw_controls_page(*gm.win, page, salt);
+      case 3; draw_play_page(*gm.win, page, salt);
       case;   gm_draw_notes(page, salt);
     }
 
@@ -228,6 +229,7 @@ gm_draw :: (device: *ID3D11Device, ctx: *ID3D11DeviceContext, rtv: *ID3D11Render
     }
     if esc && !menu_was_open && !menu_is_open() && game_panel.capture < 0  back = true;
     if pressed == .CLOSE  back = true;
+    if game_panel.close_menu { game_panel.close_menu = false; back = true; }   // a save state's Save or Load
 
     renderer_draw_over(rtv, width, height, draw_list, ui.time);
     input_end_frame();
@@ -277,6 +279,7 @@ gm_apply_to_game :: () {
     if a.mouse != b.mouse { b.mouse = a.mouse; changed = true; }
     if memcmp(a.keys.data, b.keys.data, size_of(type_of(a.keys))) != 0 { b.keys = a.keys; changed = true; }
     if memcmp(a.pad.data, b.pad.data, size_of(type_of(a.pad))) != 0 { b.pad = a.pad; changed = true; }
+    if game_settings_options_differ(a, b) { game_settings_copy_options(b, a); changed = true; }
     if changed  gm.dirty = true;
     if gm.dirty && !input.mouse_down { game_settings_save(); gm.dirty = false; }
     gm.applied_crt, gm.applied_white, gm.applied_curve, gm.applied_full = crt_preset, crt_white, crt_curvature, game_window.fullscreen;

@@ -114,7 +114,9 @@ call_guest :: (addr: u32, a0: u32 = 0, a1: u32 = 0, a2: u32 = 0, a3: u32 = 0) ->
     t.r[4] = a0; t.r[5] = a1; t.r[6] = a2; t.r[7] = a3;
     t.r[29] -= 64;   // below the interrupted code's frame, like an interrupt stack
     t.r[31] = 0;
+    states.depth += 1;   // no save states inside (states.jai)
     runtime.game.call(t, addr);
+    states.depth -= 1;
     v0 := t.r[2];
     t.r = saved;
     t.hi, t.lo = hi, lo;

@@ -26,6 +26,14 @@ Screen_State :: struct {
     quit:       bool;
     menu_open:  bool;            // the settings page is open (main thread): the game waits between frames
     paused:     bool;            // the game thread is waiting for it to close
+    // Fast-forward (the game thread's, read by the presenter and the sound):
+    // 0 off, N times as fast, -1 as fast as it goes.
+    fast:       s32;
+    // Locked to the display (Frame pacing): the game's frame rate then, 0
+    // while the game keeps its own clock.
+    lock_rate:  float64;
+    ff_latched: bool;            // switched on by a press (game.ff_toggle)
+    ff_was_held: bool;
 }
 
 
@@ -113,11 +121,14 @@ pace_frame :: () {
     s := *runtime.screen;
     if s.fast_until && runtime.libetc.vblanks == s.fast_until  print("[ready] frame %, now at normal speed\n", s.fast_until);
     if !s.realtime || runtime.libetc.vblanks < s.fast_until  return;
+    if s.fast < 0 { s.next_tick = 0; return; }   // fast-forward, as fast as it goes
     freq: s64;
     QueryPerformanceFrequency_(*freq);
     // The console's frame rate, nudged to keep the sound ring at its level
-    // (audio/wasapi.jai, audio_pace_factor: at most 0.5%).
+    // (audio/wasapi.jai, audio_pace_factor: at most 0.5%); fast-forward
+    // divides it (the sound follows the game then, audio_out_frame).
     period := cast(s64) (cast(float64) freq / NTSC_FRAME_RATE * audio_pace_factor());
+    if s.fast > 0  period = cast(s64) (cast(float64) freq / NTSC_FRAME_RATE / s.fast);
     now: s64;
     QueryPerformanceCounter_(*now);
     if !s.next_tick || now - s.next_tick > period * 4  s.next_tick = now;   // first frame, or far behind: resync
@@ -177,6 +188,8 @@ update_pads :: () {
     b := *runtime.bios;
     if !b.pad_started  return;
     buttons := ifx runtime.screen.realtime then input_buttons() else cast(u16) 0;
+    if runtime.screen.realtime  fast_forward_update(fast_forward_input(buttons));
+    buttons &= 0xFFFF ^ (PAD_L3 | PAD_R3);   // the stick clicks aren't on the PlayStation's digital pad
     for runtime.presses {
         if runtime.libetc.vblanks >= it.frame && runtime.libetc.vblanks < it.frame + it.hold  buttons |= it.buttons;
     }
@@ -198,6 +211,35 @@ update_pads :: () {
     }
     p2 := guest_ptr(b.pad_buffers[1].addr, 2);
     if p2 { p2[0] = 0xFF; p2[1] = 0xFF; }
+}
+
+// The keys and gamepad that fast-forward, held now (the window procedure
+// keeps the keys).
+fast_forward_input :: (pads: u16) -> bool {
+    vk := game_settings.hotkeys[Hotkey.FAST_FORWARD];
+    if vk && vk < 256 && controllers.keys_down[vk]  return true;
+    bit := PAD_FF_BITS[min(game_settings.pad_ff, PAD_FF_BITS.count - 1)];
+    return bit && (pads & bit) != 0;
+}
+
+// Fast-forward from what's held now: while held, or switched on and off by
+// presses (game.ff_toggle). Its speed is the setting's (0: as fast as the
+// PC goes).
+fast_forward_update :: (held: bool) {
+    s := *runtime.screen;
+    on: bool;
+    if game_settings.ff_toggle {
+        if held && !s.ff_was_held  s.ff_latched = !s.ff_latched;
+        on = s.ff_latched;
+    } else {
+        on = held;
+        s.ff_latched = false;
+    }
+    s.ff_was_held = held;
+    speed: s32 = 0;
+    if on  speed = ifx game_settings.ff_speed > 0 then game_settings.ff_speed else -1;
+    if speed != s.fast  print("[fast] % at frame %\n", ifx speed > 0 then tprint("%x", speed) else ifx speed < 0 then "max" else "off", runtime.libetc.vblanks);
+    s.fast = speed;
 }
 
 // The first port as a PlayStation Mouse (type 0x12: buttons, then X and

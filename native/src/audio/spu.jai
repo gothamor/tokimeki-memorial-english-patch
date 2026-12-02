@@ -182,7 +182,7 @@ spu_frame :: () {
         spu.mix[i * 2] = cast(s16) l;
         spu.mix[i * 2 + 1] = cast(s16) r;
     }
-    if runtime.screen.realtime  audio_out_queue(spu.mix);
+    if runtime.screen.realtime  audio_out_frame(spu.mix);
     if spu.wav_path  array_add(*spu.wav, ..spu.mix);
 }
 

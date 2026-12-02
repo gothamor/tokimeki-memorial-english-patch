@@ -19,7 +19,7 @@ typedef signed int         s32;
 typedef unsigned long long u64;
 typedef signed long long   s64;
 
-#define TK_ABI_VERSION 3
+#define TK_ABI_VERSION 4
 
 typedef struct Tk Tk;
 
@@ -55,6 +55,8 @@ struct Tk {
     s32 overlay;          /* index of the overlay module now in 0x80132000-0x80161FFF, -1 if none */
     u32 dbg;              /* debugger attached (debug builds): 1 instruction checks, 2 memory watches */
     u32 resume_pc;        /* where TK_DBG resumes after the debugger changed pc */
+    u32 enter_pc;         /* a save state's resume: the next function called starts at this return site */
+    u32 reserved;
 };
 
 /* Debug builds (tkn --gdb) check before every instruction and on every

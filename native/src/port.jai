@@ -15,6 +15,7 @@
 #load "runtime/abi.jai";
 #load "runtime/runtime.jai";
 #load "runtime/debug.jai";
+#load "runtime/states.jai";
 #load "hle/bios_names.jai";
 #load "hle/bios.jai";
 #load "hle/hooks.jai";

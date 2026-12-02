@@ -3,7 +3,7 @@
 // call and `jr ra` a return; jump tables become switches. The output is
 // game code: it is written only to the build folder, never committed.
 
-RECOMP_VERSION :: 3;   // bump when the generated code changes meaning
+RECOMP_VERSION :: 4;   // bump when the generated code changes meaning
 
 Emit_Stats :: struct {
     functions:            s64;
@@ -218,8 +218,10 @@ cti_stmt :: (e: *Emitter, i: Insn) -> string, falls: bool {
         e.stats.indirect_jumps += 1;
         // A jump to the address the function was called from is a return
         // (hand-written code keeps ra in another register: the patch's
-        // `expand` does `move a0, ra` ... `jr a0`).
-        return tprint("{ u32 tg = %; % if (tg == entry_ra) return; tk_icall(t, tg, %); return; }", R(i.rs), ds, hexs(pc)), false;
+        // `expand` does `move a0, ra` ... `jr a0`). Entered by a save
+        // state's resume (entry_ra 1, unknown), it's taken as one: the
+        // resume goes on at r31.
+        return tprint("{ u32 tg = %; % if (tg == entry_ra) return; if (entry_ra == 1u) { t->r[31] = tg; return; } tk_icall(t, tg, %); return; }", R(i.rs), ds, hexs(pc)), false;
 
       case .CALLR;
         link := ifx i.rd then tprint("t->r[%] = %;", i.rd, hexs(pc + 8)) else "";
@@ -240,6 +242,31 @@ Unit :: struct {
 }
 
 #scope_export
+
+// Where a save state can re-enter a function (runtime/states.jai): the
+// instruction after each call and its delay slot, when the function goes
+// on there. Loading a state calls the function holding the saved return
+// address with t->enter_pc set, and it jumps there (tk_continue,
+// recompile.jai); when it returns, the next frame up is entered the same
+// way at r31.
+return_sites :: (p: *Program, f: *Function) -> [..] u32 {
+    sites: [..] u32;
+    sites.allocator = temp;
+    if find_hook(p, f) >= 0  return sites;
+    m := f.module;
+    in_f: Table(u32, bool);
+    in_f.allocator = temp;
+    for f.insns  table_set(*in_f, it, true);
+    is_ds: Table(u32, bool);
+    is_ds.allocator = temp;
+    for a: f.insns  if is_cti(module_insn(m, a))  table_set(*is_ds, a + 4, true);
+    for a: f.insns {
+        if table_contains(*is_ds, a)  continue;   // a call in a delay slot isn't run
+        i := module_insn(m, a);
+        if (i.kind == .CALL || i.kind == .CALLR) && table_contains(*in_f, a + 8)  array_add(*sites, a + 8);
+    }
+    return sites;
+}
 
 emit_function :: (p: *Program, f: *Function, b: *String_Builder, stats: *Emit_Stats) {
     hook := find_hook(p, f);
@@ -272,6 +299,8 @@ emit_function :: (p: *Program, f: *Function, b: *String_Builder, stats: *Emit_St
         if (i.kind == .BRANCH || i.kind == .JUMP) && table_contains(*e.in_f, i.target)  table_set(*e.labels, i.target, true);
     }
     for jt: f.jump_tables  for jt.entries  table_set(*e.labels, it, true);
+    sites := return_sites(p, f);
+    for sites  table_set(*e.labels, it, true);
 
     // Units in address order: a delay slot is its own unit only when
     // something jumps to it.
@@ -313,8 +342,14 @@ emit_function :: (p: *Program, f: *Function, b: *String_Builder, stats: *Emit_St
         i := module_insn(m, a);
         if i.op == .JR && i.rs != REG_RA { needs_entry_ra = true; break; }
     }
-    if needs_entry_ra  print_to_builder(b, "    const u32 entry_ra = t->r[31];\n");
+    if needs_entry_ra  print_to_builder(b, "    u32 entry_ra = t->r[31];\n");
     if p.debug  print_to_builder(b, "    int dbg_far = 0; (void)entry_ra;\n");
+    // A save state's resume (return_sites).
+    if sites.count {
+        print_to_builder(b, "    if (t->enter_pc) { u32 ep = t->enter_pc; t->enter_pc = 0;% switch (ep) {", ifx needs_entry_ra then " entry_ra = 1u;" else "");
+        for sites  print_to_builder(b, " case %: goto %;", hexs(it), label(*e, it));
+        print_to_builder(b, " } t->api->bad_jump(t, ep, %); return; }\n", hexs(f.start));
+    }
     // Code is laid out in address order; a function can reach code below its
     // entry (seg_check 0x8004B834 jumps back to 0x80042458), so start at the entry.
     if units.count && units[0].addr != f.start  print_to_builder(b, "    goto %;\n", label(*e, f.start));

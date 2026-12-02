@@ -13,6 +13,15 @@
 //   game.key.BUTTON=VK,VK   the keys for a PlayStation button (Windows virtual-key codes, 0 = none)
 //   game.pad.BUTTON=BUTTON  what a gamepad's button (by its place on a PlayStation pad) sends
 //   game.mouse=0|1          the mouse as a PlayStation Mouse
+//   game.hotkey.NAME=VK     the PC's own keys (fast-forward, save states), 0 = none
+//   game.pad_ff=none|l3|r3  the gamepad's stick click that fast-forwards
+//   game.ff_speed=0|2..8    fast-forward's speed (0: as fast as it goes)
+//   game.ff_toggle=0|1      the key starts and stops it (else: while held)
+//   game.ff_sound=0|1       the sound while fast-forwarding (sped up), or none
+//   game.state_slot=1..10   the save state slot the keys use
+//   game.pacing=auto|display|vrr|timer   frame pacing (display.jai)
+//   game.beam=0|1           the CRT beam simulator (120 Hz and faster displays)
+//   game.hdr=0|1, game.hdr_white=NITS    HDR output, and how bright white is
 //
 // The launcher passes the file to the game (--settings PATH). The game
 // reads it before its window opens and writes back what the player changes
@@ -42,6 +51,29 @@ PAD_BUTTON_TITLES :: string.["Up", "Down", "Left", "Right", "Circle (confirm)", 
 // F10 (a screenshot), F11 (fullscreen), Alt, Shift (Shift+F4).
 RESERVED_KEYS :: u32.[0x1B, 0x73, 0x74, 0x79, 0x7A, 0x12, 0x10, 0xA0, 0xA1, 0xA4, 0xA5, 0x5B, 0x5C];
 
+// The PC's own actions, on keys the player can change (Controls ▸ Hotkeys).
+// A key is either a button's or a hotkey's, never both.
+Hotkey :: enum u8 { FAST_FORWARD; SAVE_STATE; LOAD_STATE; PREV_SLOT; NEXT_SLOT; }
+HOTKEY_COUNT :: 5;
+HOTKEY_KEYS   :: string.["fast_forward", "save_state", "load_state", "prev_slot", "next_slot"];
+HOTKEY_TITLES :: string.["Fast-forward", "Save state", "Load state", "Previous slot", "Next slot"];
+DEFAULT_HOTKEYS :: u32.[0x09 /* Tab */, 0x71 /* F2 */, 0x72 /* F3 */, 0x75 /* F6 */, 0x76 /* F7 */];
+
+// A gamepad's stick clicks (L3, R3) aren't on the PlayStation's digital
+// pad, so the game never reads them: one may fast-forward.
+PAD_FF_NAMES  :: string.["none", "l3", "r3"];
+PAD_FF_BITS   :: u16.[0, PAD_L3, PAD_R3];
+
+FF_SPEEDS :: s32.[2, 3, 4, 6, 8, 0];   // 0: as fast as it goes
+STATE_SLOTS :: 10;
+
+// Frame pacing (render/display.jai "Frame pacing").
+Pacing :: enum u8 { AUTO; DISPLAY; VRR; TIMER; }
+PACING_NAMES :: string.["auto", "display", "vrr", "timer"];
+
+HDR_WHITE_MIN :: 80;
+HDR_WHITE_MAX :: 480;
+
 WINDOW_SCALE_MAX :: 5;
 
 Game_Settings :: struct {
@@ -51,6 +83,16 @@ Game_Settings :: struct {
     keys:  [PAD_BUTTON_COUNT][2] u32 = DEFAULT_KEYS;   // virtual-key codes per button, 0 = none
     pad:   [PAD_BUTTON_COUNT] u8 = DEFAULT_PAD;   // per gamepad button (by position): the button it sends
     mouse: bool = true;
+    hotkeys: [HOTKEY_COUNT] u32 = DEFAULT_HOTKEYS;
+    pad_ff: u8 = 2;          // PAD_FF_NAMES: R3
+    ff_speed: s32 = 3;       // FF_SPEEDS
+    ff_toggle: bool;
+    ff_sound: bool = true;
+    state_slot: s32 = 1;
+    pacing: Pacing;
+    beam: bool;
+    hdr: bool;
+    hdr_white: s32 = 200;
 }
 
 // The keys (Japanese convention, as the test harness: C = Circle confirms,
@@ -77,6 +119,18 @@ game_settings_path: string;   // the game: where to write changes back ("" = now
 
 pad_button_index :: (name: string) -> s64 {
     for PAD_BUTTON_KEYS  if it == name  return it_index;
+    return -1;
+}
+
+hotkey_index :: (name: string) -> s64 {
+    for HOTKEY_KEYS  if it == name  return it_index;
+    return -1;
+}
+
+// The hotkey on `vk`, or -1.
+hotkey_of :: (vk: u32) -> s64 {
+    if !vk  return -1;
+    for game_settings.hotkeys  if it == vk  return it_index;
     return -1;
 }
 
@@ -114,6 +168,35 @@ game_settings_parse_line :: (s: *Game_Settings, line: string) -> bool {
     key = slice(key, 5, key.count - 5);
     if key == "fullscreen" { s.fullscreen = value == "1"; return true; }
     if key == "mouse"      { s.mouse = value != "0"; return true; }
+    if key == "ff_toggle"  { s.ff_toggle = value == "1"; return true; }
+    if key == "ff_sound"   { s.ff_sound = value != "0"; return true; }
+    if key == "beam"       { s.beam = value == "1"; return true; }
+    if key == "hdr"        { s.hdr = value == "1"; return true; }
+    if key == "hdr_white"  { s.hdr_white = cast(s32) clamp(string_to_int(value), HDR_WHITE_MIN, HDR_WHITE_MAX); return true; }
+    if key == "state_slot" { s.state_slot = cast(s32) clamp(string_to_int(value), 1, STATE_SLOTS); return true; }
+    if key == "ff_speed" {
+        v := cast(s32) string_to_int(value);
+        if array_find(FF_SPEEDS, v)  s.ff_speed = v;
+        return true;
+    }
+    if key == "pad_ff" {
+        for PAD_FF_NAMES  if it == value  s.pad_ff = cast(u8) it_index;
+        return true;
+    }
+    if key == "pacing" {
+        for PACING_NAMES  if it == value  s.pacing = cast(Pacing) it_index;
+        return true;
+    }
+    if begins_with(key, "hotkey.") {
+        h := hotkey_index(slice(key, 7, key.count - 7));
+        if h < 0  return true;
+        vk := cast(u32) clamp(string_to_int(value), 0, 255);
+        if array_find(RESERVED_KEYS, vk)  vk = 0;
+        s.hotkeys[h] = vk;
+        // A key is a hotkey's or a button's: the hotkey keeps it.
+        if vk  for *k: s.keys  for *slot: k.*  if slot.* == vk  slot.* = 0;
+        return true;
+    }
     if key == "window"     { s.window_scale = cast(s32) clamp(string_to_int(value), 0, WINDOW_SCALE_MAX); return true; }
     if key == "window_size" {
         parts := split(value, "x",, temp);
@@ -165,6 +248,17 @@ game_settings_lines :: (s: *Game_Settings) -> [] string {
     }
     for b: 0..PAD_BUTTON_COUNT - 1  if s.pad[b] != DEFAULT_PAD[b]
         array_add(*lines, tprint("game.pad.%=%", PAD_BUTTON_KEYS[b], PAD_BUTTON_KEYS[s.pad[b]]));
+    for h: 0..HOTKEY_COUNT - 1  if s.hotkeys[h] != DEFAULT_HOTKEYS[h]
+        array_add(*lines, tprint("game.hotkey.%=%", HOTKEY_KEYS[h], s.hotkeys[h]));
+    array_add(*lines, tprint("game.pad_ff=%", PAD_FF_NAMES[s.pad_ff]));
+    array_add(*lines, tprint("game.ff_speed=%", s.ff_speed));
+    array_add(*lines, tprint("game.ff_toggle=%", cast(s32) s.ff_toggle));
+    array_add(*lines, tprint("game.ff_sound=%", cast(s32) s.ff_sound));
+    array_add(*lines, tprint("game.state_slot=%", s.state_slot));
+    array_add(*lines, tprint("game.pacing=%", PACING_NAMES[s.pacing]));
+    array_add(*lines, tprint("game.beam=%", cast(s32) s.beam));
+    array_add(*lines, tprint("game.hdr=%", cast(s32) s.hdr));
+    array_add(*lines, tprint("game.hdr_white=%", s.hdr_white));
     return lines;
 }
 
@@ -180,7 +274,35 @@ game_settings_load :: (path: string, s: *Game_Settings) -> bool {
     crt_looks = CRT_LOOKS;
     crt_settings_serial += 1;
     for line: split(text, "\n",, temp)  game_settings_parse_line(s, line);
+    game_settings_resolve(s);
     return true;
+}
+
+// The Play and Display tabs' settings (the hotkeys too): whether they
+// differ, and copying them (the window's and the controls' are separate).
+game_settings_options_differ :: (a: *Game_Settings, b: *Game_Settings) -> bool {
+    if memcmp(a.hotkeys.data, b.hotkeys.data, size_of(type_of(a.hotkeys))) != 0  return true;
+    return a.pad_ff != b.pad_ff || a.ff_speed != b.ff_speed || a.ff_toggle != b.ff_toggle || a.ff_sound != b.ff_sound ||
+           a.state_slot != b.state_slot || a.pacing != b.pacing || a.beam != b.beam || a.hdr != b.hdr || a.hdr_white != b.hdr_white;
+}
+
+game_settings_copy_options :: (to: *Game_Settings, from: *Game_Settings) {
+    to.hotkeys = from.hotkeys;
+    to.pad_ff = from.pad_ff;
+    to.ff_speed = from.ff_speed;
+    to.ff_toggle = from.ff_toggle;
+    to.ff_sound = from.ff_sound;
+    to.state_slot = from.state_slot;
+    to.pacing = from.pacing;
+    to.beam = from.beam;
+    to.hdr = from.hdr;
+    to.hdr_white = from.hdr_white;
+}
+
+// After reading every line: a key a button has (from before hotkeys
+// existed, or set after the hotkey) isn't also a hotkey's.
+game_settings_resolve :: (s: *Game_Settings) {
+    for *h: s.hotkeys  if h.*  for k: s.keys  if k[0] == h.* || k[1] == h.*  h.* = 0;
 }
 
 // The game: writes `game_settings` and the TV back into the file, replacing
