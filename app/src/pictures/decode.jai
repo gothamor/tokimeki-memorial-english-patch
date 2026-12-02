@@ -1038,3 +1038,106 @@ battle_decode :: (file: [] u8, colors: [] u8, b: Battle_Background) -> Picture, 
     }
     return p, "";
 }
+
+// --- Battle sprites (BATTLE/*.BIN) ------------------------------------------
+// (game-internals §7 "BATTLE".) Besides the background, RPG_BAT's descriptor
+// names sprite sets in the same file: a sheet list (0x8015EE90 the enemy,
+// 0x8015EE98 the hero) followed at once by its frame table (0x8015EEA8,
+// 0x8015EEB0), which ends where the next table (0x8015EEC0, 0x8015EEC8)
+// starts. Their sprite objects (0x80141838, 0x801418AC) carry a CLUT row in
+// byte +0x43 (0x12 the enemy, 0x1E the hero), which the EXE's drawer
+// (0x80047C24) uses instead of the parts' texture word; RPG_BAT uploads row
+// 0x12 from the 0x8015EED8 bank + 512·n (n by battle) and row 0x1E from
+// the 0x8015EEE4 bank. A part's cell c is 8x8 tile c % 256 of sheet c / 256
+// of the object's list (0x80048C84 reads the sheet from the object's list, +0x34, by that index). Each
+// frame is cropped to its parts and laid out in a grid.
+Battle_Sprites :: struct {
+    path:    string;
+    title:   string;
+    name:    string;
+    base:    u32;
+    sheets:  s64;   // file offset of the sheet list
+    count:   s64;   // its length
+    frames:  s64;   // file offset of the frame table
+    frame_count: s64;
+    clut:    s64;   // file offset of the 256-colour CLUT
+}
+
+BATTLE_SPRITES :: Battle_Sprites.[
+    .{"CDROM/BATTLE/VS_HABU.BIN", "Battle sprites: the habu snake", "VS_HABU_SPRITES", 0x8018_0000, 0x148E0, 3, 0x148EC, 24, 0x3594C},
+    .{"CDROM/BATTLE/VS_SIKA.BIN", "Battle sprites: the deer", "VS_SIKA_SPRITES", 0x8018_0000, 0xC7E4, 3, 0xC7F0, 21, 0x2DA14},
+    .{"CDROM/BATTLE/VS_KUMA.BIN", "Battle sprites: the bear", "VS_KUMA_SPRITES", 0x8018_0000, 0xC810, 3, 0xC81C, 16, 0x2DC2C},
+    .{"CDROM/BATTLE/VS_ROBO.BIN", "Battle sprites: the robot", "VS_ROBO_SPRITES", 0x8018_0000, 0x9030, 7, 0x904C, 74, 0x40994},
+    .{"CDROM/BATTLE/VS_UFO.BIN",  "Battle sprites: the UFO", "VS_UFO_SPRITES", 0x8018_0000, 0x21234, 3, 0x21240, 29, 0x42C98},
+    .{"CDROM/BATTLE/VS_BAN.BIN",  "Battle sprites: the Boss", "VS_BAN_SPRITES", 0x8018_0000, 0x8AC0, 7, 0x8ADC, 29, 0x27190},
+    .{"CDROM/BATTLE/VS_HABU.BIN", "Battle sprites: the hero", "HERO_SPRITES", 0x8018_0000, 0x3F9A4, 2, 0x14598, 29, 0x3B94C},
+];
+
+BATTLE_SPRITE_COLUMNS :: 8;
+
+battle_sprites_decode :: (file: [] u8, s: Battle_Sprites) -> Picture, error: string {
+    word :: (at: s64) -> s64 #expand {
+        if at < 0 || at + 4 > file.count  `return .{}, "A pointer leaves the file.";
+        return cast(s64) (cast(*u32) (file.data + at)).* - cast(s64) s.base;
+    }
+    Box :: struct { at: s64; parts: s64; x0, y0, w, h: s64; }
+    if s.count <= 0 || s.count > 16 || s.frame_count <= 0 || s.frame_count > 256  return .{}, "The sprite set has no size.";
+    if s.clut < 0 || s.clut + 512 > file.count  return .{}, "The CLUT isn't there.";
+    sheets: [16] s64;
+    for k: 0..s.count - 1  sheets[k] = word(s.sheets + 4 * k);
+    boxes: [256] Box;
+    cell_w, cell_h, drawn := 0, 0, 0;
+    for f: 0..s.frame_count - 1 {
+        b := *boxes[f];
+        b.at = word(s.frames + 4 * f);
+        if b.at < 0 || b.at + 8 > file.count  return .{}, "A frame leaves the file.";
+        b.parts = cast(s64) (cast(*s16) (file.data + b.at)).*;
+        if b.parts < 0 || b.parts > 64 || b.at + 8 + 14 * b.parts > file.count  return .{}, "A frame's parts leave the file.";
+        x1, y1 := 0, 0;
+        for k: 0..b.parts - 1 {
+            part := cast(*s16) (file.data + b.at + 8 + 14 * k);
+            px, py, pw, ph := cast(s64) part[0], cast(s64) part[1], cast(s64) part[5], cast(s64) part[6];
+            cell := cast(s64) cast(u16) part[2];
+            if pw <= 0 || ph <= 0 || pw > 256 || ph > 256 || cell / 256 >= s.count  return .{}, "A part names no sheet.";
+            sheet := sheets[cell / 256];
+            if sheet < 0 || sheet + 0x4000 > file.count  return .{}, "A sheet leaves the file.";
+            if k == 0 || px < b.x0  b.x0 = px;
+            if k == 0 || py < b.y0  b.y0 = py;
+            if k == 0 || px + pw > x1  x1 = px + pw;
+            if k == 0 || py + ph > y1  y1 = py + ph;
+        }
+        if b.parts == 0  continue;
+        b.w, b.h = x1 - b.x0, y1 - b.y0;
+        if b.w > 512 || b.h > 512  return .{}, "A frame is too big.";
+        cell_w, cell_h = max(cell_w, b.w), max(cell_h, b.h);
+        drawn += 1;
+    }
+    if !drawn  return .{}, "No frame has parts.";
+    PAD :: 4;
+    cell_w += PAD; cell_h += PAD;
+    columns := min(BATTLE_SPRITE_COLUMNS, drawn);
+    rows := (drawn + columns - 1) / columns;
+    clut: [256] u32;
+    for i: 0..255  clut[i] = psx_color((cast(*u16) (file.data + s.clut))[i]);
+    p := new_picture(columns * cell_w - PAD, rows * cell_h - PAD);
+    slot := 0;
+    for f: 0..s.frame_count - 1 {
+        b := boxes[f];
+        if !b.parts  continue;
+        ox, oy := (slot % columns) * cell_w - b.x0, (slot / columns) * cell_h - b.y0;
+        slot += 1;
+        for k: 0..b.parts - 1 {
+            part := cast(*s16) (file.data + b.at + 8 + 14 * k);
+            px, py, pw, ph := cast(s64) part[0], cast(s64) part[1], cast(s64) part[5], cast(s64) part[6];
+            cell := cast(s64) cast(u16) part[2];
+            sheet := sheets[cell / 256];
+            cx, cy := (cell % 16) * 8, ((cell % 256) / 16) * 8;
+            for y: 0..ph - 1  for x: 0..pw - 1 {
+                if cx + x >= 128 || cy + y >= 128  continue;
+                c := clut[file[sheet + (cy + y) * 128 + cx + x]];
+                if c >> 24  put_pixel(*p, ox + px + x, oy + py + y, c);
+            }
+        }
+    }
+    return p, "";
+}

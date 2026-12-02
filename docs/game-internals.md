@@ -3257,8 +3257,8 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   the highlight bar (cell 144) and the digits (cells 224–233). Every battle
   file with a command menu has a copy: PARK, UTYU, VS_PARK, VS_UTYU at 0x80;
   VS_KUMA 0x188F0, VS_SIKA 0x188D8, VS_ROBO 0x2B258, VS_UFO 0x2D35C. They
-  differ by 0–177 pixels outside the labels. The other `VS_*.BIN` (sports
-  and club versus screens) have no such chunk.
+  differ by 0–177 pixels outside the labels. The other `VS_*.BIN` (read to
+  `0x801C7000`/`0x801D8000`, below) have no such chunk.
 - **Command menu** (frames 4–7): 32×16 cells. The bright versions are cell 60
   攻撃 (96,24), cell 92 防御 (96,40) and cell 12 奥義 (96,0), in ink 0x18 with
   a 0x1A shade. They sit on a 40×16 bar (cell 144) that the CLUT turns red
@@ -3296,8 +3296,45 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   `BATTLE_BACKGROUNDS`), every one checked by `app/tests/pictures_test.jai`
   and looked at whole. **Not drawn:** `PARK.BIN` and `UTYU.BIN` (the same
   backgrounds as VS_PARK/VS_UTYU, files differing elsewhere; no read of
-  them was found), the battles' character and effect sprites, and the
-  sports/club `VS_*.BIN` (other overlays, layout not worked out).
+  them was found) and the other `VS_*.BIN`
+  (below).
+- **Sprite sets** (2026-12-02). The descriptor has one triple per set:
+  a sheet list, then directly after it the set's frame table, which ends
+  where the set's next table starts (EE8C/EEA4/EEBC the UI and background
+  above, 66 frames; **EE90/EEA8/EEC0 the enemy**; **EE98/EEB0/EEC8 the
+  hero**; EE94/EEAC/EEC4, EE9C/EEB4/EECC and EEA0/EEB8/EED0 others,
+  below\). `0x801410DC`…`0x801419A4` put them into sprite objects: the
+  sheet list at object +0x34, the frame table at +0x0C, and a **CLUT row
+  in byte +0x43** (0 for the UI, `0x12` the enemy, `0x1E` the hero, `0x18`,
+  `0x1C`, `0x1D` the others). The EXE's drawer (`0x80047C24`) uses that
+  row (VRAM y `0x1E0` + byte & `0x1F`) instead of the part's texture word
+  when it's nonzero; with 0 the row is `0x10` + bits 8–11 of the word
+  (object +5 bit 7 set). It finds the part's sheet in the object's own
+  list by cell / 256 (`0x80048C84`, uploading it to a free slot if it isn't
+  in one), so the texture slots don't matter for decoding. Row `0x12` is
+  uploaded from the EED8 bank + 512·n (habu 0, deer 1, bear 2, Boss 3,
+  robot 4, UFO 5), row `0x1E` from EEE4 + 0 (`0x80142F94`). File offsets
+  (sheet list and count, frame table and count, CLUT): VS_HABU enemy
+  `0x148E0`×3, `0x148EC`×24, `0x3594C`; VS_SIKA `0xC7E4`×3, `0xC7F0`×21,
+  `0x2DA14`; VS_KUMA `0xC810`×3, `0xC81C`×16, `0x2DC2C`; VS_ROBO
+  `0x9030`×7, `0x904C`×74, `0x40994`; VS_UFO `0x21234`×3, `0x21240`×29,
+  `0x42C98`; the Boss in VS_BAN (`0x8018_8AC0`, kind `0x10`) `0x8AC0`×7,
+  `0x8ADC`×29, `0x27190`; the hero in
+  VS_HABU `0x3F9A4`×2, `0x14598`×29, `0x3B94C` (identical copies in
+  VS_SIKA and VS_KUMA; ROBO, UFO and the Boss don't set EE98). Decoded by
+  the launcher (`battle_sprites_decode`, `BATTLE_SPRITES`) as a grid of
+  every frame, each cropped to its parts; checked by
+  `app/tests/pictures_test.jai` and looked at whole.
+- **Not drawn: the party.** Row `0x1C` comes from the EEE0 bank + 512·k
+  and row `0x1D` from EEE4 + 512·k, k picked by `0x8015EB9C` (15 cases,
+  `0x801435D8`) and another 12-way switch (`0x80143374`), so the colours
+  depend on who's in the party; the EE9C set's sheets aren't set by the
+  per-battle switch, and the UFO's EEA0 set (6 sheets at file `0x8CC`)
+  uses row `0x1C`. The files RPG_BAT reads to `0x801C7000` (VS_ASA,
+  VS_HIMO, VS_HUJI, VS_KAGA, VS_KATA, VS_KISA, VS_KIYO, VS_KOSI, VS_MIKI,
+  VS_NIJI, VS_YOSI, VS_YUMI: by their names the companions) and to
+  `0x801D8000` (VS_ACT … VS_YAKY: by their names the clubs) are probably
+  these sprites; which file, set and CLUT go together isn't worked out.
 
 ### Sports day instruction cards (`TAIIKU/*SETU.BIN`, `TAIIKU.EXN`)
 - Each event opens with a parchment card explaining the controls, drawn by
