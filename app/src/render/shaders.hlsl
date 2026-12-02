@@ -216,6 +216,49 @@ float coverage(float d, float softness) {
 
 float4 premultiply(float4 c) { return float4(c.rgb * c.a, c.a); }
 
+// A gel link (13) between two points, a = -h and b = h (h signed): a tube
+// whose radius goes from `r_end` at the ends to `r_mid` in the middle (a
+// waist; below 0 it parts there), welled out where it meets the windows
+// into blobs of radius `r_blob`, melted together. Shaded as a glossy tube
+// in c0 (middle) and c1 (sides), outlined in c2; with softness, a shadow
+// in c0.
+float4 shade_link(float2 p, float2 h, float r_end, float r_mid, float r_blob, float border, float softness, float4 c0, float4 c1, float4 c2) {
+    float2 a = -h;
+    float2 ba = 2.0 * h;
+    float len2 = max(dot(ba, ba), 1e-4);
+    float t = saturate(dot(p - a, ba) / len2);
+    float r = lerp(r_end, r_mid, 4.0 * t * (1.0 - t));
+    float2 off = p - (a + ba * t);
+    float d = length(off) - r;
+    if (t > 0.0 && t < 1.0) {
+        // Along a steep waist the distance is too short: scale it back to
+        // a pixel's so its edge stays sharp.
+        float slope = (r_mid - r_end) * 4.0 * (1.0 - 2.0 * t) / sqrt(len2);
+        d /= sqrt(1.0 + slope * slope);
+    }
+    float k = max(r_blob * 0.9, 1.0);
+    if (r_blob > 0.0) {
+        d = smin(d, length(p + h) - r_blob, k);
+        d = smin(d, length(p - h) - r_blob, k);
+    }
+    float cover = coverage(d, softness);
+    if (cover <= 0.0) discard;
+    if (softness > 0.5) return premultiply(float4(c0.rgb, c0.a * cover));
+
+    // Across the tube: -1 .. 1, the highlight towards the top left.
+    float2 n = normalize(float2(-ba.y, ba.x));
+    if (n.x + n.y > 0.0) n = -n;
+    float across = clamp(dot(off, n) / max(r, 1.0), -1.4, 1.4);   // by its thickness there
+    float body = saturate(1.0 - across * across);
+    float3 col = lerp(c1.rgb, c0.rgb, smoothstep(0.0, 1.0, body));
+    col = lerp(col, float3(1, 1, 1), 0.75 * exp(-pow((across - 0.45) / 0.22, 2.0)));   // the gloss
+    col = lerp(col, c1.rgb * 0.92, 0.35 * smoothstep(0.55, 1.0, -across));             // the shaded side
+    float edge = 1.0 - coverage(d + border, 0.0);
+    float4 color = lerp(float4(col, c0.a), c2, edge * c2.a);
+    color.a = c0.a;
+    return premultiply(float4(color.rgb, color.a * cover));
+}
+
 float4 ps_main(VOut i) : SV_Target {
     if (i.pos.x < i.clip.x || i.pos.y < i.clip.y || i.pos.x >= i.clip.z || i.pos.y >= i.clip.w) discard;
     float kind = i.params.w;
@@ -252,6 +295,7 @@ float4 ps_main(VOut i) : SV_Target {
     float variant = i.extra.y;
 
     if (variant > 9.5 && variant < 10.5) return shade_disc(p, h.x, i.extra.z, i.extra.w, i.c0.a);
+    if (variant > 12.5 && variant < 13.5) return shade_link(p, h, radius, i.extra.z, i.extra.w, border, softness, i.c0, i.c1, i.c2);
 
     float d;
     if      (variant < 0.5) d = sd_round_box(p, h, radius);

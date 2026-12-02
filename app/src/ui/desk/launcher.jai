@@ -67,10 +67,16 @@ draw_native_windows :: (area: Rect, alpha: float, since: float) {
     order: [..] *Desk_Win;
     order.allocator = temp;
     array_add(*order, ..desk.wins);   // (a window opened while drawing joins next frame)
+    for desk.wins  if is_companion(it) && !desk_visible(it)  spring_snap(*it.link, 0);   // shown again, it grows out
     for w: order {
         if !desk_visible(w)  continue;
         ui.blocked = was_blocked || menu_is_open() || desk.owner != w.id && (desk.owner != 0 || desk.modal != 0);
         active := front == w || same_group(front, w);   // an owner and its companions are active together
+        // Its companions' links, behind it and them (companion.jai).
+        if !is_companion(w) && !(w.kind == .LAUNCHER && morphing)  for c: order  if c.companion_of == w.id && desk_visible(c) {
+            global_alpha = ifx c.kind == .CHAT then intro.dlg_a * alpha * dlg_sa else intro.card_a * alpha * others_sa;
+            draw_companion_link(c, w.home, active);
+        }
         if w.kind == {
           case .LAUNCHER;
             if morphing {

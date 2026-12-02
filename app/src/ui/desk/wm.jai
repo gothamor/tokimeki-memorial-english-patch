@@ -74,6 +74,7 @@ Desk_Win :: struct {
     // to; its offset is from that docked place.
     companion_of: s64;
     dock:       Dock_Side;
+    link:       Spring;            // its link to the owner: 1 joined, 0 parted (companion.jai)
     companions_offered: u32;       // an owner: the companions it opened by itself once (bits, COMPANIONS)
     preview:    Crt_Preview;       // the Live Preview's (crt_preview.jai)
 }

@@ -54,6 +54,7 @@ Shape :: enum u8 {
     DISC       :: 10;  // a compact disc (p1 = spin, p2 = tilt); see shade_disc
     SCANLINES  :: 11;  // rounded rect with 1-pixel lines of border_color every p1 pixels (p2: drift)
     GRID       :: 12;  // a floor grid in perspective, horizon at the top (p1: cells, p2: speed)
+    LINK       :: 13;  // a gel tube between two points (draw_link)
 }
 
 draw_list: [..] Instance;
@@ -117,6 +118,26 @@ draw_shadow :: (r: Rect, radius: float, blur: float, color: Color, offset_y: flo
 draw_circle :: (cx: float, cy: float, radius: float, fill: Color, border: float = 0, border_color := TRANSPARENT) {
     draw_shape(.ROUND_RECT, .{cx - radius, cy - radius, 2 * radius, 2 * radius},
                .{fill = fill, radius = radius, border = border, border_color = border_color});
+}
+
+// A gel tube from (ax, ay) to (bx, by): `r_end` thick at the ends, `r_mid`
+// in the middle (below 0 it parts there), welled out into blobs of
+// `r_blob` at the ends (shaders.hlsl, shade_link). `middle`/`sides` shade
+// it, `edge` outlines it; with softness it's a shadow in `middle`.
+draw_link :: (ax: float, ay: float, bx: float, by: float, r_end: float, r_mid: float, r_blob: float,
+              middle: Color, sides: Color, edge: Color, border: float = 1, softness: float = 0) {
+    cx, cy := (ax + bx) / 2, (ay + by) / 2;
+    reach := max(max(r_end, r_mid), r_blob) + softness + 2;
+    inst: Instance;
+    inst.quad  = .[min(ax, bx) - reach, min(ay, by) - reach, max(ax, bx) + reach, max(ay, by) + reach];
+    inst.shape = .[cx, cy, (bx - ax) / 2, (by - ay) / 2];   // signed: a is -h, b is h
+    inst.params = .[r_end, border, softness, 0];
+    inst.c0 = with_alpha(middle, global_alpha);
+    inst.c1 = with_alpha(sides, global_alpha);
+    inst.c2 = with_alpha(edge, global_alpha);
+    inst.extra = .[0, cast(float) Shape.LINK, r_mid, r_blob];
+    inst.clip = clip_of(clip_rect);
+    array_add(*draw_list, inst);
 }
 
 // A picture made with renderer_create_image, stretched over `r`. `uv` picks

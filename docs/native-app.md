@@ -435,7 +435,7 @@ lists which windows have which: the launcher's chat (ときめき.exe's, below
 it) and the Live Preview (Game Properties', right of it). A companion
 (`Desk_Win.companion_of`, `dock`):
 
-- is docked to one side of its owner (`companion_docked_rect`, a 10 px
+- is docked to one side of its owner (`companion_docked_rect`, a 16 px
   gap) and moves with it: its `offset` is from the docked place, so a
   companion dragged away stays linked and keeps its distance. Dropped
   within 18 px of a docked place on any side, it docks there
@@ -461,8 +461,20 @@ it) and the Live Preview (Game Properties', right of it). A companion
 - shows its owner in its title bar (`draw_companion_frame`, a 22 px bar):
   a link badge (two chain links) for the heart, "Owner ▸ Title" with the
   owner's name dimmer (the ▸ is drawn: the font has none), only a close
-  button; while docked, two gel clasps in the title bar's colour cross
-  the gap (`draw_companion_clasps`);
+  button;
+- is joined to its owner by one gel link while the two are near
+  (`draw_companion_link`, 2026-12-02; it replaced two clasps). It's drawn
+  behind both windows (just before the owner, which is under its
+  companions), between their facing edges, level with the middle of what
+  the two have side by side (slanted when they have nothing). It's an
+  hourglass tube (the shader's `LINK` shape, `shade_link`): 13 px half
+  thick where it meets the windows, pinched to about half between them,
+  both thinner the farther it's pulled. Past 130 px between its ends it
+  parts in the middle and each half draws back into its window; within
+  100 px it grows out of both again and joins (`Desk_Win.link`, a slightly
+  under-damped spring, so it wobbles like gel). Shown again (the owner
+  restored, the companion reopened), it grows out the same way. Blue while
+  the group is active, grey when not;
 - remembers its offset (desktop.ini `window=`, the class's key; the
   chat's is now `chat_dock`, and its old free-standing `chat` place is
   dropped). The class's `w`/`h` is its size; 0 is the owner's along the
@@ -1033,7 +1045,7 @@ dropped on the exe), plus developer flags:
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
   `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
-  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card; `page:window`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:pads` and `page:controls:mouse` for the Window and Controls tabs):
+  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card, `tab:NAME:apart` with the preview pulled away (the link stretched) or `tab:NAME:far` past its reach (no link); `page:window`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:pads` and `page:controls:mouse` for the Window and Controls tabs):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`
