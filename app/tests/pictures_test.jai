@@ -190,6 +190,7 @@ test_bs :: (cue: string) {
     test_scenes(*vd, entries);
     test_endings(*vd, entries);
     test_sheet_sets(*vd, entries);
+    test_battles(*vd, entries);
 }
 
 // --- The portraits (only with the disc): every pose decodes with all its
@@ -374,4 +375,30 @@ test_sheet_sets :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     }
     expect(drawn == SHEET_SETS.count, tprint("every sprite sheet file decodes (% of %)", drawn, SHEET_SETS.count));
     print("drew % sprite sheet files, % sheets\n", drawn, sheets);
+}
+
+// --- The battle backgrounds (only with the disc): each is a whole 320x168
+// picture, no transparent pixels left over.
+test_battles :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
+    drawn := 0;
+    for b: BATTLE_BACKGROUNDS {
+        e := iso_find(entries, b.path);
+        c := iso_find(entries, b.clut_path);
+        expect(e != null && c != null, tprint("% and % are on the disc", b.path, b.clut_path));
+        if !e || !c  continue;
+        data, problem := vdisc_read_file(vd, e.lba, e.size);
+        colors, problem2 := vdisc_read_file(vd, c.lba, c.size);
+        expect(!problem.count && !problem2.count, tprint("% reads", b.path));
+        p, decode_problem := battle_decode(data, colors, b);
+        holes := 0;
+        for i: 0..p.w * p.h - 1  if p.rgba.count && !p.rgba[i * 4 + 3]  holes += 1;
+        expect(!decode_problem.count && p.w == 320 && p.h == 168 && holes < p.w * p.h / 100, tprint("% is a whole 320x168 background (%, %x%, % holes)", b.path, decode_problem, p.w, p.h, holes));
+        if !decode_problem.count  drawn += 1;
+        free_picture(*p);
+        array_free(data);
+        array_free(colors);
+        reset_temporary_storage();
+    }
+    expect(drawn == BATTLE_BACKGROUNDS.count, "every battle background decodes");
+    print("drew % battle backgrounds\n", drawn);
 }

@@ -3270,6 +3270,34 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   shadow inside a 32 px cell; Miss is a hand-drawn 6-row bitmap.
 - The menu words aren't text, so a search of RAM for 攻撃 finds nothing.
   The battle's names and lines are RPG_BAT's own text (`trip_battles.json`).
+- **The files have no header; RPG_BAT knows their layout** (2026-12-02,
+  listing of RPG_BAT.EXN at base `0x80132000`). The battle kind in
+  `0x8015EB98` (1 habu, 2 deer, 4 bear, `0x10` the thugs' Boss, `0x800`
+  robot, `0x80000000` UFO) picks a case of `0x8014D380`, which fills a
+  descriptor with constant addresses into the loaded file: `0x8015EE8C`
+  a list of five sheet pointers, `0x8015EEA4` the frame table,
+  `0x8015EED4`/`EED8`/`EEDC` CLUT banks (more slots for the sprites).
+  `0x80141170` uploads the five sheets to texture slots `0x15`–`0x19`
+  (`0x80048514` mode 1) and `0x80142F70` the CLUTs (`0x80043914`, per
+  kind; row `0x10 + n` from the `EED4` bank + 512·n).
+- **The background is frame 0** of that table: six parts making
+  **320×168**, each cell c is 8×8 tile c % 256 of sheet c / 256 in the
+  list, its texture word's high byte the CLUT row. Per file (file offsets
+  of the sheet list, frame table and CLUT bank): VS_HABU `0x35758`,
+  `0x3576C`, `0x3D94C` (a beach at sunset); VS_SIKA `0x2D620`, `0x2D634`,
+  `0x35814` (a souvenir shop); VS_KUMA `0x2D638`, `0x2D64C`, `0x3582C`
+  (a statue on a plain); VS_ROBO `0x3FFA0`, `0x3FFB4`, `0x48194` (the
+  same beach); VS_UFO `0x420A4`, `0x420B8`, `0x4A298` (a field at night).
+  The Boss's battle (kind `0x10`, `0x8013A0CC`) reads VS_BAN to
+  `0x80180000` and VS_PARK or VS_UTYU to **`0x801B1000`**: their sheet
+  list is at file `0x14DC8` and frame table at `0x14DDC`, and their
+  colours come from VS_BAN's bank at `0x2EB90` (a park with a slide, and
+  a galaxy in space). Decoded by the launcher (`battle_decode`,
+  `BATTLE_BACKGROUNDS`), every one checked by `app/tests/pictures_test.jai`
+  and looked at whole. **Not drawn:** `PARK.BIN` and `UTYU.BIN` (the same
+  backgrounds as VS_PARK/VS_UTYU, files differing elsewhere; no read of
+  them was found), the battles' character and effect sprites, and the
+  sports/club `VS_*.BIN` (other overlays, layout not worked out).
 
 ### Sports day instruction cards (`TAIIKU/*SETU.BIN`, `TAIIKU.EXN`)
 - Each event opens with a parchment card explaining the controls, drawn by

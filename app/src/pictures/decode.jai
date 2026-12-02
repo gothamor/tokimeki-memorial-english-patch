@@ -969,3 +969,72 @@ sheet_set_decode :: (file: [] u8, s: Sheet_Set) -> Picture, error: string {
     }
     return p, "";
 }
+
+// --- Battle backgrounds (BATTLE/*.BIN) --------------------------------------
+// (game-internals §7 "BATTLE".) RPG_BAT.EXN fills a descriptor per battle
+// (0x8014D380, by the kind in 0x8015EB98) with constant addresses into the
+// file it loaded: 0x8015EE8C a list of five sheet pointers (uploaded to
+// texture slots 0x15-0x19), 0x8015EEA4 the frame table, 0x8015EED4 a bank
+// of 256-colour CLUTs. Frame 0 is the background: parts (x, y, cell,
+// texture word, 0, w, h) whose cell c is 8x8 tile c % 256 (16 to a row) of
+// sheet c / 256 in that list, and whose texture word's high byte is the
+// CLUT row, uploaded from the bank + 512 * (row - 0x10). The Boss's battle
+// (kind 0x10) has its background in VS_PARK or VS_UTYU, read to 0x801B1000,
+// and its CLUTs in VS_BAN, read to 0x80180000 with it.
+Battle_Background :: struct {
+    path:      string;
+    title:     string;
+    base:      u32;     // where RPG_BAT reads the file
+    sheets:    s64;     // file offset of the sheet list
+    frames:    s64;     // file offset of the frame table
+    clut_path: string;  // the file with the CLUT bank
+    bank:      s64;     // its offset there
+}
+
+BATTLE_BACKGROUNDS :: Battle_Background.[
+    .{"CDROM/BATTLE/VS_HABU.BIN", "Battle: the habu snake", 0x8018_0000, 0x35758, 0x3576C, "CDROM/BATTLE/VS_HABU.BIN", 0x3D94C},
+    .{"CDROM/BATTLE/VS_SIKA.BIN", "Battle: the deer", 0x8018_0000, 0x2D620, 0x2D634, "CDROM/BATTLE/VS_SIKA.BIN", 0x35814},
+    .{"CDROM/BATTLE/VS_KUMA.BIN", "Battle: the bear", 0x8018_0000, 0x2D638, 0x2D64C, "CDROM/BATTLE/VS_KUMA.BIN", 0x3582C},
+    .{"CDROM/BATTLE/VS_ROBO.BIN", "Battle: the robot", 0x8018_0000, 0x3FFA0, 0x3FFB4, "CDROM/BATTLE/VS_ROBO.BIN", 0x48194},
+    .{"CDROM/BATTLE/VS_UFO.BIN",  "Battle: the UFO", 0x8018_0000, 0x420A4, 0x420B8, "CDROM/BATTLE/VS_UFO.BIN", 0x4A298},
+    .{"CDROM/BATTLE/VS_PARK.BIN", "Battle: the Boss (park)", 0x801B_1000, 0x14DC8, 0x14DDC, "CDROM/BATTLE/VS_BAN.BIN", 0x2EB90},
+    .{"CDROM/BATTLE/VS_UTYU.BIN", "Battle: the Boss (space)", 0x801B_1000, 0x14DC8, 0x14DDC, "CDROM/BATTLE/VS_BAN.BIN", 0x2EB90},
+];
+
+battle_decode :: (file: [] u8, colors: [] u8, b: Battle_Background) -> Picture, error: string {
+    pointer :: (at: s64) -> s64 #expand {
+        if at < 0 || at + 4 > file.count  `return .{}, "A pointer leaves the file.";
+        return cast(s64) (cast(*u32) (file.data + at)).* - cast(s64) b.base;
+    }
+    sheets: [5] s64;
+    for * sheets  it.* = pointer(b.sheets + 4 * it_index);
+    frame := pointer(b.frames);
+    if frame < 0 || frame + 8 > file.count  return .{}, "The frame table leaves the file.";
+    parts := cast(s64) (cast(*s16) (file.data + frame)).*;
+    if parts <= 0 || parts > 32 || frame + 8 + 14 * parts > file.count  return .{}, "The background frame isn't there.";
+    w, h := 0, 0;
+    for k: 0..parts - 1 {
+        part := cast(*s16) (file.data + frame + 8 + 14 * k);
+        w = max(w, cast(s64) part[0] + part[5]);
+        h = max(h, cast(s64) part[1] + part[6]);
+    }
+    if w <= 0 || h <= 0 || w > 512 || h > 512  return .{}, "The background has no size.";
+    p := new_picture(w, h);
+    for k: 0..parts - 1 {
+        part := cast(*s16) (file.data + frame + 8 + 14 * k);
+        x0, y0 := cast(s64) part[0], cast(s64) part[1];
+        cell, tex := cast(s64) cast(u16) part[2], cast(s64) cast(u16) part[3];
+        pw, ph := cast(s64) part[5], cast(s64) part[6];
+        if cell / 256 >= sheets.count || (tex >> 8) < 0x10 || x0 < 0 || y0 < 0 { free_picture(*p); return .{}, "A part names no sheet or CLUT."; }
+        sheet := sheets[cell / 256];
+        cx, cy := (cell % 16) * 8, ((cell % 256) / 16) * 8;
+        if sheet < 0 || sheet + 0x4000 > file.count || cx + pw > 128 || cy + ph > 128 { free_picture(*p); return .{}, "A part leaves its sheet."; }
+        at := b.bank + 512 * ((tex >> 8) - 0x10);
+        if at + 512 > colors.count { free_picture(*p); return .{}, "The CLUT isn't there."; }
+        clut: [256] u32;
+        for i: 0..255  clut[i] = psx_color((cast(*u16) (colors.data + at))[i]);
+        for y: 0..ph - 1  for x: 0..pw - 1
+            put_pixel(*p, x0 + x, y0 + y, clut[file[sheet + (cy + y) * 128 + cx + x]]);
+    }
+    return p, "";
+}
