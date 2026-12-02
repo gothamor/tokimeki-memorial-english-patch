@@ -14,7 +14,8 @@
 //     together with its owner, which shows active while it is;
 //   - shows its owner in its title bar (a link badge, "Owner ▸ Title"), and
 //     while linked, one gel link joins them, behind both: it thins as they
-//     part, breaks into drops past a reach and grows back when they meet.
+//     part, breaks past a reach (round tips drawing back) and grows back
+//     when they meet.
 // Which windows have which companions: COMPANIONS.
 
 Dock_Side :: enum u8 { BELOW; RIGHT; LEFT; ABOVE; }
@@ -223,7 +224,7 @@ companion_dock :: (w: *Desk_Win) {
 // One gel link joins a linked companion to its owner, drawn behind both
 // across the gap between their facing edges, like water between them. It
 // thins as they're pulled apart, breaks past COMPANION_REACH (each half
-// rounding into a drop and drawing back into its window; the two then
+// drawing back into its window with a round tip; the two then
 // move on their own) and grows out of both again within COMPANION_JOIN
 // (they're linked again). It joins them however they stand: level with
 // the middle of what the two have side by side, slanted when they have
@@ -267,7 +268,7 @@ draw_companion_link :: (w: *Desk_Win, owner_rect: Rect, active: bool) {
     else if dist < COMPANION_JOIN  w.linked = true;
     w.link.target = ifx w.linked then 1.0 else 0.0;
     // A little under-damped: it wobbles like water. It draws back a little
-    // slower than it joins, so the drops are seen.
+    // slower than it joins, so the round tips are seen.
     if w.linked  spring_update(*w.link, ui.dt, 170, 15);
     else         spring_update(*w.link, ui.dt, 100, 12);
     k := w.link.value;
@@ -278,7 +279,7 @@ draw_companion_link :: (w: *Desk_Win, owner_rect: Rect, active: bool) {
     stretch := clamp((dist - COMPANION_GAP) / (COMPANION_REACH - COMPANION_GAP), 0, 1);
     R := LINK_RADIUS * S * (1 - 0.3 * stretch);
     waist := R * (0.55 - 0.3 * stretch);
-    // Parting, it breaks in the middle and each half draws back (as drops)
+    // Parting, it breaks in the middle and each half draws back (round-tipped)
     // while it thins into its window; joining, the reverse.
     reach := 0.5 * clamp(k, 0, 1) * clamp(k, 0, 1);
     r_end := R * clamp(k * 1.5, 0, 1.2);

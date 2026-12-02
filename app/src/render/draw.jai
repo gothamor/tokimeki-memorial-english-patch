@@ -123,7 +123,7 @@ draw_circle :: (cx: float, cy: float, radius: float, fill: Color, border: float 
 // A gel link from (ax, ay) to (bx, by), like water: from each end a half
 // curves in from `r_end` to `r_neck`. `reach` 0.5: the halves meet in the
 // middle (an hourglass); less: each reaches that part of the way, its tip
-// rounded into a drop (shaders.hlsl, shade_link). `middle`/`sides` shade
+// rounded (shaders.hlsl, shade_link). `middle`/`sides` shade
 // it, `edge` outlines it; with softness it's a shadow in `middle`.
 draw_link :: (ax: float, ay: float, bx: float, by: float, r_end: float, r_neck: float, reach: float,
               middle: Color, sides: Color, edge: Color, border: float = 1, softness: float = 0) {

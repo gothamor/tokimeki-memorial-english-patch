@@ -218,9 +218,9 @@ float4 premultiply(float4 c) { return float4(c.rgb * c.a, c.a); }
 
 // One half of a gel link: from its end `e` along `dir` for `len` pixels,
 // its radius going from `r_end` to `r_neck` (curving in like a meniscus),
-// with a round drop of radius `r_drop` at its tip, melted on with `k`.
-// Returns the distance; `off` and `r` are for shading.
-float link_half(float2 p, float2 e, float2 dir, float len, float r_end, float r_neck, float r_drop, float k, out float2 off, out float r) {
+// its tip rounded (a round cap of `r_neck`). Returns the distance; `off`
+// and `r` are for shading.
+float link_half(float2 p, float2 e, float2 dir, float len, float r_end, float r_neck, out float2 off, out float r) {
     float2 q = p - e;
     float s = clamp(dot(q, dir), 0.0, len);
     float u = s / max(len, 1e-3);
@@ -233,34 +233,28 @@ float link_half(float2 p, float2 e, float2 dir, float len, float r_end, float r_
         float slope = (r_neck - r_end) * 2.0 * (1.0 - u) / max(len, 1e-3);
         d /= sqrt(1.0 + slope * slope);
     }
-    float2 tip = q - dir * len;
-    float dd = length(tip) - r_drop;
-    if (dd < d) { off = tip; r = r_drop; }
-    return k > 0.01 ? smin(d, dd, k) : min(d, dd);
+    return d;
 }
 
 // A gel link (13) between two points, a = -h and b = h (h signed), like
 // water between the windows: from each end a half curves in from `r_end`
 // to `r_neck`. Joined (`reach` 0.5), the two halves meet in the middle: an
 // hourglass. Parting (`reach` below 0.5: how far each half still reaches,
-// as a part of the length), each half's tip rounds into a drop and draws
-// back. Shaded as a glossy tube in c0 (middle) and c1 (sides), outlined in
-// c2; with softness, a shadow in c0.
+// as a part of the length), each half draws back with a round tip. Shaded
+// as a glossy tube in c0 (middle) and c1 (sides), outlined in c2; with
+// softness, a shadow in c0.
 float4 shade_link(float2 p, float2 h, float r_end, float r_neck, float reach, float border, float softness, float4 c0, float4 c1, float4 c2) {
     float2 ba = 2.0 * h;
     float L = max(length(ba), 1e-3);
     float2 dir = ba / L;
-    float part = saturate(1.0 - 2.0 * reach);          // 0 joined .. 1 drawn back
-    float round_up = saturate(part * 5.0);             // the drops round up quickly once it parts
-    // Each half pulls together into a blunt finger with a round drop at its
-    // tip, a little fuller than the finger, as water does.
-    float r_drop = lerp(r_neck, max(r_neck, 0.62 * r_end), round_up);
-    float r_tip = lerp(r_neck, 0.9 * r_drop, round_up);
-    float k = 0.6 * r_drop * round_up;
+    // Parting, each tip thickens a little to a blunt round end (never
+    // fuller than where it meets its window).
+    float part = saturate((1.0 - 2.0 * reach) * 5.0);   // 0 joined .. 1 soon after it breaks
+    float r_tip = min(lerp(r_neck, max(r_neck, 0.4 * r_end), part), 0.55 * r_end);
     float2 off1, off2;
     float r1, r2;
-    float d1 = link_half(p, -h, dir, reach * L, r_end, r_tip, r_drop, k, off1, r1);
-    float d2 = link_half(p, h, -dir, reach * L, r_end, r_tip, r_drop, k, off2, r2);
+    float d1 = link_half(p, -h, dir, reach * L, r_end, r_tip, off1, r1);
+    float d2 = link_half(p, h, -dir, reach * L, r_end, r_tip, off2, r2);
     float d = min(d1, d2);
     float2 off = d1 < d2 ? off1 : off2;
     float r = d1 < d2 ? r1 : r2;

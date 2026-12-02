@@ -478,9 +478,9 @@ it) and the Live Preview (Game Properties', right of it). A companion
   middle): 13 px half thick where it meets the windows, pinched to about
   half between them, both thinner the farther it's pulled. Past 60 px
   between its ends it breaks in the middle (no longer linked): each half
-  pulls together into a blunt finger with a round drop at its tip and
-  draws back into its window. Within 40 px it grows out of both again
-  (drops first) and joins, linked again (`Desk_Win.link`, a slightly
+  draws back into its window, its tip rounded (a round cap that thickens
+  a little after the break, never fuller than the half where it meets its
+  window). Within 40 px it grows out of both again and joins, linked again (`Desk_Win.link`, a slightly
   under-damped spring, so it wobbles; it draws back a little slower than
   it joins). Shown again (the owner restored, the companion reopened), it
   grows out the same way. Blue while the group is active, grey when not;
