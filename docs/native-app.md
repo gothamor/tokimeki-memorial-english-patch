@@ -670,8 +670,8 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
   all-clear picture, and the staff roll's 28 sets of three portraits
   (`grid_decode`, `staff_decode`; game-internals §7 "Ending pictures"),
   titled "Shiori's ending", "Last photo: Shiori", "Staff roll: Shiori";
-- the sprite sheets of `BUNKASD/`, `TARA_OBJ/` and `FUKUTEST/` (Sprite
-  sheets; the prologue's pictures in Prologue): 31 files, each file's
+- the sprite sheets of `BUNKASD/`, `TARA_OBJ/`, `FUKUTEST/` and `EVENT/EV_HI06` (Sprite
+  sheets; the prologue's pictures in Prologue): 32 files, each file's
   128×128 sheets side by side, three or four to a row, each with the CLUT
   its sprite parts name (`SHEET_SETS`, `sheet_set_decode`; game-internals
   §7 "Sprite sheets"), titled "Festival stage: Kintaro Samurai";
@@ -694,7 +694,7 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
 - the 13 save icons from the EXE (Save icons, the three frames side by
   side).
 
-2,122 pictures, about 61 MB, 13 s in a release build (332, 28 MB and
+2,123 pictures, about 61 MB, 13 s in a release build (332, 28 MB and
 3.6 s before the portraits). They're PNG files in
 `%LOCALAPPDATA%\TokimekiPatcher\Pictures\<Category>\NAME.png`, indexed by
 `pictures.ini` (`format=11`, then `pic=category|file|title|w|h|disc

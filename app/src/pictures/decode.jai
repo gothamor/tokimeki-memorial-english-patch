@@ -901,6 +901,7 @@ SHEET_SETS :: Sheet_Set.[
     .{"CDROM/TARA_OBJ/XMAS_PRE.BIN", "Christmas presents", "Sprite sheets", 0, 0x2000, 9, 0, 0, 4},
     .{"CDROM/TARA_OBJ/XMASTREE.BIN", "Christmas tree lights", "Sprite sheets", 0, 0x200, 1, 0, 0, 4},
     .{"CDROM/TARA_OBJ/YUKI.BIN",     "Windows (snow)", "Sprite sheets", 0x4000, 0, 1, 0, 0, 4},
+    .{"CDROM/EVENT/EV_HI06.BIN",     "School trip: standing parts", "Sprite sheets", 0, 0x2000, 4, 0, 0, 4},
     .{"CDROM/FUKUTEST/CLUBMAST.NBN", "Contest effects (2)", "Sprite sheets", 0, 0x2000, 13, 0, 0, 4},
     .{"CDROM/FUKUTEST/FILESEL.NBN",  "Album screen", "Sprite sheets", 0, 0x2000, 8, 0, 0, 4},
     .{"CDROM/FUKUTEST/JOHO.NBN",     "Info card faces", "Sprite sheets", 0x10200, 0, 4, 0, 0, 4},
@@ -982,7 +983,7 @@ Ui_Picture :: struct {
     name:     string;
     title:   string;
     bpp:     s64;     // 4 or 8
-    stride:  s64;     // bytes per row; a sheet is 128 rows, 128 texels wide
+    stride:  s64;     // bytes per row; a sheet is 128 rows, stride·8/bpp texels wide
     columns: s64;
     first:   s64;     // into UI_SHEETS
     count:   s64;
@@ -1007,15 +1008,17 @@ Ui_Region :: struct {
 ui_picture_decode :: (file: [] u8, exe: [] u8, u: Ui_Picture) -> Picture, error: string {
     if u.count <= 0 || u.columns <= 0 || (u.bpp != 4 && u.bpp != 8)  return .{}, "This picture's table is wrong.";
     colors := ifx u.bpp == 8 then 256 else 16;
-    for k: 0..u.count - 1  if UI_SHEETS[u.first + k].base + 127 * u.stride + 128 * u.bpp / 8 > file.count  return .{}, "This file is shorter than its sheets.";
+    width := u.stride * 8 / u.bpp;
+    if width <= 0 || width > 1024  return .{}, "This picture's table is wrong.";
+    for k: 0..u.count - 1  if UI_SHEETS[u.first + k].base + 128 * u.stride > file.count  return .{}, "This file is shorter than its sheets.";
     columns := min(u.columns, u.count);
     rows := (u.count + columns - 1) / columns;
-    p := new_picture(columns * 128, rows * 128);
+    p := new_picture(columns * width, rows * 128);
     for k: 0..u.count - 1 {
         s := UI_SHEETS[u.first + k];
-        ox, oy := (k % columns) * 128, (k / columns) * 128;
+        ox, oy := (k % columns) * width, (k / columns) * 128;
         for r: -1..s.region_count - 1 {
-            x0, y0, x1, y1, clut_path, at := 0, 0, 127, 127, s.clut_path, s.clut;
+            x0, y0, x1, y1, clut_path, at := 0, 0, width - 1, 127, s.clut_path, s.clut;
             if r >= 0 {
                 g := UI_REGIONS[s.first_region + r];
                 x0, y0, x1, y1, clut_path, at = g.x0, g.y0, g.x1, g.y1, g.clut_path, g.clut;
@@ -1024,7 +1027,7 @@ ui_picture_decode :: (file: [] u8, exe: [] u8, u: Ui_Picture) -> Picture, error:
             if at < 0 || at + 2 * colors > source.count { free_picture(*p); return .{}, "A sprite's colours are past the end of their file."; }
             clut: [256] u32;
             for i: 0..colors - 1  clut[i] = psx_color((cast(*u16) (source.data + at))[i]);
-            for y: max(y0, 0)..min(y1, 127)  for x: max(x0, 0)..min(x1, 127) {
+            for y: max(y0, 0)..min(y1, 127)  for x: max(x0, 0)..min(x1, width - 1) {
                 index: u8;
                 if u.bpp == 8  index = file[s.base + y * u.stride + x];
                 else {

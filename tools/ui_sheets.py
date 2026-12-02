@@ -30,7 +30,7 @@ OUT = ROOT / "app" / "src" / "pictures" / "ui_sheets.jai"
 EXE = "SLPM_86.053"
 
 # (file, category, name, title, bpp, stride, columns, sheets). A sheet is
-# 128 rows of `stride` bytes (128 texels wide at 4bpp/64 and 8bpp/128): its
+# 128 rows of `stride` bytes (stride·8/bpp texels wide): its
 # offset (CLUTs from the records), or (offset, CLUT offset in the same file)
 # for a sheet the game draws whole in several CLUTs (one copy each).
 SPEC = [
@@ -129,11 +129,12 @@ def preview(pictures, folder: Path) -> None:
     for path, category, name, title, bpp, stride, columns, sheets in pictures:
         data = read(path)
         rows = (len(sheets) + columns - 1) // columns
-        W, H = columns * 128, rows * 128
+        width = stride * 8 // bpp
+        W, H = columns * width, rows * 128
         px = bytearray(W * H * 4)
         for k, (base, (dpath, dat), keep) in enumerate(sheets):
-            ox, oy = (k % columns) * 128, (k // columns) * 128
-            paint = [((0, 0, 127, 127), (dpath, dat))] + keep
+            ox, oy = (k % columns) * width, (k // columns) * 128
+            paint = [((0, 0, width - 1, 127), (dpath, dat))] + keep
             for (x0, y0, x1, y1), (cpath, cat) in paint:
                 cd = read(cpath)
                 n = 256 if bpp == 8 else 16

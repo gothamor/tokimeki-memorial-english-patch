@@ -3021,8 +3021,10 @@ the files and the overlays' code (2026-12-02); decoded by the launcher
   sheets from `0x4000` and a CLUT at `0x2000` with sheets from `0x20000`.
   SHOUGATU `0x8013961C` draws the first while the month byte `0x800E62BF`
   is 6–9 and the second otherwise: the summer and the winter uniform.
-- **Not pictures:** `EV_HI06` (4 sheets: Yuina's standing parts for the
-  school trip), `UFOCATCH.BIN` (DATE, to `0x801D0000`, the crane game) and
+- **`EV_HI06`** isn't a picture but 4 sheets of standing parts for the
+  school trip (SHUGAKU.EXN, through the same six-sheet drawer: CLUT +0
+  row 0x11, sheets from +0x2000); the Image Viewer shows them with the
+  sprite sheets. **Not pictures:** `UFOCATCH.BIN` (DATE, to `0x801D0000`, the crane game) and
   `KATA_KAR.BIN` (1 sector, to `0x801E4000`) are sprite sets for their own
   code.
 - **ETC.EXN** has a table of the event files' LBAs at

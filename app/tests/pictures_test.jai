@@ -398,10 +398,11 @@ test_ui_pictures :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
         p, decode_problem := ui_picture_decode(data, exe, u);
         expect(!decode_problem.count, tprint("% (%) decodes (%)", u.path, u.name, decode_problem));
         columns := min(u.columns, u.count);
+        width := u.stride * 8 / u.bpp;
         for k: 0..u.count - 1 {
             opaque := 0;
-            ox, oy := (k % columns) * 128, (k / columns) * 128;
-            for y: 0..127  for x: 0..127  if p.rgba.count && p.rgba[((oy + y) * p.w + ox + x) * 4 + 3]  opaque += 1;
+            ox, oy := (k % columns) * width, (k / columns) * 128;
+            for y: 0..127  for x: 0..width - 1  if p.rgba.count && p.rgba[((oy + y) * p.w + ox + x) * 4 + 3]  opaque += 1;
             expect(opaque > 0, tprint("% sheet % draws something", u.name, k));
         }
         if !decode_problem.count  drawn += 1;
