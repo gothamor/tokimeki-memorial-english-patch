@@ -150,11 +150,16 @@ desk: struct {
     rename_from:   float;          // its keys count from the frame after it began
 }
 
-desk_interactive :: () -> bool { return app.mode == .NATIVE && app.split_fade < 0.01; }
+desk_interactive :: () -> bool { return desk_in_game || (app.mode == .NATIVE && app.split_fade < 0.01); }
 
-// The area icons may be in.
+// The game's Esc window (game_menu.jai) is using the desk's widgets in the
+// game's own process: there's no desktop, only that window over the game.
+desk_in_game: bool;
+
+// The area icons may be in (in the game: its whole window).
 desk_area :: () -> Rect {
     S := ui_scale();
+    if desk_in_game  return .{0, 0, cast(float) window_w, cast(float) window_h};
     caption := CAPTION_HEIGHT * S;
     return .{STRIP_WIDTH * S, caption, window_w - STRIP_WIDTH * S, window_h - caption - TASKBAR_H * S};
 }

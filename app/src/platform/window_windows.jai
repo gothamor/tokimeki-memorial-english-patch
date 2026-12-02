@@ -131,8 +131,7 @@ window_create :: (title: string, logical_w: s32, logical_h: s32) -> bool {
     OleInitialize(null);
 
     instance := GetModuleHandleW(null);
-    for id, i: u32.[32512, 32649, 32513, 32644, 32645, 32642, 32643]   // IDC_ARROW, HAND, IBEAM, SIZEWE, SIZENS, SIZENWSE, SIZENESW
-        frame_cursors[i] = LoadCursorW(null, xx id);
+    ui_cursor_handle();   // loads the cursors
     frame_cursor_arrow := frame_cursors[0];
     class_name := utf8_to_wide("TokimekiPatcherWindow");
     wc: WNDCLASSEXW;
@@ -289,6 +288,25 @@ window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s64 #c_
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
 }
+
+#scope_export
+// Only the mouse and the keyboard into `input`, from another window: the
+// game's, while its Esc window (game_menu.jai) is open.
+input_handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
+    INPUT_MESSAGES :: u32.[WM_MOUSEMOVE, WM_MOUSELEAVE_, WM_LBUTTONDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONUP, 0x0204, 0x0205, 0x0206,
+                           WM_MOUSEWHEEL, WM_KEYDOWN, 0x0104, 0x0105, 0x0106, WM_CHAR, 0x0215];
+    if msg == 0x0008 /* WM_KILLFOCUS */ { window_release_input(); return true; }
+    if !array_find(INPUT_MESSAGES, msg)  return false;
+    handled := handle_message(hwnd, msg, wparam, lparam);
+    return handled;
+}
+
+// The cursor the UI asked for this frame (the game's window sets it).
+ui_cursor_handle :: () -> HCURSOR {
+    if !frame_cursors[0]  for id, i: u32.[32512, 32649, 32513, 32644, 32645, 32642, 32643]  frame_cursors[i] = LoadCursorW(null, xx id);
+    return frame_cursors[chrome_cursor];
+}
+#scope_file
 
 handle_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool, s64 {
     lx :: (lp: LPARAM) -> float { return cast(float) cast(s16) (lp & 0xFFFF); }

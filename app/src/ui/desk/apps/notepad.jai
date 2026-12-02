@@ -26,6 +26,28 @@ notepad_wait :: (w: *Desk_Win) {
     if w.save { free_settings_task(w.save); w.save = null; }
 }
 
+// After the game: its Esc window may have written, made or renamed notes.
+// The desktop looks at its folder again, and an open note without changes
+// of its own shows what's on disk now.
+desk_reload_notes :: () {
+    if !files.loaded || !files.folder.count  return;
+    files_refresh();
+    for desk.wins {
+        if it.kind != .NOTEPAD || it.closed || notepad_modified(it)  continue;
+        item := find_item(it.item);
+        if !item  continue;
+        notepad_wait(it);
+        text, ok := read_entire_file(note_path(item), log_errors = false);
+        if !ok  continue;
+        if text != te_string(*it.edit) {
+            te_set(*it.edit, text);
+            te_select(*it.edit, 0, 0);
+            it.edit.changed = false;
+        }
+        free(text);
+    }
+}
+
 // At exit: saves still being written, and desktop.ini.
 desk_flush :: () {
     for desk.wins  if it.kind == .NOTEPAD  notepad_wait(it);
@@ -50,6 +72,27 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
     if toolbar_button(.{bx, bar.y + 3 * S, sw, bar.h - 8 * S}, "Save", .FLOPPY, notepad_modified(w), hash_id("save", tools))  notepad_save(w);
     body.y += bar.h;
     body.h -= bar.h;
+    focused := active && desk.focus == w.id && !desk.modal && !menu_is_open();
+    if focused && ui.time > w.opened_at {
+        for k: 0..input.key_count - 1  if input.ctrl {
+            if input.keys[k] == .S  notepad_save(w);
+            if input.keys[k] == .N  desk_do(.NEW_NOTE_WINDOW, from = w.rect);
+            if input.keys[k] == .O  file_dialog_open(w, save = false);
+            if input.keys[k] == .F  find_open(w, replace = false);
+            if input.keys[k] == .H  find_open(w, replace = true);
+        }
+        for k: 0..input.key_count - 1  if input.keys[k] == .F3  desk_do(.FIND_NEXT, w.id);
+    }
+    draw_note_text(w, body, focused, menus = true);
+}
+
+// A note's text: the white field, the text with its caret and selection,
+// the keys and the mouse (while `focused`), the scrollbar. Notepad's, and
+// the game's Esc window's Notes tab (game_menu.jai, `menus` false: no
+// right-click menu there).
+draw_note_text :: (w: *Desk_Win, body: Rect, focused: bool, menus: bool) {
+    S := ui_scale();
+    line_px := max(1.0, floor(S));
     draw_field(body, rgb(0xFFFFFF));
     view_all := inset(body, 2 * line_px);
     sb_w := 17 * S;
@@ -63,19 +106,10 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
     // Word Wrap off: lines as long as they are, the view following the caret sideways.
     wrap_w := ifx w.no_wrap then 1000000.0 else text_r.w;
 
-    focused := active && desk.focus == w.id && !desk.modal && !menu_is_open();
     if focused && ui.time > w.opened_at {
-        for k: 0..input.key_count - 1  if input.ctrl {
-            if input.keys[k] == .S  notepad_save(w);
-            if input.keys[k] == .N  desk_do(.NEW_NOTE_WINDOW, from = w.rect);
-            if input.keys[k] == .O  file_dialog_open(w, save = false);
-            if input.keys[k] == .F  find_open(w, replace = false);
-            if input.keys[k] == .H  find_open(w, replace = true);
-        }
         for k: 0..input.key_count - 1  if input.keys[k] == .F5  te_replace(e, time_date_text());
-        for k: 0..input.key_count - 1  if input.keys[k] == .F3  desk_do(.FIND_NEXT, w.id);
         te_keys(e, wrap_w, style);
-        for k: 0..input.key_count - 1  if input.keys[k] == .MENU {
+        if menus  for k: 0..input.key_count - 1  if input.keys[k] == .MENU {
             lines := te_layout(e, wrap_w, style);
             li := te_line_of(lines, e.caret);
             menu_open(.TEXT, w.id, text_r.x - w.scroll_x + te_x_of(e, lines, e.caret, style), text_r.y + (li + 1) * lh - w.scroll);
@@ -85,7 +119,7 @@ draw_notepad :: (w: *Desk_Win, window_body: Rect, active: bool) {
     te_mouse(e, view, lines, text_r.x - w.scroll_x, text_r.y - w.scroll, lh, style);
     over := !ui.blocked && input.mouse_inside && contains(view, input.mouse_x, input.mouse_y);
     if over && input.wheel != 0  w.scroll -= input.wheel * 3 * lh;
-    if over && input.right_released  menu_open(.TEXT, w.id, input.mouse_x, input.mouse_y);
+    if menus && over && input.right_released  menu_open(.TEXT, w.id, input.mouse_x, input.mouse_y);
 
     li := te_line_of(lines, e.caret);
     l := lines[li];

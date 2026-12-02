@@ -113,13 +113,17 @@ crt_white: Crt_White;
 
 crt_settings_serial: u64;   // changes with any setting the signal passes use
 
-crt_white_kelvin :: () -> s32 {
-    if crt_white == {
+crt_white_kelvin :: () -> s32 { return crt_white_kelvin_for(crt_white, *crt_looks[cast(s64) crt_preset]); }
+
+// A colour temperature setting's white on a TV (the launcher's Live
+// Preview passes the panel's, before Apply).
+crt_white_kelvin_for :: (w: Crt_White, look: *Crt_Look) -> s32 {
+    if w == {
       case .K9300; return 9300;
       case .K7500; return 7500;
       case .K6500; return 6500;
     }
-    return crt_white_kelvin_of(*crt_looks[cast(s64) crt_preset]);
+    return crt_white_kelvin_of(look);
 }
 
 crt_white_kelvin_of :: (look: *Crt_Look) -> s32 { return ifx look.white_k then look.white_k else 9300; }

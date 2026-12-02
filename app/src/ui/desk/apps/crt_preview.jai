@@ -132,8 +132,10 @@ draw_crt_preview :: (w: *Desk_Win, body: Rect, active: bool) {
                 black := float.[0, 0, 0, 1];
                 ID3D11DeviceContext_ClearRenderTargetView(ctx, rtv, *black);
                 p.frames += 1;
-                crt_present(source_view, PREVIEW_W, PREVIEW_H, PREVIEW_W, p.frames, look, tv, look_serial(look),
-                            true, crt_white_kelvin_of(look), rtv, dw, dh);
+                // The panel's white and curve, as they'd be after Apply.
+                serial := look_serial(look) ^ (cast(u64) game_panel.white << 40) ^ ((ifx game_panel.curvature then cast(u64) 1 else 0) << 48);
+                crt_present(source_view, PREVIEW_W, PREVIEW_H, PREVIEW_W, p.frames, look, tv, serial,
+                            game_panel.curvature, crt_white_kelvin_for(game_panel.white, look), rtv, dw, dh);
                 uv := float32.[cast(float) sx0 / dw, cast(float) sy0 / dh, cast(float) (sx0 + seen_w) / dw, cast(float) (sy0 + seen_h) / dh];
                 draw_image(shown, p.target, uv);   // one pixel for one: never filtered
             } else message = "Starting...";

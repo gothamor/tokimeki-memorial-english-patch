@@ -382,7 +382,7 @@ no code is taken from them). Passes, each a full-target triangle:
 | `aged` (a mid-80s family set still in use) | composite | coarse slot; worn wide beams, more glow and afterglow | both axes | 6% | 6500K, blue phosphor at 80%, green 95%; red/blue misconverged |
 | `1084s` (Commodore 1084S monitor, S-Video) | S-Video | coarse dot, mild scanlines | slight | 3% | 7000K |
 
-**Colour temperature** (the settings page, F5, `--crt-white`): the TV's
+**Colour temperature** (Esc's and the launcher's TV page, F5, `--crt-white`): the TV's
 own white (the table), or 9300K, 7500K or 6500K for every TV (Japanese
 sets had a cool/medium/warm setting too).
 
@@ -464,39 +464,61 @@ legibility, the snow's look in motion.
 pixels after the picture and the CRT, so the frame, screenshots and VRAM
 never see it.
 
-- **Esc** opens the settings page and **pauses the game**:
+- **Esc** opens Game Properties over the game and **pauses it**:
   `runtime_frame_hook` waits between frames while
   `runtime.screen.menu_open` is set (the sound runs dry, the stall report
-  is off). Esc, X, Backspace or "Back to game" closes it; "Quit game"
-  quits as closing the window does (memory cards written). Esc no longer
-  quits.
-- **The page:** TV, colour temperature, screen curvature, and (since
-  2026-12-02, under "Window") Fullscreen, each with a line saying what it
-  is; the colour and the curve are dimmed while the TV is off. Every
-  change is kept for the next start (`--settings`; "Saved settings,
-  remapping, fullscreen and the mouse"). Up/Down choose, Left/Right change, Enter,
-  Space or C select (and the player's own keys for the pad's buttons). The mouse: hovering selects, a click on the left
-  part of a row goes back, on the right part forward; a click beside the
-  page closes it. The gamepads, read by the main loop while the game is
-  paused: D-pad, Circle selects, Cross or Start closes. The keys that
-  opened or closed it never reach the game (`input_release_all`).
+  is off). Esc, the title bar's x, "Back to Game", or Start or Cross on a
+  gamepad close it; "Quit Game", Alt+F4 or the window's close quit as
+  closing the window always did (memory cards written).
+- **The window (2026-12-03, `app/src/ui/desk/game_menu.jai`)** is the
+  launcher's own: the game runs as `TokimekiPatcher.exe --play`, so the
+  ときめき OS code is in its process. `game_menu_install` (play mode)
+  fills `overlay.jai`'s `game_menu_hooks`; the presenter calls its `draw`
+  after the picture, which draws with the launcher's renderer on the
+  presenter's own device into the back buffer (`renderer_init_shared`,
+  `renderer_draw_over`; the context's state is cleared after), and the
+  game window hands its mouse and keyboard messages to the launcher's
+  `input` (`overlay_message` → `input_handle_message`) while it's open.
+  It is one "Game Properties" window (`draw_desk_window`, the property
+  sheet, gel buttons) over the game dimmed under a teal veil with the
+  desk's scanlines, with four tabs: *TV*, *Window* and *Controls* are the
+  launcher's Control Panel ▸ Game pages (`draw_crt_page`,
+  `draw_window_page`, `draw_controls_page`; native-app.md), and *Notes*
+  lists the .txt files of the desktop's folder (`Desktop` beside the
+  `--settings` file, all the way down) with Notepad's editor
+  (`draw_note_text`), a name box that renames the file, New Note and
+  Save. Settings change the game at once (the game behind is the
+  preview; F4/F5/Shift+F4/F11 while it's open show on the pages) and are
+  written to settings.ini when the mouse lets go. Notes are saved when
+  another note is chosen, the tab changes or the window closes, or with
+  Save/Ctrl+S. L1/R1 change the tab. It scales with the monitor's DPI,
+  smaller when the game's window is smaller than 640x600. The function
+  keys still work while it's open.
+- **tkn** has no launcher inside: there Esc shows a small "Paused" card
+  (Esc, Enter, X or a click: back; Q: quit; a gamepad's Circle, Cross or
+  Start: back).
+- **F10** with the window open saves the window's picture as shown (the
+  game, the CRT, the window; drawn again offscreen, so a hidden window
+  works too: `save_window_picture`) into `--screenshots DIR`, which
+  `TokimekiPatcher.exe --play` takes too; without it, the game's frame as
+  before.
 - **Notifications:** `game_notify(title, value)` shows a pill at the top
   for 2.2 s (fades in and out; a new one replaces it; hidden while the
-  page is open). F4, Shift+F4 and F5 use it for the setting they change,
-  F10 for the screenshot it saved.
-- **Text:** the launcher's font (M PLUS Rounded 1c, `app/assets/fonts`,
-  embedded), registered privately with GDI (`AddFontMemResourceEx`) and
-  rasterized with `GetGlyphOutline` at the exact pixel size into a
-  1024x1024 coverage atlas on first use; shapes are signed-distance
-  rounded rectangles (`overlay.hlsl`). The UI scales with the window's
-  height (720 px = 1x). Colours are the launcher's (navy, cream, petal
-  pink).
-- Checked in visible runs (1340x1005): the page over the album and the
-  attract screens, keys changing each row, a click on the TV row's right
-  arrow (Off → Trinitron), Esc back to a running game, "Quit game"
-  ending the process; notifications for F4 and F5. **Not checked:** a
-  real gamepad on the page, a real mouse (clicks were posted), other
-  window sizes and DPI, fullscreen.
+  window is open). F4, Shift+F4 and F5 use it for the setting they change,
+  F10 for the screenshot it saved. Its text: the launcher's font
+  rasterized with `GetGlyphOutline` into a coverage atlas
+  (`overlay.hlsl`), as the old settings page had.
+- Checked (2026-12-03) in hidden, muted runs of a debug
+  `TokimekiPatcher.exe --play` with a copy of settings.ini and a scratch
+  Desktop folder, by posted messages and F10 pictures: every tab; the TV
+  page's White/Curves row; "Curves on" turned off (crt_curvature=0
+  written, the other lines kept); the Notes tab listing a desktop note and
+  one in a folder, typing into a note, New Note, renaming it with the name
+  box, both notes on disk with what was typed, saved on Esc and on
+  choosing another note; WM_CLOSE quitting; and tkn's Paused card.
+  **Not checked:** a visible window, a real mouse, keyboard and gamepad,
+  fullscreen and other DPIs, the drop-downs and sliders by hand, the
+  launcher reading the notes and settings back after a real play.
 - Harness: `tools/native/capture_window.ps1 -ProcessId N` captures and
   sends keys to that process's game window only (another session or the
   launcher may have one open). A posting script must be DPI-aware
@@ -661,10 +683,14 @@ launcher's Control Panel ▸ Game and the game: the launcher's
 launcher writes it before Play (`save_settings_now`, so an Apply just
 before is in it) and starts the game with `--settings PATH` instead of
 `--crt`/`--crt-tweaks`. The game reads it before its window opens and
-writes back what the player changes while playing (F4, Shift+F4, F5, the
-settings page, F11/Alt+Enter, a window resized by hand), replacing only
-those lines and keeping the launcher's and the TVs' adjustments; the
-launcher reads them back when the game ends (`reload_game_settings`).
+writes back what the player changes while playing (F4, Shift+F4, F5,
+Esc's Game Properties, F11/Alt+Enter, a window resized by hand),
+replacing only its own lines (`game_settings_owns_line`) and keeping the
+launcher's; since 2026-12-03 its own lines include every TV's
+adjustments (`crt.TV.KEY`), which Esc's window can change. Loading starts
+from the defaults (a TV or key put back as it was has no line), and the
+launcher reads everything back the same way when the game ends
+(`reload_game_settings` → `game_settings_load`).
 `tkn play` reads nothing unless given `--settings`, so the harness always
 has the default keys and window. Lines: `crt`, `crt.TV.KEY`, `crt_white`,
 `crt_curvature`, `game.fullscreen`, `game.window` (0 = the size it was
@@ -679,7 +705,7 @@ when remapped), `game.mouse`.
   hand (not maximized or fullscreen). `WM_DPICHANGED` applies Windows'
   suggested rectangle (a monitor with another scale).
 - **Fullscreen** is borderless on the window's monitor; F11, Alt+Enter
-  and the settings page's new Fullscreen row toggle it, and it is saved,
+  and Esc's Window tab toggle it, and it is saved,
   so the game starts as it was left (`game.fullscreen=1`: fullscreen at
   once). Leaving it restores the window's placement
   (`GetWindowPlacement`), maximized or not. A `--hidden` window stays
@@ -688,8 +714,11 @@ when remapped), `game.mouse`.
   map: arrows, C, X, S, D, Enter, Backspace, Q, W, E, R). The window keeps
   the keys held (`controllers.keys_down`), so two keys on one button don't
   release each other. Esc, F4, F5, F10, F11, Alt, Shift and the Windows
-  keys can't be bound. The settings page takes the bound keys too (after
-  its own: arrows, Enter, Space, C, Esc, Backspace, X).
+  keys can't be bound. (The old settings page took the bound keys too;
+  Esc's window, 2026-12-03, takes the keyboard as the launcher does.)
+- **Window size** chosen in Esc's Window tab resizes the window at once
+  (`game_window_set_scale`: N×240 lines, fitted, centred where it was;
+  not while fullscreen or maximized).
 - **Gamepads:** every pad's buttons, read by position as before, go
   through `pad_remap`: for each position, the button it sends
   (`game.pad.circle=cross` and `game.pad.cross=circle` is "confirm with

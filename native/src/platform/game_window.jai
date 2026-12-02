@@ -7,8 +7,9 @@
 // default the Japanese convention, as the test harness: C = Circle
 // confirms, X = Cross goes back, arrows D-pad, S Square, D Triangle, Enter
 // Start, Backspace Select, Q L1, W R1, E L2, R R2. F11 or Alt+Enter:
-// fullscreen. Esc: the settings page (render/overlay.jai; it pauses the
-// game and takes the keys and the mouse while it's open). F4: the next TV
+// fullscreen. Esc: Game Properties over the game (render/overlay.jai,
+// app/src/ui/desk/game_menu.jai; it pauses the game and takes the keys
+// and the mouse while it's open). F4: the next TV
 // (the CRT display), Shift+F4 its curvature, F5 its colour temperature;
 // each shows a notification. The window's size and fullscreen are kept
 // for the next start (--settings).
@@ -190,6 +191,33 @@ toggle_fullscreen :: (save := true) {
     }
 }
 
+// The window at N times the PlayStation's 240 lines (4:3), fitted to its
+// monitor's work area, kept centred where it is. Not while fullscreen or
+// maximized (it applies when the window comes back).
+game_window_set_scale :: (scale: s32) {
+    w := *game_window;
+    if scale <= 0 || w.fullscreen || IsZoomed_(w.hwnd)  return;
+    ch := 240 * scale; cw := ch * 4 / 3;
+    mi: MONITORINFO;
+    mi.cbSize = size_of(MONITORINFO);
+    GetMonitorInfoW(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTONEAREST), *mi);
+    work := mi.rcWork;
+    max_h := (work.bottom - work.top) * 9 / 10;
+    max_w := (work.right - work.left) * 95 / 100;
+    if ch > max_h { cw = cw * max_h / ch; ch = max_h; }
+    if cw > max_w { ch = ch * max_w / cw; cw = max_w; }
+    style := cast(u32) GetWindowLongPtrW(w.hwnd, GWL_STYLE);
+    r := RECT.{0, 0, cw, ch};
+    AdjustWindowRectEx(*r, style, 0, 0);
+    nw := r.right - r.left; nh := r.bottom - r.top;
+    now: RECT;
+    GetWindowRect(w.hwnd, *now);
+    x := clamp((now.left + now.right - nw) / 2, work.left, max(work.left, work.right - nw));
+    y := clamp((now.top + now.bottom - nh) / 2, work.top, max(work.top, work.bottom - nh));
+    SetWindowPos(w.hwnd, null, x, y, nw, nh, 0x0004 /* NOZORDER */);
+    print("Window: % times 240 lines\n", scale);
+}
+
 // The keyboard's buttons from the keys held (two keys may share a button).
 keyboard_update :: () {
     b: u16;
@@ -201,7 +229,7 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
     push_context runtime.main_ctx {
         if msg == {
           case WM_CLOSE;
-            runtime.screen.quit = true;
+            overlay_quit_game();   // (the Esc window writes what it has first)
             return 0;
           case WM_SIZE;
             game_window.width = cast(s32) (lparam & 0xFFFF);
@@ -227,6 +255,11 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             }
             return 0;
           case WM_SETCURSOR;
+            if (lparam & 0xFFFF) == 1 /* HTCLIENT */ && overlay_menu_open() {
+                cursor := overlay_cursor();
+                SetCursor(ifx cursor then cursor else LoadCursorW(null, xx IDC_ARROW));
+                return 1;
+            }
             // The game draws its own pointer while the mouse is its controller.
             if (lparam & 0xFFFF) == 1 /* HTCLIENT */ && game_window.mouse_mode && !overlay_menu_open() {
                 SetCursor(null);
@@ -251,13 +284,16 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
                     runtime.screenshot_count += 1;
                     lock(*runtime.screen.lock);
                     name := tprint("shot_%.png", formatInt(runtime.screenshot_count, minimum_digits = 4));
-                    save_screenshot(tprint("%/%", runtime.screenshot_dir, name));
+                    // With the Esc window open: the window as it's shown (the game's frame alone otherwise).
+                    if overlay_menu_open() { if save_window_picture(tprint("%/%", runtime.screenshot_dir, name))  print("Saved the window's picture: %\n", name); }
+                    else save_screenshot(tprint("%/%", runtime.screenshot_dir, name));
                     unlock(*runtime.screen.lock);
                     game_notify("Screenshot", name);
                 }
                 return 0;
             }
-            if overlay_key(vk, repeat)  return 0;   // Esc, and every key while the settings page is open
+            if overlay_message(hwnd, msg, wparam, lparam)  return 0;   // Esc, and every key while its window is open
+            if overlay_menu_open()  return DefWindowProcW(hwnd, msg, wparam, lparam);   // Alt's own keys
             pressed := key_buttons(vk);
             if pressed && vk < 256 {
                 controllers.keys_down[vk] = true;
@@ -268,13 +304,21 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             if msg == WM_KEYDOWN  return 0;
           case WM_KEYUP; #through;
           case WM_SYSKEYUP;
+            if overlay_menu_open() && overlay_message(hwnd, msg, wparam, lparam)  return 0;
             vk := cast(u32) wparam;
             if vk < 256 && controllers.keys_down[vk] {
                 controllers.keys_down[vk] = false;
                 keyboard_update();
             }
             if msg == WM_KEYUP  return 0;
+          case 0x0102; #through;   // WM_CHAR: typing in the Esc window
+          case 0x0106; #through;   // WM_SYSCHAR
+          case 0x020A; #through;   // WM_MOUSEWHEEL
+          case 0x02A3; #through;   // WM_MOUSELEAVE
+          case 0x0215;             // WM_CAPTURECHANGED
+            if overlay_menu_open() && overlay_message(hwnd, msg, wparam, lparam)  return 0;
           case WM_KILLFOCUS;
+            if overlay_menu_open()  overlay_message(hwnd, msg, wparam, lparam);
             input_release_all();
             game_window.mouse_buttons = 0;
           case 0x0200;   // WM_MOUSEMOVE
@@ -283,7 +327,7 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             moved := iabs(x - game_window.mouse_x) + iabs(y - game_window.mouse_y);
             game_window.mouse_x = x;
             game_window.mouse_y = y;
-            if overlay_menu_open() { overlay_mouse_move(x, y); return 0; }
+            if overlay_message(hwnd, msg, wparam, lparam)  return 0;
             // A real move, not a nudge: a twentieth of the window's height.
             if game_settings.mouse && !game_window.mouse_mode {
                 game_window.mouse_travel += moved;
@@ -294,8 +338,7 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
           case WM_RBUTTONDOWN_;
             x := cast(s32) cast(s16) (lparam & 0xFFFF);
             y := cast(s32) cast(s16) ((lparam >> 16) & 0xFFFF);
-            if msg == WM_LBUTTONDOWN_ && overlay_click(cast(s16) x, cast(s16) y)  return 0;
-            if overlay_menu_open()  return 0;
+            if overlay_message(hwnd, msg, wparam, lparam)  return 0;
             if game_settings.mouse {
                 game_window.mouse_x = x;
                 game_window.mouse_y = y;
@@ -306,6 +349,7 @@ game_window_proc :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> s6
             return 0;
           case WM_LBUTTONUP_; #through;
           case WM_RBUTTONUP_;
+            if overlay_message(hwnd, msg, wparam, lparam)  return 0;
             game_window.mouse_buttons &= ~cast(u8) (ifx msg == WM_LBUTTONUP_ then MOUSE_LEFT else MOUSE_RIGHT);
             if !game_window.mouse_buttons  ReleaseCapture();
             return 0;

@@ -209,8 +209,7 @@ mode_target :: (m: Mode) -> float {
 // the game's settings (native/src/settings.jai).
 settings_text :: () -> string {
     text := tprint("last_folder=%\nnative_disc=%\ncrt=%\n", app.last_folder, nat.disc_path, CRT_PRESET_NAMES[nat.crt]);
-    tweaks := crt_tweaks_text(crt_looks, "crt.", "\n");   // the TVs' adjustments: crt.TV.KEY=VALUE
-    if tweaks.count  text = tprint("%1%2\n", text, tweaks);
+    // The rest of the game's (settings.jai): the TVs' adjustments, white, curve, game.*.
     for game_settings_lines(*game_settings)  if !begins_with(it, "crt=")  text = tprint("%1%2\n", text, it);
     return text;
 }
@@ -228,19 +227,12 @@ save_settings_now :: () {
     write_entire_file(app.settings_path, settings_text());
 }
 
-// After the game: what the player changed while playing (the TV, its white
-// and curve, fullscreen, the window's size; settings.jai).
+// After the game: what the player changed while playing (any game setting:
+// Esc's Game Properties, the function keys, the window's size; settings.jai).
 reload_game_settings :: () {
     if !app.settings_path.count  return;
-    text, ok := read_entire_file(app.settings_path, log_errors = false);
-    if !ok  return;
-    defer free(text);
-    for line: split(text, "\n",, temp) {
-        l := trim(line);
-        if begins_with(l, "crt=") {
-            for CRT_PRESET_NAMES  if it == slice(l, 4, l.count - 4)  nat.crt = cast(s32) it_index;
-        } else if !begins_with(l, "crt.")  game_settings_parse_line(*game_settings, l);
-    }
+    if !game_settings_load(app.settings_path, *game_settings)  return;
+    nat.crt = cast(s32) crt_preset;
 }
 
 // settings.ini: written on a worker thread, the newest text last.

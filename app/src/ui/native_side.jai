@@ -417,6 +417,7 @@ poll_play :: () {
     nat.play = null;
     window_restore();
     reload_game_settings();
+    desk_reload_notes();   // notes written or renamed in the game's Esc window
     if t.error.count {
         native_failed("The game didn't start", t.error);
         nat_say("Oh no, I couldn't start the game.", important = true);

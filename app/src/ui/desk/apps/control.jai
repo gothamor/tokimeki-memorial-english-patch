@@ -24,6 +24,8 @@ open_panel :: (panel: Panel, from := Rect.{}) {
         w.display = files.display;
         w.crt = nat.crt;
         game_panel.looks = crt_looks;
+        game_panel.white = crt_white;
+        game_panel.curvature = crt_curvature;
         game_panel.scroll = 0;
         game_panel.settings = game_settings;
         game_panel.capture = -1;
@@ -32,9 +34,13 @@ open_panel :: (panel: Panel, from := Rect.{}) {
     }
 }
 
-// The Game panel's settings before Apply (one Game panel at a time).
+// The Game panel's settings before Apply (one Game panel at a time). In
+// the game's Esc window (game_menu.jai) the same pages change the game at
+// once: these are copied into it every frame.
 game_panel: struct {
     looks:  [CRT_LOOKS.count] Crt_Look;
+    white:  Crt_White;        // the colour temperature (all TVs)
+    curvature: bool = true;   // curves on (all TVs; a TV may still be flat)
     scroll: float;    // the settings list, in pixels (whole rows)
     grab:   float;
     settings: Game_Settings;   // the Window and Controls tabs (native/src/settings.jai)
@@ -49,6 +55,7 @@ game_panel_changed :: () -> bool {
     a := *game_panel.settings;
     b := *game_settings;
     if a.fullscreen != b.fullscreen || a.window_scale != b.window_scale || a.mouse != b.mouse  return true;
+    if game_panel.white != crt_white || game_panel.curvature != crt_curvature  return true;
     for 0..PAD_BUTTON_COUNT - 1 {
         if a.keys[it][0] != b.keys[it][0] || a.keys[it][1] != b.keys[it][1] || a.pad[it] != b.pad[it]  return true;
     }
@@ -63,7 +70,12 @@ game_panel_apply :: () {
     b.mouse = a.mouse;
     b.keys = a.keys;
     b.pad = a.pad;
+    crt_white = game_panel.white;
+    crt_curvature = game_panel.curvature;
+    crt_settings_serial += 1;
 }
+
+CRT_WHITE_TITLES :: string.["The TV's own", "9300K, cool", "7500K", "6500K, warm"];
 
 draw_control_panel :: (w: *Desk_Win, body: Rect, active: bool) {
     S := ui_scale();
@@ -368,16 +380,20 @@ draw_crt_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     // The Live Preview beside it (a companion, companion.jai): opened by
     // itself the first time this tab shows, then by this box or the
     // window menu.
-    preview_def := -1;
-    for COMPANIONS  if it.kind == .CRT_PREVIEW  preview_def = it_index;
-    if preview_def >= 0 && !(w.companions_offered & cast(u32) (1 << preview_def)) {
-        w.companions_offered |= cast(u32) (1 << preview_def);
-        desk_open_companion(w, preview_def);
+    // (In the game, the game behind is the preview.)
+    box_w := 0.0;
+    if !desk_in_game {
+        preview_def := -1;
+        for COMPANIONS  if it.kind == .CRT_PREVIEW  preview_def = it_index;
+        if preview_def >= 0 && !(w.companions_offered & cast(u32) (1 << preview_def)) {
+            w.companions_offered |= cast(u32) (1 << preview_def);
+            desk_open_companion(w, preview_def);
+        }
+        preview_label := "Live preview";
+        box_w = text_width(preview_label, style) + 30 * S;
+        shown := companion_shown(w, .CRT_PREVIEW);
+        if desk_checkbox(right - box_w, y - 5 * S, box_w, preview_label, *shown, salt)  desk_toggle_companion(w, preview_def);
     }
-    preview_label := "Live preview";
-    box_w := text_width(preview_label, style) + 30 * S;
-    shown := companion_shown(w, .CRT_PREVIEW);
-    if desk_checkbox(right - box_w, y - 5 * S, box_w, preview_label, *shown, salt)  desk_toggle_companion(w, preview_def);
     desk_heading("TV", x, y, right - box_w - 8 * S);
     y += 22 * S;
     restore_w := 136 * S;
@@ -395,7 +411,17 @@ draw_crt_page :: (w: *Desk_Win, page: Rect, salt: u64) {
         draw_text(line, x + 8 * S, y, soft);
         y += text_line_height(soft);
     }
-    y += 8 * S;
+    // Every TV's: the colour temperature (F5 in the game) and the curve (Shift+F4).
+    y += 4 * S;
+    has_tv := w.crt != 0;
+    ls := style;
+    if !has_tv  ls.color = Desk.ink_dim;
+    draw_text("White (F5):", x + 8 * S, y + 6 * S, ls);
+    white := desk_dropdown(.{x + 92 * S, y, 160 * S, 28 * S}, CRT_WHITE_TITLES, cast(s64) game_panel.white, hash_id("white", salt), enabled = has_tv);
+    if white >= 0  game_panel.white = cast(Crt_White) white;
+    // The switch for every TV's curve (a TV's own is under SCREEN below).
+    desk_checkbox(x + 268 * S, y + 3 * S, inner_w - 268 * S, "Curves on (Shift+F4)", *game_panel.curvature, hash_id("curve", salt), enabled = has_tv);
+    y += 36 * S;
     draw_etched(page.x + 12 * S, page.x + page.w - 12 * S, y);
     y += 8 * S;
     if w.crt == 0 {
@@ -506,7 +532,7 @@ draw_window_page :: (w: *Desk_Win, page: Rect, salt: u64) {
 
     desk_heading("SCREEN", x, y, right);
     y += 24 * S;
-    desk_checkbox(x + 8 * S, y, inner_w - 8 * S, "Start in fullscreen", *gs.fullscreen, hash_id("fullscreen", salt));
+    desk_checkbox(x + 8 * S, y, inner_w - 8 * S, ifx desk_in_game then "Fullscreen" else "Start in fullscreen", *gs.fullscreen, hash_id("fullscreen", salt));
     y += 28 * S;
     para("F11 or Alt+Enter switch between fullscreen and the window while you play, and the game starts the way you left it.");
     y += 14 * S;
@@ -529,7 +555,7 @@ draw_window_page :: (w: *Desk_Win, page: Rect, salt: u64) {
 
     desk_heading("WHILE YOU PLAY", x, y, right);
     y += 24 * S;
-    para("Esc pauses the game and opens its settings: the TV, its colour temperature and curve, fullscreen, and Quit. F4 changes the TV, Shift+F4 its curve, F5 its colour temperature. What you change there is kept here.");
+    para("Esc pauses the game and opens these same settings over it, with your desktop's notes. F4 changes the TV, Shift+F4 its curve, F5 its colour temperature. What you change in the game is kept here, and the other way round.");
 }
 
 // --- Game Properties ▸ Controls ---

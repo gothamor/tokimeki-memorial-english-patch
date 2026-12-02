@@ -1,20 +1,36 @@
-// The settings page and on-screen notifications, drawn over the game by
-// the presenter (present_d3d11.jai, overlay_draw) at the window's own
+// Esc's window and the on-screen notifications, drawn over the game by the
+// presenter (present_d3d11.jai, overlay_draw) at the window's own
 // resolution, after the picture and the CRT display: they never touch the
 // frame, screenshots or VRAM.
 //
-// Esc opens the settings page and pauses the game (runtime_frame_hook
-// waits between frames while it's open); Esc, X or "Back to game" closes
-// it. Keys, the mouse and the gamepads work in it. game_notify shows a
-// short notification at the top of the window ("TV  Trinitron, S-Video"),
-// for any setting changed outside the page (the function keys) or anything
-// else worth a word (F10's screenshot).
+// Esc opens Game Properties over the game and pauses it
+// (runtime_frame_hook waits between frames while it's open). The window
+// itself is the launcher's (app/src/ui/desk/game_menu.jai: the ときめき OS
+// look, its widgets and pages), which the launcher's play mode plugs in
+// through `game_menu_hooks`; it gets the window's mouse and keyboard
+// messages and the gamepads while it's open. tkn has no launcher inside:
+// there Esc shows a small "Paused" card (Esc back, Q quits).
+//
+// game_notify shows a short notification at the top of the window ("TV
+// Trinitron, S-Video"), for a setting changed by a function key, or
+// anything else worth a word (F10's screenshot).
 //
 // Text: the launcher's font (M PLUS Rounded 1c, app/assets/fonts, SIL OFL),
 // embedded, registered privately with GDI and rasterized by
 // GetGlyphOutline at the exact pixel size into a glyph atlas, so it's sharp
 // at any window size and needs nothing at build time but the shaders.
 // Main (window) thread only.
+
+// The Esc window, when the program has one (the launcher's play mode).
+Game_Menu_Hooks :: struct {
+    draw:    (device: *ID3D11Device, ctx: *ID3D11DeviceContext, rtv: *ID3D11RenderTargetView, width: s32, height: s32);
+    message: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool;   // the mouse and keys while it's open
+    cursor:  () -> *void;              // the mouse cursor it wants (an HCURSOR)
+    opened:  ();
+    closing: ();                       // about to close (Esc, Resume, Quit): write what's pending
+    pad:     (buttons: u16, pressed: u16);
+}
+game_menu_hooks: Game_Menu_Hooks;
 
 // Show a notification: what changed, and its new value. Replaces the one
 // showing.
@@ -33,91 +49,69 @@ overlay_open_menu :: () {
     o := *overlay;
     if o.open  return;
     o.open = true;
-    o.selected = 0;
     o.pad_last = 0xFFFF;   // a button already held doesn't count
     input_release_all();
+    game_window.mouse_buttons = 0;
     runtime.screen.menu_open = true;
+    if game_menu_hooks.opened  game_menu_hooks.opened();
 }
 
 overlay_close_menu :: () {
     o := *overlay;
     if !o.open  return;
+    if game_menu_hooks.closing  game_menu_hooks.closing();
     o.open = false;
     input_release_all();   // the key that closed it doesn't reach the game
     runtime.screen.menu_open = false;
 }
 
-// A key (WM_KEYDOWN). True when the overlay took it: Esc, and every key
-// while the page is open.
-overlay_key :: (vk: u32, repeat: bool) -> bool {
+// Quits as closing the window does (memory cards written).
+overlay_quit_game :: () {
+    if game_menu_hooks.closing && overlay.open  game_menu_hooks.closing();
+    runtime.screen.quit = true;
+}
+
+// A window message for the overlay (game_window_proc). True when it took
+// it: Esc opens the window; while it's open, the mouse and the keyboard
+// are its.
+overlay_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
     o := *overlay;
+    WM_KEYDOWN_ :: 0x0100; WM_SYSKEYDOWN_ :: 0x0104;
     if !o.open {
-        if vk == 0x1B /* Esc */ && !repeat { overlay_open_menu(); return true; }
+        if msg == WM_KEYDOWN_ && wparam == 0x1B && !(lparam & (1 << 30)) { overlay_open_menu(); return true; }
         return false;
     }
-    // Other keys bound to the pad's buttons work as they do on a pad.
-    FIXED :: u32.[0x26, 0x28, 0x25, 0x27, 0x0D, 0x20, 0x43, 0x1B, 0x08, 0x58];
-    bound := ifx array_find(FIXED, vk) then cast(u16) 0 else key_buttons(vk);
-    if bound & PAD_UP     { ov_move(-1); return true; }
-    if bound & PAD_DOWN   { ov_move(1); return true; }
-    if bound & PAD_LEFT   { ov_change(o.selected, -1); return true; }
-    if bound & PAD_RIGHT  { ov_change(o.selected, 1); return true; }
-    if bound & PAD_CIRCLE { if !repeat  ov_activate(o.selected); return true; }
-    if bound & (PAD_CROSS | PAD_START) { if !repeat  overlay_close_menu(); return true; }
-    if vk == {
-      case 0x26; ov_move(-1);                          // Up
-      case 0x28; ov_move(1);                           // Down
-      case 0x25; ov_change(o.selected, -1);            // Left
-      case 0x27; ov_change(o.selected, 1);             // Right
-      case 0x0D; #through;                             // Enter
-      case 0x20; #through;                             // Space
-      case 0x43; if !repeat  ov_activate(o.selected);  // C (Circle)
-      case 0x1B; #through;                             // Esc
-      case 0x08; #through;                             // Backspace
-      case 0x58; if !repeat  overlay_close_menu();     // X (Cross)
+    if game_menu_hooks.message {
+        game_menu_hooks.message(hwnd, msg, wparam, lparam);
+        // Every mouse and key message is the window's (not the game's),
+        // except Alt's own system keys, which Windows still handles.
+        return msg != WM_SYSKEYDOWN_ && msg != 0x0105;
     }
-    return true;
-}
-
-// The mouse (window pixels). True when the overlay took the click.
-overlay_mouse_move :: (x: s32, y: s32) {
-    o := *overlay;
-    if !o.open  return;
-    item := ov_hit(x, y);
-    if item >= 0  o.selected = item;
-}
-
-overlay_click :: (x: s32, y: s32) -> bool {
-    o := *overlay;
-    if !o.open  return false;
-    item := ov_hit(x, y);    if item < 0 {
-        r := o.layout.panel;
-        if !ov_inside(r, x, y)  overlay_close_menu();   // a click beside the page closes it
+    // tkn: the "Paused" card.
+    if msg == WM_KEYDOWN_ {
+        if lparam & (1 << 30)  return true;
+        if wparam == 0x51 /* Q */  overlay_quit_game();
+        else if wparam == 0x1B || wparam == 0x0D || wparam == 0x20 || wparam == 0x08 || wparam == 0x43 || wparam == 0x58  overlay_close_menu();
         return true;
     }
-    o.selected = item;
-    if ov_is_setting(item) {
-        r := o.layout.items[item];
-        ov_change(item, ifx cast(float) x < r.x + r.w * 0.55 then -1 else 1);   // the left arrow's side goes back
-    } else {
-        ov_activate(item);
-    }
-    return true;
+    if msg == 0x0201 /* WM_LBUTTONDOWN */ { overlay_close_menu(); return true; }
+    return msg != WM_SYSKEYDOWN_ && msg != 0x0105;
 }
 
-// The gamepads, while the page is open and the game is paused (runtime_play
-// polls them then): D-pad, Circle selects, Cross or Start closes.
+// The mouse cursor while the window is open (null: the arrow).
+overlay_cursor :: () -> *void {
+    if overlay.open && game_menu_hooks.cursor  return game_menu_hooks.cursor();
+    return null;
+}
+
+// The gamepads, while the game is paused (runtime_play polls them then).
 overlay_pad :: (buttons: u16) {
     o := *overlay;
     if !o.open  return;
     pressed := buttons & ~o.pad_last;
     o.pad_last = buttons;
-    if pressed & PAD_UP     ov_move(-1);
-    if pressed & PAD_DOWN   ov_move(1);
-    if pressed & PAD_LEFT   ov_change(o.selected, -1);
-    if pressed & PAD_RIGHT  ov_change(o.selected, 1);
-    if pressed & PAD_CIRCLE ov_activate(o.selected);
-    if pressed & (PAD_CROSS | PAD_START)  overlay_close_menu();
+    if game_menu_hooks.pad { game_menu_hooks.pad(buttons, pressed); return; }
+    if pressed & (PAD_CROSS | PAD_START | PAD_CIRCLE)  overlay_close_menu();
 }
 
 overlay_init :: (device: *ID3D11Device) -> bool {
@@ -188,9 +182,13 @@ overlay_draw :: (ctx: *ID3D11DeviceContext, rtv: *ID3D11RenderTargetView, width:
     toast := !o.open && o.toast_title.count && now - o.toast_start < OV_TOAST_TIME;
     if !o.open && !toast  return;
 
+    if o.open && game_menu_hooks.draw {
+        game_menu_hooks.draw(o.device, ctx, rtv, width, height);
+        return;
+    }
     o.scale = clamp(cast(float) height / 720.0, 0.75, 3.0);
     array_reset_keeping_memory(*o.verts);
-    if o.open  ov_build_page(cast(float) width, cast(float) height);
+    if o.open  ov_build_paused(cast(float) width, cast(float) height);
     if toast   ov_build_toast(cast(float) width, now - o.toast_start);
     if !o.verts.count  return;
 
@@ -283,14 +281,6 @@ Ov_Face :: struct {
 
 Ov_Rect :: struct { x, y, w, h: float; }
 
-Ov_Item :: enum s32 { TV; WHITE; CURVATURE; FULLSCREEN; BACK; QUIT; }
-OV_ITEMS :: 6;
-
-Ov_Layout :: struct {
-    panel: Ov_Rect;
-    items: [OV_ITEMS] Ov_Rect;
-}
-
 Overlay :: struct {
     ready:      bool;
     device:     *ID3D11Device;
@@ -314,9 +304,7 @@ Overlay :: struct {
     scale:      float;
 
     open:       bool;
-    selected:   s64;
     pad_last:   u16;
-    layout:     Ov_Layout;       // the last drawn page, for the mouse
 
     toast_title, toast_value: string;
     toast_start: float64;
@@ -330,58 +318,11 @@ ov_rgb :: (hex: u32, a: float = 1) -> [4] float32 {
 NAVY   :: 0x1F2B4D;
 CREAM  :: 0xFFF8E6;
 PETAL  :: 0xFFB3C9;
-PINK   :: 0xD9467C;
 
 ov_ok :: (hr: HRESULT, what: string) -> bool {
     if SUCCEEDED(hr)  return true;
     print("% failed: 0x%\n", what, formatInt(cast,no_check(u32) hr, base = 16));
     return false;
-}
-
-ov_inside :: (r: Ov_Rect, x: s32, y: s32) -> bool {
-    fx := cast(float) x; fy := cast(float) y;
-    return fx >= r.x && fx < r.x + r.w && fy >= r.y && fy < r.y + r.h;
-}
-
-ov_hit :: (x: s32, y: s32) -> s64 {
-    for overlay.layout.items  if it.w > 0 && ov_inside(it, x, y)  return it_index;
-    return -1;
-}
-
-ov_is_setting :: (item: s64) -> bool { return item <= cast(s64) Ov_Item.FULLSCREEN; }
-
-ov_move :: (dir: s64) {
-    o := *overlay;
-    o.selected = (o.selected + dir + OV_ITEMS) % OV_ITEMS;
-}
-
-// Left/right on a setting changes it; on the buttons it moves between them.
-ov_change :: (item: s64, dir: s64) {
-    if item == {
-      case xx Ov_Item.TV;
-        n := CRT_PRESET_NAMES.count;
-        crt_set_preset(cast(Crt_Preset) ((cast(s64) crt_preset + dir + n) % n));
-      case xx Ov_Item.WHITE;
-        n := CRT_WHITE_NAMES.count;
-        crt_set_white(cast(Crt_White) ((cast(s64) crt_white + dir + n) % n));
-      case xx Ov_Item.CURVATURE;
-        crt_set_curvature(!crt_curvature);
-      case xx Ov_Item.FULLSCREEN;
-        toggle_fullscreen();   // saves it
-        return;
-      case;
-        overlay.selected = ifx item == xx Ov_Item.BACK then cast(s64) Ov_Item.QUIT else cast(s64) Ov_Item.BACK;
-        return;
-    }
-    game_settings_save();   // kept for the next start (--settings)
-}
-
-ov_activate :: (item: s64) {
-    if item == {
-      case xx Ov_Item.BACK; overlay_close_menu();
-      case xx Ov_Item.QUIT; runtime.screen.quit = true;
-      case;                 ov_change(item, 1);
-    }
 }
 
 // --- Text -------------------------------------------------------------------
@@ -510,32 +451,6 @@ ov_text :: (font: Ov_Font, size: float, x: float, y: float, text: string, color:
     return cast(float) pen - x;
 }
 
-// Text wrapped at spaces to max_width, line_height apart.
-ov_text_wrapped :: (font: Ov_Font, size: float, x: float, y: float, max_width: float, line_height: float, text: string, color: [4] float32) {
-    rest := text;
-    line_y := y;
-    while rest.count {
-        // The longest run of whole words that fits (at least one word).
-        end := rest.count;
-        if ov_text_width(font, size, rest) > max_width {
-            end = 0;
-            for i: 1..rest.count - 1 {
-                if rest[i] != #char " "  continue;
-                if ov_text_width(font, size, slice(rest, 0, i)) > max_width  break;
-                end = i;
-            }
-            if end == 0 {   // one long word
-                end = find_index_from_left(rest, #char " ");
-                if end < 0  end = rest.count;
-            }
-        }
-        ov_text(font, size, x, line_y, slice(rest, 0, end), color);
-        rest = slice(rest, end, rest.count - end);
-        while rest.count && rest[0] == #char " "  advance(*rest, 1);
-        line_y += line_height;
-    }
-}
-
 // --- Shapes -------------------------------------------------------------------
 
 ov_vertex :: (x: float, y: float, u: float, v: float, color: [4] float32, shape: [4] float32, kind: float) {
@@ -560,150 +475,19 @@ ov_rect :: (r: Ov_Rect, color: [4] float32, radius: float = 0, soft: float = 1) 
     ov_quad(r.x - m, r.y - m, r.x + r.w + m, r.y + r.h + m, -hw - m, -hh - m, hw + m, hh + m, color, shape, 0);
 }
 
-ov_triangle :: (ax: float, ay: float, bx: float, by: float, cx: float, cy: float, color: [4] float32) {
-    zero: [4] float32;
-    ov_vertex(ax, ay, 0, 0, color, zero, 2);
-    ov_vertex(bx, by, 0, 0, color, zero, 2);
-    ov_vertex(cx, cy, 0, 0, color, zero, 2);
-}
+// --- tkn's "Paused" card --------------------------------------------------
 
-ov_arrow :: (cx: float, cy: float, size: float, right: bool, color: [4] float32) {
-    h := size / 2; w := size * 0.45;
-    if right  ov_triangle(cx - w / 2, cy - h, cx + w / 2, cy, cx - w / 2, cy + h, color);
-    else      ov_triangle(cx + w / 2, cy - h, cx - w / 2, cy, cx + w / 2, cy + h, color);
-}
-
-// --- The settings page -------------------------------------------------------
-
-ov_item_label :: (item: Ov_Item) -> string {
-    if item == {
-      case .TV;        return "TV";
-      case .WHITE;     return "Colour temperature";
-      case .CURVATURE; return "Screen curvature";
-      case .FULLSCREEN; return "Fullscreen";
-      case .BACK;      return "Back to game";
-    }
-    return "Quit game";
-}
-
-ov_item_value :: (item: Ov_Item) -> string {
-    if item == {
-      case .TV;        return CRT_PRESET_TITLES[cast(s64) crt_preset];
-      case .WHITE;     return crt_white_title(crt_white);
-      case .CURVATURE; return ifx crt_curvature then "On" else "Off";
-      case .FULLSCREEN; return ifx game_window.fullscreen then "On" else "Off";
-    }
-    return "";
-}
-
-ov_item_about :: (item: Ov_Item) -> string {
-    if item == {
-      case .TV;        return CRT_PRESET_ABOUT[cast(s64) crt_preset];
-      case .WHITE;     return "How white looks. Japanese sets were a cool 9300K; 6500K is warm.";
-      case .CURVATURE; return "The curve of the tube's glass.";
-      case .FULLSCREEN; return "The whole screen, or a window. F11 or Alt+Enter switch too; the game starts the same way next time.";
-      case .BACK;      return "Carry on playing.";
-    }
-    return "Close the game.";
-}
-
-ov_build_page :: (width: float, height: float) {
-    o := *overlay;
-    s := o.scale;
-    cream := ov_rgb(CREAM);
-    soft  := ov_rgb(CREAM, 0.66);
-    faint := ov_rgb(CREAM, 0.10);
-    petal := ov_rgb(PETAL);
-
+ov_build_paused :: (width: float, height: float) {
+    s := overlay.scale;
     ov_rect(.{0, 0, width, height}, ov_rgb(0x000000, 0.55));   // the game, dimmed
-
-    pad := 30 * s;
-    row_h := 52 * s;
-    panel_w := min(640 * s, width - 32 * s);
-    header_h := 78 * s;
-    section_h := 34 * s;
-    about_h := 62 * s;   // two lines
-    buttons_h := 56 * s;
-    footer_h := 46 * s;
-    panel_h := header_h + 2 * section_h + 4 * row_h + about_h + 18 * s + buttons_h + footer_h;
-    px := (width - panel_w) / 2;
-    py := max(16 * s, (height - panel_h) / 2);
-    panel := Ov_Rect.{px, py, panel_w, panel_h};
-    o.layout.panel = panel;
-
-    ov_rect(.{px, py + 10 * s, panel_w, panel_h}, ov_rgb(0x000000, 0.45), 24 * s, 28 * s);   // shadow
-    ov_rect(panel, ov_rgb(PETAL, 0.55), 22 * s);                                             // border
-    ov_rect(.{px + 2 * s, py + 2 * s, panel_w - 4 * s, panel_h - 4 * s}, ov_rgb(NAVY, 0.97), 20 * s);
-
-    // Header.
-    ov_text(.EXTRABOLD, 30, px + pad, py + 50 * s, "Settings", cream);
-    hint := "Game paused";
-    ov_text(.REGULAR, 15, px + panel_w - pad - ov_text_width(.REGULAR, 15, hint), py + 47 * s, hint, soft);
-
-    // The TV section.
-    y := py + header_h;
-    ov_text(.BOLD, 15, px + pad, y + 18 * s, "TV", petal);
-    ov_rect(.{px + pad + 30 * s, y + 12 * s, panel_w - 2 * pad - 30 * s, 1 * s}, ov_rgb(PETAL, 0.30));
-    y += section_h;
-    for i: 0..3 {
-        item := cast(Ov_Item) i;
-        if item == .FULLSCREEN {   // the window's own section
-            ov_text(.BOLD, 15, px + pad, y + 18 * s, "Window", petal);
-            ww := ov_text_width(.BOLD, 15, "Window") + 10 * s;
-            ov_rect(.{px + pad + ww, y + 12 * s, panel_w - 2 * pad - ww, 1 * s}, ov_rgb(PETAL, 0.30));
-            y += section_h;
-        }
-        r := Ov_Rect.{px + pad * 0.5, y, panel_w - pad, row_h - 6 * s};
-        o.layout.items[i] = r;
-        selected := o.selected == i;
-        if selected {
-            ov_rect(r, ov_rgb(PETAL, 0.16), 12 * s);
-            ov_rect(.{r.x, r.y + 10 * s, 4 * s, r.h - 20 * s}, petal, 2 * s);
-        }
-        dim := crt_preset == .OFF && (item == .WHITE || item == .CURVATURE);   // the colour and the curve need a TV
-        label_color := ifx dim then ov_rgb(CREAM, 0.40) else cream;
-        value_color := ifx dim then ov_rgb(CREAM, 0.40) else ifx selected then ov_rgb(0xFFFFFF) else soft;
-        baseline := r.y + r.h / 2 + 7 * s;
-        ov_text(.BOLD, 19, r.x + pad * 0.5 + 6 * s, baseline, ov_item_label(item), label_color);
-        value := ov_item_value(item);
-        vw := ov_text_width(.BOLD, 18, value);
-        arrow := 12 * s;
-        right_x := r.x + r.w - pad * 0.5 - arrow / 2;
-        left_x := right_x - vw - 28 * s - arrow;
-        arrow_color := ifx selected then petal else ov_rgb(PETAL, 0.45);
-        ov_arrow(left_x, r.y + r.h / 2, arrow, false, arrow_color);
-        ov_arrow(right_x, r.y + r.h / 2, arrow, true, arrow_color);
-        ov_text(.BOLD, 18, left_x + arrow / 2 + 14 * s, baseline, value, value_color);
-        y += row_h;
-    }
-
-    // What the selected item does.
-    about := ov_item_about(cast(Ov_Item) o.selected);
-    ov_text_wrapped(.REGULAR, 15, px + pad, y + 24 * s, panel_w - 2 * pad, 21 * s, about, soft);
-    y += about_h;
-    ov_rect(.{px + pad, y, panel_w - 2 * pad, 1 * s}, faint);
-    y += 18 * s;
-
-    // The buttons.
-    gap := 14 * s;
-    bw := (panel_w - 2 * pad - gap) / 2;
-    for i: 4..5 {
-        item := cast(Ov_Item) i;
-        r := Ov_Rect.{px + pad + (i - 4) * (bw + gap), y, bw, buttons_h - 12 * s};
-        o.layout.items[i] = r;
-        selected := o.selected == i;
-        label := ov_item_label(item);
-        if selected  ov_rect(r, petal, r.h / 2);
-        else         ov_rect(r, faint, r.h / 2);
-        lw := ov_text_width(.BOLD, 18, label);
-        ov_text(.BOLD, 18, r.x + (r.w - lw) / 2, r.y + r.h / 2 + 7 * s, label, ifx selected then ov_rgb(NAVY) else cream);
-    }
-    y += buttons_h;
-
-    // Keys.
-    keys := "↑↓ Choose    ←→ Change    Enter Select    Esc Back";
-    kw := ov_text_width(.REGULAR, 14, keys);
-    ov_text(.REGULAR, 14, px + (panel_w - kw) / 2, y + 26 * s, keys, ov_rgb(CREAM, 0.50));
+    w := 360 * s; h := 150 * s;
+    x := (width - w) / 2; y := (height - h) / 2;
+    ov_rect(.{x, y + 8 * s, w, h}, ov_rgb(0x000000, 0.4), 18 * s, 24 * s);
+    ov_rect(.{x, y, w, h}, ov_rgb(NAVY, 0.96), 18 * s);
+    title := "Paused";
+    ov_text(.EXTRABOLD, 28, x + (w - ov_text_width(.EXTRABOLD, 28, title)) / 2, y + 58 * s, title, ov_rgb(CREAM));
+    keys := "Esc  Back to the game      Q  Quit";
+    ov_text(.REGULAR, 15, x + (w - ov_text_width(.REGULAR, 15, keys)) / 2, y + 108 * s, keys, ov_rgb(CREAM, 0.7));
 }
 
 // The notification: a pill at the top, faded in and out.

@@ -84,7 +84,10 @@ main :: () {
         game_settings_parse_line(*s, "game.window_size=5x5");
         expect(s.window_w == 0, "a silly size ignored");
         expect(!game_settings_parse_line(*s, "last_folder=C:\\x"), "the launcher's line isn't ours");
-        expect(!game_settings_parse_line(*s, "crt.pvm.spot=0.5"), "a TV's adjustment isn't ours");
+        expect(game_settings_parse_line(*s, "crt.pvm.spot=0.5") && crt_looks[cast(s64) Crt_Preset.PVM].spot == 0.5, "a TV's adjustment");
+        crt_looks = CRT_LOOKS;
+        for string.["crt=tv", "crt.pvm.spot=0.5", "crt_white=tv", "crt_curvature=1", "game.mouse=1"]  expect(game_settings_owns_line(it), tprint("owned: %", it));
+        for string.["last_folder=C:\\x", "native_disc=x", "crtx=1", "something_else=1", "nonsense"]  expect(!game_settings_owns_line(it), tprint("not owned: %", it));
         expect(game_settings_parse_line(*s, "crt_white=6500") && crt_white == .K6500, "white");
         expect(game_settings_parse_line(*s, "crt_curvature=0") && !crt_curvature, "curvature");
         crt_white = .TV; crt_curvature = true;
@@ -110,9 +113,28 @@ main :: () {
         expect(count_lines(text, "crt=tv") == 0, "the old TV replaced");
         game_settings_save();
         expect(read_entire_file(path) == text, "saving again changes nothing");
+
+        // A TV adjusted in the game is written; put back as it was, its line goes.
+        crt_looks[cast(s64) Crt_Preset.TRINITRON].spot = 0.25;
+        game_settings_save();
+        text = read_entire_file(path);
+        expect(count_lines(text, "crt.trinitron.spot=0.25") == 1 && count_lines(text, "crt.pvm.spot=0.5") == 1, "adjustments written");
+        crt_looks[cast(s64) Crt_Preset.PVM] = CRT_LOOKS[cast(s64) Crt_Preset.PVM];
+        game_settings_save();
+        text = read_entire_file(path);
+        expect(count_lines(text, "crt.pvm.spot=0.5") == 0 && count_lines(text, "something_else=1") == 1, "a TV put back loses its lines");
+
+        // Loading starts from the defaults: what the file doesn't say is the default.
+        crt_looks[cast(s64) Crt_Preset.PVM].spot = 0.9;
+        game_settings.keys[0] = .[0x41, 0];
+        write_entire_file(path, "crt=pvm\nsomething_else=1\n");
+        game_settings_load(path, *game_settings);
+        expect(crt_looks[cast(s64) Crt_Preset.PVM].spot == CRT_LOOKS[cast(s64) Crt_Preset.PVM].spot, "an adjustment not in the file is the default");
+        expect(game_settings.keys[0][0] == DEFAULT_KEYS[0][0] && !game_settings.fullscreen, "settings not in the file are the defaults");
         file_delete(path);
         game_settings_path = "";
         crt_preset = .OFF;
+        crt_looks = CRT_LOOKS;
     }
 
     // Keys and pads through the remapping.

@@ -147,7 +147,30 @@ renderer_init :: (hwnd: HWND) -> bool {
     }
 
     if !create_target()  return false;
+    return init_pipeline();
+}
 
+// The launcher's UI drawn over another program's frames on its device: the
+// game's Esc window (game_menu.jai) on the presenter's device. No swap
+// chain: renderer_draw_over draws into the target it's given.
+renderer_init_shared :: (shared_device: *ID3D11Device, shared_ctx: *ID3D11DeviceContext) -> bool {
+    device = shared_device;
+    ctx = shared_ctx;
+    IUnknown_AddRef(device);
+    IUnknown_AddRef(ctx);
+    return init_pipeline();
+}
+
+// Draws the instances over what's in `target` (no clear), leaving the
+// context's state cleared for its owner to set again.
+renderer_draw_over :: (target: *ID3D11RenderTargetView, width: s64, height: s64, instances: [] Instance, time: float) {
+    if !device || !target || width <= 0 || height <= 0  return;
+    draw_instances(target, xx width, xx height, instances, .{}, time, clear_target = false);
+    ID3D11DeviceContext_ClearState(ctx);
+}
+
+#scope_file
+init_pipeline :: () -> bool {
     // Shaders and the instance layout.
     if !check(ID3D11Device_CreateVertexShader(device, VS_BYTECODE.data, xx VS_BYTECODE.count, null, *vertex_shader), "CreateVertexShader")  return false;
     if !check(ID3D11Device_CreatePixelShader(device, PS_BYTECODE.data, xx PS_BYTECODE.count, null, *pixel_shader), "CreatePixelShader")  return false;
@@ -192,6 +215,7 @@ renderer_init :: (hwnd: HWND) -> bool {
     if !check(ID3D11Device_CreateSamplerState(device, *sd, *point_sampler), "CreateSamplerState(point)")  return false;
     return true;
 }
+#scope_export
 
 // A picture for draw_image: `rgba` is w*h straight-alpha RGBA, copied.
 // Returns its id (> 0), or 0 for an empty picture.
@@ -487,10 +511,10 @@ image_view :: (id: s32) -> *ID3D11ShaderResourceView {
     return slot.view;
 }
 
-draw_instances :: (target: *ID3D11RenderTargetView, width: u32, height: u32, instances: [] Instance, clear: Color, time: float) {
+draw_instances :: (target: *ID3D11RenderTargetView, width: u32, height: u32, instances: [] Instance, clear: Color, time: float, clear_target := true) {
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, *target, null);
     color := float.[clear.r, clear.g, clear.b, 1];
-    ID3D11DeviceContext_ClearRenderTargetView(ctx, target, *color);
+    if clear_target  ID3D11DeviceContext_ClearRenderTargetView(ctx, target, *color);
     if !instances.count  return;
 
     if instances.count > instance_capacity {

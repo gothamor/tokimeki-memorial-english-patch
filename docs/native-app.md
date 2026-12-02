@@ -390,7 +390,12 @@ TV differs from its own look; it puts back only that TV), its description,
 and a list of every knob of `CRT_KNOBS` (native-port.md "Adjusting a TV")
 under the headings Screen, Signal, Scanlines, Mask, Glow and Colour:
 checkboxes, trackbars with their value, and drop-downs for the connection
-and the mask. A changed setting has a pink dot and a pink value; the
+and the mask. Above the list (2026-12-03), the two settings that are for
+every TV: *White (F5)* (the TV's own, 9300K, 7500K, 6500K: `crt_white`)
+and *Curves on (Shift+F4)* (`crt_curvature`, the switch over every TV's
+own curve), held in `game_panel.white`/`curvature` until Apply; the Live
+Preview shows them before Apply (`crt_white_kelvin_for`). They were the
+only game settings the launcher had no control for. A changed setting has a pink dot and a pink value; the
 bends are dimmed while the screen isn't curved. The list scrolls a whole
 row at a time (wheel, arrows, thumb), so no row is ever half hidden under
 another control. Changes are kept per TV in `game_panel.looks` until OK
@@ -407,7 +412,7 @@ tab shows in a panel window (`companions_offered`).
 native-port.md "Saved settings, remapping, fullscreen and the mouse"),
 held in `game_panel.settings` until OK or Apply (`game_panel_apply`; the
 window's last size stays the game's). *Window*: "Start in fullscreen"
-(the same setting F11 and the game's settings page change) and the
+(the same setting F11 and Esc's window change; "Fullscreen" there) and the
 window's size: "As I left it" (the size last given by hand, shown) or
 640x480 to 1600x1200 (2x to 5x the 240 lines); a section on the game's
 own settings page and function keys. *Controls*: Restore Defaults, then a
@@ -426,8 +431,21 @@ keys are dropped once a box took one. The buttons are named in words
 or △. Settings.ini gets the game's lines (`settings_text`); Play writes
 it at once (`save_settings_now`) and passes `--settings`, and the
 launcher reads back what the game changed when it ends
-(`reload_game_settings`). `app/tests/settings_test.jai` tests the lines
-and the write-back.
+(`reload_game_settings`, every game line from its default, so a TV put
+back in the game is put back here). `app/tests/settings_test.jai` tests
+the lines and the write-back.
+
+**The game's Esc window** (`ui/desk/game_menu.jai`, 2026-12-03): these
+same three pages, as tabs TV, Window and Controls of one "Game
+Properties" window over the paused game, plus a *Notes* tab with the
+desktop's notes in Notepad's editor (`draw_note_text`, split out of
+`draw_notepad`). It runs in the game's process (`--play`), with
+`desk_in_game` set (`desk_interactive` true, `desk_area` the game's
+window) and its own `Desk_Win`s (no desk windows exist there); changes
+apply to the game at once. After the game, the launcher looks at the
+Desktop folder again and reloads every open note without changes of its
+own (`desk_reload_notes`). Details: native-port.md "Settings page and
+notifications".
 
 **Companion windows** (`ui/desk/companion.jai`, 2026-12-02): a window
 that belongs to another, its owner, and lives beside it. `COMPANIONS`

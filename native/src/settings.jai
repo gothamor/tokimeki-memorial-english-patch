@@ -16,9 +16,10 @@
 //
 // The launcher passes the file to the game (--settings PATH). The game
 // reads it before its window opens and writes back what the player changes
-// while playing (the TV, its white and curve, fullscreen, the window's
-// size), keeping every other line as it is; the launcher reads those back
-// when the game ends. tkn play reads no settings unless given --settings,
+// while playing (any of the above: Esc opens the same settings over the
+// game, app/src/ui/desk/game_menu.jai; the function keys; the window's
+// size), keeping every other line as it is; the launcher reads them all
+// back when the game ends. tkn play reads no settings unless given --settings,
 // so the test harness's keys and windows are always the defaults.
 
 // Digital pad buttons, as the pad reports them (active low in the buffer,
@@ -79,14 +80,25 @@ pad_button_index :: (name: string) -> s64 {
     return -1;
 }
 
-// One line of settings.ini. True when it was one of these settings
-// (crt.TV.KEY lines are crt_apply_tweak's).
+// Whether a line of settings.ini is one of these settings (the TV, its
+// adjustments, its white and curve, the game.* lines), without applying it.
+game_settings_owns_line :: (line: string) -> bool {
+    l := trim(line);
+    eq := find_index_from_left(l, #char "=");
+    if eq <= 0  return false;
+    key := slice(l, 0, eq);
+    return key == "crt" || key == "crt_white" || key == "crt_curvature" || begins_with(key, "crt.") || begins_with(key, "game.");
+}
+
+// One line of settings.ini, applied to `s` and the TV globals (crt_preset,
+// crt_looks, crt_white, crt_curvature). True when it was one of these.
 game_settings_parse_line :: (s: *Game_Settings, line: string) -> bool {
     l := trim(line);
     eq := find_index_from_left(l, #char "=");
     if eq <= 0  return false;
     key := slice(l, 0, eq);
     value := trim(slice(l, eq + 1, l.count - eq - 1));
+    if begins_with(key, "crt.") { crt_apply_tweak(crt_looks, slice(l, 4, l.count - 4)); return true; }
     if key == "crt" {
         p, found := crt_preset_from_name(value);
         if found  crt_preset = p;
@@ -138,6 +150,8 @@ game_settings_lines :: (s: *Game_Settings) -> [] string {
     lines: [..] string;
     lines.allocator = temp;
     array_add(*lines, tprint("crt=%", CRT_PRESET_NAMES[cast(s64) crt_preset]));
+    tweaks := crt_tweaks_text(crt_looks, "crt.", "\n");   // each TV's adjustments: crt.TV.KEY=VALUE
+    if tweaks.count  for split(tweaks, "\n",, temp)  array_add(*lines, it);
     array_add(*lines, tprint("crt_white=%", CRT_WHITE_NAMES[cast(s64) crt_white]));
     array_add(*lines, tprint("crt_curvature=%", cast(s32) crt_curvature));
     array_add(*lines, tprint("game.fullscreen=%", cast(s32) s.fullscreen));
@@ -156,21 +170,22 @@ game_settings_lines :: (s: *Game_Settings) -> [] string {
 
 // Reads a settings file's lines into `s` and the TV globals (crt_preset,
 // crt_looks' adjustments, crt_white, crt_curvature). False if there's no file.
+// Everything starts from its default, so a line the other side removed (a
+// key or a TV put back as it was) is back to its default here too.
 game_settings_load :: (path: string, s: *Game_Settings) -> bool {
     text, ok := read_entire_file(path, log_errors = false);
     if !ok  return false;
     defer free(text);
-    for line: split(text, "\n",, temp) {
-        l := trim(line);
-        if begins_with(l, "crt.")  crt_apply_tweak(crt_looks, slice(l, 4, l.count - 4));
-        else game_settings_parse_line(s, l);
-    }
+    s.* = .{};
+    crt_looks = CRT_LOOKS;
+    crt_settings_serial += 1;
+    for line: split(text, "\n",, temp)  game_settings_parse_line(s, line);
     return true;
 }
 
 // The game: writes `game_settings` and the TV back into the file, replacing
-// these settings' lines and keeping the others (the launcher's own, the
-// TVs' adjustments). Main (window) thread; the file is small.
+// these settings' lines and keeping the others (the launcher's own).
+// Main (window) thread; the file is small.
 game_settings_save :: () {
     if !game_settings_path.count  return;
     text, ok := read_entire_file(game_settings_path, log_errors = false);
@@ -180,11 +195,7 @@ game_settings_save :: () {
     if ok  for line: split(text, "\n",, temp) {
         l := trim(line);
         if !l.count  continue;
-        scratch: Game_Settings;
-        crt_saved, white_saved, curve_saved := crt_preset, crt_white, crt_curvature;
-        ours := game_settings_parse_line(*scratch, l);
-        crt_preset, crt_white, crt_curvature = crt_saved, white_saved, curve_saved;   // parsing only to know the key
-        if !ours  print_to_builder(*out, "%\n", l);
+        if !game_settings_owns_line(l)  print_to_builder(*out, "%\n", l);
     }
     for game_settings_lines(*game_settings)  print_to_builder(*out, "%\n", it);
     if !write_entire_file(game_settings_path, builder_to_string(*out,, temp))  print("Couldn't save the settings to %\n", game_settings_path);

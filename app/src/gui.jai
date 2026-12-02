@@ -2,7 +2,7 @@
 // native PC version (Windows, Direct3D 11).
 //
 //   TokimekiPatcher.exe [game.cue | folder]
-//   TokimekiPatcher.exe --play <game.cue> [--settings FILE] [--hidden] [--mute] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
+//   TokimekiPatcher.exe --play <game.cue> [--settings FILE] [--hidden] [--mute] [--screenshots DIR] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
@@ -65,6 +65,7 @@
 #load "ui/desk/apps/file_dialog.jai";
 #load "ui/desk/apps/find_text.jai";
 #load "ui/desk/apps/control.jai";
+#load "ui/desk/game_menu.jai";   // the game's Esc window (play mode)
 #load "ui/desk/apps/crt_preview.jai";
 #load "ui/desk/apps/help.jai";
 #load "ui/desk/apps/run.jai";
@@ -256,10 +257,15 @@ play_mode :: (args: [] string) -> s32 {
             game_settings_path = copy_string(args[i + 1]);
             game_settings_load(game_settings_path, *game_settings);
         }
+        else if a == "--screenshots" {   // F10 saves here (the harness; with the Esc window open, the whole window)
+            runtime.screenshot_dir = copy_string(args[i + 1]);
+            make_directory_if_it_does_not_exist(runtime.screenshot_dir, recursive = true);
+        }
         else if a == "--out"   out = copy_string(args[i + 1]);
         else if a == "--saves"   saves = copy_string(args[i + 1]);
         i += 2;
     }
+    game_menu_install();   // Esc: Game Properties over the game, in the desk's look
     return play_built_game(disc, out, saves);
 }
 

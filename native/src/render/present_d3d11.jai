@@ -62,13 +62,71 @@ make_texture :: (w: s64, h: s64, format: DXGI_FORMAT, bind: D3D11_BIND_FLAG, tex
 }
 
 // The frame through the CRT; false before the first frame.
-crt_frame :: () -> bool {
+crt_frame :: (target: *ID3D11RenderTargetView, width: s32, height: s32) -> bool {
     black := float32.[0, 0, 0, 1];
     if frame_w <= 0 || frame_h <= 0  return false;
-    ID3D11DeviceContext_ClearRenderTargetView(ctx, rtv, *black);
+    ID3D11DeviceContext_ClearRenderTargetView(ctx, target, *black);
     crt_present(texture_view, frame_w, frame_h, frame_w, shown_serial, *crt_looks[cast(s64) crt_preset], cast(s64) crt_preset,
-                crt_settings_serial, crt_curvature, crt_white_kelvin(), rtv, game_window.width, game_window.height);
+                crt_settings_serial, crt_curvature, crt_white_kelvin(), target, width, height);
     return true;
+}
+
+// The game's newest frame into the texture (when there's a new one).
+upload_frame :: () {
+    s := *runtime.screen;
+    lock(*s.lock);
+    fresh := s.latest.serial != shown_serial;
+    if fresh {
+        shown_serial = s.latest.serial;
+        frame_w = s.latest.w; frame_h = s.latest.h;
+        memcpy(copy.data, s.latest.pixels.data, FRAME_MAX_W * frame_h * 4);
+    }
+    unlock(*s.lock);
+    mapped: D3D11_MAPPED_SUBRESOURCE;
+    if fresh {
+        if SUCCEEDED(ID3D11DeviceContext_Map(ctx, texture, 0, .WRITE_DISCARD, 0, *mapped)) {
+            for y: 0..cast(s64) frame_h - 1  memcpy(cast(*u8) mapped.pData + y * cast(s64) mapped.RowPitch, copy.data + y * FRAME_MAX_W, cast(s64) frame_w * 4);
+            ID3D11DeviceContext_Unmap(ctx, texture, 0);
+        }
+    }
+}
+
+// The picture as the window shows it, into `target`: the frame (through
+// the CRT), then the Esc window and the notifications.
+draw_window :: (target: *ID3D11RenderTargetView, width: s32, height: s32) {
+    if crt_preset != .OFF && crt_ready() && crt_frame(target, width, height) {
+        overlay_draw(ctx, target, width, height);
+        return;
+    }
+    mapped: D3D11_MAPPED_SUBRESOURCE;
+    c: Present_Constants;
+    c.uv_scale = .[cast(float32) frame_w / FRAME_MAX_W, cast(float32) frame_h / FRAME_MAX_H];
+    if SUCCEEDED(ID3D11DeviceContext_Map(ctx, constants, 0, .WRITE_DISCARD, 0, *mapped)) {
+        memcpy(mapped.pData, *c, size_of(Present_Constants));
+        ID3D11DeviceContext_Unmap(ctx, constants, 0);
+    }
+
+    black := float32.[0, 0, 0, 1];
+    ID3D11DeviceContext_ClearRenderTargetView(ctx, target, *black);
+    ww := cast(float32) width; wh := cast(float32) height;
+    vw := ww; vh := ww * 3 / 4;
+    if vh > wh { vh = wh; vw = wh * 4 / 3; }
+    vp := D3D11_VIEWPORT.{TopLeftX = (ww - vw) / 2, TopLeftY = (wh - vh) / 2, Width = vw, Height = vh, MinDepth = 0, MaxDepth = 1};
+    ID3D11DeviceContext_RSSetViewports(ctx, 1, *vp);
+    ID3D11DeviceContext_RSSetState(ctx, null);
+    ID3D11DeviceContext_OMSetBlendState(ctx, null, null, 0xFFFF_FFFF);
+    ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, *target, null);
+    ID3D11DeviceContext_IASetPrimitiveTopology(ctx, .TRIANGLELIST);
+    ID3D11DeviceContext_IASetInputLayout(ctx, null);
+    ID3D11DeviceContext_VSSetShader(ctx, vs, null, 0);
+    ID3D11DeviceContext_PSSetShader(ctx, ps, null, 0);
+    ID3D11DeviceContext_VSSetConstantBuffers(ctx, 0, 1, *constants);
+    ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, *texture_view);
+    ID3D11DeviceContext_PSSetSamplers(ctx, 0, 1, *point_sampler);
+    ID3D11DeviceContext_Draw(ctx, 3, 0);
+    none: *ID3D11ShaderResourceView;
+    ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, *none);
+    overlay_draw(ctx, target, width, height);   // the Esc window and notifications
 }
 
 #scope_export
@@ -173,56 +231,33 @@ present_frame :: () {
         }
     }
     if !rtv  return;
-
-    s := *runtime.screen;
-    lock(*s.lock);
-    fresh := s.latest.serial != shown_serial;
-    if fresh {
-        shown_serial = s.latest.serial;
-        frame_w = s.latest.w; frame_h = s.latest.h;
-        memcpy(copy.data, s.latest.pixels.data, FRAME_MAX_W * frame_h * 4);
-    }
-    unlock(*s.lock);
-
-    mapped: D3D11_MAPPED_SUBRESOURCE;
-    if fresh {
-        if SUCCEEDED(ID3D11DeviceContext_Map(ctx, texture, 0, .WRITE_DISCARD, 0, *mapped)) {
-            for y: 0..cast(s64) frame_h - 1  memcpy(cast(*u8) mapped.pData + y * cast(s64) mapped.RowPitch, copy.data + y * FRAME_MAX_W, cast(s64) frame_w * 4);
-            ID3D11DeviceContext_Unmap(ctx, texture, 0);
-        }
-    }
-    if crt_preset != .OFF && crt_ready() && crt_frame() {
-        overlay_draw(ctx, rtv, game_window.width, game_window.height);   // the settings page and notifications
-        IDXGISwapChain_Present(swap_chain, 1, 0);
-        return;
-    }
-    c: Present_Constants;
-    c.uv_scale = .[cast(float32) frame_w / FRAME_MAX_W, cast(float32) frame_h / FRAME_MAX_H];
-    if SUCCEEDED(ID3D11DeviceContext_Map(ctx, constants, 0, .WRITE_DISCARD, 0, *mapped)) {
-        memcpy(mapped.pData, *c, size_of(Present_Constants));
-        ID3D11DeviceContext_Unmap(ctx, constants, 0);
-    }
-
-    black := float32.[0, 0, 0, 1];
-    ID3D11DeviceContext_ClearRenderTargetView(ctx, rtv, *black);
-    ww := cast(float32) game_window.width; wh := cast(float32) game_window.height;
-    vw := ww; vh := ww * 3 / 4;
-    if vh > wh { vh = wh; vw = wh * 4 / 3; }
-    vp := D3D11_VIEWPORT.{TopLeftX = (ww - vw) / 2, TopLeftY = (wh - vh) / 2, Width = vw, Height = vh, MinDepth = 0, MaxDepth = 1};
-    ID3D11DeviceContext_RSSetViewports(ctx, 1, *vp);
-    ID3D11DeviceContext_RSSetState(ctx, null);
-    ID3D11DeviceContext_OMSetBlendState(ctx, null, null, 0xFFFF_FFFF);
-    ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, *rtv, null);
-    ID3D11DeviceContext_IASetPrimitiveTopology(ctx, .TRIANGLELIST);
-    ID3D11DeviceContext_IASetInputLayout(ctx, null);
-    ID3D11DeviceContext_VSSetShader(ctx, vs, null, 0);
-    ID3D11DeviceContext_PSSetShader(ctx, ps, null, 0);
-    ID3D11DeviceContext_VSSetConstantBuffers(ctx, 0, 1, *constants);
-    ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, *texture_view);
-    ID3D11DeviceContext_PSSetSamplers(ctx, 0, 1, *point_sampler);
-    ID3D11DeviceContext_Draw(ctx, 3, 0);
-    none: *ID3D11ShaderResourceView;
-    ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, *none);
-    overlay_draw(ctx, rtv, game_window.width, game_window.height);   // the settings page and notifications
+    upload_frame();
+    draw_window(rtv, game_window.width, game_window.height);
     IDXGISwapChain_Present(swap_chain, 1, 0);
+}
+
+// The window's picture as it's shown (the game, the CRT, the Esc window),
+// drawn again offscreen and saved as a PNG: F10 while the Esc window is
+// open (a hidden window, which draws nothing, too).
+save_window_picture :: (path: string) -> bool {
+    w := game_window.width; h := game_window.height;
+    if w <= 0 || h <= 0  return false;
+    tex, staging: *ID3D11Texture2D;
+    target: *ID3D11RenderTargetView;
+    defer { release(*target); release(*tex); release(*staging); }
+    if !make_texture(w, h, .B8G8R8A8_UNORM, .RENDER_TARGET, *tex, rt = *target)  return false;
+    upload_frame();
+    draw_window(target, w, h);
+    td: D3D11_TEXTURE2D_DESC;
+    ID3D11Texture2D_GetDesc(tex, *td);
+    td.Usage = .STAGING; td.BindFlags = 0; td.CPUAccessFlags = .READ;
+    if !ok(ID3D11Device_CreateTexture2D(device, *td, null, *staging), "CreateTexture2D(staging)")  return false;
+    ID3D11DeviceContext_CopyResource(ctx, staging, tex);
+    mapped: D3D11_MAPPED_SUBRESOURCE;
+    if !ok(ID3D11DeviceContext_Map(ctx, staging, 0, .READ, 0, *mapped), "Map(staging)")  return false;
+    bgra := NewArray(w * h * 4, u8,, temp);
+    for y: 0..h - 1  memcpy(bgra.data + y * w * 4, cast(*u8) mapped.pData + y * cast(s64) mapped.RowPitch, w * 4);
+    ID3D11DeviceContext_Unmap(ctx, staging, 0);
+    for i: 0..w * h - 1  bgra[i * 4 + 3] = 255;
+    return write_png_bgra(path, w, h, bgra);
 }
