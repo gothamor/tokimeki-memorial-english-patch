@@ -711,6 +711,10 @@ CRT's whole lines, curve and overscan when a TV is on
 (`pointer_in_picture`). Left click is the mouse's left button (the game
 makes it ○), right click × (`SetCapture` keeps the release). The settings
 page still takes the mouse as before. `game.mouse=0` turns it off.
+With the mouse, the shared Yes/No prompts show the mouse's button instead
+of ○/× (game-internals §6c); it was 左/右, now L/R
+(`translation/common.json`, `etc_words.json`). The prompt picks them when
+it opens, so switching while it's open keeps ○/×.
 
 **Checked** (hidden and muted, release build, posted messages,
 2026-12-02; `app/tests/settings_test.jai` for the file):
@@ -1253,8 +1257,9 @@ mid-sweep.
 
 **Results.** DuckStation baselines of the b6 build (`--build b6 --state
 .emu/savestates_backup/b6_sunday_0423.sav`; its Track 1 has CRC32
-`5a2dcdd1`, the patched CRC in `app/data/english.tkp`'s header, so it is
-the current English build) for all 49 scenes, then the native runs, then
+`5a2dcdd1`, the patched CRC in `app/data/english.tkp`'s header then, so
+it was the current English build; since the mouse's L/R labels the
+header says `45cc2f1e`, four bytes in the EXE and ETC.EXN apart) for all 49 scenes, then the native runs, then
 `tools/emu/compare_traces.py` (testing.md "Comparing two traces"):
 - **0 crashes, stalls, loop reports or stray accesses** over all 49
   scenes' native logs (`.emu/trace/native/tkn_NAME.log`).
@@ -1333,7 +1338,8 @@ What it showed about the game, for anyone who returns to it:
 - `app/tests/engine_test.jai` covers `patch_one_sector` (plain, refused,
   grown-file copy); the CLI's `--verify` proves the patcher still writes
   the reference English track (its patched CRC32 is in the bundle's
-  header: `5a2dcdd1` on 2026-12-02, after the natural-English rewrite;
+  header: `45cc2f1e` on 2026-12-02 after the mouse's L/R labels,
+  `5a2dcdd1` earlier that day after the natural-English rewrite;
   6ab6f5dc on 2026-11-30).
 - From P2 on: DuckStation is the reference. The native build speaks
   the GDB protocol `tools/emu/gdbstub.py` uses (P6), so the forcers,

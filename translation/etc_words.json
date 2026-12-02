@@ -1,5 +1,5 @@
 {
- "description": "ETC.EXN's in-place words: the end-of-term exams, the third year's career counselling and other students' plans, the university/job exams, the Album Mode save prompts. Verified in DuckStation, hidden emulator (docs/testing.md 'Overlay words and small files'): career counselling (record 0x43: the options, now 'College for me.' / 'A job for me.', and the teacher's verdict) and the university exam day (0x4A: the college tiers, the result date). Checked only statically: the end-of-term exams and the other outcomes.",
+ "description": "ETC.EXN's in-place words: the end-of-term exams, the third year's career counselling and other students' plans, the university/job exams, the Album Mode save prompts. Verified in DuckStation, hidden emulator (docs/testing.md 'Overlay words and small files'): career counselling (record 0x43: the options, now 'College for me.' / 'A job for me.', and the teacher's verdict) and the university exam day (0x4A: the college tiers, the result date). Checked only statically: the end-of-term exams and the other outcomes. 0x1E128/0x1E12C: the PlayStation Mouse's button labels for ETC.EXN's own Yes/No lines (0x80140F50/0x80140F94 return them), R and L as in common.json.",
  "strings": [
   {
    "file": "CDROM/EXEDIR/ETC.EXN",
@@ -1122,6 +1122,18 @@
    "offset": "0x1F844",
    "original": "でも、 Gとは 仲良くやっていけそうかな。",
    "text": "Still, I think\n{G}\nand I'll get along."
+  },
+  {
+    "file": "CDROM/EXEDIR/ETC.EXN",
+    "offset": "0x1E128",
+    "original": "右",
+    "text": "R"
+  },
+  {
+    "file": "CDROM/EXEDIR/ETC.EXN",
+    "offset": "0x1E12C",
+    "original": "左",
+    "text": "L"
   }
  ]
 }

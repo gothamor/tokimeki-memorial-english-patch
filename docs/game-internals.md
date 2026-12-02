@@ -299,6 +299,16 @@ All in `SLPM_86.053`:
   before. `0x80043010` reads the held buttons for the mouse or the pad.
 - Port 2: a digital pad there (type `0x4X`) adds its buttons above the
   first port's, in the word's upper half.
+- **The Yes/No prompts' button labels**: `0x8006CA9C` (Yes) and
+  `0x8006CAE0` (No) return the label drawn on the prompt lines' icon cell
+  (`0x8005C238` etc.): with a pad (`0x800E71F4` ≠ 0) ○ `0x800B6724` and ×
+  `0x800B6728`; with the mouse the button, 右 `0x800B672C` or 左
+  `0x800B6730` (file `0x75F2C`/`0x75F30`; Yes is the left one unless
+  `0x800E71F5` swaps them). ETC.EXN has its own pair of functions
+  (`0x80140F50`, `0x80140F94`) and labels (file `0x1E128` 右, `0x1E12C`
+  左). They are only drawn: now R and L (`translation/common.json`,
+  `etc_words.json`). The label is picked when the prompt is drawn, so it
+  stays as it was if the port changes while it's open.
 
 ### 6d. New game: album screen and name entry (`NAME_ENT.EXN`)
 

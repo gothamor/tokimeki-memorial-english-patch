@@ -1,5 +1,5 @@
 {
-  "description": "Strings in SLPM_86.053 shared by many screens. 0x73470/0x73488: generic Yes/No prompt lines; the circle/cross icon is drawn on character cell 6, just before 'button', so the 10-cell layout is kept.",
+  "description": "Strings in SLPM_86.053 shared by many screens. 0x73470/0x73488: generic Yes/No prompt lines; the circle/cross icon is drawn on character cell 6, just before 'button', so the 10-cell layout is kept. 0x75F2C/0x75F30: with a PlayStation Mouse the icon is the mouse button instead, 右 (right) or 左 (left), returned by 0x8006CA9C/0x8006CAE0 and only drawn; R and L here (one letter fits the 4-byte slot), so the lines read 'Yes..... L button'.",
   "strings": [
     {
       "file": "SLPM_86.053",
@@ -12,6 +12,18 @@
       "offset": "0x73488",
       "original": "　いいえ…　　ボタン",
       "text": "  No......    button"
+    },
+    {
+      "file": "SLPM_86.053",
+      "offset": "0x75F2C",
+      "original": "右",
+      "text": "R"
+    },
+    {
+      "file": "SLPM_86.053",
+      "offset": "0x75F30",
+      "original": "左",
+      "text": "L"
     }
   ]
 }
