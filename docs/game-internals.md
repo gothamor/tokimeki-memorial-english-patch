@@ -3244,7 +3244,7 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   with tables), `NOZOKI` (in "Event pictures");
   `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
 
-### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`, `NAME_ENT`, `CALROM`; 2026-12-02)
+### Menu and minigame sheets (`TITLE`, `OPTION`, `MAINROM`, `KINGYO`, `TAIIKU`, `TACO`, `TBTA`, `NAME_ENT`, `CALROM`, `SHIAI`; 2026-12-02)
 Sheets whose sprites each pick their own CLUT, some from the EXE, so no
 single CLUT draws a sheet. The pairing comes from the native port: `tkn
 run <cue> --dump-vram F --dump-prims F` (VRAM as a PNG, every primitive of
@@ -3312,6 +3312,18 @@ Circle at 2000/2150/2250, then Down × item, Circle).
   (+0x42000, +0x44000). Some sheets (the sea, +0x46000, +0x50000,
   +0x52000) are drawn with CLUTs the game computes (colour cycling), found
   in no file, so they're left out; +0x4000's water parts use its file CLUT.
+- **Club contest matches** (`SHIAI/SIAI_F`, `_B`, `_T`, `_S`, `_Y`: soccer,
+  basketball, tennis, swimming, baseball; the sports finals, event type
+  0x26 by club, and the baseball tournament, 0x25; dumped natively
+  mid-match, 2026-12-02): 256-colour CLUTs from +0 (five; six in
+  `SIAI_Y`), then three 8bpp sheets (from +0xA00; +0xC00 in `SIAI_Y`): the
+  player, the opponents, the ball and effects. Each recorded match drew
+  every sheet whole in one CLUT (B +0x200, F +0x400, S +0x800, T +0x600,
+  Y +0x400), the others recolouring the opponents (and some effects):
+  probably the other teams, but which one is drawn when wasn't looked
+  into, so the viewer shows each CLUT as a numbered colour set. The rest of
+  each file (from +0xCA00/+0xCC00) holds tables. `SIAI_TX.BIN` is the
+  practice matches' text (§6).
 
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,

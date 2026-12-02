@@ -13,7 +13,7 @@
 //
 // docs/native-app.md "Image Viewer", docs/game-internals.md §7.
 
-PICTURES_FORMAT :: 18;   // pictures.ini's `format`: a library of another format is extracted again
+PICTURES_FORMAT :: 19;   // pictures.ini's `format`: a library of another format is extracted again
 
 Picture_Entry :: struct {
     category: string;   // heap

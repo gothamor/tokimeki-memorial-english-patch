@@ -61,6 +61,18 @@ SPEC = [
     # Shiori, six 8bpp sheets from +0x2200 with its CLUT at +0x1A200.
     ("NAME_ENT/NAME_ENT.NBN", "Menus", "NAME_ENT_SHIORI", "Name entry: Shiori", 8, 128, 3,
      [(0x2200 + 0x4000 * k, 0x1A200) for k in range(6)]),
+    # Club contest matches (the sports finals, type 0x26, and the baseball
+    # tournament, 0x25): three 8bpp sheets after the file's 256-colour CLUTs
+    # (5 from +0, 6 in SIAI_Y). Each recorded match drew every sheet whole in
+    # one of them (B +0x200, F +0x400, S +0x800, T +0x600, Y +0x400); which
+    # opponent gets which isn't known, so every CLUT gets its own copy.
+] + [
+    (f"SHIAI/SIAI_{k}.BIN", "Minigames", f"SIAI_{k}_{c + 1}", f"Contest match: {what} (colours {c + 1})", 8, 128, 3,
+     [(first + 0x4000 * s, 0x200 * c) for s in range(3)])
+    for k, what, cluts, first in (("F", "soccer", 5, 0xA00), ("B", "basketball", 5, 0xA00), ("T", "tennis", 5, 0xA00),
+                                  ("S", "swimming", 5, 0xA00), ("Y", "baseball", 6, 0xC00))
+    for c in range(cluts)
+] + [
     # The Calendar command's month pages, April 1995 to March 1998, in the
     # order of the file's pointer table (+0, pointers to 0x801A0000 + offset).
     # Recorded for April and May 1995: each page whole in the EXE's CLUT
