@@ -16,7 +16,8 @@ Native_Screen :: enum u8 { SELECT; BUILD; BUILDING; PLAY; PLAYING; FAILED; }
 
 nat: struct {
     screen:        Native_Screen;
-    shown_screen:  Native_Screen;
+    shown_screen:  Native_Screen;   // the one in front (`screen` from halfway through the transition)
+    prev_screen:   Native_Screen;   // the one fading out during the transition
     transition:    float = 1;
     panel_height:  Spring;
     dialogue:      string;      // heap
@@ -79,6 +80,7 @@ nat_say :: (text: string, important := false) {
 
 native_go :: (s: Native_Screen) {
     if s == nat.screen  return;
+    nat.prev_screen = nat.shown_screen;
     nat.screen = s;
     nat.transition = 0;
 }
@@ -538,8 +540,8 @@ native_drop :: (path: string) {
 
 // --- Screens. Each draws into `c` (x, y, width) and returns the height used. ---
 
-native_screen :: (c: Rect) -> float {
-    if nat.shown_screen == {
+native_screen :: (c: Rect, screen: Native_Screen) -> float {
+    if screen == {
       case .SELECT;   return screen_select(c, native = true);
       case .BUILD;    return native_screen_build(c);
       case .BUILDING; return native_screen_building(c);

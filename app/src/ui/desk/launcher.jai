@@ -103,18 +103,24 @@ draw_launcher_window :: (w: *Desk_Win, card: Rect, alpha: float, inner_sa: float
     w.rect = card;
     handle_title(w, pressed);
 
-    // Content: on a screen change the old one fades out, then the new one in
-    // (and in after the window).
+    // Content: on a screen change the old one fades out as the new one
+    // fades in over it (and in after the window).
     transition := nat.transition;
-    content_alpha := screen_fade(transition);
+    old_a, new_a := screen_fades(transition);
     content := Rect.{inner.x, inner.y, inner.w, 0};
 
-    ui.blocked = ui.blocked || transition < 0.5 || card_a * inner_sa < 0.9;
-    global_alpha = content_alpha * card_a * inner_sa;
+    ui.blocked = ui.blocked || transition < 0.6 || card_a * inner_sa < 0.9;
     used: float;
     {
         push_clip(inset(desk_body(card), 2 * S));
-        used = native_screen(content);
+        if old_a > 0.01 && nat.prev_screen != nat.screen {
+            hand := ui.hand_target_set;   // (the hand points into the new screen)
+            global_alpha = old_a * card_a * inner_sa;
+            native_screen(content, nat.prev_screen);
+            ui.hand_target_set = hand;
+        }
+        global_alpha = new_a * card_a * inner_sa;
+        used = native_screen(content, nat.screen);
     }
     if !active  ui.hand_target_set = false;   // the hand points only into the active window
     global_alpha = card_a;
@@ -161,7 +167,7 @@ draw_launcher_morph :: (launcher: Rect, card: Rect, l: float) {
         push_clip(body);
         global_alpha = base_alpha * smoothstep(0.38, 0.95, l);
         content_w := launcher.w - 2 * DESK_SIDE * S;
-        used := native_screen(.{inner.x + (inner.w - content_w) / 2, inner.y, content_w, 0});
+        used := native_screen(.{inner.x + (inner.w - content_w) / 2, inner.y, content_w, 0}, nat.screen);
         nat.panel_height.target = used;
     }
     ui.hand_target_set = false;   // the pointing hand waits for the window to settle

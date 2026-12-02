@@ -49,7 +49,8 @@ app: struct {
     patch_card:    Rect;        // the open patcher card, where it was last drawn
 
     screen:        Screen;
-    shown_screen:  Screen;      // what's drawn (lags `screen` during the transition)
+    shown_screen:  Screen;      // the one in front (`screen` from halfway through the transition)
+    prev_screen:   Screen;      // the one fading out during the transition
     transition:    float = 1;   // 0..1, 1 = settled
     panel_height:  Spring;
 
@@ -233,6 +234,7 @@ say :: (text: string) {
 
 go :: (s: Screen) {
     if s == app.screen  return;
+    app.prev_screen = app.shown_screen;
     app.screen = s;
     app.transition = 0;
 }
@@ -485,13 +487,14 @@ app_frame :: (dt: float) {
         }
     }
 
-    // Each side's screen transition: the old content fades out, then the new fades in.
+    // Each side's screen transition: the old content fades out as the new
+    // fades in over it (screen_fades).
     if app.transition < 1 {
-        app.transition = min(1.0, app.transition + dt / (ifx reduced_motion then 0.15 else 0.36));
+        app.transition = min(1.0, app.transition + dt / (ifx reduced_motion then 0.15 else SCREEN_CHANGE_TIME));
         if app.transition >= 0.5  app.shown_screen = app.screen;
     } else app.shown_screen = app.screen;
     if nat.transition < 1 {
-        nat.transition = min(1.0, nat.transition + dt / (ifx reduced_motion then 0.15 else 0.36));
+        nat.transition = min(1.0, nat.transition + dt / (ifx reduced_motion then 0.15 else SCREEN_CHANGE_TIME));
         if nat.transition >= 0.5  nat.shown_screen = nat.screen;
     } else nat.shown_screen = nat.screen;
 
@@ -600,19 +603,24 @@ smoothstep :: (a: float, b: float, x: float) -> float {
 // Elements fade in, in place, when their side opens (and the split
 // screen's cards when it comes back), one after another: `since` is the
 // time since it opened, `delay` the element's turn.
-FADE_TIME :: 0.34;
+FADE_TIME :: 0.46;
 
 fade_in :: (since: float, delay: float) -> float {
     if reduced_motion  return 1;
     return ease_out_cubic(clamp((since - delay) / FADE_TIME, 0, 1));
 }
 
-// A side's screen change: the old screen fades out, then the new one in
-// (`transition` 0..1; the screen swaps at 0.5).
-screen_fade :: (transition: float) -> float {
-    if transition >= 1  return 1;
-    if transition < 0.5  return 1 - ease_in_out(transition * 2);
-    return ease_out_cubic((transition - 0.5) * 2);
+// A side's screen change (`transition` 0..1 over SCREEN_CHANGE_TIME): a
+// crossfade. The old screen fades out over the first 60%; the new one
+// starts fading in at 30%, over it, so neither waits for the other to be
+// gone. Returns each one's alpha.
+SCREEN_CHANGE_TIME :: 0.6;
+
+screen_fades :: (transition: float) -> old: float, new: float {
+    if transition >= 1  return 0, 1;
+    old := 1 - ease_in_out(clamp(transition / 0.6, 0, 1));
+    new := ease_in_out(clamp((transition - 0.3) / 0.7, 0, 1));
+    return old, new;
 }
 
 // A side's morph (set_mode): how far it is, 0..1, eased; false when none
@@ -713,17 +721,24 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float) {
         panel := inset(card, CARD_FRAME * S);
         content := Rect.{panel.x + PANEL_PADDING * S, panel.y + PANEL_PADDING * S, panel.w - 2 * PANEL_PADDING * S, 0};
 
-        // Content: on a screen change the old one fades out, then the new one in.
+        // Content: on a screen change the old one fades out as the new one
+        // fades in over it.
         transition := app.transition;
-        content_alpha := screen_fade(transition);
+        old_a, new_a := screen_fades(transition);
 
         was_blocked := ui.blocked;
-        ui.blocked = was_blocked || transition < 0.5 || card_a * inner_sa < 0.9;
-        global_alpha = content_alpha * card_a * inner_sa;
+        ui.blocked = was_blocked || transition < 0.6 || card_a * inner_sa < 0.9;
         used: float;
         {
             push_clip(panel);
-            used = patch_screen(content);
+            if old_a > 0.01 && app.prev_screen != app.screen {
+                hand := ui.hand_target_set;   // (the hand points into the new screen)
+                global_alpha = old_a * card_a * inner_sa;
+                patch_screen(content, app.prev_screen);
+                ui.hand_target_set = hand;
+            }
+            global_alpha = new_a * card_a * inner_sa;
+            used = patch_screen(content, app.screen);
         }
         global_alpha = card_a;
         ui.blocked = was_blocked;
@@ -742,9 +757,9 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float) {
     global_alpha = 1;
 }
 
-// The patcher's screen in `content` (x, y, width). Returns the height used.
-patch_screen :: (content: Rect) -> float {
-    if app.shown_screen == {
+// A patcher's screen in `content` (x, y, width). Returns the height used.
+patch_screen :: (content: Rect, screen: Screen) -> float {
+    if screen == {
       case .SELECT;   return screen_select(content);
       case .READY;    return screen_ready(content);
       case .PATCHING; return screen_patching(content);
@@ -786,7 +801,7 @@ draw_patch_morph :: (open_card: Rect, teaser: Rect, l: float) {
         push_clip(panel);
         global_alpha = base_alpha * smoothstep(0.38, 0.95, l);
         content_w := open_card.w - 2 * (CARD_FRAME + PANEL_PADDING) * S;
-        used := patch_screen(.{panel.x + (panel.w - content_w) / 2, panel.y + PANEL_PADDING * S, content_w, 0});
+        used := patch_screen(.{panel.x + (panel.w - content_w) / 2, panel.y + PANEL_PADDING * S, content_w, 0}, app.screen);
         app.panel_height.target = used + 2 * PANEL_PADDING * S;
     }
     global_alpha = base_alpha;
