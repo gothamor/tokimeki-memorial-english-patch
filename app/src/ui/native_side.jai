@@ -48,8 +48,6 @@ nat: struct {
     initial_check: bool;        // checking the remembered disc at start: no messages
 }
 
-CRT_LABELS :: string.["Off", "Trinitron", "TV", "PVM"];
-
 processor_count :: () -> s64 {
     if !cached_processors  cached_processors = get_number_of_processors();
     return cached_processors;
@@ -692,42 +690,15 @@ native_screen_play :: (c: Rect) -> float {
     y := native_disc_header(c, c.y, tprint("Built for this PC  ·  %", path_name(nat.disc_path)));
     label_w := 96 * S;
 
-    // Display: the CRT presets, as Aqua's segmented control.
+    // Display: the TV the game is shown on (every CRT preset of the PC
+    // version, present_d3d11.jai), as a drop-down, and what it looks like.
     desk_heading("DISPLAY", c.x, y + 9 * S);
-    seg_style := Text_Style.{font = .BOLD, size = 13 * S, color = Desk.ink};
-    box := Rect.{c.x + label_w, y + 2 * S, min(c.w - label_w, 380 * S), 30 * S};
-    draw_shadow(box, box.h / 2, 4 * S, rgb(0x1A3A50, 0.18), 1 * S);
-    draw_gel(box, box.h / 2, rgb(0xD3DDE6), rgb(0xFFFFFF), rgb(0x7F93A6));
-    sw := box.w / CRT_LABELS.count;
-    for CRT_LABELS {
-        r := Rect.{box.x + it_index * sw, box.y, sw, box.h};
-        clicked, a := interact(hash_id(it, hash_id("crt")), r);
-        selected := nat.crt == it_index;
-        if selected {
-            {
-                // The selected segment: blue gel, cut to the control's pill.
-                push_clip(r);
-                draw_gel(box, box.h / 2, rgb(0x2F8ADB), rgb(0x9CD4FA), rgb(0x1F6FB3));
-            }
-            s := seg_style;
-            s.font = .HEAVY;
-            s.color = rgb(0xFFFFFF);
-            draw_label_centered(it, r, s);
-        } else {
-            if a.hover.value > 0.01 {
-                push_clip(r);
-                draw_rect(box, rgb(0x2C8FD6, 0.12 * a.hover.value), box.h / 2);
-            }
-            draw_label_centered(it, r, seg_style);
-        }
-        if it_index > 0  draw_rect(.{r.x, box.y + 1 * S, 1 * S, box.h - 2 * S}, rgb(0x7F93A6, 0.7));
-        if a.focus.value > 0.01 {
-            ring := inset(r, 3 * S);
-            draw_shape(.DASHED, ring, .{fill = TRANSPARENT, border = 1.2 * S, border_color = rgb(0x1C2A3A, a.focus.value), radius = ring.h / 2, p1 = 3 * S});
-        }
-        if clicked && !selected { nat.crt = cast(s32) it_index; save_settings(); }
-    }
-    y += 48 * S;
+    box := Rect.{c.x + label_w, y + 3 * S, min(c.w - label_w, 300 * S), 28 * S};
+    pick := desk_dropdown(box, CRT_PRESET_TITLES, nat.crt, hash_id("crt", hash_id("native")));
+    if pick >= 0 && pick != nat.crt { nat.crt = cast(s32) pick; save_settings(); }
+    about := Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink_dim};
+    draw_text(ellipsize_middle(CRT_PRESET_ABOUT[nat.crt], c.w - label_w, about), c.x + label_w, y + 37 * S, about);
+    y += 66 * S;
 
     // Controls, as keycaps.
     desk_heading("CONTROLS", c.x, y + 7 * S);

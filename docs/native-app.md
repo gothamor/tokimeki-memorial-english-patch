@@ -200,7 +200,8 @@ text), and `apps/` (one file per kind of window).
   over its Notepad so the text found stays visible). The Control Panel
   (`apps/control.jai`) opens property sheets with OK, Cancel and Apply:
   Display (the earlier Display Properties), Game (the TV the game starts
-  with, the saves and build folders, Choose Disc, Rebuild), Date/Time (the
+  with, as the same drop-down as the launcher's with its description; the
+  saves and build folders, Choose Disc, Rebuild), Date/Time (the
   month with today, an analog clock, 12- or 24-hour clock for the
   taskbar), Mouse (double-click speed, with a heart to test it), Taskbar
   (show the clock), Sounds. Help Topics (`apps/help.jai`; F1 anywhere
@@ -218,7 +219,10 @@ text), and `apps/` (one file per kind of window).
   `PlaySound`, so the Music Player's WASAPI output is never involved; off
   in Control Panel ▸ Sounds, and never while the game runs. Shared
   controls are in `look.jai` (checkbox, radio button, trackbar, property
-  sheet, text field, scrollbar). Find, Run and the file dialogs have no
+  sheet, text field, scrollbar, and a drop-down list drawn as Aqua's
+  pop-up button, `desk_dropdown`, whose choices open as a menu of the
+  menu system, `Menu_Context.DROPDOWN`, the current one checked, so the
+  arrows, Enter and Esc work as in any menu). Find, Run and the file dialogs have no
   taskbar button.
 - *The system around it* (2026-12-02, the plan's fourth phase and
   optional items C and D; `system.jai`). The first time the PC side opens
@@ -306,7 +310,7 @@ it's dropped on.
 | Choose your game | The patcher's drop zone and found list; an English copy is usable too (the port reads both) |
 | Build for your PC / Time for an update | The disc; a checklist: build tools (installed, or "52 MB, fetched once") and the game (not built, or out of date because the English patch changed); *Build the PC version* |
 | Building | Stage, percent and bar: downloading the tools (bytes), reading, finding functions, writing C, compiling *n of m pieces*, linking; cores and time; Cancel |
-| Ready to play | Display (Off, Trinitron, TV, PVM: the CRT presets, passed as `--crt`), the controls, *Play*, *Import memory card...* (a .mcd/.mcr/.gme into card 1, the old one kept as `.bak`), *Saves folder*, *Rebuild* (deletes the objects first) |
+| Ready to play | Display (a drop-down of every CRT preset of the PC version, `CRT_PRESET_TITLES` in `present_d3d11.jai`, with the chosen one's description under it; passed as `--crt`), the controls, *Play*, *Import memory card...* (a .mcd/.mcr/.gme into card 1, the old one kept as `.bak`), *Saves folder*, *Rebuild* (deletes the objects first) |
 | Playing | While the game's process runs; the launcher minimizes itself and comes back when the game ends |
 | Something went wrong | The end of the compiler's or the game's output; the whole of it is in `%LOCALAPPDATA%\TokimekiNative\last_build.log` / `last_play.log` |
 
@@ -866,7 +870,8 @@ The GUI accepts a path too (`TokimekiPatcher.exe game.cue`, or a file
 dropped on the exe), plus developer flags:
 - `--timing`: startup phases and frame times;
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
-- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`:
+- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
+  (`native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`

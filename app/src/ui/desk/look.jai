@@ -866,6 +866,60 @@ desk_radio :: (x: float, y: float, w: float, label: string, selected: bool, salt
     return clicked;
 }
 
+// A drop-down list, as Aqua's pop-up button: the current choice on a white
+// gel with a blue cap of up/down arrows. A click (or Enter/Space when it
+// has the focus) opens the choices as a menu under it, the current one
+// checked; the menu takes the arrows, Enter and Esc. `choices` must
+// outlive the frame (constant strings). Returns the choice picked, on the
+// frame after it's picked, or -1.
+desk_dropdown :: (r: Rect, choices: [] string, current: s64, id: u64, enabled := true) -> s64 {
+    S := ui_scale();
+    picked := -1;
+    if dropdown.picked_id == id { picked = dropdown.picked; dropdown.picked_id = 0; }
+    open := menu.open && menu.ctx == .DROPDOWN && dropdown.id == id;
+    clicked, a := interact(id, ifx enabled then r else Rect.{}, focusable = enabled);
+    if dropdown_open_for_shot == id && desk_interactive() { clicked = true; dropdown_open_for_shot = 0; }
+    if clicked && !open && choices.count {
+        dropdown.id = id;
+        dropdown.box = r;
+        dropdown.choices = choices;
+        dropdown.current = current;
+        menu_open(.DROPDOWN, 0, r.x, r.y + r.h);
+        menu.levels[0].hot = current;
+        menu.levels[0].hot_since = ui.time + 100;
+        open = true;
+    }
+
+    radius := 5 * S;
+    if enabled  draw_shadow(r, radius, 3 * S, rgb(0x1A3A50, 0.16), 1 * S);
+    draw_gel(r, radius, ifx enabled then rgb(0xFFFFFF) else rgb(0xEEF1F4), ifx enabled then rgb(0xDDE5EC) else rgb(0xE6EBF0),
+             ifx enabled then rgb(0x7F93A6) else rgb(0xB5C2CE));
+    if enabled && a.hover.value > 0.01 && !open  draw_rect(r, rgb(0x2C8FD6, 0.08 * a.hover.value), radius);
+    cap_w := 22 * S;
+    cap := Rect.{r.x + r.w - cap_w, r.y, cap_w, r.h};
+    if enabled {
+        push_clip(cap);
+        draw_gel(r, radius, rgb(0x2F8ADB), rgb(0x9CD4FA), rgb(0x1F6FB3));
+    }
+    arrow := ifx enabled then rgb(0xFFFFFF) else rgb(0x9AA8B6);
+    g := 3.5 * S;
+    cx, cy := cap.x + cap.w / 2, cap.y + cap.h / 2;
+    draw_shape(.TRIANGLE, .{cx - g, cy - 2 * g - 1 * S, 2 * g, 1.6 * g}, .{fill = arrow, rotation = PI});
+    draw_shape(.TRIANGLE, .{cx - g, cy + 1 * S + 0.4 * g, 2 * g, 1.6 * g}, .{fill = arrow});
+    style := Text_Style.{font = .BOLD, size = 12.5 * S, color = ifx enabled then Desk.ink else Desk.ink_dim};
+    if current >= 0 && current < choices.count {
+        label := ellipsize_middle(choices[current], r.w - cap_w - 18 * S, style);
+        draw_text(label, r.x + 10 * S, r.y + (r.h - text_line_height(style)) / 2, style);
+    }
+    if a.focus.value > 0.01 {
+        ring := inset(.{r.x, r.y, r.w - cap_w, r.h}, 3 * S);
+        draw_shape(.DASHED, ring, .{fill = TRANSPARENT, border = 1.2 * S, border_color = rgb(0x1C2A3A, a.focus.value), radius = 3 * S, p1 = 3 * S});
+    }
+    return picked;
+}
+
+dropdown_open_for_shot: u64;   // screenshots (--hover crt): opens that drop-down
+
 // A trackbar (Windows 95's slider): a groove and a pointer, from lo to hi.
 // Returns true while it's being changed.
 desk_trackbar :: (r: Rect, value: *float, lo: float, hi: float, salt: u64, ticks := 7) -> bool {

@@ -11,7 +11,7 @@
 // under their names; along an open bar, the mouse or Left/Right move to
 // the next menu.
 
-Menu_Context :: enum u8 { DESKTOP; ICON; WINDOW; TASKBAR; TEXT; START; TRASH_ITEM; BAR; EX_ITEM; EX_OTHER; EX_BACKGROUND; }
+Menu_Context :: enum u8 { DESKTOP; ICON; WINDOW; TASKBAR; TEXT; START; TRASH_ITEM; BAR; EX_ITEM; EX_OTHER; EX_BACKGROUND; DROPDOWN; }
 Menu_Id :: enum u8 { MAIN; ARRANGE; NEW; PROGRAMS; DOCUMENTS; SETTINGS; FILE; EDIT; FORMAT; VIEW; HELP; SEARCH; GAME; ACCESSORIES; GAMES; FIND; }
 
 Menu_Item :: struct {
@@ -47,6 +47,17 @@ menu: struct {
     keys_from:  float;        // keys count from the frame after it opened
     bar_index:  s64;          // a menu bar's: which of its menus is open
     bar_rects:  [8] Rect;     // where its menus' names are (draw_menu_bar)
+}
+
+// A drop-down list's choices (desk_dropdown, look.jai): it opens them as a
+// menu under its box, and reads the one picked on the next frame.
+dropdown: struct {
+    id:        u64;          // the open drop-down's
+    box:       Rect;         // where it is: the menu opens under it
+    choices:   [] string;    // its choices (constant strings)
+    current:   s64;
+    picked_id: u64;          // a choice made, for that drop-down
+    picked:    s64;
 }
 
 MENU_ITEM_H :: 24.0;
@@ -126,6 +137,10 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
     target_item := find_item(menu.target);
     target_win := desk_find(menu.target);
     if menu.ctx == .BAR && target_win  return bar_menu_items(target_win, id);
+    if menu.ctx == .DROPDOWN {
+        for dropdown.choices  add(it, .DROPDOWN_PICK, check = cast(u8) ifx it_index == dropdown.current then 1 else 0, payload = it_index + 1);
+        return items;
+    }
 
     if menu.ctx == {
       case .DESKTOP;
@@ -338,6 +353,12 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
 }
 
 menu_do :: (item: Menu_Item) {
+    if item.action == .DROPDOWN_PICK {
+        dropdown.picked_id = dropdown.id;
+        dropdown.picked = item.payload - 1;
+        menu_close();
+        return;
+    }
     target := menu.target;
     x, y := menu.x, menu.y;
     bar := menu.ctx == .BAR;
@@ -404,6 +425,15 @@ draw_menus :: () {
                 if x + w > W - 2 * S  x = max(2 * S, W - 2 * S - w);
                 L.up = y + h > bottom;
                 if L.up  y = max(CAPTION_HEIGHT * S, anchor.y - h);
+                L.rect = .{x, y, w, h};
+            } else if menu.ctx == .DROPDOWN {
+                // Under its box and at least as wide; above it if there's no room.
+                box := dropdown.box;
+                w = max(w, box.w);
+                x := min(box.x, W - 2 * S - w);
+                y := box.y + box.h + 1 * S;
+                L.up = y + h > bottom;
+                if L.up  y = max(CAPTION_HEIGHT * S, box.y - h - 1 * S);
                 L.rect = .{x, y, w, h};
             } else if start {
                 L.rect = .{menu.x - 1 * S, bottom + 2 * S - h, w, h};

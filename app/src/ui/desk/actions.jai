@@ -32,6 +32,7 @@ Desk_Action :: enum u8 {
     // The Image Viewer's
     IMAGE_VIEWER; IMAGE_EXTRACT; IMG_THUMBNAILS; IMG_PREV; IMG_NEXT; IMG_SMOOTH; IMG_COPY;
     SUBMENU;
+    DROPDOWN_PICK;   // a drop-down's choice (menu_do reads it, never desk_do)
 }
 
 // Does an action. `target`: an item's uid or a window's id; `from`: where a

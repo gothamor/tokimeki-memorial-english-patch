@@ -110,10 +110,14 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
         y += 12 * S;
         desk_heading("TV", x, y, page.x + page.w - 14 * S);
         y += 22 * S;
-        for label, i: CRT_LABELS {
-            if desk_radio(x + 8 * S + i * 100 * S, y, 96 * S, label, w.crt == i, salt)  w.crt = cast(s32) i;
-        }
+        pick := desk_dropdown(.{x + 8 * S, y, min(inner_w - 8 * S, 280 * S), 28 * S}, CRT_PRESET_TITLES, w.crt, hash_id("crt", salt));
+        if pick >= 0  w.crt = cast(s32) pick;
         y += 34 * S;
+        for line: wrap_text(CRT_PRESET_ABOUT[w.crt], inner_w - 8 * S, soft) {
+            draw_text(line, x + 8 * S, y, soft);
+            y += text_line_height(soft);
+        }
+        y += 14 * S;
         desk_heading("FOLDERS", x, y, page.x + page.w - 14 * S);
         y += 24 * S;
         row :: (label: string, path: string, id: string) #expand {

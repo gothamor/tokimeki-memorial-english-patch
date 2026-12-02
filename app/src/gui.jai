@@ -2,12 +2,12 @@
 // native PC version (Windows, Direct3D 11).
 //
 //   TokimekiPatcher.exe [game.cue | folder]
-//   TokimekiPatcher.exe --play <game.cue> [--crt off|trinitron|tv|pvm] [--out DIR] [--saves DIR]
+//   TokimekiPatcher.exe --play <game.cue> [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--out DIR] [--saves DIR]
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
-//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed]
-//                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue] [--hover left|right]
+//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game]
+//                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue] [--hover left|right|crt[:NAME]|tv:NAME]
 //
 // The screenshot mode renders one frame offscreen and saves it, for checking
 // the design without clicking through the app.
@@ -318,6 +318,17 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         native_fake(.CURRENT);
         native_go(.PLAY);
         nat_say("All set! Press Play whenever you're ready ♥");
+        // --hover crt[:NAME]: the TV drop-down open (on that TV); tv:NAME closed.
+        screenshot_crt(hover_side);
+        if begins_with(hover_side, "crt")  dropdown_open_for_shot = hash_id("crt", hash_id("native"));
+      case "native-game";
+        // Control Panel > Game; --hover crt[:NAME] opens its TV drop-down.
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        screenshot_crt(hover_side);
+        open_panel(.GAME);
+        w := desk_find_kind(.PANEL);
+        if w && begins_with(hover_side, "crt")  dropdown_open_for_shot = hash_id("crt", hash_id(tprint("panel%", w.id)));
       case "native-playing";
         native_fake(.CURRENT);
         nat.play = New(Play_Task);
@@ -436,11 +447,12 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         reset_temporary_storage();
         t += dt;
     }
-    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" {
+    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" {
         // In front of the launcher's window, which the desktop puts up first.
         kind := Win_Kind.DISPLAY;
         if screen_name == "native-music"  kind = .MUSIC;
         if screen_name == "native-saves"  kind = .SAVES_VIEWER;
+        if screen_name == "native-game"   kind = .PANEL;
         if screen_name == "native-pictures" {
             kind = .IMAGE_VIEWER;
             // The picture's load (a worker) finished before the shot.
@@ -462,6 +474,16 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
     pixels := renderer_capture(window_w, window_h, draw_list, Theme.backdrop_top, ui.time);
     if !pixels.count || !write_png_bgra(path, window_w, window_h, pixels)  print("screenshot failed\n");
     else print("wrote % (%x%)\n", path, window_w, window_h);
+}
+
+// "crt:NAME" or "tv:NAME": the launcher's TV set to that preset (not
+// saved: screenshots have no settings file).
+screenshot_crt :: (hover: string) {
+    if !begins_with(hover, "crt") && !begins_with(hover, "tv:")  return;
+    colon := find_index_from_left(hover, #char ":");
+    if colon < 0  return;
+    preset, found := crt_preset_from_name(slice(hover, colon + 1, hover.count - colon - 1));
+    if found  nat.crt = cast(s32) preset;
 }
 
 set_fake_disc :: () {
