@@ -382,7 +382,13 @@ draw_crt_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     // window menu.
     // (In the game, the game behind is the preview.)
     box_w := 0.0;
-    if !desk_in_game {
+    if desk_in_game {
+        // In the game's Esc window, in the Live preview box's place: the
+        // game behind is the preview, so it can be shown undimmed.
+        dim_label := "Dim the game";
+        box_w = text_width(dim_label, style) + 30 * S;
+        desk_checkbox(right - box_w, y - 5 * S, box_w, dim_label, *game_menu_dim, salt);
+    } else {
         preview_def := -1;
         for COMPANIONS  if it.kind == .CRT_PREVIEW  preview_def = it_index;
         if preview_def >= 0 && !(w.companions_offered & cast(u32) (1 << preview_def)) {

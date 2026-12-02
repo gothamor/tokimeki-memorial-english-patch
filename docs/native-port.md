@@ -481,7 +481,9 @@ never see it.
   `input` (`overlay_message` → `input_handle_message`) while it's open.
   It is one "Game Properties" window (`draw_desk_window`, the property
   sheet, gel buttons) over the game dimmed under a teal veil with the
-  desk's scanlines, with four tabs: *TV*, *Window* and *Controls* are the
+  desk's scanlines (the TV tab's "Dim the game", in the place of the
+  launcher's "Live preview" box, turns the veil off for the session, so
+  the CRT can be judged as it is: `game_menu_dim`), with four tabs: *TV*, *Window* and *Controls* are the
   launcher's Control Panel ▸ Game pages (`draw_crt_page`,
   `draw_window_page`, `draw_controls_page`; native-app.md), and *Notes*
   lists the .txt files of the desktop's folder (`Desktop` beside the

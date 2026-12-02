@@ -26,6 +26,10 @@
 // the window's close does. Gamepads: Start or × back to the game, L1/R1
 // change the tab.
 
+// The game behind the window is dimmed (the TV page's "Dim the game";
+// for this session).
+game_menu_dim := true;
+
 game_menu_install :: () {
     desk_in_game = true;
     h := *game_menu_hooks;
@@ -173,9 +177,12 @@ gm_draw :: (device: *ID3D11Device, ctx: *ID3D11DeviceContext, rtv: *ID3D11Render
     S := ui_scale();
     W := cast(float) width;
     H := cast(float) height;
-    // The game, dimmed under a pale cyan veil with the desk's scanlines.
-    draw_rect(.{0, 0, W, H}, rgb(0x05303D, 0.42), fill_bottom = rgb(0x05303D, 0.62));
-    draw_shape(.SCANLINES, .{0, 0, W, H}, .{fill = TRANSPARENT, border_color = rgb(0xA4E6EE, 0.06), p1 = 3 * S});
+    // The game, dimmed under a pale cyan veil with the desk's scanlines
+    // (unless the TV page's "Dim the game" is off: the CRT seen as it is).
+    if game_menu_dim {
+        draw_rect(.{0, 0, W, H}, rgb(0x05303D, 0.42), fill_bottom = rgb(0x05303D, 0.62));
+        draw_shape(.SCANLINES, .{0, 0, W, H}, .{fill = TRANSPARENT, border_color = rgb(0xA4E6EE, 0.06), p1 = 3 * S});
+    }
 
     base := Rect.{(W - GM_W * S) / 2, (H - GM_H * S) / 2, GM_W * S, GM_H * S};
     card := desk_place(base, *gm.offset);

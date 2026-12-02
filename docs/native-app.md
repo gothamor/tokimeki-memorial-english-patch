@@ -442,7 +442,8 @@ desktop's notes in Notepad's editor (`draw_note_text`, split out of
 `draw_notepad`). It runs in the game's process (`--play`), with
 `desk_in_game` set (`desk_interactive` true, `desk_area` the game's
 window) and its own `Desk_Win`s (no desk windows exist there); changes
-apply to the game at once. After the game, the launcher looks at the
+apply to the game at once. In the game the TV page's "Live preview" box
+is "Dim the game" instead (the game behind is the preview). After the game, the launcher looks at the
 Desktop folder again and reloads every open note without changes of its
 own (`desk_reload_notes`). Details: native-port.md "Settings page and
 notifications".
