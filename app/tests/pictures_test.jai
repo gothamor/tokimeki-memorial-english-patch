@@ -190,6 +190,7 @@ test_bs :: (cue: string) {
     test_scenes(*vd, entries);
     test_endings(*vd, entries);
     test_sheet_sets(*vd, entries);
+    test_ui_pictures(*vd, entries);
     test_battles(*vd, entries);
     test_battle_sprites(*vd, entries);
 }
@@ -376,6 +377,40 @@ test_sheet_sets :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
     }
     expect(drawn == SHEET_SETS.count, tprint("every sprite sheet file decodes (% of %)", drawn, SHEET_SETS.count));
     print("drew % sprite sheet files, % sheets\n", drawn, sheets);
+}
+
+// --- The menu sheets (only with the disc): each decodes, every sheet draws
+// something, and the sprites' own CLUTs are inside their files.
+test_ui_pictures :: (vd: *Virtual_Disc, entries: [] Iso_Entry) {
+    x := iso_find(entries, "SLPM_86.053");
+    expect(x != null, "the EXE is on the disc");
+    if !x  return;
+    exe, exe_problem := vdisc_read_file(vd, x.lba, x.size);
+    expect(!exe_problem.count, "the EXE reads");
+    defer array_free(exe);
+    drawn := 0;
+    for u: UI_PICTURES {
+        e := iso_find(entries, u.path);
+        expect(e != null, tprint("% is on the disc", u.path));
+        if !e  continue;
+        data, problem := vdisc_read_file(vd, e.lba, e.size);
+        expect(!problem.count, tprint("% reads", u.path));
+        p, decode_problem := ui_picture_decode(data, exe, u);
+        expect(!decode_problem.count, tprint("% (%) decodes (%)", u.path, u.name, decode_problem));
+        columns := min(u.columns, u.count);
+        for k: 0..u.count - 1 {
+            opaque := 0;
+            ox, oy := (k % columns) * 128, (k / columns) * 128;
+            for y: 0..127  for x: 0..127  if p.rgba.count && p.rgba[((oy + y) * p.w + ox + x) * 4 + 3]  opaque += 1;
+            expect(opaque > 0, tprint("% sheet % draws something", u.name, k));
+        }
+        if !decode_problem.count  drawn += 1;
+        free_picture(*p);
+        array_free(data);
+        reset_temporary_storage();
+    }
+    expect(drawn == UI_PICTURES.count, tprint("every menu sheet picture decodes (% of %)", drawn, UI_PICTURES.count));
+    print("drew % menu sheet pictures\n", drawn);
 }
 
 // --- The battle backgrounds (only with the disc): each is a whole 320x168

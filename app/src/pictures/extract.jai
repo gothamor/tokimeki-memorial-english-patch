@@ -118,7 +118,7 @@ pictures_extract_work :: (task: *Task) {
     endings: [..] *Iso_Entry;
     endings.allocator = temp;
     for * entries  if !it.is_dir && ending_title(path_strip_extension(path_name(it.path))) && (begins_with(it.path, "CDROM/END_OBJ/") || begins_with(it.path, "CDROM/LASTPHOT/") || begins_with(it.path, "CDROM/STAFF2/"))  array_add(*endings, it);
-    t.total = stills.count + tims.count + portraits.count + events.count + scenes.count + endings.count + SHEET_SETS.count + BATTLE_BACKGROUNDS.count + BATTLE_SPRITES.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
+    t.total = stills.count + tims.count + portraits.count + events.count + scenes.count + endings.count + SHEET_SETS.count + UI_PICTURES.count + BATTLE_BACKGROUNDS.count + BATTLE_SPRITES.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
 
     // One picture into the library (consumes p).
     save :: (p: *Picture, category: string, name: string, title: string, source: string, offset: s64) #expand {
@@ -273,6 +273,21 @@ pictures_extract_work :: (task: *Task) {
         p, decode_problem := sheet_set_decode(data, s);
         if decode_problem { skip(s.path, decode_problem); continue; }
         save(*p, s.category, path_strip_extension(path_name(s.path)), s.title, s.path, s.first);
+    }
+
+    // --- Menu sheets whose sprites pick their own colours (some from the EXE).
+    for u: UI_PICTURES {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        e := iso_find(entries, u.path);
+        if !e { skip(u.path, "not on this disc"); continue; }
+        data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
+        if read_problem  fail(read_problem);
+        defer array_free(data);
+        p, decode_problem := ui_picture_decode(data, exe, u);
+        if decode_problem { skip(u.path, decode_problem); continue; }
+        save(*p, "Menus", u.name, u.title, u.path, UI_SHEETS[u.first].base);
     }
 
     // --- The school trip's battle backgrounds.

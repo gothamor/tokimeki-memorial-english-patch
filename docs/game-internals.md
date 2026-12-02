@@ -3205,11 +3205,42 @@ All are 128×128 8bpp sheets with 256-colour CLUTs in the file.
   `CLUBMAST.NBN` (a second set of contest effects), `FILESEL.NBN`'s first 8
   sheets (the album screen), `JOHO.NBN` (the info card's faces, CLUT
   `0x10200`), `OPEN.NBN` (the opening's close-ups, 20 sheets from `0x4000`,
-  CLUT 0). **Not drawn:** `TITLE`, `MAINROM`, `EXAMINE` and `CALROM` (4bpp
-  chunks or 16 CLUTs whose pairing with the sheets isn't known), `ALBUM`,
-  `GIRLINFO`, `OPTION`, `STAFF_R`, `STAFF_T`, `MEMCARD`, `NAME_KAN`, `XA`
-  (their CLUTs not found or not clear); `EFONT162.TIM` and `TOKIMEKI.BS`
-  are drawn elsewhere (TIM, BS stills).
+  CLUT 0). `TITLE`, `OPTION` and `MAINROM` are in "Menu sheets" below.
+  **Not drawn:** `EXAMINE` (a copy of MAINROM's chunks 4 and 9), `CALROM`,
+  `ALBUM`, `GIRLINFO`, `STAFF_R`, `STAFF_T`, `MEMCARD`, `NAME_KAN`, `XA`,
+  `NOZOKI` (not reached in a recorded run, so their CLUTs aren't known);
+  `EFONT162.TIM` and `TOKIMEKI.BS` are drawn elsewhere (TIM, BS stills).
+
+### Menu sheets (`TITLE`, `OPTION`, `MAINROM`; 2026-12-02)
+Sheets whose sprites each pick their own CLUT, some from the EXE, so no
+single CLUT draws a sheet. The pairing comes from the native port: `tkn
+run <cue> --dump-vram F --dump-prims F` (VRAM as a PNG, every primitive of
+frame F), then `tools/vram_match.py` finds where each 32x128-halfword VRAM
+block came from (searching the files with bit 15 masked, since the PNG
+drops it; against the English build's files, `tools/extract.py <english
+cue> extracted/EN`, because the native port applies the patch) and which
+file holds each primitive's CLUT. With `VRAM_MATCH_RECORDS=1` it prints a
+record per primitive and sheet (file, base, stride, depth, VRAM place, the
+texel rectangle read, the CLUT's file and offset), and `tools/ui_sheets.py`
+turns the records into `app/src/pictures/ui_sheets.jai`: per sheet, the
+CLUT that covered the most texels (texels nothing drew use it too) and the
+rectangles drawn with another. Recorded runs (no state needed, the card
+`.emu/memcard_backup/mainloop_…_1.mcd` in `--saves`): the attract loop
+(frames 650–1950), the title menu (Start at 2000), the album and the main
+screen (Circle at 2200, 2500, …), and each Options sub-screen (Start, Down,
+Circle at 2000/2150/2250, then Down × item, Circle).
+- **`TITLE.NBN`:** sheets 0x0–0x30000 (13, 8bpp, 128-byte rows) are the
+  attract loop's photos, sheet k with CLUT 0x4C400 + 0x200·k; 0x34000–
+  0x48000 (6) the lawn behind Shiori, 384x256 at VRAM (832, 0), CLUT
+  0x4C000; from 0x4E200 (after the CLUT bank) the sprite sheets: Shiori's
+  parts (CLUT 0x4DE00), the logo, copyright line and menu words (0x4E000).
+  0x5E200 and 0x66200 weren't drawn in the recorded frames.
+- **`OPTION.NBN`:** 8bpp sheets 0x200, 0xC200 (the background and the
+  glyph strip, CLUTs 0x134F0/0x136F0) and 0x17CF0 (the logo, 0x1BEF0/
+  0x1C0F0).
+- **`MAINROM.NBN`:** the 4bpp chunks 0x0, 0x8000, 0xA000 and 0x12000 (64-byte
+  rows) at VRAM (896/768/960/832, 384), each sprite with a 16-colour CLUT
+  from the EXE (file offsets 0x85840–0x86160).
 
 ### `FUKUTEST/TITLE.NBN` (438,272 bytes, checksum trailer)
 - Holds the title logo, copyright line, the GAME START/OPTIONS menu cells,

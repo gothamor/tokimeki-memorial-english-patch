@@ -970,6 +970,73 @@ sheet_set_decode :: (file: [] u8, s: Sheet_Set) -> Picture, error: string {
     return p, "";
 }
 
+// --- Menu sheets (TITLE, OPTION, MAINROM) -----------------------------------
+// (game-internals §7 "Menu sheets".) Sheets whose sprites each pick their own
+// CLUT, some from the EXE. The tables (ui_sheets.jai) come from the native
+// port's VRAM and primitive dumps (tools/ui_sheets.py): for each sheet, the
+// CLUT that covered most of what the game drew from it, and the rectangles
+// drawn with another. Texels nothing drew use the sheet's CLUT.
+Ui_Picture :: struct {
+    path:    string;
+    name:    string;
+    title:   string;
+    bpp:     s64;     // 4 or 8
+    stride:  s64;     // bytes per row; a sheet is 128 rows, 128 texels wide
+    columns: s64;
+    first:   s64;     // into UI_SHEETS
+    count:   s64;
+}
+
+Ui_Sheet :: struct {
+    base:          s64;
+    clut_path:     string;   // "": the sheet's own file; else the EXE
+    clut:          s64;
+    first_region:  s64;      // into UI_REGIONS
+    region_count:  s64;
+}
+
+Ui_Region :: struct {
+    x0, y0, x1, y1: s64;     // texels of the sheet, inclusive
+    clut_path:      string;
+    clut:           s64;
+}
+
+#load "ui_sheets.jai";
+
+ui_picture_decode :: (file: [] u8, exe: [] u8, u: Ui_Picture) -> Picture, error: string {
+    if u.count <= 0 || u.columns <= 0 || (u.bpp != 4 && u.bpp != 8)  return .{}, "This picture's table is wrong.";
+    colors := ifx u.bpp == 8 then 256 else 16;
+    for k: 0..u.count - 1  if UI_SHEETS[u.first + k].base + 127 * u.stride + 128 * u.bpp / 8 > file.count  return .{}, "This file is shorter than its sheets.";
+    columns := min(u.columns, u.count);
+    rows := (u.count + columns - 1) / columns;
+    p := new_picture(columns * 128, rows * 128);
+    for k: 0..u.count - 1 {
+        s := UI_SHEETS[u.first + k];
+        ox, oy := (k % columns) * 128, (k / columns) * 128;
+        for r: -1..s.region_count - 1 {
+            x0, y0, x1, y1, clut_path, at := 0, 0, 127, 127, s.clut_path, s.clut;
+            if r >= 0 {
+                g := UI_REGIONS[s.first_region + r];
+                x0, y0, x1, y1, clut_path, at = g.x0, g.y0, g.x1, g.y1, g.clut_path, g.clut;
+            }
+            source := ifx clut_path then exe else file;
+            if at < 0 || at + 2 * colors > source.count { free_picture(*p); return .{}, "A sprite's colours are past the end of their file."; }
+            clut: [256] u32;
+            for i: 0..colors - 1  clut[i] = psx_color((cast(*u16) (source.data + at))[i]);
+            for y: max(y0, 0)..min(y1, 127)  for x: max(x0, 0)..min(x1, 127) {
+                index: u8;
+                if u.bpp == 8  index = file[s.base + y * u.stride + x];
+                else {
+                    b := file[s.base + y * u.stride + x / 2];
+                    index = ifx x & 1 then b >> 4 else b & 15;
+                }
+                put_pixel(*p, ox + x, oy + y, clut[index]);
+            }
+        }
+    }
+    return p, "";
+}
+
 // --- Battle backgrounds (BATTLE/*.BIN) --------------------------------------
 // (game-internals §7 "BATTLE".) RPG_BAT.EXN fills a descriptor per battle
 // (0x8014D380, by the kind in 0x8015EB98) with constant addresses into the

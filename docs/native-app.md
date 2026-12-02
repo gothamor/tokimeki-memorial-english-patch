@@ -672,6 +672,12 @@ What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
   128×128 sheets side by side, three or four to a row, each with the CLUT
   its sprite parts name (`SHEET_SETS`, `sheet_set_decode`; game-internals
   §7 "Sprite sheets"), titled "Festival stage: Kintaro Samurai";
+- the menu sheets of `TITLE.NBN`, `OPTION.NBN` and `MAINROM.NBN` (Menus;
+  5 pictures: the attract photos, the lawn, the title's sprites, the
+  Options page, the main screen), each sprite in the CLUT the game drew it
+  with, from tables made from the native port's VRAM dumps
+  (`UI_PICTURES`, `ui_sheets.jai`, `ui_picture_decode`; game-internals §7
+  "Menu sheets"), titled "Title screen: the photos";
 - the school trip's seven battle backgrounds (Battles; 320×168, frame 0
   of each `BATTLE/` file's own frame table, `battle_decode`;
   game-internals §7 "BATTLE"), titled "Battle: the habu snake"; and the
