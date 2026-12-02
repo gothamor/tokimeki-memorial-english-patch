@@ -77,7 +77,7 @@ text), and `apps/` (one file per kind of window).
   desktop focused: Delete, F2 (rename), Enter (open), Ctrl+A, Ctrl+Z
   (Undo Delete), the menu key. What each opens: the CD-ROM (TOKIMEKI with
   a disc in it) the file picker, ときめき.exe plays or builds, save-data
-  the saves folder, Memory Card the card import, English Patch the
+  the saves folder, Memory Card the Save Viewer ("Save Viewer" below), English Patch the
   patcher side, homepage the project page, love-letter and tree.jpg their
   windows, notes Notepad, the Trash its window (its icon shows paper when
   it isn't empty).
@@ -94,8 +94,8 @@ text), and `apps/` (one file per kind of window).
     Line up Icons, Refresh, Undo Delete, New ▸ Text Document, Properties
     (Display Properties);
   - an icon: Open (bold), then per icon Choose Another Disc / Eject
-    (CD-ROM), Build or Rebuild (ときめき.exe), Import Memory Card
-    (save-data), Empty Trash (the Trash); Delete, Rename, Properties;
+    (CD-ROM), Build or Rebuild (ときめき.exe), Save Viewer and Import
+    Memory Card (save-data), Empty Trash (the Trash); Delete, Rename, Properties;
   - a title bar (right-click, or click its heart) and a taskbar button:
     Restore, Minimize, Maximize, Close;
   - the taskbar: Cascade Windows, Tile Windows Horizontally/Vertically,
@@ -175,7 +175,8 @@ text), and `apps/` (one file per kind of window).
   (its ISO 9660 directory, read on a worker with the native port's
   `iso_list`; the window's title is the disc's volume name); without one
   it asks for the disc as before. save-data lists the memory cards;
-  opening one lists its saves (`card_file_names`). Notepad's File menu has
+  opening one shows it in the Save Viewer (its Properties list the saves,
+  `card_file_names`). Notepad's File menu has
   Open… and Save As… (`apps/file_dialog.jai`): Windows 95's dialogs, Look
   in / Save in with Up, the folders and text documents, a file name,
   "not found" and "replace it?"; Save As writes the note's text to the
@@ -477,6 +478,221 @@ These run the same code as the player, without a window:
 - the window on screen at other DPIs;
 - a device change while playing.
 
+## Save Viewer (2026-12-02)
+
+The desktop's **Memory Card** icon opens the Save Viewer
+(`app/src/ui/desk/apps/saves.jai`), which shows what's on a memory card
+and what's in Tokimeki Memorial's saves. It **only reads**: nothing in it
+writes a card. Importing a card is still the old copy (`start_card_import`,
+card 1, the old one kept as `card1.mcd.bak`), now under the viewer's File
+menu, the start menu, save-data's right-click menu, the PC side's
+*Import memory card...* button, and dropping a card on the desktop.
+
+**What it reads.** The parser is `app/src/saves/tokisave.jai`, a reading
+of game-internals §15:
+- **The card:** every save's file name, blocks, Shift-JIS title (code
+  page 932, `sjis_to_utf8` in `files_windows.jai`), icon (CLUT and up to
+  three 16×16 4-bpp frames), and the directory frames' checksums.
+- **Each Tokimeki file:** both payload copies' checksums, and the copy
+  the game would load.
+- **An album:**
+  - the date and school year;
+  - the player's name, nickname, club, birthday and blood type;
+  - the nine stats (16.16, shown as the whole number the game shows);
+  - each character record: affection, the base of the second score, met,
+    Yoshio's warning flag, club and birthday;
+  - the endings seen.
+- **The system file:** the endings seen, the album played last, and each
+  album's summary (date, names, club).
+
+The card-image basics (`CARD_SIZE`, `format_card`,
+`card_image_from_file`, `card_file_names`) moved from the port's
+`hle/memcard.jai` to `native/src/hle/card_image.jai`, which needs no
+runtime, so the launcher and `app/tests/save_test.jai` share it with the
+port.
+
+**The window.**
+- **The toolbar:** Card 1 and Card 2 (the game's `card1.mcd` and
+  `card2.mcd` in save-data), Open... (any `.mcd`, `.mcr` or `.gme`,
+  looked at without importing it), Import... and Refresh (F5).
+- **At the left:** the card's saves, each with its animated icon (drawn
+  as 256 small rects at about 5 frames a second, still with reduced
+  motion), and under them a meter of the blocks used out of 15.
+- **At the right:** the chosen save as a property sheet.
+  - An album has four tabs:
+    - **Profile:** the name, date and school year, nickname, club,
+      birthday, blood type, school day, endings seen, whether the save
+      data is OK (both copies, one copy, or damaged) and its file.
+    - **Stats:** the nine stats as bars on one scale (the next hundred
+      above the highest). Stress is pink.
+    - **Girls:** the twelve girls. Each met girl shows her affection,
+      club and birthday, with ♥ (met), ★ (her ending seen in this album)
+      or ! (Yoshio's warning). An unmet girl shows "???", as the game
+      does.
+    - **Raw:** the payload in hex, with the field under the mouse named.
+  - The system file has Albums and Raw.
+  - Another game's save shows a General page.
+- **The status bar:** the saves and blocks used, and the card's file
+  name. While the game runs it adds that the card may change.
+
+The viewer reads the card again within a second after the file changes
+(the game writes it 30 frames after a save). One window in all; it
+reopens on its card after a restart (`open=saveview|1`). Double-clicking
+a card in save-data opens it there (Properties still lists the names,
+now reading `.gme` correctly). Run accepts `saves`.
+
+**Not shown on purpose:**
+- The girls' mood and rank. The game computes them from the affection,
+  a second score built from the player's stats, and per-girl tables in
+  the EXE (game-internals §15). The viewer shows the stored values only,
+  with a note that they aren't the whole story.
+- The bomb. No bomb flag was found; the stored flag that's proven is
+  Yoshio's warning, so that's what it's called.
+- The girls' blood types: what the stored bits mean for them isn't
+  proven.
+
+**Japanese text.** The atlas has kana but only a few kanji
+(`app/bake.jai`), and the bundled fonts are subsets, so the kanji can't
+simply be added. Full-width letters and digits are shown as ASCII, and a
+character the font lacks is shown as "?". A player name in kanji shows
+as "?" (only on the screen; the save is untouched).
+
+**Development mode.** `--screenshot out.png --screen native-saves
+[--output card.mcd] [--hover profile|stats|girls|raw|system]` draws the
+viewer on a card file. Without `--output` it uses the player's card 1,
+read only.
+
+### Checked (2026-12-02)
+
+- `app/tests/save_test.jai`:
+  - a card built in the test: names, Shift-JIS, signed scores, flags,
+    birthday and blood type, the icon's pixels and colours, a system file
+    with copy 0 damaged loaded from copy 1, another game's save;
+  - when present, every card in `.emu/memcard_backup/` (95/4/4 and
+    95/4/23): both copies valid, Shiori 48/25 on 4/23, the girls' clubs,
+    the player's 1/1 and A.
+- Screenshots (`--screen native-saves`) of every page on copies of the
+  95/4/23 and 95/4/4 cards and of a missing card, at 96 and 144 DPI and
+  at 1100×760, debug and release builds. The card file's SHA-256 was the
+  same before and after.
+- `engine_test`, the Python tests, `tkn` and the release launcher build.
+
+**Not checked:**
+- the live window: the double-click on the icon, the menus, the
+  Open/Import pickers, the Card 1/Card 2 switch, the reload when the game
+  saves, reopening after a restart;
+- a card from another game or a DexDrive `.gme` on screen;
+- an album later than 95/4/23 (no such test save): stats over 100, met
+  girls other than Shiori, endings, Yoshio's warning;
+- the system file's summaries for more than one album.
+
+## Image Viewer (2026-12-02)
+
+The desktop's **Image Viewer** (`app/src/ui/desk/apps/pictures.jai`) shows
+the game's pictures. It's on the desktop, under Start ▸ Programs, and Run
+`pictures` or `imgview`. Like the Music Player it's a launcher feature
+only: the patcher, the bundle and its output don't change.
+
+### Where the pictures come from
+
+`app/src/pictures/extract.jai` decodes them off the disc on a worker,
+through the virtual disc (`native/src/vdisc.jai`), so they're the
+English-patched bytes (the sports-day cards come out in English). It runs
+where the music copy runs, unless a library is already there:
+- after a patch (`app.jai`, `pictures_extract_after`) or a native build
+  (`native_side.jai`);
+- from the viewer's empty window (*Extract the pictures*), File ▸ *Extract
+  the Pictures from the Disc*, and the icon's right-click menu.
+
+What it decodes (`app/src/pictures/decode.jai`; formats in game-internals
+§7):
+- every BS still (313; categories Main screen, Dates, Events, Prologue,
+  Specials, Menus), with the MDEC decoder shared with the PC version
+  (`native/src/hle/mdec_decode.jai`) and the tables read from the EXE;
+- `FUKUTEST/EFONT162.TIM` (Other);
+- the five sports-day cards (Sports day; the tile pictures of
+  `tools/make_sports_cards.py`);
+- the 13 save icons from the EXE (Save icons, the three frames side by
+  side).
+
+332 pictures, about 28 MB, 3.6 s in a release build. They're PNG files in
+`%LOCALAPPDATA%\TokimekiPatcher\Pictures\<Category>\NAME.png`, indexed by
+`pictures.ini` (`format=1`, then `pic=category|file|title|w|h|disc
+file|offset`), written as `.part` and renamed last, like `music.ini`. A
+higher `PICTURES_FORMAT` (`library.jai`) makes the next patch or build copy
+them again: that's how later families get added to an existing library.
+Problems with single files are skipped and listed, not fatal.
+
+`render/png.jai` writes them compressed (LZ77 with fixed Huffman codes,
+`zlib_compress`), RGB when opaque, and reads PNGs back (`read_png`: 8-bit
+grey/RGB/RGBA and palettes of 1–8 bits, not interlaced) through the
+toolchain's `inflate`.
+
+### The window
+
+- **Thumbnails:** the categories at the left with their counts, a grid at
+  the right. A worker reads and shrinks each picture (tiny ones enlarged
+  by whole pixels), and the UI packs them into 1280×960 pages of 160×120
+  cells, one texture a page (`pictures/viewer.jai`). Arrows, Home/End and
+  Enter work in the grid; a double click opens.
+- **A picture:** fitted to the window at a whole number of physical
+  pixels per picture pixel, so the pixels stay square and even. The wheel,
+  + and − zoom, dragging pans, Home fits, Left/Right go through the
+  category, Backspace/Esc go back. View ▸ *Smooth* filters it instead.
+  The status bar gives the name, its size and its place in the category.
+- File ▸ *Copy to Desktop* copies the PNG into the desktop's folder.
+- A `.png` on the desktop opens in it, and so does a `.BS` or `.TIM` in
+  the CD-ROM's window: decoded straight off the disc on a worker.
+- It's in the windows reopened after a restart, and has a Help topic.
+
+### Pictures in the renderer
+
+Images are RGBA textures beside the font atlas (`render/d3d11.jai`):
+`renderer_create_image`, `renderer_update_image`, `renderer_free_image`.
+`draw_image(rect, id, uv, tint, smooth)` adds a quad of kind 2 (linear) or
+3 (nearest) that samples `t1`; the draw list is split into runs that share
+a picture. The renderer keeps each image's pixels (premultiplied), so the
+textures are made again after a device loss.
+
+**Development mode.**
+- `--pictures extract <cue> <dir>`, `--pictures list <dir>`, `--pictures
+  decode <exe> <file> <out.png>`.
+- `--screenshot out.png --screen native-pictures [--output dir] [--hover
+  view|smooth|empty|disc] [--disc cue]` draws the viewer on a library
+  (without `--output`, the player's, only read): the thumbnails, the first
+  picture (`smooth` with View ▸ Smooth), the empty window, or a still read
+  off `--disc`.
+
+### Checked (2026-12-02)
+
+- `app/tests/pictures_test.jai`: compress/inflate round trips with the
+  Adler-32, PNG write and read (RGB, RGBA, a palette with a clear colour),
+  junk refused; with the disc, all 313 stills decode, the `C_` and `X_`
+  ones at their sizes, none a flat colour.
+- The decoded pictures looked at: the school gate, the cherry blossoms of
+  NAME_SAK, the prologue's 640-wide pan, the library strip, a bedroom, the
+  English Spoon Relay card, a save icon, the shooter's two version-3
+  pictures, the TIM font.
+- Screenshots of the thumbnails (96 and 144 DPI), a picture (debug and
+  release), the empty window and a still off the disc.
+- The MDEC decoder moved to `mdec_decode.jai` unchanged (the same lines);
+  `tkn` builds.
+
+**Not checked:**
+- the live window: the icon, Start menu and Run, scrolling the grid,
+  zoom, pan, prev/next by mouse and keys, Copy to Desktop, a `.png` on
+  the desktop, the CD-ROM's `.BS`, reopening after a restart, a device
+  loss;
+- the copy after a real patch or build in the live window, and its
+  announcement;
+- the BS stills against the PC version's own frames (the decoder is the
+  same, the VLC stage is the launcher's).
+
+**Not in it yet** (later phases): the portraits (`BUSTUP/`), event
+pictures (`EVENT/`), the scene animations (`*_SD/`), the ending's pictures
+(`LASTPHOT/`, `END_OBJ/`, `STAFF2/`), the UI sheets, the battle
+backgrounds, the movies.
+
 ## How it relates to the Python patcher
 
 Python stays the single source of truth. The app doesn't read
@@ -611,7 +827,7 @@ The GUI accepts a path too (`TokimekiPatcher.exe game.cue`, or a file
 dropped on the exe), plus developer flags:
 - `--timing`: startup phases and frame times;
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
-- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`:
+- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`:
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`
@@ -627,11 +843,13 @@ dropped on the exe), plus developer flags:
 | `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
 | `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens) |
-| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper); `sounds.jai` makes and plays the system sounds; `system.jai` the boot and shutdown screens, the screen savers, the clock's calendar, the tray's balloons and build icon, the Shut Down dialog and the windows reopened |
+| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper), `saves` (the Save Viewer); `sounds.jai` makes and plays the system sounds; `system.jai` the boot and shutdown screens, the screen savers, the clock's calendar, the tray's balloons and build icon, the Shut Down dialog and the windows reopened |
+| `app/src/saves/` | `tokisave.jai`: Tokimeki Memorial's saves on a card, read for the Save Viewer (game-internals §15) |
 | `app/src/music/` | The Music Player's library (`library.jai`, `titles.jai`), copy from the disc (`extract.jai`), playback thread (`player.jai`) and SEQ sequencer (`seq.jai`) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |
+| `app/tests/save_test.jai` | The save parser on a card built in the test, and on `.emu/memcard_backup/` when present |
 | `tools/app/capture.ps1` | Launches the app, sends clicks/keys, saves a picture of its own window |
 
 ## The engine
@@ -697,8 +915,9 @@ function per instance:
   marching dashed border (drop zone, focus ring);
 - or samples the SDF font atlas (with outline and weight).
 
-Rotation is applied in the vertex shader. There are no textures besides the
-atlas, so everything is resolution-independent and crisp at any DPI.
+Rotation is applied in the vertex shader. Apart from the atlas, the only
+textures are pictures (the Image Viewer's, "Pictures in the renderer"), so
+everything else is resolution-independent and crisp at any DPI.
 
 **D3D11 backend:**
 - flip-model swap chain (`FLIP_DISCARD`, `FLIP_SEQUENTIAL` fallback),

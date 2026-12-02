@@ -4,7 +4,7 @@
 // file in apps/).
 
 Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; EXPLORER; FILE_DIALOG;
-                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; SHUTDOWN; }
+                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; SHUTDOWN; SAVES_VIEWER; IMAGE_VIEWER; }
 
 Win_Class :: struct {
     kind:       Win_Kind;
@@ -39,6 +39,8 @@ WIN_CLASSES :: Win_Class.[
     .{kind = .CALC, key = "calc", w = 330, h = 330, resizable = false, status = false},
     .{kind = .MINES, key = "mines", w = 236, h = 339, resizable = false, status = false},
     .{kind = .SHUTDOWN, key = "", w = 460, h = 250, resizable = false, status = false},
+    .{kind = .SAVES_VIEWER, key = "saveview", w = 720, h = 520, min_w = 560, min_h = 400},
+    .{kind = .IMAGE_VIEWER, key = "imageview", w = 760, h = 540, min_w = 480, min_h = 340},
 ];
 #assert WIN_CLASSES.count == #run enum_highest_value(Win_Kind) + 1;
 
@@ -61,6 +63,8 @@ window_menu_bar :: (w: *Desk_Win) -> [] Bar_Menu {
       case .TRASH;   return Bar_Menu.[.{"&File", .FILE}, .{"&Edit", .EDIT}, .{"&Help", .HELP}];
       case .LETTER;  return Bar_Menu.[.{"&File", .FILE}, .{"&Help", .HELP}];
       case .EXPLORER; return Bar_Menu.[.{"&File", .FILE}, .{"&Edit", .EDIT}, .{"&View", .VIEW}, .{"&Help", .HELP}];
+      case .SAVES_VIEWER; return Bar_Menu.[.{"&File", .FILE}, .{"&View", .VIEW}, .{"&Help", .HELP}];
+      case .IMAGE_VIEWER; return Bar_Menu.[.{"&File", .FILE}, .{"&View", .VIEW}, .{"&Help", .HELP}];
     }
     return .[];
 }
@@ -92,6 +96,8 @@ window_title :: (w: *Desk_Win) -> string {
       case .CALC;       return "Calculator";
       case .MINES;      return "Heart Sweeper";
       case .SHUTDOWN;   return "Shut Down ときめき OS";
+      case .SAVES_VIEWER; return saves_window_title(w);
+      case .IMAGE_VIEWER; return pictures_window_title(w);
     }
     return "";
 }
@@ -114,6 +120,8 @@ window_icon :: (w: *Desk_Win) -> Icon_Kind {
       case .FIND_TEXT;  return .FIND;
       case .CALC;       return .CALC;
       case .MINES;      return .GAME;
+      case .SAVES_VIEWER; return .CARD;
+      case .IMAGE_VIEWER; return .IMAGE_VIEWER;
     }
     return .APP;
 }
@@ -134,6 +142,8 @@ window_status :: (w: *Desk_Win, r: Rect) -> string, string {
       case .EXPLORER; a, b := explore_status(w); return a, b;
       case .CONTROL;  return tprint("% objects", PANEL_NAMES.count), "";
       case .FIND_FILES; return find_files_status(w), "";
+      case .SAVES_VIEWER; a, b := saves_window_status(w); return a, b;
+      case .IMAGE_VIEWER; a, b := pictures_window_status(w); return a, b;
     }
     return "", "";
 }
@@ -160,6 +170,8 @@ draw_window_body :: (w: *Desk_Win, body: Rect, active: bool) {
       case .CALC;       draw_calculator(w, body, active);
       case .MINES;      draw_mines(w, body, active);
       case .SHUTDOWN;   draw_shutdown(w, body);
+      case .SAVES_VIEWER; draw_save_viewer(w, body, active);
+      case .IMAGE_VIEWER; draw_image_viewer(w, body, active);
     }
 }
 
@@ -174,6 +186,8 @@ window_about :: (w: *Desk_Win) -> title: string, text: string {
       case .FIND_FILES; return "About Find", "Find: All Files\nfor ときめき OS\n\nLooks for notes and folders on the desktop by their name and by what's written in them.";
       case .CALC;    return "About Calculator", "Calculator\nVersion 4.00 for ときめき OS\n\nFor working out how many weeks are left until graduation.";
       case .MINES;   return "About Heart Sweeper", "Heart Sweeper\nVersion 1.0 for ときめき OS\n\nOpen every square without a broken heart. Right-click to mark one with a love letter.";
+      case .SAVES_VIEWER; return "About Save Viewer", "Save Viewer\nVersion 1.0 for ときめき OS\n\nShows what's on a memory card and what's in Tokimeki Memorial's saves: the date, your stats, the girls you've met. It only reads the card; it never changes a save.";
+      case .IMAGE_VIEWER; return "About Image Viewer", "Image Viewer\nVersion 1.0 for ときめき OS\n\nShows the game's pictures, extracted from your disc: the scenes behind the dialogue, the dates and events, the prologue and more. They're plain PNG files in your Pictures library, so other programs can open them too.";
       case .EXPLORER; return "About Exploring", "Exploring\nVersion 4.00 for ときめき OS\n\nShows the folders on your desktop, the game's disc (read-only) and your memory cards.";
     }
     return "About", "ときめき OS";

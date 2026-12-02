@@ -1,0 +1,177 @@
+// Decoding the pictures off the disc (pictures/library.jai has the layout).
+// Runs on a Task after the launcher patched the disc or built the PC
+// version, or from the Image Viewer's button; never in the patch engine or
+// the CLI. The disc is opened read-only through the virtual disc
+// (native/src/vdisc.jai), which applies the English patch as it reads: the
+// translated pictures come out in English.
+
+Pictures_Task :: struct {
+    #as using task: Task;
+    disc_path: string;   // heap
+    bundle:    *Bundle;
+    folder:    string;   // heap
+    done:      s64;      // pictures handled so far (progress)
+    total:     s64;
+    written:   s64;
+    skipped:   s64;      // pictures that didn't decode (problems says why)
+    problems:  [..] string;   // heap
+    cancel:    bool;
+    ok:        bool;
+    error:     string;   // heap
+}
+
+start_pictures_extract :: (disc_path: string, bundle: *Bundle) -> *Pictures_Task {
+    t := New(Pictures_Task);
+    t.disc_path = copy_string(disc_path);
+    t.bundle = bundle;
+    t.folder = copy_string(pictures_folder());
+    task_start(t, pictures_extract_work);
+    return t;
+}
+
+free_pictures_task :: (t: *Pictures_Task) {
+    free(t.disc_path);
+    free(t.folder);
+    free(t.error);
+    for t.problems  free(it);
+    array_free(t.problems);
+    free(t);
+}
+
+pictures_extract_fraction :: (t: *Pictures_Task) -> float {
+    if t.total <= 0  return 0;
+    return clamp(cast(float) t.done / cast(float) t.total, 0, 1);
+}
+
+// The category of a BS still, by its folder and name (game-internals §7:
+// the sizes each prefix is drawn at).
+bs_category :: (path: string) -> string {
+    name := path_name(path);
+    if begins_with(path, "CDROM/PROLODIR/")  return "Prologue";
+    if begins_with(path, "CDROM/BS/") {
+        if begins_with(name, "C_")  return "Main screen";   // 320x88, the main screen's scene strip
+        if begins_with(name, "D_")  return "Dates";
+        if begins_with(name, "I_")  return "Events";
+        if begins_with(name, "P_")  return "Prologue";
+        if begins_with(name, "X_")  return "Specials";      // 320x240
+    }
+    if begins_with(path, "CDROM/TACO/")  return "Specials";   // the shooter's attract pictures (BS version 3)
+    if begins_with(path, "CDROM/NAME_ENT/") || begins_with(path, "CDROM/FUKUTEST/")  return "Menus";
+    return "Other";
+}
+
+#scope_file
+
+pictures_extract_work :: (task: *Task) {
+    t := cast(*Pictures_Task) task;
+    defer reset_temporary_storage();
+    fail :: (message: string) #expand { t.error = copy_string(message); `return; }
+
+    if !t.folder.count  fail("There's no folder to keep the pictures in.");
+    check := check_disc(t.disc_path, t.bundle);   // in temporary storage: nothing to free
+    vd, ok, error := vdisc_open(*check, t.bundle);
+    if !ok  fail(error);
+    defer vdisc_close(*vd);
+    entries, problem := iso_list(*vd);
+    if problem  fail(problem);
+
+    // A library without pictures.ini is never shown, so it goes first.
+    ini_path := path_combine(t.folder, "pictures.ini");
+    os_make_directory(t.folder);
+    if os_path_kind(ini_path) == .FILE && !os_delete_file(ini_path)  fail(tprint("Couldn't replace %: %", ini_path, os_error_string()));
+    for PICTURE_CATEGORIES  os_make_directory(path_combine(t.folder, it));
+
+    ini: String_Builder;   // on the heap: each picture's temporary memory is released after it
+    defer free_buffers(*ini);
+    print_to_builder(*ini, "format=%\n", PICTURES_FORMAT);
+
+    exe_entry := iso_find(entries, GAME_EXE);
+    if !exe_entry  fail("The game's program (SLPM_86.053) isn't on the disc.");
+    exe, exe_problem := vdisc_read_file(*vd, exe_entry.lba, exe_entry.size);
+    if exe_problem  fail(exe_problem);
+    defer array_free(exe);
+    tables := bs_tables_from_exe(exe);
+
+    stills: [..] *Iso_Entry;
+    stills.allocator = temp;
+    for * entries  if !it.is_dir && ends_with(it.path, ".BS")  array_add(*stills, it);
+    tims: [..] *Iso_Entry;
+    tims.allocator = temp;
+    for * entries  if !it.is_dir && ends_with(it.path, ".TIM")  array_add(*tims, it);
+    t.total = stills.count + tims.count + SPORTS_CARDS.count + SAVE_ICON_COUNT;
+
+    // One picture into the library (consumes p).
+    save :: (p: *Picture, category: string, name: string, title: string, source: string, offset: s64) #expand {
+        defer free_picture(p);
+        file := tprint("%\\%.png", category, name);
+        out := path_combine(t.folder, file);
+        if !write_png_rgba(out, p.w, p.h, p.rgba)  fail(tprint("Couldn't write %.", out));
+        print_to_builder(*ini, "pic=%|%|%|%|%|%|%\n", category, file, title, p.w, p.h, source, offset);
+        t.written += 1;
+    }
+    skip :: (what: string, why: string) #expand {
+        array_add(*t.problems, sprint("%: %", what, why));
+        t.skipped += 1;
+    }
+
+    // --- The BS stills: the scenes behind the dialogue.
+    for e: stills {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
+        if read_problem  fail(read_problem);
+        p, decode_problem := bs_decode(data, *tables);
+        array_free(data);
+        if decode_problem { skip(e.path, decode_problem); continue; }
+        name := path_strip_extension(path_name(e.path));
+        save(*p, bs_category(e.path), name, name, e.path, 0);
+    }
+
+    // --- TIM files.
+    for e: tims {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
+        if read_problem  fail(read_problem);
+        p, decode_problem := tim_decode(data);
+        array_free(data);
+        if decode_problem { skip(e.path, decode_problem); continue; }
+        name := path_strip_extension(path_name(e.path));
+        save(*p, "Other", name, name, e.path, 0);
+    }
+
+    // --- The sports day's instruction cards.
+    for card, k: SPORTS_CARDS {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        e := iso_find(entries, card.file);
+        if !e { skip(card.file, "not on the disc"); continue; }
+        data, read_problem := vdisc_read_file(*vd, e.lba, e.size);
+        if read_problem  fail(read_problem);
+        p, decode_problem := tile_card_decode(data, card);
+        array_free(data);
+        if decode_problem { skip(card.file, decode_problem); continue; }
+        name := tprint("%_%", path_strip_extension(path_name(card.file)), k + 1);
+        save(*p, "Sports day", name, card.title, card.file, card.tiles);
+    }
+
+    // --- The memory card icons.
+    for k: 0..SAVE_ICON_COUNT - 1 {
+        if t.cancel  return;
+        defer t.done += 1;
+        auto_release_temp();
+        p, decode_problem := save_icon_decode(exe, k);
+        if decode_problem { skip(tprint("icon %", k + 1), decode_problem); continue; }
+        name := tprint("ICON_%", formatInt(k + 1, minimum_digits = 2));
+        save(*p, "Save icons", name, tprint("Save icon %", k + 1), GAME_EXE, SAVE_ICON_TABLE + 4 * k);
+    }
+
+    // Last: the list, so a library is only ever shown whole.
+    part := tprint("%.part", ini_path);
+    if !write_entire_file(part, builder_to_string(*ini,, temp))  fail(tprint("Couldn't write %.", part));
+    if !os_move_replace(part, ini_path)  fail(tprint("Couldn't write %: %", ini_path, os_error_string()));
+    t.ok = true;
+}

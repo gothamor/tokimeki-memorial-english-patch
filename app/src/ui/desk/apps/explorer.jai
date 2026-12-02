@@ -289,12 +289,12 @@ disc_listing_load :: () {
     t.bundle = *app.bundle;
     work :: (task: *Task) {
         t := cast(*Disc_List_Task) task;
-        check := check_disc(t.disc_path, t.bundle);
-        defer disc_check_free(*check);
+        check := check_disc(t.disc_path, t.bundle);   // in temporary storage: nothing to free
         vd, ok, error := vdisc_open(*check, t.bundle);
         if !ok { t.error = copy_string(error); return; }
         defer vdisc_close(*vd);
         entries, problem := iso_list(*vd);
+        defer { for entries  free(it.path); array_free(entries); }
         if problem.count { t.error = copy_string(problem); return; }
         for entries {
             e := it;
@@ -351,19 +351,47 @@ explore_open :: (w: *Desk_Win, e: Explore_Entry, from: Rect) {
       case .CONTROL;  desk_do(.CONTROL_PANEL, from = from);
       case .TRASH;    for files.items  if it.kind == .TRASH { open_item(it, from); break; }
       case .DISC_FILE;
+        if ends_with_nocase(e.label, ".BS") || ends_with_nocase(e.label, ".TIM") { open_image_viewer_on(e.path, nat.disc_path, from); return; }
         desk_message(.INFO, e.label, tprint("%\n\n% bytes, at sector % of the disc.\nThis file is part of the game's disc; it can only be read.", e.type, e.size, e.lba));
       case .SAVE_FILE;
-        open_card_properties(e.path, from);
+        open_save_viewer_on(e.path, from);
     }
 }
 
-// A memory card's saves (its Properties).
+// A card file in the Save Viewer: the game's card 1 or 2 as itself, any other as a file.
+open_save_viewer_on :: (path: string, from := Rect.{}) {
+    same :: (a: string, b: string) -> bool {
+        if a.count != b.count  return false;
+        for i: 0..a.count - 1 {
+            x, y := to_lower(a[i]), to_lower(b[i]);
+            if x == #char "\\"  x = #char "/";
+            if y == #char "\\"  y = #char "/";
+            if x != y  return false;
+        }
+        return true;
+    }
+    for slot: 1..2 {
+        if nat.saves_dir.count && same(path, saves_card_path(cast(s32) slot)) {
+            open_save_viewer(slot = cast(s32) slot, from = from);
+            return;
+        }
+    }
+    open_save_viewer(path, from = from);
+}
+
+// A memory card's saves (its Properties). The Save Viewer shows more.
 open_card_properties :: (path: string, from: Rect) {
     data, ok := read_entire_file(path, log_errors = false);
     names: [..] string;
-    if ok  names = card_file_names(cast([] u8) data);
+    if ok {
+        image := card_image_from_file(cast([] u8) data);   // a .gme has a header first
+        names = card_file_names(image);
+        free(image.data);
+    }
+    defer { for names  free(it); array_free(names); }
     text := tprint("%\n\n", path_filename(path));
-    if !names.count  text = tprint("%No saves on this card.", text);
+    if !ok                text = tprint("%Can't read this card.", text);
+    else if !names.count  text = tprint("%No saves on this card.", text);
     else {
         text = tprint("%% save%:\n", text, names.count, ifx names.count == 1 then "" else "s");
         for names  text = tprint("%- %\n", text, it);

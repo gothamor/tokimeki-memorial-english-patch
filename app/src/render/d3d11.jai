@@ -2,8 +2,9 @@
 //
 // The rest of the app only uses the procedures in "Backend interface" below;
 // a Vulkan (Linux) or Metal (macOS) backend implements the same ones.
-// Everything is one instanced draw of `Instance` quads with the shaders in
-// shaders.hlsl, compiled at build time.
+// Everything is instanced draws of `Instance` quads with the shaders in
+// shaders.hlsl, compiled at build time: one draw, split only where the
+// picture (renderer_create_image) bound for images changes.
 
 #scope_file
 kernel32r :: #library,system "kernel32";
@@ -41,12 +42,25 @@ constants:       *ID3D11Buffer;
 blend_state:     *ID3D11BlendState;
 raster_state:    *ID3D11RasterizerState;
 sampler:         *ID3D11SamplerState;
+point_sampler:   *ID3D11SamplerState;   // pictures drawn without smoothing
 atlas_view:      *ID3D11ShaderResourceView;
 back_w, back_h:  u32;
 occluded:        bool;
 frame_slot_taken: bool;
 device_lost:     bool;
 atlas_source:    struct { width, height: s64; pixels: *u8; };   // kept to rebuild after a device loss
+
+// Pictures (the Image Viewer): RGBA textures, each kept on the CPU too
+// (premultiplied), so a lost device or a device made later (the startup
+// worker) gets them back without their owners knowing. Id = index + 1.
+Image_Slot :: struct {
+    used:    bool;
+    w, h:    s64;
+    pixels:  [] u8;                          // heap, premultiplied RGBA
+    texture: *ID3D11Texture2D;
+    view:    *ID3D11ShaderResourceView;      // null until made (draw_instances)
+}
+images: [..] Image_Slot;
 DXGI_STATUS_OCCLUDED_ :: cast(HRESULT) 0x087A0001;
 
 check :: (hr: HRESULT, what: string) -> bool {
@@ -172,7 +186,49 @@ renderer_init :: (hwnd: HWND) -> bool {
     sd.AddressU = .CLAMP; sd.AddressV = .CLAMP; sd.AddressW = .CLAMP;
     sd.MaxLOD = 1000;
     if !check(ID3D11Device_CreateSamplerState(device, *sd, *sampler), "CreateSamplerState")  return false;
+    sd.Filter = .MIN_MAG_MIP_POINT;
+    if !check(ID3D11Device_CreateSamplerState(device, *sd, *point_sampler), "CreateSamplerState(point)")  return false;
     return true;
+}
+
+// A picture for draw_image: `rgba` is w*h straight-alpha RGBA, copied.
+// Returns its id (> 0), or 0 for an empty picture.
+renderer_create_image :: (w: s64, h: s64, rgba: *u8) -> s32 {
+    if w <= 0 || h <= 0  return 0;
+    slot: *Image_Slot;
+    id: s32;
+    for * images  if !it.used { slot = it; id = cast(s32) it_index + 1; break; }
+    if !slot { slot = array_add(*images); id = cast(s32) images.count; }
+    slot.* = .{used = true, w = w, h = h};
+    slot.pixels = NewArray(w * h * 4, u8);
+    premultiply_into(slot.pixels.data, rgba, w * h);
+    return id;
+}
+
+// Replaces a w*h region at (x, y) of a picture (rows `pitch` bytes apart).
+renderer_update_image :: (id: s32, x: s64, y: s64, w: s64, h: s64, rgba: *u8, pitch: s64) {
+    slot := image_slot(id);
+    if !slot || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > slot.w || y + h > slot.h  return;
+    for row: 0..h - 1  premultiply_into(slot.pixels.data + ((y + row) * slot.w + x) * 4, rgba + row * pitch, w);
+    if slot.texture {
+        box := D3D11_BOX.{left = xx x, top = xx y, front = 0, right = xx (x + w), bottom = xx (y + h), back = 1};
+        ID3D11DeviceContext_UpdateSubresource(ctx, xx slot.texture, 0, *box, slot.pixels.data + (y * slot.w + x) * 4, xx (slot.w * 4), 0);
+    }
+}
+
+renderer_free_image :: (id: s32) {
+    slot := image_slot(id);
+    if !slot  return;
+    safe_release_and_reset(*slot.view);
+    safe_release_and_reset(*slot.texture);
+    array_free(slot.pixels);
+    slot.* = .{};
+}
+
+renderer_image_size :: (id: s32) -> s64, s64 {
+    slot := image_slot(id);
+    if !slot  return 0, 0;
+    return slot.w, slot.h;
 }
 
 renderer_upload_atlas :: (width: s64, height: s64, pixels: *u8) -> bool {
@@ -299,6 +355,8 @@ release_everything :: () {
     if ctx { ID3D11DeviceContext_ClearState(ctx); ID3D11DeviceContext_Flush(ctx); }
     safe_release_and_reset(*rtv);
     safe_release_and_reset(*atlas_view);
+    for * images { safe_release_and_reset(*it.view); safe_release_and_reset(*it.texture); }   // remade from their pixels
+    safe_release_and_reset(*point_sampler);
     safe_release_and_reset(*sampler);
     safe_release_and_reset(*raster_state);
     safe_release_and_reset(*blend_state);
@@ -329,6 +387,49 @@ create_target :: () -> bool {
     back_w = td.Width;
     back_h = td.Height;
     return true;
+}
+
+image_slot :: (id: s32) -> *Image_Slot {
+    if id <= 0 || id > images.count || !images[id - 1].used  return null;
+    return *images[id - 1];
+}
+
+premultiply_into :: (dest: *u8, src: *u8, count: s64) {
+    for i: 0..count - 1 {
+        s := src + i * 4;
+        d := dest + i * 4;
+        a := cast(u32) s[3];
+        d[0] = cast(u8) ((s[0] * a + 127) / 255);
+        d[1] = cast(u8) ((s[1] * a + 127) / 255);
+        d[2] = cast(u8) ((s[2] * a + 127) / 255);
+        d[3] = s[3];
+    }
+}
+
+// The picture's view, made on first use (after a device loss too).
+image_view :: (id: s32) -> *ID3D11ShaderResourceView {
+    slot := image_slot(id);
+    if !slot  return null;
+    if !slot.view && device {
+        td: D3D11_TEXTURE2D_DESC;
+        td.Width = xx slot.w;
+        td.Height = xx slot.h;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = .R8G8B8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.Usage = .DEFAULT;
+        td.BindFlags = .SHADER_RESOURCE;
+        init: D3D11_SUBRESOURCE_DATA;
+        init.pSysMem = slot.pixels.data;
+        init.SysMemPitch = xx (slot.w * 4);
+        if !check(ID3D11Device_CreateTexture2D(device, *td, *init, *slot.texture), "CreateTexture2D(image)")  return null;
+        if !check(ID3D11Device_CreateShaderResourceView(device, xx slot.texture, null, *slot.view), "CreateShaderResourceView(image)") {
+            safe_release_and_reset(*slot.texture);
+            return null;
+        }
+    }
+    return slot.view;
 }
 
 draw_instances :: (target: *ID3D11RenderTargetView, width: u32, height: u32, instances: [] Instance, clear: Color, time: float) {
@@ -378,6 +479,24 @@ draw_instances :: (target: *ID3D11RenderTargetView, width: u32, height: u32, ins
     ID3D11DeviceContext_PSSetShader(ctx, pixel_shader, null, 0);
     ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, *constants);
     ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, *atlas_view);
-    ID3D11DeviceContext_PSSetSamplers(ctx, 0, 1, *sampler);
-    ID3D11DeviceContext_DrawInstanced(ctx, 4, xx instances.count, 0, 0);
+    samplers := (*ID3D11SamplerState).[sampler, point_sampler];
+    ID3D11DeviceContext_PSSetSamplers(ctx, 0, 2, samplers.data);
+
+    // One draw for each run that shares a picture (instances that aren't
+    // pictures join whichever run they're in). IMAGE_KIND: draw.jai.
+    bound: s32 = 0;
+    start := 0;
+    for inst, i: instances {
+        if inst.params[3] < IMAGE_KIND - 0.5  continue;
+        id := cast(s32) inst.extra[1];
+        if id == bound  continue;
+        if i > start  ID3D11DeviceContext_DrawInstanced(ctx, 4, xx (i - start), 0, xx start);
+        start = i;
+        bound = id;
+        view := image_view(id);
+        ID3D11DeviceContext_PSSetShaderResources(ctx, 1, 1, *view);
+    }
+    ID3D11DeviceContext_DrawInstanced(ctx, 4, xx (instances.count - start), 0, xx start);
+    null_view: *ID3D11ShaderResourceView;
+    ID3D11DeviceContext_PSSetShaderResources(ctx, 1, 1, *null_view);
 }

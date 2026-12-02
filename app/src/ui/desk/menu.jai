@@ -170,8 +170,11 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
           case .APP;
             add(ifx built then "Rebuild" else "Build", ifx built then Desk_Action.REBUILD else .BUILD, enabled = nat.has_check && !busy);
           case .SAVES;
-            add("Import Memory Card...", .CARD);
+            add("Save Viewer", .CARD);
+            add("Import Memory Card...", .CARD_IMPORT);
             add("Open in Windows", .SAVES_IN_WINDOWS);
+          case .IMAGES;
+            add("Extract the Pictures from the Disc", .IMAGE_EXTRACT, enabled = !pictures.lib.ok && !pictures.extract && music_known_disc().count > 0 && !busy);
           case .MUSIC;
             add("Copy the Music from the Disc", .MUSIC_EXTRACT, enabled = !music.lib.ok && !music.extract && music_known_disc().count > 0 && !busy);
           case .TRASH;
@@ -283,7 +286,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             add(ifx built then "Rebuild the PC version" else "Build the PC version", ifx built then Desk_Action.REBUILD else .BUILD,
                 enabled = nat.has_check && !busy, icon = .FOLDER, has_icon = true);
             add("Choose a disc...", .DISC, enabled = !nat.build, icon = .CDROM, has_icon = true);
-            add("Import memory card...", .CARD, enabled = !nat.play && !nat.dialog_task && !app.dialog_task, icon = .CARD, has_icon = true);
+            add("Import memory card...", .CARD_IMPORT, enabled = !nat.play && !nat.dialog_task && !app.dialog_task, icon = .CARD, has_icon = true);
             sep();
             submenu("Programs", .PROGRAMS, .FOLDER, true);
             submenu("Documents", .DOCUMENTS, .FOLDER_TEAL, true);
@@ -298,6 +301,8 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             submenu("Games", .GAMES, .FOLDER, true);
             add("ときめき.exe", .PLAY, enabled = nat.has_check && !busy, icon = .APP, has_icon = true);
             add("Music Player", .MUSIC, icon = .MUSIC, has_icon = true);
+            add("Image Viewer", .IMAGE_VIEWER, icon = .IMAGE_VIEWER, has_icon = true);
+            add("Save Viewer", .CARD, icon = .CARD, has_icon = true);
             add("Exploring", .MY_COMPUTER, icon = .COMPUTER, has_icon = true);
             add("English Disc Patcher", .PATCHER, icon = .DISC, has_icon = true);
             add("Internet", .WEB, icon = .WEB, has_icon = true);
@@ -745,6 +750,43 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
             add("&Back", .EX_BACK, enabled = w.history.count > 0, shortcut = "Alt+Left");
             add("&Up One Level", .EX_UP, enabled = explore_can_up(w), shortcut = "Backspace");
             add("&Refresh", .REFRESH, shortcut = "F5");
+          case .HELP; about();
+        }
+      case .IMAGE_VIEWER;
+        st := w.pics;
+        viewing := st && st.viewing;
+        if id == {
+          case .FILE;
+            add("&Copy to Desktop", .IMG_COPY, enabled = viewing && st.image != 0 && files.folder.count > 0);
+            add("&Extract the Pictures from the Disc", .IMAGE_EXTRACT, enabled = !pictures.lib.ok && !pictures.extract && music_known_disc().count > 0);
+            sep();
+            close();
+          case .VIEW;
+            add("&Thumbnails", .IMG_THUMBNAILS, enabled = viewing && pictures.lib.ok, shortcut = "Backspace");
+            add("&Previous", .IMG_PREV, enabled = viewing && st.shown >= 0, shortcut = "Left");
+            add("&Next", .IMG_NEXT, enabled = viewing && st.shown >= 0, shortcut = "Right");
+            sep();
+            add("Zoom &In", .ZOOM_IN, enabled = viewing, shortcut = "+");
+            add("Zoom &Out", .ZOOM_OUT, enabled = viewing, shortcut = "-");
+            add("&Fit to Window", .ZOOM_FIT, enabled = viewing, check = xx ifx viewing && st.zoom == 0 then 2 else 0, shortcut = "Home");
+            add("&Actual Size", .ZOOM_ACTUAL, enabled = viewing, check = xx ifx viewing && st.zoom == 1 then 2 else 0);
+            sep();
+            add("&Smooth", .IMG_SMOOTH, check = xx ifx st && st.smooth then 1 else 0);
+          case .HELP; about();
+        }
+      case .SAVES_VIEWER;
+        slot := ifx w.saves then w.saves.slot else 1;
+        if id == {
+          case .FILE;
+            add("&Open Card...", .SAVES_OPEN);
+            add("&Import into Card 1...", .CARD_IMPORT, enabled = !nat.play && !nat.dialog_task && !app.dialog_task);
+            sep();
+            close();
+          case .VIEW;
+            add("Card &1", .SAVES_CARD1, check = xx ifx slot == 1 then 2 else 0);
+            add("Card &2", .SAVES_CARD2, check = xx ifx slot == 2 then 2 else 0);
+            sep();
+            add("&Refresh", .SAVES_REFRESH, shortcut = "F5");
           case .HELP; about();
         }
     }

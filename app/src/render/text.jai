@@ -105,6 +105,9 @@ Text_Style :: struct {
     tracking:  float;              // extra pixels between letters
 }
 
+// Whether the atlas has a character (it has a subset of kanji).
+font_has_glyph :: (font: Font_Id, cp: u32) -> bool { return find_glyph(*fonts[font], cp) != null; }
+
 text_width :: (text: string, style: Text_Style) -> float {
     w: float = 0;
     s := text;

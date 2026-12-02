@@ -20,6 +20,7 @@
 #load "hle/hooks.jai";
 #load "hle/libetc.jai";
 #load "hle/libcd.jai";
+#load "hle/card_image.jai";
 #load "hle/memcard.jai";
 #load "hle/libgpu.jai";
 #load "hle/mdec.jai";

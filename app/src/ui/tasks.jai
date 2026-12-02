@@ -118,7 +118,7 @@ free_output_task :: (t: *Output_Task) {
 // the app window: Windows keeps it on top and disables the window behind it,
 // while the app keeps animating instead of stopping until it closes.
 
-Dialog_Purpose :: enum u8 { DISC; OUTPUT; CARD; }
+Dialog_Purpose :: enum u8 { DISC; OUTPUT; CARD; CARD_VIEW; }   // CARD imports a card; CARD_VIEW opens one in the Save Viewer
 
 Dialog_Task :: struct {
     #as using task: Task;
@@ -139,7 +139,7 @@ start_dialog_task :: (purpose: Dialog_Purpose, title: string, start_folder: stri
         t := cast(*Dialog_Task) task;
         com_thread_begin();
         folder := ifx t.start_folder.count then t.start_folder else known_folder(.DOWNLOADS);
-        t.result = copy_string(pick_file(t.title, folder, t.pick_folder, cards = t.purpose == .CARD));
+        t.result = copy_string(pick_file(t.title, folder, t.pick_folder, cards = t.purpose == .CARD || t.purpose == .CARD_VIEW));
         com_thread_end();
         reset_temporary_storage();
     }

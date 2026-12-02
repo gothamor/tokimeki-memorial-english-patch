@@ -1,0 +1,380 @@
+// Decoders for the game's pictures, for the Image Viewer (pictures/extract.jai).
+// Pure procedures: bytes from the disc in, straight-alpha RGBA out (heap).
+// docs/game-internals.md §7 "Graphics" has the formats.
+
+Picture :: struct {
+    w, h: s64;
+    rgba: [] u8;   // heap: w * h * 4
+}
+
+free_picture :: (p: *Picture) { array_free(p.rgba); p.* = .{}; }
+
+// A PlayStation colour (BGR555, bit 15 the semi-transparency flag) as
+// 0xAABBGGRR; 0x0000 is transparent, as the GPU draws it.
+psx_color :: (c: u16) -> u32 {
+    if c == 0  return 0;
+    five :: (v: u32) -> u32 { return (v << 3) | (v >> 2); }
+    r := five(c & 31); g := five((c >> 5) & 31); b := five((c >> 10) & 31);
+    return 0xFF000000 | r | (g << 8) | (b << 16);
+}
+
+put_pixel :: inline (p: *Picture, x: s64, y: s64, color: u32) {
+    if x < 0 || y < 0 || x >= p.w || y >= p.h  return;
+    (cast(*u32) p.rgba.data)[y * p.w + x] = color;
+}
+
+new_picture :: (w: s64, h: s64) -> Picture {
+    p: Picture;
+    p.w = w;
+    p.h = h;
+    p.rgba = NewArray(w * h * 4, u8);
+    return p;
+}
+
+// --- BS stills (MDEC) ---------------------------------------------------
+// A BS file: u16 size of the decoded stream in words, 0x3800, the
+// quantization scale, the version (1 on this disc), then the bitstream in
+// little-endian 16-bit words, read most significant bit first. Each block:
+// the DC coefficient in 10 raw bits, then MPEG-1's AC codes (table B.14)
+// up to "10" (end of block); "000001" escapes a 6-bit run and 10-bit level.
+// Version 3 (the shooter's two pictures in TACO/) codes each DC as a
+// difference from the last block of its kind (Cr, Cb, Y), MPEG-1's DC size
+// codes, times 4.
+// The run-length stream goes to the MDEC decoder the PC version uses
+// (native/src/hle/mdec.jai), with the quantization and IDCT tables read
+// from the game's EXE like libpress's MDEC_rest(0) uploads them.
+// The picture is macroblocks of 16x16, column by column, as the game's
+// still decoder 0x800536AC reads them out (docs: game-internals §7 "BS").
+
+Bs_Tables :: struct {
+    ok:      bool;
+    quant_y: [64] u8;
+    quant_c: [64] u8;
+    scale:   [64] s16;
+}
+
+BS_QUANT_ADDR :: 0x800C_A380;   // MDEC_in command 0x40000001, then the two 64-byte tables
+BS_IDCT_ADDR  :: 0x800C_A404;   // command 0x60000000, then 64 s16
+
+// The tables from SLPM_86.053's bytes.
+bs_tables_from_exe :: (exe: [] u8) -> Bs_Tables {
+    t: Bs_Tables;
+    if exe.count < 0x800  return t;
+    load := (cast(*u32) (exe.data + 0x18)).*;
+    at :: (addr: u32) -> s64 #expand { return cast(s64) addr - cast(s64) load + 0x800; }
+    q := at(BS_QUANT_ADDR) + 4;
+    s := at(BS_IDCT_ADDR) + 4;
+    if q < 0x800 || s < 0x800 || q + 128 > exe.count || s + 128 > exe.count  return t;
+    memcpy(t.quant_y.data, exe.data + q, 64);
+    memcpy(t.quant_c.data, exe.data + q + 64, 64);
+    memcpy(t.scale.data, exe.data + s, 128);
+    t.ok = true;
+    return t;
+}
+
+// The sizes the game passes to its still decoder, by macroblock count
+// (every call site, read from the EXE and overlays; game-internals §7).
+BS_SIZES :: struct { blocks: s64; w: s64; h: s64; }.[
+    .{120, 320,  88},   // the main screen's scene strip (EXE 0x8005758C), decoded 96 high
+    .{200, 320, 160},   // dates and events (EXE, DATE/DATE2.EXN)
+    .{240, 384, 160},   // the wide date scenes (DATE.EXN 0x80146514)
+    .{300, 320, 240},   // full screen (ENDING, ETC, TACO, NAME_ENT.EXN)
+    .{400, 640, 160},   // the prologue's pan (NAME_ENT.EXN 0x801457FC)
+];
+
+bs_decode :: (file: [] u8, tables: *Bs_Tables) -> Picture, error: string {
+    if !tables.ok  return .{}, "The game's MDEC tables weren't found.";
+    if file.count < 16  return .{}, "Too short for a BS picture.";
+    header := cast(*u16) file.data;
+    version := header[3];
+    if header[1] != 0x3800 || version < 1 || version > 3  return .{}, "Not a BS picture of a known version.";
+    q_scale := cast(u16) (header[2] & 0x3F);
+
+    words := (file.count - 8) / 2;
+    w16 := cast(*u16) (file.data + 8);
+    total_bits := words * 16;
+    pos := 0;
+    peek :: (n: s64) -> u32 #expand {
+        i := pos >> 4;
+        a: u64 = ifx i < words then w16[i] else 0;
+        b: u64 = ifx i + 1 < words then w16[i + 1] else 0;
+        c: u64 = ifx i + 2 < words then w16[i + 2] else 0;
+        window := (a << 32) | (b << 16) | c;
+        return cast(u32) ((window >> cast(u64) (48 - (pos & 15) - n)) & (((cast(u64) 1) << cast(u64) n) - 1));
+    }
+    get :: (n: s64) -> u32 #expand { v := peek(n); pos += n; return v; }
+
+    rle: [..] u16;
+    rle.allocator = temp;
+    array_reserve(*rle, cast(s64) header[0] * 2 + 64);
+    blocks := 0;
+    predict: [3] s32;   // version 3: the last DC of Cr, Cb and Y
+    while pos + 10 <= total_bits {
+        rest := min(32, total_bits - pos);
+        if peek(rest) == 0  break;   // the zero padding after the last block
+        block_start := rle.count;
+        if version < 3 {
+            array_add(*rle, (q_scale << 10) | cast(u16) get(10));
+        } else {
+            which := min(blocks % 6, 2);   // 0 Cr, 1 Cb, 2.. Y
+            size := -1;
+            if which == 2 {
+                if peek(2) < 2       { size = cast(s64) peek(2) + 1; pos += 2; }   // 00 -> 1, 01 -> 2
+                else if peek(3) == 4 { size = 0; pos += 3; }                         // 100
+                else if peek(3) == 5 { size = 3; pos += 3; }                         // 101
+                else {
+                    n := 2;                                                           // 110 -> 4, 1110 -> 5, ...
+                    while n < 8 && peek(n + 1) & 1  n += 1;
+                    if n == 8  break;
+                    size = n + 2; pos += n + 1;
+                }
+            } else {
+                if peek(2) < 3 { size = cast(s64) peek(2); pos += 2; }               // 00, 01, 10 -> 0..2
+                else {
+                    n := 2;                                                           // 110 -> 3, 1110 -> 4, ...
+                    while n < 9 && peek(n + 1) & 1  n += 1;
+                    if n == 9  break;
+                    size = n + 1; pos += n + 1;
+                }
+            }
+            diff: s32;
+            if size > 0 {
+                bits := cast(s64) get(size);
+                diff = cast(s32) ifx bits & (1 << (size - 1)) then bits else bits - ((1 << size) - 1);
+            }
+            predict[which] += diff * 4;
+            array_add(*rle, (q_scale << 10) | cast(u16) (predict[which] & 0x3FF));
+        }
+        complete := false;
+        while pos < total_bits {
+            e := VLC_LOOKUP[peek(16)];
+            kind := e >> 24;
+            if kind == 0  break;
+            pos += cast(s64) (e & 0x1F);
+            if kind == {
+              case VLC_END;
+                array_add(*rle, 0xFE00);
+                complete = true;
+              case VLC_ESCAPE;
+                run := get(6);
+                level := get(10);
+                array_add(*rle, cast(u16) ((run << 10) | level));
+              case;
+                run := (e >> 5) & 0x3F;
+                level := cast(s32) ((e >> 11) & 0x3FF);
+                if get(1)  level = -level;
+                array_add(*rle, cast(u16) ((run << 10) | (cast(u32) level & 0x3FF)));
+            }
+            if complete  break;
+        }
+        if !complete { rle.count = block_start; break; }
+        blocks += 1;
+    }
+    macroblocks := blocks / 6;
+    w, h: s64;
+    for BS_SIZES  if it.blocks == macroblocks { w = it.w; h = it.h; }
+    if !w {
+        if macroblocks && macroblocks % 15 == 0       { w = macroblocks / 15 * 16; h = 240; }
+        else if macroblocks && macroblocks % 10 == 0  { w = macroblocks / 10 * 16; h = 160; }
+        else return .{}, tprint("A BS picture of % macroblocks: its size isn't known.", macroblocks);
+    }
+
+    m: Mdec;
+    m.quant_y = tables.quant_y;
+    m.quant_c = tables.quant_c;
+    m.scale = tables.scale;
+    defer array_free(m.out);
+    mdec_decode(*m, (1 << 29) | (2 << 27), rle.data, rle.count);   // decode, 24-bit, unsigned
+
+    p := new_picture(w, h);
+    column := (h + 15) / 16;
+    for k: 0..macroblocks - 1 {
+        if (k + 1) * 768 > m.out.count  break;
+        bx := (k / column) * 16;
+        by := (k % column) * 16;
+        src := m.out.data + k * 768;
+        for y: 0..15  for x: 0..15 {
+            s := src + (y * 16 + x) * 3;
+            put_pixel(*p, bx + x, by + y, 0xFF000000 | cast(u32) s[0] | ((cast(u32) s[1]) << 8) | ((cast(u32) s[2]) << 16));
+        }
+    }
+    return p, "";
+}
+
+#scope_file
+
+VLC_AC     :: 1;
+VLC_END    :: 2;
+VLC_ESCAPE :: 3;
+
+// Every 16-bit prefix -> code length | run << 5 | level << 11 | kind << 24.
+VLC_LOOKUP :: #run build_vlc_lookup();
+
+build_vlc_lookup :: () -> [65536] u32 {
+    // MPEG-1 table B.14 without its sign bit, in the order of RUNS (as ffmpeg's ff_mpeg1_vlc_table).
+    CODES :: u16.[
+        0x3,0x4,0x5,0x6,0x26,0x21,0xa,0x1d,0x18,0x13,0x10,0x1a,0x19,0x18,0x17,0x1f,0x1e,0x1d,0x1c,0x1b,
+        0x1a,0x19,0x18,0x17,0x16,0x15,0x14,0x13,0x12,0x11,0x10,0x18,0x17,0x16,0x15,0x14,0x13,0x12,0x11,0x10,
+        0x3,0x6,0x25,0xc,0x1b,0x16,0x15,0x1f,0x1e,0x1d,0x1c,0x1b,0x1a,0x19,0x13,0x12,0x11,0x10,
+        0x5,0x4,0xb,0x14,0x14,0x7,0x24,0x1c,0x13,0x6,0xf,0x12,0x7,0x9,0x12,0x5,0x1e,0x14,0x4,0x15,
+        0x7,0x11,0x5,0x11,0x27,0x10,0x23,0x1a,0x22,0x19,0x20,0x18,0xe,0x17,0xd,0x16,0x8,0x15,
+        0x1f,0x1a,0x19,0x17,0x16,0x1f,0x1e,0x1d,0x1c,0x1b,0x1f,0x1e,0x1d,0x1c,0x1b,
+    ];
+    LENGTHS :: u8.[
+        2,4,5,7,8,8,10,12,12,12,12,13,13,13,13,14,14,14,14,14,
+        14,14,14,14,14,14,14,14,14,14,14,15,15,15,15,15,15,15,15,15,
+        3,6,8,10,12,13,13,15,15,15,15,15,15,15,16,16,16,16,
+        4,7,10,12,13,5,8,12,13,5,10,12,6,10,13,6,12,16,6,12,
+        7,12,7,13,8,13,8,16,8,16,8,16,10,16,10,16,10,16,
+        12,12,12,12,12,13,13,13,13,13,16,16,16,16,16,
+    ];
+    RUNS :: u8.[
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+        2,2,2,2,2,3,3,3,3,4,4,4,5,5,5,6,6,6,
+        7,7,8,8,9,9,10,10,11,11,12,12,13,13,14,14,15,15,16,16,
+        17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,
+    ];
+    #assert CODES.count == 111 && LENGTHS.count == 111 && RUNS.count == 111;
+    table: [65536] u32;
+    fill :: (table: *[65536] u32, code: u32, length: s64, value: u32) {
+        first := code << cast(u32) (16 - length);
+        for i: 0..(1 << (16 - length)) - 1  table.*[first + cast(u32) i] = value | cast(u32) length;
+    }
+    level: u32 = 0;
+    for i: 0..110 {
+        level = ifx i == 0 || RUNS[i] != RUNS[i - 1] then 1 else level + 1;
+        fill(*table, CODES[i], LENGTHS[i], (VLC_AC << 24) | (level << 11) | ((cast(u32) RUNS[i]) << 5));
+    }
+    fill(*table, 0x2, 2, VLC_END << 24);
+    fill(*table, 0x1, 6, VLC_ESCAPE << 24);
+    return table;
+}
+
+#scope_export
+
+// --- TIM files --------------------------------------------------------------
+// 0x10, flags (bits 0-2: 0 4-bit, 1 8-bit, 2 15-bit, 3 24-bit; bit 3: a
+// CLUT follows), then blocks of u32 size, u16 x, y, w, h, data. A 4/8-bit
+// picture is shown with its first CLUT row.
+tim_decode :: (file: [] u8) -> Picture, error: string {
+    BAD :: "Not a TIM picture this viewer knows.";
+    if file.count < 8 || (cast(*u32) file.data).* != 0x10  return .{}, BAD;
+    flags := (cast(*u32) (file.data + 4)).*;
+    mode := flags & 7;
+    at := 8;
+    clut: [256] u32;
+    if flags & 8 {
+        if at + 12 > file.count  return .{}, BAD;
+        size := cast(s64) (cast(*u32) (file.data + at)).*;
+        colors := (size - 12) / 2;
+        for i: 0..min(colors, 256) - 1  clut[i] = psx_color((cast(*u16) (file.data + at + 12))[i]);
+        at += size;
+    }
+    if at + 12 > file.count  return .{}, BAD;
+    block := cast(*u16) (file.data + at + 4);
+    halfwords := cast(s64) block[2];
+    h := cast(s64) block[3];
+    data := file.data + at + 12;
+    w: s64;
+    if mode == {
+      case 0; w = halfwords * 4;
+      case 1; w = halfwords * 2;
+      case 2; w = halfwords;
+      case 3; w = halfwords * 2 / 3;
+      case; return .{}, BAD;
+    }
+    if w <= 0 || h <= 0 || at + 12 + halfwords * 2 * h > file.count  return .{}, BAD;
+    p := new_picture(w, h);
+    for y: 0..h - 1 {
+        row := data + y * halfwords * 2;
+        for x: 0..w - 1 {
+            c: u32;
+            if mode == {
+              case 0; c = clut[(row[x / 2] >> ((x & 1) * 4)) & 15];
+              case 1; c = clut[row[x]];
+              case 2; c = psx_color((cast(*u16) row)[x]);
+              case 3; c = 0xFF000000 | cast(u32) row[x * 3] | ((cast(u32) row[x * 3 + 1]) << 8) | ((cast(u32) row[x * 3 + 2]) << 16);
+            }
+            put_pixel(*p, x, y, c);
+        }
+    }
+    return p, "";
+}
+
+// --- The sports day's instruction cards (TAIIKU/*SETU.BIN) ------------------
+// A tile picture, 320x256 8bpp, its CLUT at file 0 (game-internals §7
+// "Sports day instruction cards"; tools/make_sports_cards.py decodes the same).
+Tile_Card :: struct { file: string; title: string; tiles: s64; screen: s64; pages: [2] s64; }
+
+SPORTS_CARDS :: Tile_Card.[
+    .{"CDROM/TAIIKU/SPSETU.BIN",  "Spoon Relay",                  0xE000,  0xF190,  .[0x2000, 0x6000]},
+    .{"CDROM/TAIIKU/KASETU.BIN",  "Borrowing Race",               0xE008,  0xF218,  .[0x2000, 0x6000]},
+    .{"CDROM/TAIIKU/TASETU.BIN",  "Ball Rolling",                 0x12008, 0x13198, .[0x2000, 0x6000]},
+    .{"CDROM/TAIIKU/NINSETU.BIN", "Three-Legged Race",            0x1E008, 0x201B0, .[0xE000, 0x12000]},
+    .{"CDROM/TAIIKU/NINSETU.BIN", "Three-Legged Race (polite)",   0x1F020, 0x239EC, .[0x16000, 0x1A000]},
+];
+
+tile_card_decode :: (file: [] u8, card: Tile_Card) -> Picture, error: string {
+    BAD :: "The card's tile picture isn't where it should be.";
+    u32_at :: (o: s64) -> u32 #expand { if o < 0 || o + 4 > file.count  `return .{}, BAD; return (cast(*u32) (file.data + o)).*; }
+    if card.screen + 0x14 > file.count || card.tiles + 16 > file.count || file.count < 512  return .{}, BAD;
+    if memcmp(file.data + card.screen + 4, "\x20\x20\x04\x04".data, 4) != 0 || memcmp(file.data + card.tiles + 4, "\x08\x08\x04\x04".data, 4) != 0  return .{}, BAD;
+    clut: [256] u32;
+    for i: 0..255  clut[i] = psx_color((cast(*u16) file.data)[i]);
+    blocks := cast(s64) u32_at(card.tiles + 12);
+    maps := card.tiles + 16;
+    rows0 := card.screen + 0x14;
+    stride := cast(s64) file[card.screen + 9] * 0x20;
+    p := new_picture(320, 256);
+    for r: 0..7  for c: 0..9 {
+        block := cast(s64) u32_at(rows0 + r * stride + 4 * c);
+        if block >= blocks  continue;
+        for k: 0..15 {
+            e := u32_at(maps + 64 * block + 4 * k);
+            flip := e & 0xFF;
+            index := cast(s64) ((e >> 16) & 0xFF);
+            page := cast(s64) (e >> 24);
+            if page > 1  continue;
+            origin := card.pages[page] + (index / 16) * 8 * 128 + (index % 16) * 8;
+            x0 := c * 32 + (k % 4) * 8;
+            y0 := r * 32 + (k / 4) * 8;
+            for y: 0..7  for x: 0..7 {
+                sx := ifx flip & 2 then 7 - x else x;
+                sy := ifx flip & 1 then 7 - y else y;
+                o := origin + sy * 128 + sx;
+                if o >= file.count  continue;
+                put_pixel(*p, x0 + x, y0 + y, clut[file[o]]);
+            }
+        }
+    }
+    return p, "";
+}
+
+// --- The memory card icons (in the EXE) -------------------------------------
+// 13 icons of three 16x16 4-bit frames: the CLUT at 0x800B4390 + 32k, the
+// frames through the pointer 0x800B58B0[k] (game-internals §15). Drawn as
+// one 48x16 strip.
+SAVE_ICON_COUNT :: 13;
+SAVE_ICON_CLUTS :: 0x800B_4390;
+SAVE_ICON_TABLE :: 0x800B_58B0;
+
+save_icon_decode :: (exe: [] u8, k: s64) -> Picture, error: string {
+    BAD :: "The icon isn't in the EXE where it should be.";
+    if exe.count < 0x800  return .{}, BAD;
+    load := (cast(*u32) (exe.data + 0x18)).*;
+    at :: (addr: u32) -> s64 #expand { return cast(s64) addr - cast(s64) load + 0x800; }
+    clut_at := at(cast(u32) (SAVE_ICON_CLUTS + 32 * k));
+    table_at := at(cast(u32) (SAVE_ICON_TABLE + 4 * k));
+    if clut_at < 0x800 || table_at < 0x800 || clut_at + 32 > exe.count || table_at + 4 > exe.count  return .{}, BAD;
+    pixels_at := at((cast(*u32) (exe.data + table_at)).*);
+    if pixels_at < 0x800 || pixels_at + 0x180 > exe.count  return .{}, BAD;
+    clut: [16] u32;
+    for i: 0..15  clut[i] = psx_color((cast(*u16) (exe.data + clut_at))[i]);
+    p := new_picture(48, 16);
+    for frame: 0..2  for y: 0..15  for x: 0..15 {
+        byte := exe[pixels_at + frame * 128 + y * 8 + x / 2];
+        put_pixel(*p, frame * 16 + x, y, clut[(byte >> ((x & 1) * 4)) & 15]);
+    }
+    return p, "";
+}

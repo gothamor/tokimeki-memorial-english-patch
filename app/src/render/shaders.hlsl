@@ -10,7 +10,9 @@ cbuffer Frame : register(b0) {
 };
 
 Texture2D    atlas    : register(t0);
+Texture2D    image    : register(t1);   // a picture (kinds 2 and 3), premultiplied RGBA
 SamplerState linear_s : register(s0);
+SamplerState point_s  : register(s1);
 
 struct Instance {
     float4 quad   : QUAD;     // x0 y0 x1 y1, pixels (area to cover, before rotation)
@@ -19,7 +21,7 @@ struct Instance {
     float4 c0     : COLORA;   // fill (top) or glyph color, straight alpha
     float4 c1     : COLORB;   // fill (bottom)
     float4 c2     : COLORC;   // border or outline color
-    float4 uv     : UV;       // glyph atlas rect u0 v0 u1 v1
+    float4 uv     : UV;       // glyph atlas rect (or the picture's) u0 v0 u1 v1
     float4 extra  : EXTRA;    // rotation (radians), variant, p1, p2
     float4 clip   : CLIP;     // x0 y0 x1 y1, pixels: nothing is drawn outside
 };
@@ -218,6 +220,13 @@ float4 ps_main(VOut i) : SV_Target {
     if (i.pos.x < i.clip.x || i.pos.y < i.clip.y || i.pos.x >= i.clip.z || i.pos.y >= i.clip.w) discard;
     float kind = i.params.w;
     float softness = i.params.z;
+
+    if (kind > 1.5) {
+        // A picture, premultiplied; c0 tints it (straight alpha). 3 keeps
+        // its pixels square (no filtering).
+        float4 texel = kind > 2.5 ? image.Sample(point_s, i.uv) : image.Sample(linear_s, i.uv);
+        return texel * float4(i.c0.rgb * i.c0.a, i.c0.a);
+    }
 
     if (kind > 0.5) {
         // SDF glyph. 0.5 is the outline; the atlas stores 8 px of spread

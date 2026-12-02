@@ -15,9 +15,9 @@
 // deletions can be undone (files.undo). In the screenshot harness (no
 // settings folder) nothing is read or written: notes live in memory.
 
-Item_Kind :: enum u8 { COMPUTER; CDROM; APP; SAVES; CARD; PATCH; WEB; LETTER; PHOTO; MUSIC; TRASH; NOTE; FOLDER; FILE; }
+Item_Kind :: enum u8 { COMPUTER; CDROM; APP; SAVES; CARD; PATCH; WEB; LETTER; PHOTO; MUSIC; IMAGES; TRASH; NOTE; FOLDER; FILE; }
 
-ITEM_KEYS :: string.["computer", "cdrom", "app", "saves", "card", "patch", "web", "letter", "photo", "music", "trash", "note", "folder", "file"];
+ITEM_KEYS :: string.["computer", "cdrom", "app", "saves", "card", "patch", "web", "letter", "photo", "music", "images", "trash", "note", "folder", "file"];
 
 Desk_Item :: struct {
     uid:        s64;
@@ -144,6 +144,7 @@ item_label :: (it: *Desk_Item) -> string {
       case .LETTER; return "love-letter";
       case .PHOTO;  return "tree.jpg";
       case .MUSIC;  return "Music Player";
+      case .IMAGES; return "Image Viewer";
       case .TRASH;  return "Trash";
     }
     return it.name;
@@ -161,6 +162,7 @@ item_type_name :: (it: *Desk_Item) -> string {
       case .LETTER; return "Letter";
       case .PHOTO;  return "JPEG Image";
       case .MUSIC;  return "Application";
+      case .IMAGES; return "Application";
       case .TRASH;  return "Trash";
       case .FOLDER; return "File Folder";
       case .FILE;
@@ -183,6 +185,7 @@ item_icon :: (it: *Desk_Item) -> Icon_Kind {
       case .LETTER; return .MAIL;
       case .PHOTO;  return .IMAGE;
       case .MUSIC;  return .MUSIC;
+      case .IMAGES; return .IMAGE_VIEWER;
       case .TRASH;  return ifx trash_count() > 0 then Icon_Kind.TRASH_FULL else .TRASH;
       case .FOLDER; return .FOLDER;
       case .FILE;   return .FILE;
@@ -192,7 +195,7 @@ item_icon :: (it: *Desk_Item) -> Icon_Kind {
 
 item_is_file   :: (it: *Desk_Item) -> bool { return it.kind == .NOTE || it.kind == .FOLDER || it.kind == .FILE; }
 item_shortcut  :: (it: *Desk_Item) -> bool { return it.kind == .PATCH || it.kind == .WEB; }
-item_deletable :: (it: *Desk_Item) -> bool { return item_is_file(it) || it.kind == .PATCH || it.kind == .WEB || it.kind == .LETTER || it.kind == .PHOTO || it.kind == .MUSIC; }
+item_deletable :: (it: *Desk_Item) -> bool { return item_is_file(it) || it.kind == .PATCH || it.kind == .WEB || it.kind == .LETTER || it.kind == .PHOTO || it.kind == .MUSIC || it.kind == .IMAGES; }
 item_renamable :: (it: *Desk_Item) -> bool { return item_is_file(it); }
 item_alive     :: (it: *Desk_Item) -> bool { return !it.trashed && !it.gone; }
 item_on_desk   :: (it: *Desk_Item) -> bool { return item_alive(it) && it.parent == 0; }

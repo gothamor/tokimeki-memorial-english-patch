@@ -74,7 +74,7 @@ draw_properties :: (w: *Desk_Win, body: Rect) {
       case .SAVES;
         row("Folder:", nat.saves_dir);
       case .CARD;
-        row("Opens:", "Imports a memory card file (.mcd, .mcr, .gme) into card 1");
+        row("Opens:", "The Save Viewer: what's on your memory cards and in your saves");
       case .PATCH;
         row("Target:", "The English disc patcher, on the other side of this app");
       case .WEB;

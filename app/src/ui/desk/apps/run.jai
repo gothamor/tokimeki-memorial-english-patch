@@ -71,11 +71,15 @@ run_command :: (command: string, from: Rect) -> bool {
       case "find";     open_find(); return true;
       case "music"; #through;
       case "mplayer";  desk_do(.MUSIC, from = from); return true;
+      case "pictures"; #through;
+      case "imgview";  desk_do(.IMAGE_VIEWER, from = from); return true;
       case "tokimeki"; #through;
       case "ときめき"; #through;
       case "play";     desk_do(.PLAY, from = from); return true;
       case "patcher";  desk_do(.PATCHER, from = from); return true;
       case "calc";     desk_do(.CALCULATOR, from = from); return true;
+      case "saves"; #through;
+      case "saveview"; desk_do(.CARD, from = from); return true;
       case "winmine"; #through;
       case "mines";    desk_do(.MINES, from = from); return true;
       case "d:"; #through;

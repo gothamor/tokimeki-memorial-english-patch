@@ -58,7 +58,7 @@ lerp_rect :: (a: Rect, b: Rect, t: float) -> Rect {
 }
 
 Icon_Kind :: enum u8 { CDROM; APP; FOLDER; FOLDER_TEAL; IMAGE; TEXT; MUSIC; MAIL; TRASH; TRASH_FULL; CARD; DISC; WEB; POWER; MONITOR; FLOPPY; COMPUTER; FILE; CONTROL; HELP; RUN; FIND; CALC; GAME; CLOCK; SOUND; MOUSE; KEYS; GAMEPAD;
-                       BACK; UP; CUT; COPY; PASTE; DELETE; }
+                       BACK; UP; CUT; COPY; PASTE; DELETE; IMAGE_VIEWER; }
 
 // --- The desktop ---
 
@@ -139,6 +139,7 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
         draw_rect(.{gx + 2 * u, gy + 12 * u, size - 4 * u, size - 16 * u}, top, 2 * u, fill_bottom = bottom,
                   border = 1 * u, border_color = with_alpha(back, 0.9));
         draw_rect(.{gx + 4 * u, gy + 13.5 * u, size - 8 * u, 1 * u}, rgb(0xFFFFFF, 0.45));
+      case .IMAGE_VIEWER; #through;
       case .IMAGE; #through;
       case .TEXT;
         page := Rect.{gx + 6 * u, gy + 1 * u, size - 12 * u, size - 2 * u};
@@ -152,11 +153,22 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
         }
         if kind == .TEXT {
             for k: 0..4  draw_rect(.{page.x + 4 * u, page.y + 9 * u + k * 4.5 * u, page.w - (ifx k == 4 then 12 else 8) * u, 1.5 * u}, rgb(0x8C9BAA));
-        } else if kind == .IMAGE {
+        } else {
             pic := Rect.{page.x + 3 * u, page.y + 9 * u, page.w - 6 * u, page.h - 13 * u};
             draw_rect(pic, rgb(0x9ED8F5), 0, fill_bottom = rgb(0xE6F6FF));
             draw_circle(pic.x + pic.w * 0.72, pic.y + pic.h * 0.3, 2.6 * u, rgb(0xFF9EC4));
             draw_shape(.TRIANGLE, .{pic.x + 1 * u, pic.y + pic.h * 0.35, pic.w * 0.75, pic.h * 0.65}, .{fill = rgb(0x6CC08A), rotation = PI});
+        }
+        if kind == .IMAGE_VIEWER {
+            // The Image Viewer: the picture with a magnifying glass over its
+            // corner, so it isn't taken for a picture file.
+            lx, ly, r := gx + 22 * u, gy + 22 * u, 7.5 * u;
+            handle := Rect.{lx + 3.5 * u, ly + 4 * u, 4 * u, 11 * u};
+            draw_shadow(handle, 2 * u, 2 * u, rgb(0x05303D, 0.3), 1 * u);
+            draw_shape(.ROUND_RECT, handle, .{fill = rgb(0x7A4E2E), fill_bottom = rgb(0x4A2E1A), radius = 2 * u, rotation = 0.75});
+            draw_shadow(.{lx - r, ly - r, 2 * r, 2 * r}, r, 3 * u, rgb(0x05303D, 0.35), 1 * u);
+            draw_circle(lx, ly, r, rgb(0xDDF2FF, 0.55), border = 2.5 * u, border_color = rgb(0x34495C));
+            draw_shape(.ELLIPSE, .{lx - r * 0.55, ly - r * 0.65, r * 0.7, r * 0.45}, .{fill = rgb(0xFFFFFF, 0.8), rotation = -0.6});
         }
       case .MUSIC;
         // The Music Player: a CD behind a blue glass ball like its Play

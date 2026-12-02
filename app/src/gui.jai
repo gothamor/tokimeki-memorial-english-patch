@@ -68,6 +68,9 @@
 #load "ui/desk/apps/run.jai";
 #load "ui/desk/apps/calc.jai";
 #load "ui/desk/apps/mines.jai";
+#load "ui/desk/apps/saves.jai";
+#load "ui/desk/apps/pictures.jai";
+#load "saves/tokisave.jai";
 #load "ui/desk/sounds.jai";
 #load "ui/desk/system.jai";
 #load "music/library.jai";
@@ -75,6 +78,10 @@
 #load "music/extract.jai";
 #load "music/player.jai";
 #load "music/seq.jai";
+#load "pictures/decode.jai";
+#load "pictures/library.jai";
+#load "pictures/extract.jai";
+#load "pictures/viewer.jai";
 #load "ui/native_side.jai";
 #load "ui/app.jai";
 #load "../../native/src/port.jai";   // the native PC version: recompiler, runtime, renderer
@@ -109,6 +116,7 @@ main :: () {
     args := os_command_line_arguments();
     if args.count >= 3 && args[1] == "--play"  exit(play_mode(args));
     if args.count >= 2 && args[1] == "--music"  exit(music_dev_mode(args));
+    if args.count >= 2 && args[1] == "--pictures"  exit(pictures_dev_mode(args));
     screenshot, screen_name, size_text, disc_arg, open_path, output_arg: string;
     dpi_override: u32;
     shot_time: float = 1.2;
@@ -330,6 +338,44 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         native_fake(.CURRENT);
         native_go(.PLAY);
         desk_open_window(.DISPLAY);
+      case "native-saves";
+        // The Save Viewer on a card file (--output; else the user's card 1,
+        // only read). --hover picks the page: profile, stats, girls, raw,
+        // system (the system file's Albums).
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        open_save_viewer(output_arg);
+        w := desk_find_kind(.SAVES_VIEWER);
+        if w && w.saves && w.saves.has_info {
+            st := w.saves;
+            if hover_side == "system" {
+                for st.info.saves  if it.tokimeki && it.album == 0  st.selected = it_index;
+            } else {
+                tabs :: string.["profile", "stats", "girls", "raw"];
+                for tabs  if hover_side == it  w.tab = cast(s32) it_index;
+                st.tab_of = 0;
+            }
+        }
+      case "native-pictures";
+        // The Image Viewer on a picture library (--output; else the user's,
+        // only read). --hover: "view" shows the first picture, "smooth" too
+        // with View > Smooth, "empty" the window with no library.
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        if hover_side != "empty"  pictures_dir_override = copy_string(ifx output_arg.count then output_arg else tprint("%\\TokimekiPatcher\\Pictures", env("LOCALAPPDATA")));
+        else                     pictures_dir_override = copy_string("Z:\\no-pictures-here");
+        w := open_image_viewer();
+        if pictures.lib.ok {
+            thumbs_want(*pictures.thumbs);
+            while pictures.thumbs.task && pictures.thumbs.task.done < pictures.thumbs.task.results.count  Sleep(5);
+            thumbs_poll(*pictures.thumbs);
+            if hover_side == "view" || hover_side == "smooth" {
+                pictures_show(w.pics, 0);
+                w.pics.smooth = hover_side == "smooth";
+            }
+        }
+        // "disc": a still read straight off --disc, as the CD-ROM's window opens one.
+        if hover_side == "disc" && disc_arg.count  open_image_viewer_on("CDROM/BS/D_01_46.BS", disc_arg);
       case "native-failed";
         native_fake(.MISSING);
         native_failed("The build didn't finish", "game_012.c:4471:9: error: unknown type name 'u33'\n1 error generated.");
@@ -387,9 +433,24 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         reset_temporary_storage();
         t += dt;
     }
-    if screen_name == "native-music" || screen_name == "native-display" {
+    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" {
         // In front of the launcher's window, which the desktop puts up first.
-        w := desk_find_kind(ifx screen_name == "native-music" then Win_Kind.MUSIC else .DISPLAY);
+        kind := Win_Kind.DISPLAY;
+        if screen_name == "native-music"  kind = .MUSIC;
+        if screen_name == "native-saves"  kind = .SAVES_VIEWER;
+        if screen_name == "native-pictures" {
+            kind = .IMAGE_VIEWER;
+            // The picture's load (a worker) finished before the shot.
+            w := desk_find_kind(.IMAGE_VIEWER);
+            if w && w.pics && w.pics.load {
+                while !thread_is_done(*w.pics.load.thread, 0)  Sleep(5);
+                array_reset_keeping_memory(*draw_list);
+                app_frame(dt);
+                input_end_frame();
+                reset_temporary_storage();
+            }
+        }
+        w := desk_find_kind(kind);
         if w { desk_raise(w); desk.focus = w.id; }
     }
     array_reset_keeping_memory(*draw_list);

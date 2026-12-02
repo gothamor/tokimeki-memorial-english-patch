@@ -1,0 +1,188 @@
+// Tests for the Image Viewer's files (app/src/pictures/, app/src/render/png.jai):
+// the PNG compressor and reader on pictures made here (no game data). With
+// the game's disc present (never committed; --disc <cue>, or the default
+// path below), it also decodes every BS still the copy decodes and checks
+// the sizes game-internals §7 gives them.
+//
+//   jai app/tests/pictures_test.jai && app/tests/pictures_test.exe [--disc <cue>]
+
+#import "Basic";
+#import "Math";
+#import "String";
+#import "File";
+#import "File_Utilities";
+#import "Thread";
+#import "Atomics";
+#import "Windows";
+#import "Windows_Utf8";
+
+#load "../src/platform/files_windows.jai";
+#load "../src/patch/patch.jai";
+#load "../src/render/png.jai";
+#load "../src/pictures/decode.jai";
+#load "../../native/src/toolchain/inflate.jai";
+#load "../../native/src/hle/mdec_decode.jai";
+#load "../../native/src/vdisc.jai";
+
+failures := 0;
+
+expect :: (ok: bool, what: string, loc := #caller_location) {
+    if ok  return;
+    failures += 1;
+    print("FAIL (line %): %\n", loc.line_number, what);
+}
+
+DEFAULT_DISC :: "Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)/Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue";
+
+main :: () {
+    args := get_command_line_arguments();
+    disc := DEFAULT_DISC;
+    for args  if it == "--disc" && it_index + 1 < args.count  disc = args[it_index + 1];
+
+    test_deflate();
+    test_png();
+    test_bs(disc);
+
+    if failures  { print("% failure(s)\n", failures); exit(1); }
+    print("all passed\n");
+}
+
+// --- zlib_compress against inflate ---
+
+test_deflate :: () {
+    check :: (data: [] u8, what: string) {
+        z := zlib_compress(data);
+        defer array_free(z);
+        expect(z.count >= 6 && z[0] == 0x78, tprint("%: a zlib header", what));
+        out := NewArray(data.count, u8);
+        defer array_free(out);
+        error := inflate(array_view(z, 2, z.count - 6), out);
+        expect(!error.count, tprint("%: inflates (%)", what, error));
+        expect(memcmp(out.data, data.data, data.count) == 0, tprint("%: the same bytes back", what));
+        // Adler-32, big-endian, at the end.
+        a, b: u32 = 1, 0;
+        for data { a = (a + it) % 65521; b = (b + a) % 65521; }
+        sum := (b << 16) | a;
+        got := ((cast(u32) z[z.count - 4]) << 24) | ((cast(u32) z[z.count - 3]) << 16) | ((cast(u32) z[z.count - 2]) << 8) | z[z.count - 1];
+        expect(got == sum, tprint("%: the Adler-32", what));
+    }
+    empty: [] u8;
+    check(empty, "empty");
+    text := "The pictures come from your game's disc. The pictures come from your game's disc, twice.";
+    check(xx text, "text");
+    // Long runs, matches far back and noise.
+    data := NewArray(200000, u8);
+    defer array_free(data);
+    seed: u32 = 12345;
+    for * data {
+        seed = seed * 1103515245 + 12345;
+        i := it_index;
+        it.* = ifx i < 50000 then cast(u8) 7 else ifx i < 120000 then cast(u8) (i % 251) else cast,trunc(u8) (seed >> 16);
+    }
+    check(data, "mixed");
+    z := zlib_compress(array_view(data, 0, 50000));
+    expect(z.count < 1000, tprint("a run compresses (% bytes)", z.count));
+    array_free(z);
+}
+
+// --- PNG writing and reading ---
+
+test_png :: () {
+    W, H :: 37, 23;
+    rgba := NewArray(W * H * 4, u8);
+    defer array_free(rgba);
+    for y: 0..H - 1  for x: 0..W - 1 {
+        p := rgba.data + (y * W + x) * 4;
+        p[0] = cast,trunc(u8) (x * 7); p[1] = cast,trunc(u8) (y * 11); p[2] = cast,trunc(u8) ((x ^ y) * 5); p[3] = 255;
+    }
+    round_trip :: (rgba: [] u8, what: string) {
+        file := png_encode_rgba(W, H, rgba);
+        defer array_free(file);
+        w, h, back, error := read_png(file);
+        defer array_free(back);
+        expect(!error.count, tprint("%: reads (%)", what, error));
+        expect(w == W && h == H, tprint("%: the size", what));
+        expect(back.count == rgba.count && memcmp(back.data, rgba.data, rgba.count) == 0, tprint("%: the same pixels", what));
+    }
+    round_trip(rgba, "opaque (RGB)");
+    rgba[(5 * W + 9) * 4 + 3] = 0;
+    rgba[(5 * W + 9) * 4 + 0] = 0; rgba[(5 * W + 9) * 4 + 1] = 0; rgba[(5 * W + 9) * 4 + 2] = 0;
+    round_trip(rgba, "with a clear pixel (RGBA)");
+
+    // Indexed, through a file (palette entries are 0xAABBGGRR).
+    palette := u32.[0x00000000, 0xFF0000FF, 0xFF00FF00, 0xFFFF0000];
+    indexes := NewArray(W * H, u8);
+    defer array_free(indexes);
+    for * indexes  it.* = cast(u8) (it_index % 4);
+    path := tprint("%/pictures_test_%.png", get_working_directory(), GetCurrentProcessId());
+    expect(write_png_indexed(path, W, H, indexes, palette), "an indexed PNG writes");
+    data, ok := read_entire_file(path);
+    file_delete(path);
+    expect(ok, "an indexed PNG reads back");
+    w, h, back, error := read_png(xx data);
+    expect(!error.count && w == W && h == H, tprint("indexed: reads (%)", error));
+    if back.count == W * H * 4 {
+        same := true;
+        for i: 0..W * H - 1 {
+            c := palette[indexes[i]];
+            p := back.data + i * 4;
+            want := u8.[cast,trunc(u8) c, cast,trunc(u8) (c >> 8), cast,trunc(u8) (c >> 16), cast,trunc(u8) (c >> 24)];
+            if p[0] != want[0] || p[1] != want[1] || p[2] != want[2] || p[3] != want[3]  same = false;
+        }
+        expect(same, "indexed: the palette's colours");
+    }
+    array_free(back);
+    free(data);
+
+    // Not a PNG.
+    _, _, _, problem := read_png(xx "not a picture at all");
+    expect(problem.count > 0, "junk is refused");
+}
+
+// --- The disc's BS stills (only with the disc) ---
+
+test_bs :: (cue: string) {
+    if os_path_kind(cue) != .FILE { print("(no disc at %: the BS check skipped)\n", cue); return; }
+    bundle, ok, error := load_bundle("app/data/english.tkp");
+    if !ok { expect(false, tprint("the bundle loads (%)", error)); return; }
+    check := check_disc(cue, *bundle);
+    vd, opened, problem := vdisc_open(*check, *bundle);
+    if !opened { expect(false, tprint("the disc opens (%)", problem)); return; }
+    defer vdisc_close(*vd);
+    entries, list_problem := iso_list(*vd);
+    expect(!list_problem.count, "the disc lists");
+    exe := iso_find(entries, "SLPM_86.053");
+    if !exe { expect(false, "the EXE is on the disc"); return; }
+    exe_data, exe_problem := vdisc_read_file(*vd, exe.lba, exe.size);
+    expect(!exe_problem.count, "the EXE reads");
+    tables := bs_tables_from_exe(exe_data);
+    expect(tables.ok, "the MDEC tables are in the EXE");
+
+    n, by_size := 0, 0;
+    for entries {
+        if it.is_dir || !ends_with_nocase(it.path, ".BS")  continue;
+        data, read_problem := vdisc_read_file(*vd, it.lba, it.size);
+        expect(!read_problem.count, tprint("% reads", it.path));
+        p, decode_problem := bs_decode(data, *tables);
+        expect(!decode_problem.count, tprint("% decodes (%)", it.path, decode_problem));
+        // The sizes of §7, by prefix.
+        name := path_filename(it.path);
+        want_w, want_h := -1, -1;
+        if begins_with(name, "C_")  { want_w, want_h = 320, 88; }   // 6 macroblock rows decoded, cut to the 88 shown
+        if begins_with(name, "X_")  { want_w, want_h = 320, 240; }
+        if want_w > 0 {
+            expect(p.w == want_w && p.h == want_h, tprint("% is %x% (got %x%)", it.path, want_w, want_h, p.w, p.h));
+            by_size += 1;
+        }
+        // Not blank: some pixel differs from the first.
+        varied := false;
+        for i: 1..p.w * p.h - 1  if memcmp(p.rgba.data, p.rgba.data + i * 4, 3) != 0 { varied = true; break; }
+        expect(varied, tprint("% isn't one flat colour", it.path));
+        n += 1;
+        free_picture(*p);
+        array_free(data);
+        reset_temporary_storage();
+    }
+    expect(n == 313, tprint("the disc's BS stills are all there (%)", n));
+    print("decoded % BS stills (% checked by size)\n", n, by_size);
+}

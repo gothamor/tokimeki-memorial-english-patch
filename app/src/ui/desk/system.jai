@@ -409,11 +409,14 @@ open_window_lines :: (b: *String_Builder) {
             what = tprint("%:%", cast(s64) it.loc, ifx it.loc == .FOLDER then relative_path(it.loc_uid) else it.loc_path);
           case .PANEL;
             what = tprint("%", it.item);
+          case .SAVES_VIEWER;
+            if it.saves  what = ifx it.saves.slot then tprint("%", it.saves.slot) else it.saves.path;
           case .LETTER; #through;
           case .PHOTO; #through;
           case .TRASH; #through;
           case .DISPLAY; #through;
           case .MUSIC; #through;
+          case .IMAGE_VIEWER; #through;
           case .CONTROL; #through;
           case .HELP; #through;
           case .FIND_FILES; #through;
@@ -460,7 +463,13 @@ reopen_windows :: () {
           case .PHOTO;  for files.items  if it.kind == .PHOTO && item_alive(it)  desk_open_window(.PHOTO, it.uid);
           case .TRASH;  for files.items  if it.kind == .TRASH && item_alive(it)  desk_open_window(.TRASH, it.uid);
           case .HELP;   open_help();
+          case .SAVES_VIEWER;
+            n, ok, rest := string_to_int(what);
+            if ok && !rest.count && (n == 1 || n == 2)  open_save_viewer(slot = cast(s32) n);
+            else if what.count && file_exists(what)     open_save_viewer(what);
+            else                                        open_save_viewer();
           case .FIND_FILES; open_find();
+          case .IMAGE_VIEWER; open_image_viewer();
           case;         desk_open_window(kind);
         }
     }

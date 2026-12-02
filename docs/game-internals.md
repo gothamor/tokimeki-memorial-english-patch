@@ -2790,8 +2790,54 @@ the code).** These files have no per-girl section tables, so
   height and the sheet looks like two copies side by side.
 - To tell 8bpp from 4bpp: render a region as 4bpp. If shapes show vertical
   1-pixel striping, it's really 8bpp.
-- `BS/*.BS` and `*.STR` are MDEC-compressed stills and movies (different tooling,
-  not yet handled).
+- `*.BS` are MDEC-compressed stills (next section); `*.STR` are movies in
+  the same bitstream, not yet handled.
+
+### BS stills (`BS/`, `PROLODIR/`, `NAME_ENT/`, `FUKUTEST/`, `TACO/`; 2026-12-02)
+
+The scene pictures behind the dialogue, the dates and events, the prologue.
+313 files on the disc; all decode with the launcher's decoder
+(`app/src/pictures/decode.jai`, checked by `app/tests/pictures_test.jai`).
+
+- **Header** (8 bytes, little-endian u16s): the run-length stream's size
+  in 32-bit words (once decoded), `0x3800`, the quantization scale (low 6
+  bits), the version (1 or 2; **3** in `TACO/3D_0.BS` and `3D_1.BS`, the
+  shooter's two pictures).
+- **Bitstream:** little-endian 16-bit words, each read from its top bit.
+  Per 8×8 block: the DC, then MPEG-1 AC codes (table B.14) until `10`, the
+  end of block; `000001` escapes a 6-bit run and a 10-bit level.
+  - Versions 1 and 2: the DC is 10 raw bits.
+  - Version 3: the DC is a difference from the last block of its kind (Cr,
+    Cb, Y), coded with MPEG-1's DC size codes (luma and chroma tables), the
+    value times 4.
+  - Blocks come six to a macroblock (Cr, Cb, Y1–Y4). The data ends with
+    zero padding: 32 zero bits where a block would start mark the end.
+- **Decoding:** DecDCTvlc (`0x80086870`) builds the run-length stream and
+  the MDEC turns it into pixels with the tables libpress's MDEC_rest(0)
+  uploads: quantization at `0x800CA380` (command word, then 64 luma and 64
+  chroma bytes), IDCT at `0x800CA404` (command word, then 64 s16). The
+  launcher reads them from the EXE and shares the PC version's MDEC
+  decoder (`native/src/hle/mdec_decode.jai`).
+- **Layout:** 16×16 macroblocks **column by column** (top to bottom, then
+  the next column), as the still decoder `0x800536AC(x, y, w, h)` reads
+  them out.
+- **Size:** not in the file. It's what the call site passes to
+  `0x800536AC`, so it's known from the macroblock count:
+
+| Macroblocks | Size | Used for (call site) |
+|---|---|---|
+| 120 | 320×88 (96 decoded) | the main screen's scene strip, `BS/C_*` (EXE `0x8005758C`) |
+| 200 | 320×160 | dates and events, `BS/D_*`, `BS/I_*` (EXE, DATE/DATE2.EXN) |
+| 240 | 384×160 | four wide date scenes (DATE.EXN `0x80146514`) |
+| 300 | 320×240 | full screen: `BS/X_*`, `TACO/*`, the ending (ENDING, ETC, TACO, NAME_ENT.EXN) |
+| 400 | 640×160 | the prologue's pan, `BS/P_*`, `PROLODIR/` (NAME_ENT.EXN `0x801457FC`) |
+
+- **Prefixes** in `BS/`: `C_` the main screen (31), `D_` dates (181), `I_`
+  events (81), `P_` the prologue, `X_` two full-screen specials. Plus
+  `PROLODIR/` (8), `NAME_ENT/NAME_SAK.BS`, `FUKUTEST/TOKIMEKI.BS`.
+- `FUKUTEST/EFONT162.TIM` is the only TIM file: a 256×256 sheet holding a
+  small Latin font (italic capitals, digits, lowercase) in its top rows.
+  Which screen uses it isn't known.
 
 ### Sprite frames (`SLPM_86.053`)
 
@@ -3638,3 +3684,154 @@ held). Key-off matches the note and the program, not the channel.
 **Checked** against the PC version's recording of the title (`NARR_VOL`
 sequence 0): the loudness envelope correlates 0.994, and the level is
 within 2% (docs/native-app.md "Music player").
+
+## 15. Save data on the memory card (launcher's Save Viewer, 2026-12-02)
+
+Found statically in `SLPM_86.053` (`tools/mipsdis.py`) and checked
+against the nine test cards in `.emu/memcard_backup/` (95/4/4 and 95/4/23
+saves) and `native/.build/scene/saves/card1.mcd`. The launcher's Save
+Viewer (`app/src/saves/tokisave.jai`, docs/native-app.md "Save Viewer")
+reads exactly this.
+
+**Files.** Each save is one 8 KB block on the card. The album N file is
+`BISLPS-00065N` (the original release's product code, so saves are
+shared with SLPS-00065). The **system file** is `BISLPS-000650`. The game
+opens files through the BIOS stubs at `0x800AF210` (FileOpen),
+`0x800AF230` (FileRead), `0x800AF240` (FileWrite) and `0x800AF1F0`
+(FileClose). There are three paths:
+- **Read** at `0x8005478C`: the whole 8 KB block goes into the buffer
+  `0x80123120`.
+- **Write** at `0x80054884(album)`: album 0 is the system file.
+- **Exists** at `0x80054AF4`.
+
+**Block layout** (built by `0x80054884` in the buffer `0x80123120`):
+
+| Block offset | What |
+|---|---|
+| `+0x000` | `SC`, then `0x13` (3 icon frames), `1` (blocks) |
+| `+0x004` | 64-byte Shift-JIS title: 「ときめきメモリアル」 (from `0x800AFBFC`) plus the album's full-width number (table `0x800B32CC`, 6 bytes) or 「・システム」 (`0x800AFC10`) |
+| `+0x060` | the icon CLUT (16 BGR555 colours): 32 bytes from `0x800B4390 + 32·k` |
+| `+0x080` | 3 icon frames (16×16, 4 bpp): 0x180 bytes from the pointer `0x800B58B0[k]` |
+| `+0x200` | **payload, copy 0**: 0xF00 bytes |
+| `+0x1100` | **payload, copy 1**: the same 0xF00 bytes (copied by `0x80054A50`) |
+
+The icon index k (0–12) comes from `0x8006C988`, which picks the girl
+seen most recently in the history log at `0x800E69DE`. The viewer uses
+the icon stored in the block.
+
+**Checksum.** The first word of each payload copy is the plain byte sum
+of the rest of that copy, payload bytes 4..0xEFF (`0x800559E8` for an
+album, `0x80055290` for the system file). The loader `0x80055A38`
+accepts the first copy whose sum matches **and** whose bytes are not all
+zero. It stores the copy index in `0x800E7397`, so a damaged copy 0 is
+recovered from copy 1. All test cards have both copies equal and valid.
+
+**Album payload** (built by `0x8005557C`; payload offset = block offset
+− 0x200). It is a packed copy of RAM ranges, not one contiguous image:
+
+| Payload | RAM | Size | What |
+|---|---|---|---|
+| `+0x000` | | 4 | checksum |
+| `+0x004` | `0x800E62BD` | 5 | `62BD` (not decoded); **year** (95–97 = 1st–3rd year), **month**, **day**, **weekday** (0 = Monday … 6 = Sunday) |
+| `+0x00A` | `0x800E62C2` | 2 | day count since 95/4/4 (0 on the first day, 19 on 95/4/23) |
+| `+0x00C` | `0x800E62C4` | 0x40 | holiday table (§6g, "Date in RAM") |
+| `+0x04C` | `0x800E6304` | 0x40 | not decoded |
+| `+0x08C` | `0x800E6344` | 0x7C | **the player**, below |
+| `+0x108` | `0x800E643C` | 16 × 0x38 | **per-character records**, below |
+| `+0x488` | `0x800E67BC` | 16 | per-girl ending flags: the in-game Load panel counts the nonzero bytes of the first 13 as "Cleared" (`0x80069BAC`) |
+| `+0x498` | `0x800E67CC` | 32 | the eight appointment slots (§6j) |
+| `+0x4B8` | `0x800E68EC` | 48 | the 12 club levels, u32 each (§6x) |
+| `+0x4E8` | `0x800E67EC` | 0x100 | one-shot event flags (§6j; 7 per girl) and `0x800E68EA`/`68EB`, set just before saving (`0x800B6708`, `0x8004EC14()`) |
+| `+0x5E8` | `0x800E69A8` | 4 + 3 × 16 | `69A8`–`69DB`, not decoded (the meeting bytes of §6l sit just before, at `69A4`) |
+| `+0x61C` | `0x800E69DE` | 0x800 | 256 × 8-byte history log (the icon picker reads it) |
+| `+0xE1C` | `0x800E71EC`, `71ED`, `7312`, `71EE`, `62BC` | 1 each | not decoded except `7312` = Menu Mode (0–3, §6i) |
+| `+0xE24` | `0x800E71E8` | 4 | not decoded |
+| `+0xE28` | `0x800E71EF`, `71F0`, `71F3`, `71F5` | 1 each | not decoded |
+| `+0xE2C` | `0x800E71E4` | 4 | not decoded |
+
+**The player** (RAM `0x800E6344`, payload `+0x08C`):
+- `0x6344` (16 bytes): full name, Shift-JIS. The test saves hold まま.
+- `0x6354` (8): family name; `0x635C` (8): given name. Each is at most
+  3 full-width characters; the Load panel appends 6 bytes of each.
+- `0x6364` (16): nickname (the panel appends 13 bytes).
+- `u16 0x6374 >> 12`: **club**, an index into the club-name table
+  `0x800B3908`: 0 Literature, 1 Drama, 2 Science, 3 Computer, 4 Art,
+  5 Band, 6 Baseball, 7 Soccer, 8 Tennis, 9 Swimming, 10 Basketball,
+  11 None (`clubs.json`).
+- `u32 0x6378`: **birthday and blood type**. Month is bits 0–3, day bits
+  4–8, blood type bits 9–10. The name entry writes them as index + 1
+  (`NAME_ENT 0x80138E0C`). The summary decodes the blood type as
+  `(bits + 3) & 3` into A, B, AB, O (`NAME_ENT 0x8013E770`), so the
+  stored values are 1 = A, 2 = B, 3 = AB, 0 = O.
+- `0x637C` + 4·i, i = 0–8: **the nine stats** as 16.16 fixed point
+  (the integer part is the u16 at +2, which the game's comparisons read,
+  e.g. `0x80052774`). The order is that of the stat-name table
+  (strings at file `0x72AD0`, `outings.json`): Health, Literature, Science, Art,
+  Sports, Trivia, Looks, Guts, Stress.
+  - New game (95/4/4): 100, 40, 40, 40, 40, 32, 60, 5, 0.
+  - The 95/4/23 save: 98.75, 59.69, 41.31, 41.31, 33.25, 36.62, 54.75,
+    3.81, 13.5.
+- `0x63A0`–`0x63BF`: flags, not decoded.
+
+**Per-character records** (RAM `0x800E643C + 0x38·g`, payload
+`+0x108 + 0x38·g`). g follows the short-name table `0x800B35F4`:
+0 Shiori, 1 Mio, 2 Yuina, 3 Ayako, 4 Saki, 5 Yukari, 6 Nozomi, 7 Mira,
+8 Yuko, 9 Megumi, 10 Yumi, 11 Miharu, 12 Ijuin, 13 Yoshio,
+14 Sotoi, 15 (Yumi's second entry). The first 13 are the girls counted
+for clears.
+- `s16 +0x02`: the base of the second score B (`0x80052648`), weighted
+  by `0x800B4100[g]` and adjusted by the player's stats through
+  per-girl tables at `0x800B4110`–`0x800B419E`. Shiori 25 on 95/4/23.
+- `s16 +0x06`: **affection**, the base of score A (`0x80052C88`):
+  A = weight `0x800B41A0[g]` × affection / 100, clamped to 0–100.
+  Unmet girls hold 50 (0x32). Shiori is 48 on 95/4/23.
+- `u32 +0x0C`: flags.
+  - Bit 1: **met**. Shiori and Ijuin are set from the prologue.
+  - Bit 3: set by NAME_ENT and TEL, not decoded.
+  - Bit 12 (byte `+0x0D` bit 4): **Yoshio's warning**. TEL's
+    `0x8013C3E0` picks the first met girl (0–10) with it set whose mood
+    isn't 4, and clears it after his call (`0x8013C3BC`). The code that
+    sets it wasn't found. This is the nearest proven thing to the
+    "bomb", so the viewer calls it Yoshio's warning, not a bomb.
+  - Bits 20–23 (byte `+0x0E >> 4`): the girl's **club** (same table as
+    the player's). On 95/4/23 Mio is Drama, Yuina Computer, Ayako Band,
+    Saki Baseball, Yukari Tennis, Nozomi Swimming; on 95/4/4 all are
+    None.
+- `u32 +0x10`: birthday and blood type, the same format as the player's.
+  Shiori's comes from the name entry (`0x80138E8C`); the others are the
+  game's: Mio 2/3, Yuina 7/7.
+- `+0x15`: 20 interaction counters (§6j). The rest is not decoded.
+
+**Mood and rank.** Both are computed, not stored.
+- `0x80051A68(g)`: A < 10 → 4; A < 30 → 3; A < 50 → 3 if B < 50, else 1;
+  A < 80 → 2 if B < 50, else 1; otherwise 0x80 if B < 50, else 0x82.
+- `0x80051B48(g)` (rank): A < 10 → 4; A < 50 → 3; B < 50 → 2;
+  B < 80 → 1; else 0.
+
+Both need B, and B needs the EXE's tables, so the viewer shows the
+stored values only (affection, the B base, met, club, birthday, warning).
+
+**System file payload** (built by `0x80054FC0`, read by `0x800552DC`):
+
+| Payload | RAM | Size | What |
+|---|---|---|---|
+| `+0x004` | `0x800E7D14` | 16 | album state by album number (index 0 unused): 0 empty, 0xFF damaged (the panel's two other messages, `0x80069800`/`0x8006982C`), otherwise in use |
+| `+0x014` | `0x800E7D24` | 16 | clears by girl (13 used): the album panel's "Cleared" is the count of nonzero bytes (`0x80069734`) |
+| `+0x024` | `0x800E7D34`, `7D35`, `7D36` | 3 | `7D34` OR-merged on load, `7D35`, and the current album number (mod 15) |
+| `+0x028` | `0x800E7D3C` | 20 | not decoded; loaded only when `0x800E7D4F` bit 0 is clear |
+| `+0x03C` | `0x800E7D50` | 24 | not decoded; loaded only when its own bit 0 is clear |
+| `+0x054` | `0x800E7D37`, `7D38` | 2 | not decoded |
+| `+0x056` | `0x800E7D68` | 0x800 | not decoded |
+| `+0x856` | `0x800E8568` | 16 | **album summaries** by album number: year |
+| `+0x866`, `+0x876` | `0x800E8578`, `8588` | 16 each | month, day |
+| `+0x886` | `0x800E8598` | 16 × 8 | family name (the panel's `0x800699E0`) |
+| `+0x906` | `0x800E8618` | 16 × 8 | given name |
+| `+0x986` | `0x800E8698` | 16 × 16 | nickname |
+| `+0xA86` | `0x800E8BD8` | 16 | club |
+| `+0xA98` | `0x800E8798` | 0x240 | not decoded |
+| `+0xCD8` | `0x800E89D8` | 0x100 | not decoded |
+| `+0xDD8` | `0x800E8AD8` | 0x100 | not decoded |
+
+The title screen's album panel (`0x80069758`, §6i) draws from these
+summaries without opening the albums. The in-game Load panel reads the
+album itself from the buffer (`0x80069B88`).

@@ -318,6 +318,7 @@ poll_build :: () {
         nat_say(tprint("All built in % seconds! Press Play whenever you're ready ♥", cast(s64) (j.seconds + 0.5)));
         desk_balloon("The PC version is ready", tprint("Built in % seconds. Click here to play Tokimeki Memorial.", cast(s64) (j.seconds + 0.5)), .APP, .PLAY);
         music_extract_after(nat.disc_path);   // the soundtrack for the desktop's Music Player
+        pictures_extract_after(nat.disc_path);   // and the pictures for its Image Viewer
     } else if j.cancelled {
         native_go(.BUILD);
         nat_say("Okay, I stopped. What's already compiled is kept, so the next build picks up from there.");
@@ -456,7 +457,7 @@ poll_card :: () {
     free(nat.note);
     nat.note = copy_string(t.message);
     if t.ok  nat_say("Got it! Your saves are on memory card 1 now; the card that was there is kept as card1.mcd.bak.");
-    if t.ok  desk_balloon("Memory card imported", tprint("%\nClick here to see your cards.", t.message), .CARD, .SAVES);
+    if t.ok  desk_balloon("Memory card imported", tprint("%\nClick here to look at its saves.", t.message), .CARD, .CARD);
     else     nat_say("Hmm, I couldn't use that file as a memory card.");
     free(t.source);
     free(t.message);
@@ -481,6 +482,7 @@ native_poll :: () {
         nat.dialog_task = null;
         if t.result.count {
             if t.purpose == .CARD  start_card_import(t.result);
+            else if t.purpose == .CARD_VIEW  open_save_viewer(t.result);
             else nat_pick_path(t.result);
         }
         free_dialog_task(t);
@@ -762,7 +764,7 @@ native_screen_play :: (c: Rect) -> float {
     for names {
         w := text_width(it, small) + 28 * S;
         if button(it, .{x, y, w, 30 * S}, .GEL_SMALL, "native-actions") {
-            if it_index == 0       desk_do(.CARD);
+            if it_index == 0       desk_do(.CARD_IMPORT);
             else if it_index == 1  desk_do(.SAVES);
             else if it_index == 2  desk_do(.REBUILD);
         }

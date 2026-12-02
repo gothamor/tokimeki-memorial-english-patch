@@ -27,6 +27,10 @@ Desk_Action :: enum u8 {
     // Phase 3's apps
     FIND_TEXT; FIND_NEXT; REPLACE_TEXT; HELP_TOPICS; RUN; FIND_FILES; CALCULATOR; MINES;
     MINES_NEW; MINES_BEGINNER; MINES_INTERMEDIATE; MINES_EXPERT; MINES_BEST; CALC_COPY; CALC_PASTE; TASKBAR_PROPERTIES;
+    // The Save Viewer's (target: its window)
+    CARD_IMPORT; SAVES_OPEN; SAVES_CARD1; SAVES_CARD2; SAVES_REFRESH;
+    // The Image Viewer's
+    IMAGE_VIEWER; IMAGE_EXTRACT; IMG_THUMBNAILS; IMG_PREV; IMG_NEXT; IMG_SMOOTH; IMG_COPY;
     SUBMENU;
 }
 
@@ -63,10 +67,18 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         else                    start_build(fresh = action == .REBUILD);
       case .SAVES;   open_explorer(.SAVES, from = from);
       case .SAVES_IN_WINDOWS; open_folder(nat.saves_dir);
-      case .CARD;
+      case .CARD;   open_save_viewer(from = from);
+      case .CARD_IMPORT;
         if nat.play  nat_say("The game is using the memory cards right now. Import one after you quit it.");
         else if nat.dialog_task || app.dialog_task  window_focus_popup();
-        else nat.dialog_task = start_dialog_task(.CARD, "Choose a memory card file (.mcd, .mcr or .gme)", app.last_folder);
+        else nat.dialog_task = start_dialog_task(.CARD, "Choose a memory card file to import (.mcd, .mcr or .gme)", app.last_folder);
+      case .SAVES_OPEN;
+        if nat.dialog_task || app.dialog_task  window_focus_popup();
+        else nat.dialog_task = start_dialog_task(.CARD_VIEW, "Choose a memory card file to look at (.mcd, .mcr or .gme)", app.last_folder);
+      case .SAVES_CARD1; open_save_viewer(slot = 1);
+      case .SAVES_CARD2; open_save_viewer(slot = 2);
+      case .SAVES_REFRESH;
+        if w && w.kind == .SAVES_VIEWER && w.saves  saves_set_source(w.saves, copy_string(w.saves.path,, temp), w.saves.slot);
       case .PATCHER; set_mode(.PATCH);
       case .WEB;     open_url(PROJECT_URL);
       case .SHUT_DOWN;
@@ -186,6 +198,15 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .MUSIC_EXTRACT;
         music_extract_after(music_known_disc());
         desk_open_window(.MUSIC, from = from);
+      case .IMAGE_VIEWER; open_image_viewer(from);
+      case .IMAGE_EXTRACT;
+        pictures_extract_after(music_known_disc());
+        open_image_viewer(from);
+      case .IMG_THUMBNAILS; if w && w.kind == .IMAGE_VIEWER  pictures_to_list(w);
+      case .IMG_PREV;       if w && w.kind == .IMAGE_VIEWER  pictures_step(w, -1);
+      case .IMG_NEXT;       if w && w.kind == .IMAGE_VIEWER  pictures_step(w, 1);
+      case .IMG_SMOOTH;     if w && w.pics  w.pics.smooth = !w.pics.smooth;
+      case .IMG_COPY;       if w && w.kind == .IMAGE_VIEWER  pictures_copy_to_desktop(w);
       case .ARRANGE_NAME; arrange_icons(by_type = false);
       case .ARRANGE_TYPE; arrange_icons(by_type = true);
       case .AUTO_ARRANGE;
@@ -225,10 +246,18 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
 
       case .ABOUT;
         if w { title, text := window_about(w); desk_message(.INFO, title, text); }
-      case .ZOOM_IN;     if w  photo_set_zoom(w, photo_current_zoom(w) * 1.25);
-      case .ZOOM_OUT;    if w  photo_set_zoom(w, photo_current_zoom(w) / 1.25);
-      case .ZOOM_FIT;    if w  w.zoom = 0;
-      case .ZOOM_ACTUAL; if w  w.zoom = 1;
+      case .ZOOM_IN;
+        if w && w.kind == .IMAGE_VIEWER  pictures_set_zoom(w, pictures_zoom_now(w) * 1.25);
+        else if w  photo_set_zoom(w, photo_current_zoom(w) * 1.25);
+      case .ZOOM_OUT;
+        if w && w.kind == .IMAGE_VIEWER  pictures_set_zoom(w, pictures_zoom_now(w) / 1.25);
+        else if w  photo_set_zoom(w, photo_current_zoom(w) / 1.25);
+      case .ZOOM_FIT;
+        if w && w.pics { w.pics.zoom = 0; w.pics.pan_x, w.pics.pan_y = 0, 0; }
+        else if w  w.zoom = 0;
+      case .ZOOM_ACTUAL;
+        if w && w.pics  w.pics.zoom = 1;
+        else if w  w.zoom = 1;
       case .TRASH_RESTORE;    if w { it := find_item(w.selected); if it  restore_item(it); }
       case .TRASH_DELETE;     if w && w.selected  desk_do(.DELETE_FOR_GOOD, w.selected);
       case .TRASH_PROPERTIES; if w && w.selected  desk_open_window(.PROPERTIES, w.selected, from);
@@ -253,10 +282,11 @@ open_item :: (it: *Desk_Item, from: Rect) {
         else desk_do(.DISC);
       case .FOLDER; open_explorer(.FOLDER, it.uid, from = from);
       case .FILE;
+        if ends_with_nocase(it.name, ".png") { open_image_viewer_on(item_path(it), from = from); return; }
         desk_message(.INFO, it.name, tprint("There's no program on ときめき OS that opens this file.\n\nIt's in the Desktop folder: %", item_path(it)));
       case .APP;    desk_do(.PLAY);
       case .SAVES;  desk_do(.SAVES, from = from);
-      case .CARD;   desk_do(.CARD);
+      case .CARD;   desk_do(.CARD, from = from);
       case .PATCH;  desk_do(.PATCHER);
       case .WEB;    desk_do(.WEB);
       case .LETTER;
@@ -267,6 +297,9 @@ open_item :: (it: *Desk_Item, from: Rect) {
         desk_open_window(.PHOTO, it.uid, from);
       case .TRASH;  desk_open_window(.TRASH, it.uid, from);
       case .NOTE;   desk_open_window(.NOTEPAD, it.uid, from); note_opened(it);
+      case .IMAGES;
+        if !desk_find_kind(.IMAGE_VIEWER) && pictures.lib.ok  nat_say("The game's pictures! Double-click one to look at it closely ♥");
+        open_image_viewer(from);
       case .MUSIC;
         if !desk_find_kind(.MUSIC) && music.lib.ok && music.current < 0  nat_say("The game's music! Double-click a piece to play it. My favourite is Spring ♥");
         desk_open_window(.MUSIC, it.uid, from);
@@ -286,7 +319,7 @@ item_tooltip :: (it: *Desk_Item) -> string {
         if nat.has_check && nat.state == .CURRENT  return "Open to play Tokimeki Memorial.";
         return "Open to build the PC version from your disc.";
       case .SAVES;  return "Your memory cards. Open to see what's on them.";
-      case .CARD;   return "Open to import a memory card file (.mcd, .mcr, .gme).";
+      case .CARD;   return "Save Viewer: what's in your saves (the date, your stats, the girls you've met).";
       case .PATCH;  return "Shortcut to the English disc patcher.";
       case .WEB;    return "Shortcut to the project page.";
       case .TRASH;
@@ -294,6 +327,11 @@ item_tooltip :: (it: *Desk_Item) -> string {
         if !n  return "The Trash is empty.";
         return tprint("% item% in the Trash.", n, ifx n == 1 then "" else "s");
       case .NOTE;   return tprint("Text Document. Right-click for more.");
+      case .IMAGES;
+        if !pictures.lib.loaded  picture_library_load(*pictures.lib);
+        if pictures.extract  return "Extracting the pictures from your disc...";
+        if pictures.lib.ok  return tprint("Open to look at the game's pictures (% of them).", pictures.lib.entries.count);
+        return "The game's pictures come from your disc: patch it or build the PC version first.";
       case .MUSIC;
         if !music.lib.loaded  music_library_load(*music.lib);
         if music.extract  return "Copying the music from your disc...";

@@ -30,12 +30,12 @@ contains :: (r: Rect, x: float, y: float) -> bool { return x >= r.x && y >= r.y 
 Instance :: struct {
     quad:   [4] float32;
     shape:  [4] float32;
-    params: [4] float32;   // radius, border, softness, kind (0 shape, 1 glyph)
+    params: [4] float32;   // radius, border, softness, kind (0 shape, 1 glyph, 2/3 picture)
     c0:     Color;
     c1:     Color;
     c2:     Color;
     uv:     [4] float32;
-    extra:  [4] float32;   // rotation, variant, p1, p2
+    extra:  [4] float32;   // rotation, variant (a picture: its id), p1, p2
     clip:   [4] float32;   // x0 y0 x1 y1: nothing is drawn outside (clip_rect when drawn)
 }
 #assert size_of(Instance) == 144;
@@ -117,4 +117,23 @@ draw_shadow :: (r: Rect, radius: float, blur: float, color: Color, offset_y: flo
 draw_circle :: (cx: float, cy: float, radius: float, fill: Color, border: float = 0, border_color := TRANSPARENT) {
     draw_shape(.ROUND_RECT, .{cx - radius, cy - radius, 2 * radius, 2 * radius},
                .{fill = fill, radius = radius, border = border, border_color = border_color});
+}
+
+// A picture made with renderer_create_image, stretched over `r`. `uv` picks
+// the part of it (0..1), `tint` multiplies it; `smooth` false draws its
+// pixels as squares (game art), true filters them (photos, thumbnails).
+IMAGE_KIND :: 2.0;   // params[3]: 2 smooth, 3 nearest (shaders.hlsl)
+
+draw_image :: (r: Rect, image: s32, uv := float32.[0, 0, 1, 1], tint := Color.{1, 1, 1, 1}, smooth := false) {
+    if image <= 0 || r.w <= 0 || r.h <= 0  return;
+    cx, cy := rect_center(r);
+    inst: Instance;
+    inst.quad  = .[r.x, r.y, r.x + r.w, r.y + r.h];
+    inst.shape = .[cx, cy, r.w / 2, r.h / 2];
+    inst.params = .[0, 0, 0, ifx smooth then IMAGE_KIND else IMAGE_KIND + 1];
+    inst.c0 = with_alpha(tint, global_alpha);
+    inst.uv = uv;
+    inst.extra = .[0, cast(float32) image, 0, 0];
+    inst.clip = clip_of(clip_rect);
+    array_add(*draw_list, inst);
 }

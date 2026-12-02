@@ -12,7 +12,7 @@ HELP_TOPICS :: Help_Topic.[
     .{"The disc and the build", .CDROM,
 "The CD-ROM (D:) holds your copy of the game: a .cue file and its .bin. To choose one, right-click the CD-ROM and choose Choose Another Disc, or drop the .cue on the window.\n\nWith a disc in, double-clicking the CD-ROM shows the files really on it, read-only, as on a PlayStation disc.\n\nThe PC version is built from the disc by this app, on your computer. If the English patch is updated, ときめき.exe offers to rebuild."},
     .{"Memory cards and saves", .CARD,
-"Your saves are on memory cards kept in the save-data folder (open it from My Computer). Opening a card lists the saves on it.\n\nTo bring saves from an emulator, drop a DuckStation memory card (.mcd, .mcr or .gme) on the desktop, or double-click Memory Card. It becomes card 1; the card that was there is kept as card1.mcd.bak."},
+"Your saves are on memory cards kept in the save-data folder (open it from My Computer).\n\nThe Memory Card icon opens the Save Viewer: the saves on card 1 (Card 2 in the toolbar), each with its icon. Choose an album to see its date, your name, club and stats, and the girls you've met; Raw shows the save's bytes. It only reads the card, so it can't harm a save. File > Open Card looks at any card file (.mcd, .mcr or .gme) without importing it.\n\nTo bring saves from an emulator, drop a DuckStation memory card on the desktop, or choose File > Import into Card 1 in the Save Viewer. It becomes card 1; the card that was there is kept as card1.mcd.bak."},
     .{"The desktop", .MONITOR,
 "Click an icon to select it, Ctrl+click to add more, or draw a band around several. Double-click to open. Drag icons to move them; drop them on the Trash to delete them, or on a folder to move them in.\n\nRight-click the desktop for its menu: Arrange Icons, Paste, Undo, New (Folder, Text Document) and Properties (the wallpaper).\n\nWith the desktop selected: the arrows move between icons, typing a name selects it, Enter opens, Delete deletes, F2 renames, Ctrl+Z undoes."},
     .{"Files and folders", .FOLDER,
@@ -25,6 +25,8 @@ HELP_TOPICS :: Help_Topic.[
 "Display: the wallpaper, the screen's effects and the screen saver. Game: the disc, its TV look, where saves and the build are. Date/Time: a calendar, and a 12- or 24-hour clock. Mouse: how fast a double click must be. Taskbar: whether the clock shows. Sounds: the system's little sounds."},
     .{"Keyboard shortcuts", .KEYS,
 "Alt+F4  closes the active window (with none, Shut Down)\nAlt, F10  the menu bar; Alt+letter  a menu\nF1  Help\nF2  rename\nF3  find next (Notepad)\nF5  refresh (a folder); time and date (Notepad)\nCtrl+A  select all\nCtrl+C, Ctrl+X, Ctrl+V  copy, cut, paste\nCtrl+Z  undo\nDelete  delete\nBackspace  up one folder\nAlt+Left  back"},
+    .{"The Image Viewer", .IMAGE_VIEWER,
+"The Image Viewer shows the game's pictures: the scenes behind the dialogue, the dates and events, the prologue, the sports day's cards and more. They're extracted from your disc after a patch or a build (or with the viewer's own button), as plain PNG files.\n\nChoose a category at the left; double-click a thumbnail (or press Enter) to look at it. The wheel, + and - zoom, dragging moves it around, Home fits it to the window. Left and Right go to the previous and next picture, Backspace back to the thumbnails. Pixels stay square unless View > Smooth is on.\n\nFile > Copy to Desktop puts a copy on the desktop. It also opens PNG files on the desktop, and the BS and TIM pictures on the CD-ROM."},
 ];
 
 open_help :: (topic := 0, from := Rect.{}) {
@@ -40,6 +42,8 @@ help_topic_for :: (w: *Desk_Win) -> s64 {
       case .NOTEPAD; #through;
       case .FIND_TEXT; return 6;
       case .MUSIC;    return 7;
+      case .IMAGE_VIEWER; return 10;
+      case .SAVES_VIEWER; return 3;
       case .EXPLORER; #through;
       case .TRASH;    #through;
       case .FILE_DIALOG; return 5;

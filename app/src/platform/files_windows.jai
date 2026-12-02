@@ -206,6 +206,16 @@ os_ansi_to_utf8 :: (s: string) -> string {
     return wide_to_utf8(w, n,, allocator = temp);
 }
 
+// Shift-JIS (code page 932, the game's text) to UTF-8, in temporary storage.
+sjis_to_utf8 :: (s: string) -> string {
+    if !s.count  return s;
+    n := MultiByteToWideChar(932, 0, s.data, cast(s32) s.count, null, 0);
+    if n <= 0  return "";
+    w := cast(*u16) talloc((n + 1) * size_of(u16));
+    MultiByteToWideChar(932, 0, s.data, cast(s32) s.count, w, n);
+    return wide_to_utf8(w, n,, allocator = temp);
+}
+
 // The command line as UTF-8 (the C runtime's argv is in the ANSI code page,
 // which loses Japanese folder names on most systems).
 os_command_line_arguments :: () -> [] string {

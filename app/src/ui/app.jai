@@ -338,6 +338,7 @@ poll_patch :: () {
         spawn_burst(window_w * 0.47);
         say("All done! Open the .cue file in the new folder with your emulator. Have fun at Kirameki High ♥");
         music_extract_after(disc_path_of(*app.check));   // the soundtrack for the desktop's Music Player
+        pictures_extract_after(disc_path_of(*app.check));   // and the pictures for its Image Viewer
     } else if app.job.stage == .CANCELLED {
         go(.READY);
         say("Okay, I stopped. Nothing was left behind in the output folder.");
@@ -359,7 +360,7 @@ app_wants_animation :: () -> bool {
 
 // Work that must be looked at even while the window is minimized.
 app_working_in_background :: () -> bool {
-    return nat.play != null || nat.build != null || app.job_running || music.extract != null || music_playing();
+    return nat.play != null || nat.build != null || app.job_running || music.extract != null || music_playing() || pictures.extract != null;
 }
 
 // Only the slow ambient drift is moving: the loop can run at a lower rate
@@ -376,6 +377,7 @@ app_is_calm :: () -> bool {
     if app.mode == .SPLIT && ui.time - app.split_dialogue_start < 0.3 + count_codepoints(SPLIT_DIALOGUE) / 55.0 + 0.2  return false;
     if ui.hand_target_set  return false;   // the hand bobs
     if music_playing() && desk_find_kind(.MUSIC) && app.mode == .NATIVE  return false;   // the scope moves
+    if pictures.thumbs.task || pictures.extract  return false;   // thumbnails or the copy's progress come in
     return !widget_animating();
 }
 
@@ -388,6 +390,7 @@ app_shutdown :: () {
         while !patch_job_finished(*app.job)  Sleep(5);
     }
     music_shutdown();
+    pictures_shutdown();
     native_shutdown();
     desk_flush();
     while app.settings_task && !task_finished(app.settings_task)  Sleep(2);
@@ -410,6 +413,7 @@ app_frame :: (dt: float) {
     poll_patch();
     native_poll();
     music_poll();
+    pictures_poll();
     poll_settings();
     desk_begin_frame();
 

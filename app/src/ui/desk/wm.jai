@@ -67,6 +67,8 @@ Desk_Win :: struct {
     calc:       Calc_State;
     mines:      Mines_State;
     tab:        s32;               // a property sheet's page
+    saves:      *Saves_State;      // the Save Viewer's (heap)
+    pics:       *Pictures_View;    // the Image Viewer's (heap)
 }
 
 desk: struct {
@@ -212,6 +214,8 @@ desk_free_window :: (w: *Desk_Win) {
     array_free(w.sel);
     free(w.msg_title);
     free(w.msg_text);
+    saves_free(w.saves);
+    pictures_view_free(w.pics);
     free(w);
 }
 
@@ -280,6 +284,7 @@ desk_close :: (w: *Desk_Win) {
     if w.kind == .LAUNCHER { set_mode(.SPLIT); return; }
     if w.kind == .CHAT  return;
     if w.kind == .MUSIC  music_window_closed();
+    if w.kind == .IMAGE_VIEWER  pictures_window_closed(w);
     if w.kind == .NOTEPAD {
         notepad_wait(w);
         if w.edit.changed { w.edit.changed = false; w.modified = true; }
