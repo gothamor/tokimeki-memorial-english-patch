@@ -1,7 +1,9 @@
-// Crash and stall reports on macOS: runtime.jai's Windows versions, with
-// signals and Mach thread states. Development aids: they say where the code
-// was, as offsets into game.dylib and the runtime's own executable, for
+// Crash and stall reports on macOS and Linux: runtime.jai's Windows
+// versions, with signals (and Mach thread states on macOS). Development
+// aids: they say where the code was, as offsets into game.dylib/game.so and
+// the runtime's own executable, for
 //   atos -o game.dylib -l 0 0xOFFSET      (or llvm-symbolizer --obj=...)
+//   llvm-symbolizer --obj=game.so 0xOFFSET   (Linux; or addr2line -e)
 //
 // A crash: SIGSEGV, SIGBUS, SIGILL, SIGFPE or SIGTRAP, on any thread. The
 // handler runs on an alternate stack (a stack overflow leaves none), writes
@@ -11,7 +13,10 @@
 // (crash_thread_setup), the window thread gets one in install_crash_report.
 //
 // A stall: the game thread is suspended, its registers read with
-// thread_get_state, its frames walked, and it's resumed.
+// thread_get_state, its frames walked, and it's resumed. Linux has no
+// thread_suspend: the game thread gets SIGUSR2, and its handler walks its
+// own frames (the thread is stopped in the handler meanwhile) while the
+// reporting thread waits.
 
 crash_thread_setup :: () #c_call {
     size :: 256 * 1024;
@@ -30,14 +35,14 @@ install_crash_report :: () {
         crash_reporting = 1;
         regs := registers_of(cast(*ucontext_t) uc);
         pc, sp, fp := regs.pc, regs.sp, regs.fp;
-        top := cast(u64) pthread_get_stackaddr_np(pthread_self());
-        low := top - pthread_get_stacksize_np(pthread_self());
+        bounds := stack_bounds();
+        low, top := bounds.low, bounds.top;
         on_game := sp <= runtime.stack_top && sp > runtime.stack_top - GAME_STACK;
         crash_out("\n== Crash (signal "); crash_num(cast(u64) sig, 10); crash_out(") at "); crash_where(pc);
         crash_out(" (frame "); crash_num(runtime.libetc.vblanks, 10);
         if on_game { crash_out(", game thread, stack depth "); crash_num((runtime.stack_top - sp) / 1024, 10); crash_out(" KB"); }
         else crash_out(", another thread");
-        crash_out("), reading/writing "); crash_num(cast(u64) info.si_addr, 16); crash_out("\n");
+        crash_out("), reading/writing "); crash_num(fault_address(info), 16); crash_out("\n");
         walk_frames(fp, low, top);
         t := *runtime.tk;
         crash_out("   v0 "); crash_num(t.r[2], 16); crash_out(" a0 "); crash_num(t.r[4], 16); crash_out(" a1 "); crash_num(t.r[5], 16);
@@ -52,6 +57,29 @@ install_crash_report :: () {
 
 // Where the game thread is when no frame has passed for 5 s.
 report_stall :: (thread: HANDLE) {
+    #if OS == .LINUX {
+        t, ok := thread_pthread(thread);
+        if !ok { print("Couldn't find the game thread\n"); return; }
+        if !stall_installed {
+            stall_installed = true;
+            handler :: (sig: s32, info: *siginfo_t, uc: *void) #c_call {
+                regs := registers_of(cast(*ucontext_t) uc);
+                crash_out("\n== No frame for 5 s (frame "); crash_num(runtime.libetc.vblanks, 10); crash_out("). Game thread at ");
+                crash_where(regs.pc);
+                crash_out("; return addresses:\n");
+                walk_frames(regs.fp, runtime.stack_top - GAME_STACK, runtime.stack_top + 4096);
+                atomic_swap(*stall_done, 1);
+            }
+            sa: sigaction_t;
+            sa.sa_sigaction = handler;
+            sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+            sigaction(SIGUSR2, *sa, null);
+        }
+        atomic_swap(*stall_done, 0);
+        if pthread_kill(t, SIGUSR2) != 0 { print("Couldn't signal the game thread\n"); return; }
+        for 1..200 { if stall_done  break; usleep(5000); }   // up to 1 s
+        if !stall_done { print("\n== No frame for 5 s; the game thread didn't answer\n"); return; }
+    } else {
     port := thread_mach_port(thread);
     if !port || thread_suspend(port) != 0 { print("Couldn't suspend the game thread\n"); return; }
     defer thread_resume(port);
@@ -64,6 +92,7 @@ report_stall :: (thread: HANDLE) {
     crash_where(pc);
     print("; return addresses:\n");
     walk_frames(fp, runtime.stack_top - GAME_STACK, runtime.stack_top + 4096);
+    }
     print("   overlay %, v0 % a0 % ra %\n", runtime.tk.overlay, hex32(runtime.tk.r[2]), hex32(runtime.tk.r[4]), hex32(runtime.tk.r[31]));
     e := *runtime.libetc;
     print("   VSync calls by mode (<0, 0, 1, >1): % % % %; CdReads %; OT entries %\n", e.vsync_calls[0], e.vsync_calls[1], e.vsync_calls[2], e.vsync_calls[3], runtime.libcd.reads, runtime.gpu.packets);
@@ -74,13 +103,57 @@ report_stall :: (thread: HANDLE) {
 crash_installed: bool;
 crash_reporting: s32;   // set while a report is written: a fault inside it just exits
 
+Regs :: struct { pc, sp, fp: u64; }
+Stack_Bounds :: struct { low, top: u64; }
+
+// The address a SIGSEGV/SIGBUS touched (Linux keeps si_addr in a union,
+// 16 bytes in).
+fault_address :: (info: *siginfo_t) -> u64 #c_call {
+    #if OS == .LINUX  return (cast(*u64) (cast(*u8) info + 16)).*;
+    else              return cast(u64) info.si_addr;
+}
+
+#if OS == .LINUX {
+
+libc_crash :: #library,system "libc";
+malloc :: (size: u64) -> *void #foreign libc_crash;
+pthread_kill :: (thread: pthread_t, sig: s32) -> s32 #foreign libc_crash;
+
+stall_installed: bool;
+stall_done: s32;
+
+// The current thread's stack, [low, top). Not async-signal-safe in theory
+// (glibc reads /proc/self/maps for the main thread), but the report is the
+// last thing the process does.
+stack_bounds :: () -> Stack_Bounds #c_call {
+    attr: pthread_attr_t;
+    if pthread_getattr_np(pthread_self(), *attr) != 0  return .{0, 0xFFFF_FFFF_FFFF_FFFF};
+    base: *void;
+    size: u64;
+    pthread_attr_getstack(*attr, *base, *size);
+    pthread_attr_destroy(*attr);
+    return .{cast(u64) base, cast(u64) base + size};
+}
+
+#assert CPU == .X64 "crash_posix.jai: Linux on x86-64 only (the registers' places in mcontext)";
+// glibc's x86-64 gregs: REG_RBP 10, REG_RSP 15, REG_RIP 16.
+registers_of :: (uc: *ucontext_t) -> Regs #c_call {
+    g := uc.uc_mcontext.gregs;
+    return .{cast(u64) g[16], cast(u64) g[15], cast(u64) g[10]};
+}
+
+} else {
+
 libsystem_crash :: #library,system "libSystem";
 thread_suspend   :: (thread: u32) -> s32 #foreign libsystem_crash;
 thread_resume    :: (thread: u32) -> s32 #foreign libsystem_crash;
 thread_get_state :: (thread: u32, flavor: s32, state: *u32, count: *u32) -> s32 #foreign libsystem_crash;
 malloc :: (size: u64) -> *void #foreign libsystem_crash;
 
-Regs :: struct { pc, sp, fp: u64; }
+stack_bounds :: () -> Stack_Bounds #c_call {
+    top := cast(u64) pthread_get_stackaddr_np(pthread_self());
+    return .{top - pthread_get_stacksize_np(pthread_self()), top};
+}
 
 #if CPU == .ARM64 {
     THREAD_STATE_FLAVOR :: 6;    // ARM_THREAD_STATE64: x0..x28, fp, lr, sp, pc, cpsr
@@ -98,6 +171,8 @@ Regs :: struct { pc, sp, fp: u64; }
         return state_registers(cast(*u64) (cast(*u8) uc.uc_mcontext + 16));
     }
 }
+
+}   // macOS
 
 // The return addresses up the frame-pointer chain, within [low, high).
 walk_frames :: (fp_start: u64, low: u64, high: u64) #c_call {
@@ -132,7 +207,7 @@ crash_num :: (v: u64, radix: u64) #c_call {
     crash_out(s);
 }
 
-// "game.dylib +0x1234 (nearest_symbol)", or the bare address.
+// "game.dylib +0x1234 (nearest_symbol)" ("game.so" on Linux), or the bare address.
 crash_where :: (address: u64) #c_call {
     info: Dl_info;
     if !dladdr(cast(*void) address, *info) || !info.dli_fname { crash_num(address, 16); return; }

@@ -1,4 +1,4 @@
-// The few Win32 calls the shared runtime makes, on POSIX (macOS), with the
+// The few Win32 calls the shared runtime makes, on POSIX (macOS, Linux), with the
 // same names and meaning, so runtime.jai, pacing.jai, debug.jai, states.jai
 // and display.jai keep one body for both systems: events (auto- and
 // manual-reset), counting semaphores, threads (a thread's handle is
@@ -81,8 +81,9 @@ CreateThread :: (attributes: *void, stack_size: u64, start: *void, param: *void,
     pthread_attr_setstacksize(*attr, size);
     // The game's threads keep the console's time: the performance cores
     // (macOS schedules a thread by its QoS class; the default may run it on
-    // the efficiency cores).
-    pthread_attr_set_qos_class_np(*attr, QOS_CLASS_USER_INTERACTIVE, 0);
+    // the efficiency cores). Linux has no such class for an ordinary
+    // process; its scheduler moves busy threads to the fast cores itself.
+    #if OS == .MACOS  pthread_attr_set_qos_class_np(*attr, QOS_CLASS_USER_INTERACTIVE, 0);
     trampoline :: (param: *void) -> *void #c_call {
         o := cast(*Win_Object) param;
         pthread_setspecific(thread_key, o);
@@ -101,11 +102,20 @@ ExitThread :: (code: u32) {
     pthread_exit(null);
 }
 
+#if OS == .MACOS {
 // A thread's Mach port (the stall report reads its registers).
 thread_mach_port :: (thread: HANDLE) -> u32 {
     o := cast(*Win_Object) thread;
     if !o || o.kind != .THREAD  return 0;
     return pthread_mach_thread_np(o.thread);
+}
+} else {
+// A thread's pthread (the stall report signals it to read its registers).
+thread_pthread :: (thread: HANDLE) -> pthread_t, ok: bool {
+    o := cast(*Win_Object) thread;
+    if !o || o.kind != .THREAD  return 0, false;
+    return o.thread, true;
+}
 }
 
 ExitProcess :: (code: u32) { _exit(cast(s32) code); }
@@ -119,8 +129,12 @@ WaitForSingleObject :: (handle: HANDLE, ms: u32) -> u32 {
     pthread_mutex_lock(*o.mutex);
     defer pthread_mutex_unlock(*o.mutex);
     if ms != INFINITE {
+        // The condition variables count against the monotonic clock on
+        // Linux (new_object), so setting the time of day doesn't stretch
+        // or cut a wait; macOS's timed wait has only the real-time clock.
         deadline: timespec;
-        clock_gettime(.REALTIME, *deadline);
+        #if OS == .LINUX  clock_gettime(.MONOTONIC, *deadline);
+        else              clock_gettime(.REALTIME, *deadline);
         deadline.tv_sec  += ms / 1000;
         deadline.tv_nsec += cast(s64) (ms % 1000) * 1_000_000;
         if deadline.tv_nsec >= 1_000_000_000 { deadline.tv_sec += 1; deadline.tv_nsec -= 1_000_000_000; }
@@ -135,9 +149,16 @@ WaitForSingleObject :: (handle: HANDLE, ms: u32) -> u32 {
 }
 
 // The performance counter, in nanoseconds of the uptime clock (the clock
-// mach_absolute_time counts).
+// mach_absolute_time counts; on Linux the monotonic clock, which doesn't
+// count suspend either).
 QueryPerformanceCounter :: (count: *s64) -> s32 {
-    count.* = cast(s64) clock_gettime_nsec_np(.UPTIME_RAW);
+    #if OS == .MACOS {
+        count.* = cast(s64) clock_gettime_nsec_np(.UPTIME_RAW);
+    } else {
+        now: timespec;
+        clock_gettime(.MONOTONIC, *now);
+        count.* = now.tv_sec * 1_000_000_000 + now.tv_nsec;
+    }
     return 1;
 }
 QueryPerformanceFrequency :: (frequency: *s64) -> s32 {
@@ -165,9 +186,11 @@ filetime_to_local :: (filetime: u64) -> ok: bool, year: s64, month: s64, day: s6
 
 #scope_file
 
+#if OS == .MACOS {
 libsystem_w32 :: #library,system "libSystem";
 pthread_attr_set_qos_class_np :: (attr: *pthread_attr_t, qos: u32, relative_priority: s32) -> s32 #foreign libsystem_w32;
 QOS_CLASS_USER_INTERACTIVE :: 0x21;
+}
 
 Thread_Start :: #type (param: *void) -> u32 #c_call;
 
@@ -192,7 +215,15 @@ new_object :: (kind: type_of(Win_Object.kind)) -> *Win_Object {
     o.kind = kind;
     o.manual_reset = kind == .THREAD;
     pthread_mutex_init(*o.mutex, null);
-    pthread_cond_init(*o.cond, null);
+    #if OS == .LINUX {
+        attr: pthread_condattr_t;
+        pthread_condattr_init(*attr);
+        pthread_condattr_setclock(*attr, xx clockid_t.MONOTONIC);
+        pthread_cond_init(*o.cond, *attr);
+        pthread_condattr_destroy(*attr);
+    } else {
+        pthread_cond_init(*o.cond, null);
+    }
     return o;
 }
 

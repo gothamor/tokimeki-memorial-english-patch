@@ -5,7 +5,9 @@
 //
 // The game's window, presenter, CRT display and overlay are per system:
 // *_d3d11.jai and game_window.jai on Windows, *_metal.jai and
-// game_window_macos.jai on macOS (docs/native-port.md "Playing on macOS").
+// game_window_macos.jai on macOS (docs/native-port.md "Playing on macOS"),
+// *_vulkan.jai and game_window_linux.jai on Linux (docs/native-port.md
+// "Playing on Linux").
 
 #load "vdisc.jai";
 #load "recomp/mips.jai";
@@ -37,8 +39,8 @@
 #load "input/input.jai";
 #load "audio/gauss.jai";
 #load "audio/audio_out.jai";
-#if OS == .WINDOWS  #load "audio/wasapi.jai";
-else                #load "audio/coreaudio.jai";
+#if OS == .WINDOWS     #load "audio/wasapi.jai";
+else #if OS == .MACOS  #load "audio/coreaudio.jai";
 #load "audio/spu.jai";
 #load "audio/cd.jai";
 #load "render/crt_looks.jai";
@@ -51,6 +53,11 @@ else                #load "audio/coreaudio.jai";
     #load "render/overlay_d3d11.jai";
     #load "platform/game_window.jai";
     #load "toolchain/process_windows.jai";
+} else #if OS == .LINUX {
+    #load "platform/win32_posix.jai";
+    #load "runtime/crash_posix.jai";
+    #load "platform/game_linux_stub.jai";
+    #load "toolchain/process_posix.jai";
 } else {
     #load "platform/win32_posix.jai";
     #load "runtime/crash_posix.jai";

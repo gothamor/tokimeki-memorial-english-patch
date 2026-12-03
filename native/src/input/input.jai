@@ -320,7 +320,7 @@ add_pad :: (device: HANDLE) -> *Hid_Pad {
     print("Controller: % (%:%)\n", pad.kind, formatInt(info.vendor, base = 16, minimum_digits = 4), formatInt(info.product, base = 16, minimum_digits = 4));
     return pad;
 }
-} else {
+} else #if OS == .MACOS {
 // macOS: IOKit's HID manager calls these on the main run loop (the window
 // thread, as WM_INPUT on Windows).
 iokit_input          :: #library,system,link_always "IOKit";
@@ -535,7 +535,7 @@ input_device_change :: (wparam: WPARAM, lparam: LPARAM) {
         break;
     }
 }
-} else {
+} else #if OS == .MACOS {
 // Joysticks and gamepads through IOKit's HID manager, on the main run loop
 // (the window's pump runs it). No permission is asked for: only gamepads
 // and joysticks are matched, not keyboards.

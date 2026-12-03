@@ -1,9 +1,14 @@
-// Running the build tools (clang) and the game's own process on macOS:
-// the same procedures as process_windows.jai, with posix_spawn. A tool runs
-// in its own process group, so cancelling stops it and anything it started.
-// (Windows also kills the tools when the launcher quits, through a job
-// object; macOS has nothing like it, so a launcher that crashes mid-build
-// can leave a compiler running until it finishes.)
+// Running the build tools (clang) and the game's own process on macOS and
+// Linux: the same procedures as process_windows.jai, with posix_spawn. A
+// tool runs in its own process group, so cancelling stops it and anything
+// it started. (Windows also kills the tools when the launcher quits,
+// through a job object; macOS and Linux have nothing like it, so a launcher
+// that crashes mid-build can leave a compiler running until it finishes.)
+//
+// No descriptor but the ones given leaks into a child: macOS's
+// POSIX_SPAWN_CLOEXEC_DEFAULT, glibc's addclosefrom_np (2.34). It matters:
+// the compile jobs run in parallel, and a sibling holding another job's
+// pipe open would keep that job's read from ever seeing the end.
 
 Process_Handle :: s32;   // a pid; 0 = none
 
@@ -12,17 +17,20 @@ Process_Handle :: s32;   // a pid; 0 = none
 run_tool :: (args: [] string, cancel: *s32 = null) -> ok: bool, output: string, cancelled: bool {
     if cancel && cancel.*  return false, "", true;
     fds: [2] s32;
-    if pipe(*fds) != 0  return false, tprint("Couldn't create a pipe: %", os_error_string()), false;
+    #if OS == .LINUX  made := pipe2(*fds, O_CLOEXEC);   // (the child gets its end through dup2, which clears the flag)
+    else              made := pipe(*fds);
+    if made != 0  return false, tprint("Couldn't create a pipe: %", os_error_string()), false;
     read_end, write_end := fds[0], fds[1];
     defer close(read_end);
     fcntl(read_end, F_SETFL, O_NONBLOCK);
 
-    actions: *void;
+    actions: Spawn_Actions;
     posix_spawn_file_actions_init(*actions);
     defer posix_spawn_file_actions_destroy(*actions);
     posix_spawn_file_actions_adddup2(*actions, write_end, 1);
     posix_spawn_file_actions_adddup2(*actions, write_end, 2);
-    attr: *void;
+    #if OS == .LINUX  posix_spawn_file_actions_addclosefrom_np(*actions, 3);
+    attr: Spawn_Attr;
     posix_spawnattr_init(*attr);
     defer posix_spawnattr_destroy(*attr);
     posix_spawnattr_setflags(*attr, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT);
@@ -59,13 +67,14 @@ own_exe_path :: () -> string { return os_executable_path(); }
 // launcher), its output (crash reports) going to `log_path`. Returns its
 // pid; wait_process waits for it.
 start_detached :: (args: [] string, log_path: string) -> Process_Handle, error: string {
-    actions: *void;
+    actions: Spawn_Actions;
     posix_spawn_file_actions_init(*actions);
     defer posix_spawn_file_actions_destroy(*actions);
     log_c := to_c_string(log_path,, temp);
     posix_spawn_file_actions_addopen(*actions, 1, log_c, O_WRONLY | O_CREAT | O_TRUNC, 0x1A4 /* 0644 */);
     posix_spawn_file_actions_adddup2(*actions, 1, 2);
-    attr: *void;
+    #if OS == .LINUX  posix_spawn_file_actions_addclosefrom_np(*actions, 3);
+    attr: Spawn_Attr;
     posix_spawnattr_init(*attr);
     defer posix_spawnattr_destroy(*attr);
     posix_spawnattr_setflags(*attr, POSIX_SPAWN_CLOEXEC_DEFAULT);
@@ -87,29 +96,45 @@ wait_process :: (process: Process_Handle) -> u32 {
 
 #scope_file
 
-libsystem_p :: #library,system "libSystem";
-posix_spawnp :: (pid: *s32, file: *u8, actions: **void, attr: **void, argv: **u8, envp: **u8) -> s32 #foreign libsystem_p;
-posix_spawn_file_actions_init    :: (actions: **void) -> s32 #foreign libsystem_p;
-posix_spawn_file_actions_destroy :: (actions: **void) -> s32 #foreign libsystem_p;
-posix_spawn_file_actions_adddup2 :: (actions: **void, fd: s32, new_fd: s32) -> s32 #foreign libsystem_p;
-posix_spawn_file_actions_addopen :: (actions: **void, fd: s32, path: *u8, flags: s32, mode: u16) -> s32 #foreign libsystem_p;
-posix_spawnattr_init     :: (attr: **void) -> s32 #foreign libsystem_p;
-posix_spawnattr_destroy  :: (attr: **void) -> s32 #foreign libsystem_p;
-posix_spawnattr_setflags :: (attr: **void, flags: s16) -> s32 #foreign libsystem_p;
-posix_spawnattr_setpgroup :: (attr: **void, group: s32) -> s32 #foreign libsystem_p;
-_NSGetEnviron :: () -> ***u8 #foreign libsystem_p;
+#if OS == .MACOS {
+    libsystem_p :: #library,system "libSystem";
+    Spawn_Actions :: *void;   // opaque pointers that init fills
+    Spawn_Attr    :: *void;
+    Mode_T        :: u16;
+    _NSGetEnviron :: () -> ***u8 #foreign libsystem_p;
+    environment :: () -> **u8 { return _NSGetEnviron().*; }
+    POSIX_SPAWN_CLOEXEC_DEFAULT :: 0x4000;
+} else {
+    libsystem_p :: #library,system "libc";
+    // glibc's structs, filled in place (posix_spawn_file_actions_t is 80
+    // bytes, posix_spawnattr_t 336).
+    Spawn_Actions :: struct { bytes: [10] u64; }
+    Spawn_Attr    :: struct { bytes: [42] u64; }
+    Mode_T        :: u32;
+    environment :: () -> **u8 { return environ; }
+    POSIX_SPAWN_CLOEXEC_DEFAULT :: 0;   // (addclosefrom_np instead)
+    posix_spawn_file_actions_addclosefrom_np :: (actions: *Spawn_Actions, from: s32) -> s32 #foreign libsystem_p;
+}
+posix_spawnp :: (pid: *s32, file: *u8, actions: *Spawn_Actions, attr: *Spawn_Attr, argv: **u8, envp: **u8) -> s32 #foreign libsystem_p;
+posix_spawn_file_actions_init    :: (actions: *Spawn_Actions) -> s32 #foreign libsystem_p;
+posix_spawn_file_actions_destroy :: (actions: *Spawn_Actions) -> s32 #foreign libsystem_p;
+posix_spawn_file_actions_adddup2 :: (actions: *Spawn_Actions, fd: s32, new_fd: s32) -> s32 #foreign libsystem_p;
+posix_spawn_file_actions_addopen :: (actions: *Spawn_Actions, fd: s32, path: *u8, flags: s32, mode: Mode_T) -> s32 #foreign libsystem_p;
+posix_spawnattr_init     :: (attr: *Spawn_Attr) -> s32 #foreign libsystem_p;
+posix_spawnattr_destroy  :: (attr: *Spawn_Attr) -> s32 #foreign libsystem_p;
+posix_spawnattr_setflags :: (attr: *Spawn_Attr, flags: s16) -> s32 #foreign libsystem_p;
+posix_spawnattr_setpgroup :: (attr: *Spawn_Attr, group: s32) -> s32 #foreign libsystem_p;
 strerror_p :: (code: s32) -> *u8 #foreign libsystem_p "strerror";
 
 POSIX_SPAWN_SETPGROUP       :: 0x0002;
-POSIX_SPAWN_CLOEXEC_DEFAULT :: 0x4000;
 WNOHANG_ :: 1;
 SIGTERM_ :: 15;
 
-spawn :: (pid: *s32, args: [] string, actions: **void, attr: **void) -> s32 {
+spawn :: (pid: *s32, args: [] string, actions: *Spawn_Actions, attr: *Spawn_Attr) -> s32 {
     argv := NewArray(args.count + 1, *u8,, temp);
     for args  argv[it_index] = to_c_string(it,, temp);
     argv[args.count] = null;
-    return posix_spawnp(pid, argv[0], actions, attr, argv.data, _NSGetEnviron().*);
+    return posix_spawnp(pid, argv[0], actions, attr, argv.data, environment());
 }
 
 drain :: (fd: s32, b: *String_Builder) {

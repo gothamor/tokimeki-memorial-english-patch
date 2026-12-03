@@ -1,13 +1,16 @@
-// File system access for the patch engine (macOS; the POSIX calls also suit
-// Linux). The same procedures as files_windows.jai: paths are UTF-8, which
-// is what the system takes, so nothing is converted.
+// File system access for the patch engine on macOS and Linux. The same
+// procedures as files_windows.jai: paths are UTF-8, which is what the system
+// takes, so nothing is converted.
 // Needs #import "POSIX" in the program that loads it.
 
 #scope_file
 libc_files :: #library,system "libc";
-corefoundation_files :: #library,system "CoreFoundation";
 
 strerror_ :: (errnum: s32) -> *u8 #foreign libc_files "strerror";
+
+#if OS == .MACOS {
+corefoundation_files :: #library,system "CoreFoundation";
+
 clonefile_ :: (src: *u8, dst: *u8, flags: u32) -> s32 #foreign libc_files "clonefile";
 _NSGetExecutablePath :: (buf: *u8, bufsize: *u32) -> s32 #foreign libc_files;
 
@@ -33,6 +36,38 @@ cf_to_utf8 :: (s: string, encoding: u32) -> string {
     CFStringGetBytes_(cf, range, CF_UTF8, 0, 0, result.data, needed, *needed);
     result.count = needed;
     return result;
+}
+
+// Shift-JIS as Windows decodes it (code page 932).
+decode_cp932 :: (s: string) -> string { return cf_to_utf8(s, CF_DOS_JAPANESE); }
+
+} else #if OS == .LINUX {
+
+// glibc's converters (gconv): CP932 is Microsoft's Shift-JIS, the code page
+// Windows decodes the game's text with (plain SHIFT_JIS differs in a few
+// symbols: ～, ∥, －).
+iconv_open_ :: (to: *u8, from: *u8) -> *void #foreign libc_files "iconv_open";
+iconv_ :: (cd: *void, in: **u8, in_left: *u64, out: **u8, out_left: *u64) -> u64 #foreign libc_files "iconv";
+iconv_close_ :: (cd: *void) -> s32 #foreign libc_files "iconv_close";
+
+// Text in code page 932 to UTF-8, "" when it doesn't decode (or the
+// system has no CP932 converter).
+decode_cp932 :: (s: string) -> string {
+    cd := iconv_open_("UTF-8", "CP932");
+    if cd == cast(*void) -1  return "";
+    defer iconv_close_(cd);
+    result := talloc_string(s.count * 3 + 4);   // a CP932 character is 1-2 bytes, at most 3 in UTF-8
+    in := s.data;
+    in_left := cast(u64) s.count;
+    out := result.data;
+    out_left := cast(u64) result.count;
+    if iconv_(cd, *in, *in_left, *out, *out_left) == 0xFFFF_FFFF_FFFF_FFFF  return "";
+    result.count -= cast(s64) out_left;
+    return result;
+}
+
+} else {
+    #assert false "files_posix.jai: macOS or Linux only";
 }
 
 valid_utf8 :: (s: string) -> bool {
@@ -71,7 +106,10 @@ os_error_string :: (code: u32 = 0) -> string {
 
 os_open_read :: (path: string, sequential := false) -> OS_File, bool {
     fd := open(temp_c_string(path), O_RDONLY | O_CLOEXEC);
-    if fd >= 0 && sequential  fcntl(fd, F_RDAHEAD, 1);
+    if fd >= 0 && sequential {
+        #if OS == .MACOS  fcntl(fd, F_RDAHEAD, 1);
+        else              posix_fadvise(fd, 0, 0, POSIX_FADV_SEQUENTIAL);
+    }
     return .{fd}, fd >= 0;
 }
 
@@ -146,9 +184,15 @@ os_remove_directory_if_empty :: (path: string) {
 
 os_delete_file :: (path: string) -> bool { return unlink(temp_c_string(path)) == 0; }
 
-// rename() replaces an existing file atomically on the same volume.
+// rename() replaces an existing file atomically on the same volume. The
+// file's data is flushed first, so a power cut can't leave the new name
+// pointing at an empty file (Windows does the same with
+// MOVEFILE_WRITE_THROUGH: memcard.jai saves the memory cards this way).
 os_move_replace :: (from: string, to: string) -> bool {
-    return rename(temp_c_string(from), temp_c_string(to)) == 0;
+    from_c := temp_c_string(from);
+    fd := open(from_c, O_RDONLY | O_CLOEXEC);
+    if fd >= 0 { fsync(fd); close(fd); }
+    return rename(from_c, temp_c_string(to)) == 0;
 }
 
 // Names (not paths) of the entries in a directory, without "." and "..".
@@ -161,7 +205,8 @@ os_list_directory :: (path: string, files_only := false) -> [] string, ok: bool 
     while true {
         entry := readdir(dir);
         if !entry  break;
-        name := copy_temporary_string(to_string(entry.d_name.data, entry.d_namlen));
+        #if OS == .MACOS  name := copy_temporary_string(to_string(entry.d_name.data, entry.d_namlen));
+        else              name := copy_temporary_string(to_string(entry.d_name.data));
         if name == "." || name == ".."  continue;
         if files_only {
             is_dir := entry.d_type == .DIR;
@@ -186,26 +231,60 @@ Copy_Status :: struct {
     cancel:   *s32;
 }
 
-// An APFS clone first (instant, shares the blocks until either copy is
-// written), else a copy in 8 MB pieces.
+// macOS: an APFS clone first (instant, shares the blocks until either copy
+// is written). Linux: a reflink (FICLONE: Btrfs, XFS) first, else
+// copy_file_range in 8 MB pieces (the kernel copies, and may share blocks
+// itself). Then the plain copy in 8 MB pieces.
 os_copy_file :: (from: string, to: string, status: *Copy_Status) -> bool, error: string {
     if os_path_kind(to) != .NONE  return false, "The file already exists";
-    if clonefile_(temp_c_string(from), temp_c_string(to), 0) == 0 {
-        _, size := os_path_kind(to);
-        status.copied = size;
-        return true, "";
+    #if OS == .MACOS {
+        if clonefile_(temp_c_string(from), temp_c_string(to), 0) == 0 {
+            _, size := os_path_kind(to);
+            status.copied = size;
+            return true, "";
+        }
     }
     src, ok := os_open_read(from, sequential = true);
     if !ok  return false, os_error_string();
     defer os_close(*src);
-    fd := open(temp_c_string(to), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, cast(u16) 0x1A4 /* 0644 */);
+    fd := open(temp_c_string(to), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, cast(u32) 0x1A4 /* 0644 */);
     if fd < 0  return false, os_error_string();
     dst := OS_File.{fd};
     CHUNK :: 8 * 1024 * 1024;
-    buffer := alloc(CHUNK);
-    defer free(buffer);
     at: s64 = 0;
     error := "";
+    #if OS == .LINUX {
+        FICLONE :: 0x40049409;   // _IOW(0x94, 9, int)
+        if ioctl(dst.fd, FICLONE, src.fd) == 0 {
+            status.copied = os_file_size(dst);
+            os_close(*dst);
+            return true, "";
+        }
+        // In the kernel's own pieces; any failure before the first byte
+        // (an old kernel, a file system that can't) falls back to the copy.
+        while true {
+            if status.cancel && status.cancel.* { error = "cancelled"; break; }
+            in_at := at;
+            out_at := at;
+            got := copy_file_range(src.fd, *in_at, dst.fd, *out_at, CHUNK, 0);
+            if got < 0 {
+                if errno() == EINTR  continue;
+                if at == 0  break;   // to the plain copy
+                error = os_error_string();
+                break;
+            }
+            if got == 0 {
+                os_close(*dst);
+                return true, "";
+            }
+            at += got;
+            status.copied = at;
+        }
+        if error.count { os_close(*dst); os_delete_file(to); return false, error; }
+        at = 0;
+    }
+    buffer := alloc(CHUNK);
+    defer free(buffer);
     while true {
         if status.cancel && status.cancel.* { error = "cancelled"; break; }
         got := os_read_at(src, at, buffer, CHUNK);
@@ -224,17 +303,17 @@ os_copy_file :: (from: string, to: string, status: *Copy_Status) -> bool, error:
 // on a Japanese Windows), as Windows reads it in its ANSI code page.
 os_ansi_to_utf8 :: (s: string) -> string {
     if !s.count || valid_utf8(s)  return s;
-    result := cf_to_utf8(s, CF_DOS_JAPANESE);
+    result := decode_cp932(s);
     return ifx result.count then result else s;
 }
 
 // Shift-JIS (code page 932, the game's text) to UTF-8, in temporary storage.
 sjis_to_utf8 :: (s: string) -> string {
     if !s.count  return s;
-    return cf_to_utf8(s, CF_DOS_JAPANESE);
+    return decode_cp932(s);
 }
 
-// argv is UTF-8 on macOS.
+// argv is UTF-8 on macOS, and in every UTF-8 locale on Linux.
 os_command_line_arguments :: () -> [] string {
     return get_command_line_arguments();
 }
@@ -242,8 +321,15 @@ os_command_line_arguments :: () -> [] string {
 // The path of this executable, symbolic links resolved.
 os_executable_path :: () -> string {
     buffer: [4096] u8;
-    size: u32 = buffer.count;
-    if _NSGetExecutablePath(buffer.data, *size) != 0  return "";
+    #if OS == .MACOS {
+        size: u32 = buffer.count;
+        if _NSGetExecutablePath(buffer.data, *size) != 0  return "";
+    } else {
+        n := readlink("/proc/self/exe", buffer.data, buffer.count - 1);
+        if n <= 0  return "";
+        buffer[n] = 0;
+        return copy_temporary_string(to_string(buffer.data, n));   // already resolved
+    }
     resolved: [4096] u8;
     if realpath(buffer.data, resolved.data)  return copy_temporary_string(to_string(resolved.data));
     return copy_temporary_string(to_string(buffer.data));
@@ -312,7 +398,9 @@ path_absolute :: (path: string) -> string {
 // (the game's build, the Music and Pictures libraries), LOGS for logs.
 // Callers add their own folder name. On macOS both SETTINGS and LOCAL are
 // ~/Library/Application Support: Caches may be emptied by the system, and
-// building the game again takes minutes.
+// building the game again takes minutes. On Linux both are $XDG_DATA_HOME
+// (~/.local/share), not ~/.config, because SETTINGS also holds the saves
+// and notes; LOGS is $XDG_STATE_HOME (~/.local/state).
 App_Folder :: enum u8 { SETTINGS; LOCAL; LOGS; }
 
 app_folder :: (kind: App_Folder) -> string {
@@ -324,7 +412,13 @@ app_folder :: (kind: App_Folder) -> string {
         if kind == .LOGS  return tprint("%/Library/Logs", home);
         return tprint("%/Library/Application Support", home);
     } else {
-        if kind == .SETTINGS  return tprint("%/.config", home);
-        return tprint("%/.local/share", home);
+        // An XDG variable counts only when it's an absolute path (the spec).
+        xdg :: (name: *u8, fallback: string, home: string) -> string {
+            v := getenv(name);
+            if v && v[0] == #char "/"  return copy_temporary_string(to_string(v));
+            return tprint("%/%", home, fallback);
+        }
+        if kind == .LOGS  return xdg("XDG_STATE_HOME", ".local/state", home);
+        return xdg("XDG_DATA_HOME", ".local/share", home);
     }
 }
