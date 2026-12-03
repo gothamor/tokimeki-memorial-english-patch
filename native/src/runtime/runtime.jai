@@ -53,7 +53,7 @@ load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
     return g, true, "";
 }
 
-// The game's library: game.dll on Windows, game.dylib on macOS.
+// The game's library: game.dll on Windows, game.dylib on macOS, game.so on Linux.
 #if OS == .WINDOWS {
     library_open   :: (path: string) -> HMODULE { return LoadLibraryW(wide_path(path)); }
     library_symbol :: (library: HMODULE, name: *u8) -> *void { return GetProcAddress(library, name); }

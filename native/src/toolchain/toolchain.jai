@@ -107,6 +107,43 @@ toolchain_download_size :: () -> s64 {
         if !ok  return tc, false, "The build tools are incomplete after installing";
         return tc, true, "";
     }
+} else #if OS == .LINUX {
+    // Linux builds with the system's clang (recompile.jai, find_toolchain):
+    // nothing to download. Without it, the error names the command that
+    // installs it on this distro (from /etc/os-release); the app never
+    // runs a package manager or sudo itself. SteamOS and the immutable
+    // distros (Fedora Silverblue, Bazzite) can't install packages this way
+    // and aren't supported yet (docs/native-port.md "Building the game on
+    // Linux").
+    install_toolchain :: (report: (message: string) = null, progress: *Build_Progress = null) -> Toolchain, ok: bool, error: string {
+        tc, found := find_toolchain();
+        if found  return tc, true, "";
+        return .{}, false, tprint("The game is built with clang, which isn't installed. Install it with:\n    %\nthen try again.", clang_install_command());
+    }
+
+    // The command that installs clang here, from /etc/os-release's ID and
+    // ID_LIKE.
+    clang_install_command :: () -> string {
+        text, ok := read_entire_file("/etc/os-release",, temp);
+        ids: [..] string;
+        ids.allocator = temp;
+        if ok  for line: split(text, "\n",, temp) {
+            if !begins_with(line, "ID=") && !begins_with(line, "ID_LIKE=")  continue;
+            value := trim(slice(line, find_index_from_left(line, #char "=") + 1, line.count), "\" '");
+            for split(value, " ",, temp)  if it.count  array_add(*ids, it);
+        }
+        for ids {
+            if it == "debian" || it == "ubuntu" || it == "linuxmint" || it == "pop" || it == "elementary"  return "sudo apt install clang";
+            if it == "fedora" || it == "rhel" || it == "centos"  return "sudo dnf install clang";
+            if it == "arch" || it == "manjaro" || it == "endeavouros"  return "sudo pacman -S clang";
+            if it == "opensuse" || it == "suse" || begins_with(it, "opensuse")  return "sudo zypper install clang";
+            if it == "gentoo"  return "sudo emerge sys-devel/clang";
+            if it == "void"  return "sudo xbps-install clang";
+            if it == "alpine"  return "sudo apk add clang";
+            if it == "nixos"  return "nix-shell -p clang (or add clang to your configuration)";
+        }
+        return "your distribution's package manager (the package is usually called clang)";
+    }
 } else {
     // macOS builds with Xcode's Command Line Tools (recompile.jai,
     // find_toolchain): nothing to download. Without them, ask macOS to

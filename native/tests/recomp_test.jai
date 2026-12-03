@@ -1,5 +1,5 @@
 // Tests for the recompiler: hand-assembled MIPS snippets, each covering one
-// tricky R3000 rule, recompiled to C, compiled with clang into a DLL, run,
+// tricky R3000 rule, recompiled to C, compiled with clang into a DLL (game.dylib, game.so), run,
 // and checked against the result the R3000 gives. Needs clang and lld-link
 // (PATH, or TKN_CLANG_DIR); without them the test says so and fails.
 //
@@ -223,7 +223,7 @@ test_bios :: (t: *Tk, vector: u32, pc: u32) #c_call {
 
 main :: () {
     tc, found := find_toolchain(env("TKN_CLANG_DIR"));
-    if !found { print("FAIL: no build tools found (Windows: clang.exe and lld-link.exe on PATH or in TKN_CLANG_DIR; macOS: the Command Line Tools)\n"); exit(1); }
+    if !found { print("FAIL: no build tools found (Windows: clang.exe and lld-link.exe on PATH or in TKN_CLANG_DIR; macOS: the Command Line Tools; Linux: clang on PATH, or TKN_CLANG_DIR)\n"); exit(1); }
 
     a := assemble();
     p := New(Program);
