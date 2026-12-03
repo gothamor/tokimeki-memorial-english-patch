@@ -28,7 +28,7 @@
 #import "Process";
 #import "System";
 #import "File_Utilities";
-#import "Clipboard";
+#if OS != .LINUX  #import "Clipboard";   // (Linux: window_linux.jai; the module would link libX11 and libGL)
 #if OS == .WINDOWS {
     #import "Windows";
     #import "Windows_Utf8";
@@ -39,7 +39,17 @@
     #load "platform/install_windows.jai";
     #load "render/d3d11.jai";
     GRAPHICS_FAILED :: "Couldn't start Direct3D 11. Please make sure your graphics drivers are installed.";
-} else {
+} else #if OS == .LINUX {
+    #import "POSIX";
+    #load "platform/files_posix.jai";
+    #load "platform/window_linux.jai";
+    #load "platform/linux/x11_window.jai";
+    #load "platform/linux/wayland_window.jai";
+    #load "platform/linux/portal.jai";
+    #load "platform/install_linux.jai";
+    #load "render/vulkan.jai";
+    GRAPHICS_FAILED :: "Couldn't start Vulkan. Please make sure your graphics drivers are installed (Mesa's Vulkan drivers, or NVIDIA's).";
+} else #if OS == .MACOS {
     #import "POSIX";
     #load "platform/objc.jai";
     #load "platform/files_posix.jai";
@@ -168,6 +178,7 @@ main :: () {
         if `timing  print("  % at % ms\n", name,formatFloat((seconds_since_init() - startup_time) * 1000, trailing_width = 1));
     }
     phase_mark("start");
+    #if OS == .LINUX  window_headless = screenshot.count > 0;   // no display server needed
     if !screenshot.count  renderer_start_device_creation();   // in parallel with everything below
     if !window_create("Tokimeki Memorial English Patch", 960, 720) {
         fatal("Couldn't create the window.");
@@ -269,7 +280,9 @@ install_mode :: (args: [] string) -> s32 {
         else      os_message_box(INSTALL_NAME, error, .ERROR);
         return 1;
     }
-    #if OS == .WINDOWS  where := "it's in the Start menu"; else where := "it's in Applications";
+    #if OS == .WINDOWS     where := "it's in the Start menu";
+    else #if OS == .LINUX  where := "it's in your applications menu";
+    else                   where := "it's in Applications";
     if !quiet  os_message_box(INSTALL_NAME, tprint("% is installed: %.", INSTALL_NAME, where), .INFO);
     return 0;
 }

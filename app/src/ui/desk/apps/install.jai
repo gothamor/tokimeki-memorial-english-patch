@@ -1,6 +1,7 @@
 // Control Panel ▸ Add/Remove Programs: installing the launcher on this PC
 // (platform/install_windows.jai; on a Mac install_macos.jai, moving the app
-// to Applications), or removing it. The Start menu offers it too while the
+// to Applications; on Linux install_linux.jai, into ~/.local/share), or
+// removing it. The Start menu offers it too while the
 // app runs from a download.
 
 // What the page says, per system.
@@ -17,6 +18,19 @@
     INSTALL_ASK_OTHER   :: "Remove the installed copy from this PC? This copy, the one you downloaded, stays.\nYour saves, settings, notes and the PC build are kept.";
     INSTALL_KEPT        :: "Saves, settings, notes and the PC build live in your AppData folder, not with the program: a downloaded copy and the installed one use the same ones.";
     INSTALL_NO_FOLDER   :: "(no AppData folder)";
+} else #if OS == .LINUX {
+    INSTALL_PANEL_TIP   :: "Installs this app for you, with an entry in the applications menu, or removes it.";
+    INSTALL_MENU_ITEM   :: "Install on this PC...";
+    INSTALL_DONE        :: "% is installed. You'll find it in your applications menu.\nStart the installed copy now? You can then delete the one you downloaded.";
+    INSTALL_REMOVED_NOW :: "% was removed from this PC. It closes now.\nYour saves, settings, notes and the PC build are kept.";
+    INSTALL_IS_THIS     :: "Installed for you: it's in your applications menu, and in ~/.local/share/tokimeki-patcher.";
+    INSTALL_NOT_YET     :: "Running from where you downloaded it. Install it to keep it on this PC, in your applications menu, like any other program. No password needed: it's installed for you only.";
+    INSTALL_SAME        :: "Running from where you downloaded it. The same version is also installed on this PC.";
+    INSTALL_OLDER       :: "Running from where you downloaded it. Version % is installed on this PC: install this copy to replace it.";
+    INSTALL_ASK_THIS    :: "Remove % from this PC? This window closes once it's done.\nYour saves, settings, notes and the PC build are kept.";
+    INSTALL_ASK_OTHER   :: "Remove the installed copy from this PC? This copy, the one you downloaded, stays.\nYour saves, settings, notes and the PC build are kept.";
+    INSTALL_KEPT        :: "Saves, settings, notes and the PC build live in your ~/.local/share folder, not with the program: a downloaded copy and the installed one use the same ones.";
+    INSTALL_NO_FOLDER   :: "(no ~/.local/share folder)";
 } else {
     INSTALL_PANEL_TIP   :: "Moves this app into your Applications folder, or to the Trash.";
     INSTALL_MENU_ITEM   :: "Move to Applications...";
@@ -131,7 +145,7 @@ draw_install_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     draw_text(ellipsize_middle(shown, box.w - 12 * S, soft), box.x + 6 * S, box.y + (box.h - text_line_height(soft)) / 2, soft);
     if button("Open", .{box.x + box.w + 8 * S, y - 1 * S, 76 * S, 28 * S}, .GEL_SMALL, tprint("ipopen%", w.id), enabled = info.installed)  open_folder(info.folder);
     y += 36 * S;
-    #if OS == .WINDOWS {   // (a Mac has no shortcuts: Launchpad and Spotlight find the app)
+    #if OS != .MACOS {   // (a Mac has no shortcuts: Launchpad and Spotlight find the app)
         desk_checkbox(x, y, inner_w, "Put a shortcut on the desktop", *ip.desktop, salt, enabled = !install_busy());
         y += 30 * S;
         can_install := true;

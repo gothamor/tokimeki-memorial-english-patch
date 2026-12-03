@@ -17,19 +17,44 @@
 //
 // Text: the launcher's font (M PLUS Rounded 1c, app/assets/fonts, SIL OFL),
 // embedded, and rasterized at the exact pixel size into a glyph atlas (by
-// GDI's GetGlyphOutline on Windows, CoreText on macOS: ov_raster_glyph), so
-// it's sharp at any window size. This file is the part both systems share:
-// the state, the atlas, the layout of the notifications, the fast-forward
-// badge and tkn's "Paused" card; overlay_d3d11.jai and overlay_metal.jai
-// draw it and translate the window's input. Main (window) thread only.
+// GDI's GetGlyphOutline on Windows, CoreText on macOS, FreeType on Linux:
+// ov_raster_glyph), so it's sharp at any window size. This file is the
+// part every system shares: the state, the atlas, the layout of the
+// notifications, the fast-forward badge and tkn's "Paused" card;
+// overlay_d3d11.jai, overlay_metal.jai and overlay_vulkan.jai draw it and
+// translate the window's input. Main (window) thread only.
 
 // What the Esc window draws into, and the input it gets, per system.
 #if OS == .WINDOWS {
     Overlay_Target :: struct { device: *ID3D11Device; ctx: *ID3D11DeviceContext; rtv: *ID3D11RenderTargetView; }
     Os_Event :: struct { hwnd: HWND; msg: u32; wparam: WPARAM; lparam: LPARAM; }
-} else {
+} else #if OS == .MACOS {
     Overlay_Target :: struct { device: *void; queue: *void; command_buffer: *void; texture: *void; }   // Metal
     Os_Event :: struct { event: *void; }   // an NSEvent of the game's view
+} else #if OS == .LINUX {
+    // Vulkan: the game's device and queue, the command buffer being
+    // recorded, and the image the frame goes to (its view and format; the
+    // image is in COLOR_ATTACHMENT_OPTIMAL). Handles as their 64-bit values.
+    Overlay_Target :: struct {
+        device: *void; queue: *void; command_buffer: *void;
+        image: u64; view: u64; format: u32;
+    }
+    // One event of the game's window, the same for X11 and Wayland
+    // (Wayland has no event object to pass on): game_window_linux.jai
+    // fills it. Keys are Windows virtual-key codes (linux_keys.jai); the
+    // place is in window pixels from the top left.
+    Os_Event_Kind :: enum u8 { KEY_DOWN; KEY_UP; TEXT; MOUSE_MOVE; MOUSE_DOWN; MOUSE_UP; WHEEL; FOCUS_OUT; LEAVE; }
+    Os_Event :: struct {
+        kind: Os_Event_Kind;
+        vk: u32;
+        repeat: bool;
+        shift, ctrl, alt: bool;
+        text: [8] u8;            // TEXT: one character, UTF-8
+        text_count: s32;
+        x, y: s32;
+        button: u8;              // MOUSE_DOWN/UP: 1 left, 2 middle, 3 right
+        wheel: float;            // WHEEL: notches, up positive
+    }
 }
 
 // The Esc window, when the program has one (the launcher's play mode).

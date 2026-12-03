@@ -84,6 +84,28 @@ Build it from source with `jai app/build.jai` (Apple Silicon) or `arch
 -x86_64 ~/bin/jai/bin/jai-macos app/build.jai` (Intel); see
 [docs/native-app.md](docs/native-app.md) "On macOS".
 
+### With the Linux app
+
+The same app runs on Linux (x86-64), with Vulkan, on X11 or Wayland. It
+needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, Fedora 35 and newer) and
+a Vulkan driver (Mesa 22 or later, or NVIDIA 515 or later). Nothing else is
+linked: the display, sound and desktop libraries are loaded when present.
+
+1. Unpack `TokimekiPatcher-linux-x86_64.tar.gz` and run `TokimekiPatcher`
+   from its folder.
+2. Patch your disc on the left side, as on Windows. To play on Linux
+   itself, use the right side. It builds the game once with **clang**; if
+   it's missing, the app shows your distribution's install command (e.g.
+   `sudo apt install clang`). SteamOS and immutable systems (Silverblue,
+   Bazzite) aren't supported for playing yet.
+3. Optional: Start → **Install on this PC...** adds it to your desktop's
+   menu (`~/.local/share/tokimeki-patcher/`).
+
+Saves, settings and the build are kept in `~/.local/share/`
+(`TokimekiPatcher`, `TokimekiNative`). Build it from source with `jai
+app/build.jai` (needs `glslc`); see [docs/native-app.md](docs/native-app.md)
+"On Linux".
+
 ### With Python
 
 You only need Python and this project. Nothing else gets installed.
@@ -348,7 +370,7 @@ keep the patched game bootable are in [AGENTS.md](AGENTS.md).
 | [docs/game-internals.md](docs/game-internals.md) | Disc, executable, overlays, loader, checksums, text, font and graphics formats, with addresses |
 | [docs/translation-guide.md](docs/translation-guide.md) | Adding text and graphics patches |
 | [docs/testing.md](docs/testing.md) | Verifying in an isolated, scriptable DuckStation, with GDB tracing and VRAM dumps |
-| [docs/native-app.md](docs/native-app.md) | The native app for Windows and macOS (`app/`): patch bundle, build, engine, renderer and design |
+| [docs/native-app.md](docs/native-app.md) | The native app for Windows, macOS and Linux (`app/`): patch bundle, build, engine, renderer and design |
 | [docs/native-port.md](docs/native-port.md) | The native PC version (`native/`): the game recompiled to C from your disc, no emulator |
 
 | Path | Purpose |
@@ -359,7 +381,7 @@ keep the patched game bootable are in [AGENTS.md](AGENTS.md).
 | `tools/` | Developer tools: disc extraction, text search, drafting and checking translations, graphics generation, translation progress (`progress.py`) |
 | `tools/emu/` | Emulator test harness: isolated DuckStation, input driver, GDB client, file-load tracer and scene forcers |
 | `tests/` | Unit tests on synthetic data (`python -m unittest discover tests`) |
-| `app/` | Native patcher app and launcher (Jai; Direct3D 11 on Windows, Metal on macOS): applies `app/data/english.tkp`, the translation as a sector-level bundle made by `python -m tokipatch.bundle`; see [docs/native-app.md](docs/native-app.md) |
+| `app/` | Native patcher app and launcher (Jai; Direct3D 11 on Windows, Metal on macOS, Vulkan on Linux): applies `app/data/english.tkp`, the translation as a sector-level bundle made by `python -m tokipatch.bundle`; see [docs/native-app.md](docs/native-app.md) |
 
 How it works, in brief:
 

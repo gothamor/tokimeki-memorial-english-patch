@@ -99,6 +99,23 @@ gm: struct {
         input.mouse_y = cast(float) pt.y;
         input.mouse_inside = pt.x >= 0 && pt.y >= 0 && pt.x < game_window.width && pt.y < game_window.height;
     }
+} else #if OS == .LINUX {
+    gm_message :: (e: *Os_Event) -> bool { return input_handle_os_event(e); }
+
+    // The CSS name of the cursor the UI asked for (a literal: it ends in a
+    // zero), which the game's window shows (game_window_linux.jai).
+    gm_cursor :: () -> *void {
+        css := cursor_names(chrome_cursor);
+        return css.data;
+    }
+
+    gm_dpi :: () -> u32 { return game_window_dpi(); }
+
+    // The mouse where it is (it may not move before the first click).
+    gm_find_mouse :: () {
+        x, y, inside := game_window_mouse();
+        input.mouse_x, input.mouse_y, input.mouse_inside = x, y, inside;
+    }
 } else {
     gm_message :: (e: *Os_Event) -> bool { return input_handle_event(e.event, game_window_view()); }
 
@@ -163,8 +180,9 @@ gm_set_tab :: (tab: s32) {
 
 gm_draw :: (target: *Overlay_Target, width: s32, height: s32) {
     if !gm.ready {
-        #if OS == .WINDOWS  shared := renderer_init_shared(target.device, target.ctx);
-        else                shared := renderer_init_shared(target.device, target.queue);
+        #if OS == .WINDOWS     shared := renderer_init_shared(target.device, target.ctx);
+        else #if OS == .LINUX  shared := renderer_init_shared();   // (the game's device: one per process)
+        else                   shared := renderer_init_shared(target.device, target.queue);
         if !shared || !text_init() {
             // No window then: tkn's "Paused" card instead.
             print("Couldn't start the Esc window's renderer; showing the plain one\n");
@@ -253,8 +271,9 @@ gm_draw :: (target: *Overlay_Target, width: s32, height: s32) {
     if pressed == .CLOSE  back = true;
     if game_panel.close_menu { game_panel.close_menu = false; back = true; }   // a save state's Save or Load
 
-    #if OS == .WINDOWS  renderer_draw_over(target.rtv, width, height, draw_list, ui.time);
-    else                renderer_draw_over(target.texture, target.command_buffer, width, height, draw_list, ui.time);
+    #if OS == .WINDOWS     renderer_draw_over(target.rtv, width, height, draw_list, ui.time);
+    else #if OS == .LINUX  renderer_draw_over(cast(VkImageView) target.view, cast(VkFormat) target.format, cast(VkCommandBuffer) target.command_buffer, width, height, draw_list, ui.time);
+    else                   renderer_draw_over(target.texture, target.command_buffer, width, height, draw_list, ui.time);
     input_end_frame();
     if quit       overlay_quit_game();
     else if back  overlay_close_menu();

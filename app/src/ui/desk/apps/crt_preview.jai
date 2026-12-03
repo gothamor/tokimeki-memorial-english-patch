@@ -141,6 +141,34 @@ draw_crt_preview :: (w: *Desk_Win, body: Rect, active: bool) {
                     draw_image(shown, p.target, uv);   // one pixel for one: never filtered
                 } else message = "Starting...";
             }
+        } else #if OS == .LINUX {
+            // Vulkan: the passes in their own command buffer on the UI's
+            // queue, submitted before the frame that shows the target.
+            if crt_device() != dev && !preview_crt_failed {
+                crt_release();
+                if !crt_init()  preview_crt_failed = true;
+            }
+            if preview_crt_failed  message = "The CRT display isn't available on this graphics card.";
+            else {
+                if p.target && (p.target_w != dw || p.target_h != dh) { renderer_free_image(p.target); p.target = 0; }
+                if !p.target { p.target = renderer_create_target(dw, dh); p.target_w, p.target_h = dw, dh; }
+                target := renderer_target_view(p.target);
+                source := renderer_image_view(src);
+                cmd: VkCommandBuffer;
+                if target && source  cmd = vk_async_begin(*preview_commands);
+                if cmd {
+                    p.frames += 1;
+                    serial := look_serial(look) ^ (cast(u64) game_panel.white << 40) ^ ((ifx game_panel.curvature then cast(u64) 1 else 0) << 48);
+                    vk_transition(cmd, source, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                    vk_transition(cmd, target, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+                    crt_present(source, PREVIEW_W, PREVIEW_H, PREVIEW_W, p.frames, look, tv, serial,
+                                game_panel.curvature, crt_white_kelvin_for(game_panel.white, look), cmd, target.view, target.format, dw, dh);
+                    vk_transition(cmd, target, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                    vk_async_submit(*preview_commands, cmd);
+                    uv := float32.[cast(float) sx0 / dw, cast(float) sy0 / dh, cast(float) (sx0 + seen_w) / dw, cast(float) (sy0 + seen_h) / dh];
+                    draw_image(shown, p.target, uv);   // one pixel for one: never filtered
+                } else message = "Starting...";
+            }
         } else {
             // Metal: the passes in their own command buffer on the UI's
             // queue, so they run before the frame that shows the target.
@@ -226,6 +254,8 @@ preview_monitor_size :: () -> s64, s64 {
     if w > 0 && h > 0  return w, h;
     return 1920, 1080;
 }
+
+#if OS == .LINUX  preview_commands: Vk_Async;   // the CRT passes' command buffers
 
 // --- The pictures (320 x 240, the game's screen) ---
 

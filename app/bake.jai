@@ -1,6 +1,7 @@
 // Build-time asset baking, run by build.jai (never part of the app):
 //   - an SDF glyph atlas from the subset M PLUS Rounded 1c fonts (FreeType)
-//   - the HLSL shaders compiled to bytecode (d3dcompiler)
+//   - the HLSL shaders compiled to bytecode (d3dcompiler; SPIR-V with glslc
+//     on Linux, native/shaders.jai)
 // The app embeds the results, so it needs no font or shader compiler at run time.
 
 #import "freetype";
@@ -236,11 +237,28 @@ make_icon :: (out_path: string) -> bool {
     return write_entire_file(out_path, *b);
 }
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .LINUX {
 #load "src/render/png.jai";                     // the icon's PNGs
 #load "../native/src/toolchain/inflate.jai";    // (png.jai's reader needs it)
 #load "src/patch/crc32.jai";                    // (and its chunks' CRCs)
+}
 
+#if OS == .LINUX {
+// The icon as PNGs for the freedesktop icon theme (hicolor/NxN/apps), the
+// same heart as Windows' .ico, full-bleed like Windows'. Written to
+// `out_dir`/icon-N.png; the release and "Install on this PC" copy them.
+LINUX_ICON_SIZES :: s32.[16, 24, 32, 48, 64, 128, 256, 512];
+
+make_png_icons :: (out_dir: string) -> bool {
+    for size: LINUX_ICON_SIZES {
+        png := png_encode_rgba(size, size, render_icon(size));
+        if !write_entire_file(tprint("%/icon-%.png", out_dir, size), png.data, png.count)  return false;
+    }
+    return true;
+}
+}
+
+#if OS == .MACOS {
 // The icon as an .icns of PNGs: the same heart as Windows' .ico
 // (bake.jai, render_icon), drawn at 80% of the square with a margin, as
 // macOS's icons are (824 of 1024).

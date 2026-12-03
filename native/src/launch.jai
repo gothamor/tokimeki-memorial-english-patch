@@ -28,7 +28,8 @@ Game_Build_State :: enum u8 {
 
 // Whether `build_dir`'s game library was made from this disc and bundle.
 // Windows loads game.dll to read its hash, then unloads it (so it can be
-// rebuilt); macOS reads the hash file the build writes beside game.dylib
+// rebuilt); macOS and Linux read the hash file the build writes beside
+// game.dylib/game.so
 // (dlclose may leave a library loaded).
 game_build_state :: (vd: *Virtual_Disc, build_dir: string) -> Game_Build_State, problem: string {
     expected, problem := expected_code_hash(vd, HOOKS_TXT);

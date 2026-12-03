@@ -1,8 +1,9 @@
 // The system's sounds: a chime when ときめき OS starts, a ding for an
 // error or a notice, paper crumpling when the Trash is emptied, a falling
 // chime at Shut Down. They're made here (no files), as 16-bit WAVs in
-// memory, and played by Windows' PlaySound (winmm) or AppKit's NSSound, so the Music Player's
-// own audio output is never touched. Off in the Control Panel (Sounds),
+// memory, and played by Windows' PlaySound (winmm), AppKit's NSSound or a
+// short ALSA stream of their own, so the Music Player's own audio output is
+// never touched. Off in the Control Panel (Sounds),
 // and never while the game runs.
 
 System_Sound :: enum u8 { START; ERROR; NOTICE; EMPTY_TRASH; SHUT_DOWN; }
@@ -22,6 +23,15 @@ sound_wavs: [5] [..] u8;   // made once; PlaySound reads them while they play
         wav := *sound_wavs[cast(s64) sound];
         if !wav.count  make_sound(wav, sound);
         PlaySoundW(wav.data, null, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+    }
+} else #if OS == .LINUX {
+    // Linux: through ALSA (native/src/audio/alsa.jai), on a short-lived
+    // stream of its own, so the Music Player's output is never touched.
+    play_system_sound :: (sound: System_Sound, force := false) {
+        if !force && (!files.display.sounds || nat.play)  return;
+        wav := *sound_wavs[cast(s64) sound];
+        if !wav.count  make_sound(wav, sound);
+        alsa_play_wav(wav.*);
     }
 } else {
     // macOS: an NSSound made once from the WAV (AppKit plays it on its own).

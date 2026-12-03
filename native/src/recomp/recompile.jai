@@ -55,19 +55,29 @@ load_hooks :: (p: *Program, text: string) -> error: string {
 
 Toolchain :: struct {
     clang:    string;
-    lld_link: string;        // Windows; on macOS clang links (Apple's ld)
+    lld_link: string;        // Windows; on macOS and Linux clang links (the system's ld)
     lld_flavor_link: bool;   // lld_link is ld.lld (llvm-mingw): run it as `-flavor link`
     sdk:      string;        // macOS: the SDK (xcrun --show-sdk-path), for -isysroot
 }
 
 // The game's library, in the build folder.
-#if OS == .WINDOWS  GAME_LIBRARY :: "game.dll";
-else                GAME_LIBRARY :: "game.dylib";
+#if OS == .WINDOWS     GAME_LIBRARY :: "game.dll";
+else #if OS == .MACOS  GAME_LIBRARY :: "game.dylib";
+else                   GAME_LIBRARY :: "game.so";
 
 // macOS: what the game library is built for, this program's own CPU (the
 // Apple Silicon launcher builds an arm64 game, the Intel one an x86-64 one).
 #if CPU == .ARM64  MACOS_TARGET :: "arm64-apple-macos13";
 else               MACOS_TARGET :: "x86_64-apple-macos13";
+
+// Linux: the system's clang builds for the system itself (no --target: it
+// then finds the distro's own libc to link against). The name only goes
+// into the code hash.
+#if CPU == .ARM64  LINUX_TARGET :: "aarch64-linux-gnu";
+else               LINUX_TARGET :: "x86_64-linux-gnu";
+
+#if OS == .MACOS       GAME_TARGET :: MACOS_TARGET;
+else #if OS == .LINUX  GAME_TARGET :: LINUX_TARGET;
 
 Recompile_Options :: struct {
     build_dir:  string;
@@ -221,7 +231,7 @@ program_code_hash :: (p: *Program, hooks_text: string) -> string {
         sha256_update(*s, cast(*u8) m.words.data, m.words.count * 4);
     }
     sha256_update(*s, hooks_text.data, hooks_text.count);
-    #if OS != .WINDOWS  sha256_update(*s, MACOS_TARGET.data, MACOS_TARGET.count);   // another CPU: another build
+    #if OS != .WINDOWS  sha256_update(*s, GAME_TARGET.data, GAME_TARGET.count);   // another CPU: another build
     digest := sha256_final(*s);
     hex :: "0123456789abcdef";
     out := alloc_string(64);
@@ -442,6 +452,18 @@ C);
                 "-ffreestanding", "-fno-builtin", "-nostdlib", "-fno-stack-protector", "-mno-stack-arg-probe",
                 "-w", "-g", "-gcodeview", "-c", "-o", obj, c,
             ]));
+        } else #if OS == .LINUX {
+            // As on macOS (-fno-strict-aliasing above all), plus position-
+            // independent code for a shared library, and none of the
+            // hardening distros turn on by default (stack clash probes,
+            // CET's endbr64): the game's code is all ours, and they'd cost
+            // time in every one of its many small functions.
+            array_add(*commands, array_copy(string.[
+                opts.toolchain.clang, opts.opt, "-fPIC",
+                "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-strict-aliasing",
+                "-fno-stack-clash-protection", "-fcf-protection=none", "-U_FORTIFY_SOURCE",
+                "-fvisibility=hidden", "-w", "-g", "-c", "-o", obj, c,
+            ]));
         } else {
             // -fno-strict-aliasing: clang assumes strict aliasing for
             // Darwin (it doesn't for the MSVC target), and the game's RAM
@@ -487,6 +509,16 @@ C);
         array_add(*link, "-dll", "-noentry", "-nodefaultlib", "-debug", "-machine:x64",
                   tprint("-out:%", r.dll_path), tprint("-pdb:%/game.pdb", opts.build_dir));
         array_add(*link, ..objects);
+    } else #if OS == .LINUX {
+        // Linked to a new name, then renamed over the old one, as on macOS:
+        // a running game has the old file mapped. libc only for what clang
+        // itself may call (memcpy, memset); -z defs makes anything else
+        // missing fail here, not when the game loads.
+        linked := tprint("%.new", r.dll_path);
+        array_add(*link, opts.toolchain.clang, "-shared", "-nostdlib", tprint("-Wl,-soname,%", GAME_LIBRARY),
+                  "-Wl,-z,defs", "-Wl,-z,noexecstack", "-o", linked);
+        array_add(*link, ..objects);
+        array_add(*link, "-lc");
     } else {
         // Linked to a new name, then renamed over the old one: macOS may
         // kill a process whose loaded, signed library is rewritten in place.
@@ -517,10 +549,73 @@ C);
 #if OS == .WINDOWS  OBJECT_EXTENSION :: "obj";
 else                OBJECT_EXTENSION :: "o";
 
-// macOS: the game library's code hash, written after a successful link.
+// macOS and Linux: the game library's code hash, written after a successful link.
 GAME_HASH_FILE :: "game.hash";
 
-#if OS != .WINDOWS {
+#if OS == .LINUX {
+
+// Linux: the system's clang. The generated C needs musttail (a guest jump
+// to another function is a tail call; without it the stack grows with
+// every one): clang has it, GCC only from 15. So: an explicit folder or
+// $TOKI_CC first (whatever it is, if it passes the test), then clang and
+// the versioned clang-NN on PATH, newest first, then gcc and cc, each kept
+// only if it compiles a musttail call.
+find_toolchain :: (explicit_dir := "") -> Toolchain, ok: bool {
+    tc: Toolchain;
+    candidates: [..] string;
+    candidates.allocator = temp;
+    if explicit_dir.count {
+        array_add(*candidates, path_combine(explicit_dir, "clang"));
+    } else {
+        cc := env("TOKI_CC");
+        if cc.count  array_add(*candidates, cc);
+        dirs := split(env("PATH"), ":",, temp);
+        find :: (name: string, dirs: [] string) -> string {
+            for dirs {
+                if !it.count  continue;
+                path := path_combine(it, name);
+                if os_path_kind(path) == .FILE  return path;
+            }
+            return "";
+        }
+        c := find("clang", dirs);
+        if c.count  array_add(*candidates, c);
+        for < version: 12..40 {
+            c := find(tprint("clang-%", version), dirs);
+            if c.count  array_add(*candidates, c);
+        }
+        for string.["gcc", "cc"] {
+            c := find(it, dirs);
+            if c.count  array_add(*candidates, c);
+        }
+    }
+    for candidates {
+        if !compiles_musttail(it)  continue;
+        tc.clang = copy_string(it);
+        return tc, true;
+    }
+    return tc, false;
+}
+
+#scope_file
+compiles_musttail :: (cc: string) -> bool {
+    if os_path_kind(cc) != .FILE  return false;
+    dir := app_folder(.LOCAL);
+    if !dir.count  dir = "/tmp";
+    dir = tprint("%/TokimekiPatcher", dir);
+    make_directory_if_it_does_not_exist(dir, recursive = true);
+    source := tprint("%/musttail_test.c", dir);
+    TEST :: "int g(int);\nint f(int x) { __attribute__((musttail)) return g(x); }\n";
+    if !write_entire_file(source, TEST)  return false;
+    object := tprint("%/musttail_test.o", dir);
+    ok := run_tool(string.[cc, "-c", "-O1", "-fPIC", "-o", object, source]);
+    os_delete_file(source);
+    os_delete_file(object);
+    return ok;
+}
+#scope_export
+
+} else #if OS == .MACOS {
 
 // macOS: Xcode's clang (the Command Line Tools or Xcode). `xcode-select -p`
 // first: with no developer tools, `xcrun` and /usr/bin/clang open the

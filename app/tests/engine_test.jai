@@ -153,6 +153,14 @@ END
         expect(patch_one_sector(*b, copy_entry, target.data, null) != "", "copy without its source refused");
     }
 
+    // Shift-JIS as Windows decodes it (code page 932): a cue made on a
+    // Japanese Windows, and the game's text. 0x8160 is CP932's ～ (U+FF5E),
+    // where plain SHIFT_JIS would give 〜 (U+301C).
+    sjis := "\x82\xc6\x82\xab\x82\xdf\x82\xab\x81\x60";
+    expect(sjis_to_utf8(sjis) == "ときめき～", tprint("Shift-JIS decodes as code page 932 (got \"%\")", sjis_to_utf8(sjis)));
+    expect(os_ansi_to_utf8(sjis) == "ときめき～", "a Shift-JIS cue decodes");
+    expect(os_ansi_to_utf8("Track 01.bin") == "Track 01.bin", "an ASCII cue stays as it is");
+
     if failures { print("% test(s) failed\n", failures); exit(1); }
     print("All engine tests passed.\n");
 }

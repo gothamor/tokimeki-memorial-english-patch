@@ -58,6 +58,13 @@ nat: struct {
     HOST_SHOW_FOLDER_MENU :: "Open &Folder in Windows";
     HOST_SHOW_TIP     :: "Open the % folder in Windows";
     HOST_KEYS_TAKEN   :: "Esc, F4, F5, F10, F11, Alt, Shift and the Windows key are the game's own.";
+} else #if OS == .LINUX {
+    HOST_MACHINE :: "PC";  HOST_SYSTEM :: "Linux";
+    HOST_SHOW         :: "Show in Files";               // the desktop's file manager
+    HOST_SHOW_FOLDER  :: "Show Folder in Files";
+    HOST_SHOW_FOLDER_MENU :: "Show &Folder in Files";
+    HOST_SHOW_TIP     :: "Show the % folder in your file manager";
+    HOST_KEYS_TAKEN   :: "Esc, F4, F5, F10, F11, Alt, Shift and the Super key are the game's own.";
 } else {
     HOST_MACHINE :: "Mac"; HOST_SYSTEM :: "Mac";
     HOST_SHOW         :: "Show in Finder";
@@ -165,7 +172,7 @@ start_native_check :: (path: string, bundle: *Bundle, build_dir: string) -> *Nat
             }
             _, tools_found := find_toolchain();
             #if OS == .WINDOWS  t.download = ifx tools_found then 0 else toolchain_download_size();
-            else                t.download = ifx tools_found then 0 else -1;   // the Command Line Tools: macOS installs them
+            else                t.download = ifx tools_found then 0 else -1;   // the Command Line Tools (macOS installs them) or the distribution's clang
         }
         reset_temporary_storage();
     }
@@ -408,6 +415,12 @@ start_play :: () {
         if tweaks.count  array_add(*t.args, copy_string("--crt-tweaks"), copy_string(tweaks));
     }
     t.log_path = default_play_log();
+    #if OS == .LINUX {
+        // The game's window may come to the front (the click on Play is the
+        // reason). Set for the child here, on the window thread.
+        name, value := child_activation();
+        if name.count  setenv(temp_c_string(name), temp_c_string(value), 1);
+    }
     work :: (task: *Task) {
         t := cast(*Play_Task) task;
         process, error := start_detached(t.args, t.log_path);
@@ -432,6 +445,7 @@ poll_play :: () {
     t := nat.play;
     if !t || !t.thread.data || !task_finished(t)  return;
     nat.play = null;
+    #if OS == .LINUX { unsetenv("XDG_ACTIVATION_TOKEN"); unsetenv("DESKTOP_STARTUP_ID"); }   // used
     window_restore();
     reload_game_settings();
     desk_reload_notes();   // notes written or renamed in the game's Esc window
@@ -636,6 +650,10 @@ native_screen_build :: (c: Rect) -> float {
         tools_note := ifx nat.tools_download > 0
             then tprint("clang and lld from llvm-mingw, % MB, fetched once and checked", (nat.tools_download + 524287) / 1048576)
             else "Installed: clang and lld";
+    } else #if OS == .LINUX {
+        tools_note := ifx nat.tools_download != 0
+            then tprint("clang isn't installed yet. Install it with: %", clang_install_command())
+            else "Installed: clang";
     } else {
         tools_note := ifx nat.tools_download != 0
             then "Apple's Command Line Tools: not on this Mac yet. macOS offers to install them when you build"

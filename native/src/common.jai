@@ -18,10 +18,15 @@
     #import "d3d11"()(INCLUDE_DEBUG_BINDINGS = false);
     #import "dxgi";
     #load "../../app/src/platform/files_windows.jai";
-} else {
+} else #if OS == .MACOS {
     #import "POSIX";
     #load "../../app/src/platform/objc.jai";
     #load "../../app/src/platform/files_posix.jai";
+} else #if OS == .LINUX {
+    #import "POSIX";
+    #load "../../app/src/platform/files_posix.jai";
+} else {
+    #assert false "Windows, macOS or Linux";
 }
 #load "../../app/src/patch/patch.jai";
 #load "../../app/src/render/png.jai";

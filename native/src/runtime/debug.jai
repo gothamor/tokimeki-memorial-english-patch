@@ -194,8 +194,9 @@ debugger_start :: (port: u16) {
     setsockopt_  :: (s: SOCKET_, level: s32, name: s32, value: *u8, len: s32) -> s32 #foreign ws2_32 "setsockopt";
     htons_       :: (v: u16) -> u16 #foreign ws2_32 "htons";
 } else {
-    // POSIX (macOS): the same calls (platform/win32_posix.jai), and BSD
-    // sockets in Winsock's shapes, so the server below stays one body.
+    // POSIX (macOS, Linux): the same calls (platform/win32_posix.jai), and
+    // BSD sockets in Winsock's shapes, so the server below stays one body.
+    // Linux's sockaddr has no length byte, and its socket constants differ.
     CreateEventW_dbg :: CreateEventW;
     SetEvent_dbg     :: SetEvent;
     ResetEvent_dbg   :: ResetEvent;
@@ -218,7 +219,17 @@ debugger_start :: (port: u16) {
 
     SOCKET_ :: u64;
     INVALID_SOCKET_ :: 0xFFFF_FFFF_FFFF_FFFF;
-    sockaddr_in_ :: struct { len: u8 = 16; family: u8; port: u16; addr: u32; zero: [8] u8; }
+    #if OS == .LINUX {
+        sockaddr_in_ :: struct { family: u16; port: u16; addr: u32; zero: [8] u8; }
+        SOL_SOCKET_   :: 1;
+        SO_REUSEADDR_ :: 2;
+        SEND_FLAGS_   :: 0x4000;   // MSG_NOSIGNAL: a client gone is an error, not SIGPIPE
+    } else {
+        sockaddr_in_ :: struct { len: u8 = 16; family: u8; port: u16; addr: u32; zero: [8] u8; }
+        SOL_SOCKET_   :: 0xFFFF;
+        SO_REUSEADDR_ :: 4;
+        SEND_FLAGS_   :: 0;        // (SO_NOSIGPIPE on the socket instead)
+    }
     WSADATA_ :: struct { data: [512] u8; }
     timeval_ :: struct { sec: s32; usec: s32; }
     fd_set_ :: struct { count: u32; sockets: [64] SOCKET_; }
@@ -233,12 +244,14 @@ debugger_start :: (port: u16) {
     accept_ :: (s: SOCKET_, addr: *void, len: *s32) -> SOCKET_ {
         c := accept_bsd(cast(s32) s, null, null);
         if c < 0  return INVALID_SOCKET_;
-        one: s32 = 1;
-        setsockopt_bsd(c, 0xFFFF /* SOL_SOCKET */, 0x1022 /* SO_NOSIGPIPE */, *one, 4);   // a client gone: an error, not SIGPIPE
+        #if OS == .MACOS {
+            one: s32 = 1;
+            setsockopt_bsd(c, 0xFFFF /* SOL_SOCKET */, 0x1022 /* SO_NOSIGPIPE */, *one, 4);   // a client gone: an error, not SIGPIPE
+        }
         return cast(SOCKET_) c;
     }
     recv_ :: (s: SOCKET_, buf: *u8, len: s32, flags: s32) -> s32 { return cast(s32) recv_bsd(cast(s32) s, buf, cast(u64) len, flags); }
-    send_ :: (s: SOCKET_, buf: *u8, len: s32, flags: s32) -> s32 { return cast(s32) send_bsd(cast(s32) s, buf, cast(u64) len, flags); }
+    send_ :: (s: SOCKET_, buf: *u8, len: s32, flags: s32) -> s32 { return cast(s32) send_bsd(cast(s32) s, buf, cast(u64) len, flags | SEND_FLAGS_); }
     closesocket_ :: (s: SOCKET_) -> s32 { return close(cast(s32) s); }
     // Only the read set, as the server uses it: the sockets left are the readable ones.
     select_ :: (n: s32, readfds: *fd_set_, writefds: *fd_set_, exceptfds: *fd_set_, timeout: *timeval_) -> s32 {
@@ -513,7 +526,8 @@ gdb_server :: () {
     WSAStartup_(0x0202, *data);
     listener := socket_(2 /* AF_INET */, 1 /* SOCK_STREAM */, 6 /* TCP */);
     one: s32 = 1;
-    setsockopt_(listener, 0xFFFF /* SOL_SOCKET */, 4 /* SO_REUSEADDR */, cast(*u8) *one, 4);
+    #if OS == .WINDOWS  setsockopt_(listener, 0xFFFF /* SOL_SOCKET */, 4 /* SO_REUSEADDR */, cast(*u8) *one, 4);
+    else                setsockopt_(listener, SOL_SOCKET_, SO_REUSEADDR_, cast(*u8) *one, 4);
     address := sockaddr_in_.{family = 2, port = htons_(d.port), addr = 0x0100_007F /* 127.0.0.1 */};
     if bind_(listener, *address, size_of(sockaddr_in_)) != 0 || listen_(listener, 1) != 0 {
         print("[gdb] can't listen on 127.0.0.1:%\n", d.port);

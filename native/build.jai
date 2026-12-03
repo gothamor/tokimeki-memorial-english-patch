@@ -3,9 +3,10 @@
 //   jai native/build.jai              debug build
 //   jai native/build.jai - release    optimized (LLVM)
 //
-// Output: native/.build/bin/tkn.exe (gitignored). The English bundle
-// app/data/english.tkp, native/c/tk_runtime.h and the presenter's shaders
-// (compiled here with d3dcompiler, at build time only) are embedded.
+// Output: native/.build/bin/tkn.exe (tkn on macOS and Linux; gitignored).
+// The English bundle app/data/english.tkp, native/c/tk_runtime.h and the
+// presenter's shaders (compiled here at build time only: d3dcompiler on
+// Windows, glslc to SPIR-V on Linux) are embedded.
 
 #import "Basic";
 #import "Compiler";
@@ -14,6 +15,8 @@
 #if OS == .WINDOWS {
     #import "Windows";
     #import "d3d_compiler";
+    #load "shaders.jai";
+} else #if OS == .LINUX {
     #load "shaders.jai";
 }
 
@@ -30,10 +33,12 @@ build :: () {
     #if OS == .WINDOWS {
         ok := compile_native_shaders(compile_shader);
         if !ok { compiler_report("Compiling the presenter's shaders failed."); return; }
+    } else #if OS == .LINUX {
+        ok := compile_native_shaders(compile_shader_spirv);
+        if !ok { compiler_report("Compiling the presenter's shaders failed."); return; }
     }
-    // On macOS, tkn builds the game (`tkn build`) and runs it headless; the
-    // window, presenter and controllers aren't ported yet (docs/native-port.md
-    // "macOS"), so `tkn play` says so.
+    // (macOS: the Metal shaders are embedded as source and compiled when
+    // the game starts.)
 
     w := compiler_create_workspace("tkn");
     if !w { compiler_report("Couldn't create a workspace"); return; }
