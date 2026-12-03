@@ -1,12 +1,13 @@
 // The presenter on macOS (Metal): present_d3d11.jai's procedures. The game
 // thread's CPU-rendered frame (the Authentic renderer, soft.jai), shown
-// 4:3, letterboxed, with point sampling (present.metal).
-//
-// Not yet (NEXT_STEPS.md, macOS M5): the CRT display, the beam simulator and
-// the Esc window; F4/F5 say so. The frame texture is managed (Intel Macs
-// can't share a texture's memory with the CPU) and filled with
-// replaceRegion when the game has made a new frame. nextDrawable waits for
-// the display, so presenting keeps the window thread at the display's rate.
+// 4:3, letterboxed, with point sampling (present.metal); F4 shows it
+// through the CRT display (crt_metal.jai, crt.metal), and on a display of
+// 100 Hz or more the beam simulator (beam_metal.jai) can draw it a band per
+// refresh. The frame texture is managed (Intel Macs can't share a texture's
+// memory with the CPU) and filled with replaceRegion when the game has made
+// a new frame.
+// nextDrawable waits for the display, so presenting keeps the window thread
+// at the display's rate.
 
 #scope_file
 
@@ -70,8 +71,15 @@ upload_frame :: () -> bool {
     return fresh;
 }
 
-// The frame, letterboxed 4:3, into `target` (BGRA8, w x h).
-draw_window :: (command_buffer: *void, target: *void, w: s32, h: s32) {
+// The frame, letterboxed 4:3, into `target` (BGRA8, w x h): through the
+// CRT when a TV is chosen (crt_metal.jai).
+draw_window :: (command_buffer: *void, target: *void, w: s32, h: s32, with_overlay := true) {
+    if crt_preset != .OFF && crt_ready() && frame_w > 0 && frame_h > 0 {
+        crt_present(texture, frame_w, frame_h, frame_w, shown_serial, *crt_looks[cast(s64) crt_preset], cast(s64) crt_preset,
+                    crt_settings_serial, crt_curvature, crt_white_kelvin(), command_buffer, target, w, h);
+        if with_overlay  overlay_draw(command_buffer, target, w, h);
+        return;
+    }
     pass := objc_msg(objc_class("MTLRenderPassDescriptor"), "renderPassDescriptor", *void);
     a := objc_msg(objc_msg(pass, "colorAttachments", *void), "objectAtIndexedSubscript:", *void, cast(u64) 0);
     objc_send(a, "setTexture:", target);
@@ -93,6 +101,31 @@ draw_window :: (command_buffer: *void, target: *void, w: s32, h: s32) {
         objc_send(encoder, "drawPrimitives:vertexStart:vertexCount:", cast(u64) MTLPrimitiveTypeTriangle, cast(u64) 0, cast(u64) 3);
     }
     objc_send(encoder, "endEncoding");
+    if with_overlay  overlay_draw(command_buffer, target, w, h);   // the Esc window and notifications
+}
+
+// A BGRA8 render target the CPU can read back (managed).
+make_readable_target :: (w: s32, h: s32) -> *void {
+    td := objc_msg(objc_class("MTLTextureDescriptor"), "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", *void,
+                   cast(u64) MTLPixelFormatBGRA8Unorm, cast(u64) w, cast(u64) h, NO_);
+    objc_send(td, "setUsage:", cast(u64) 4 /* RenderTarget */);
+    objc_send(td, "setStorageMode:", cast(u64) MTLStorageModeManaged);
+    return objc_msg(device, "newTextureWithDescriptor:", *void, td);
+}
+
+// Commits `command_buffer` with a synchronize of `target`, waits, and
+// writes the picture as a PNG.
+read_back_png :: (command_buffer: *void, target: *void, w: s32, h: s32, path: string) -> bool {
+    blit := objc_msg(command_buffer, "blitCommandEncoder", *void);
+    objc_send(blit, "synchronizeResource:", target);
+    objc_send(blit, "endEncoding");
+    objc_send(command_buffer, "commit");
+    objc_send(command_buffer, "waitUntilCompleted");
+    bgra := NewArray(w * h * 4, u8,, temp);
+    region := MTLRegion.{.{0, 0, 0}, .{cast(u64) w, cast(u64) h, 1}};
+    objc_send(target, "getBytes:bytesPerRow:fromRegion:mipmapLevel:", cast(*void) bgra.data, cast(u64) (w * 4), region, cast(u64) 0);
+    for i: 0..w * h - 1  bgra[i * 4 + 3] = 255;
+    return write_png_bgra(path, w, h, bgra);
 }
 
 #scope_export
@@ -148,14 +181,16 @@ present_init :: (window: *void) -> bool {
     texture = objc_msg(device, "newTextureWithDescriptor:", *void, td);
     if !sampler || !texture  return false;
     copy = NewArray(FRAME_MAX_W * FRAME_MAX_H, u32);
+    if !crt_init(device)  print("The CRT display is unavailable.\n");
+    if !beam_init(device)  print("The CRT beam simulator is unavailable.\n");
+    if !overlay_init(device, queue)  print("The settings page is unavailable.\n");
     game_window.resized = true;
-    // No pacing_start: the game keeps the console's clock (following the
-    // display with CVDisplayLink comes later).
+    pacing_start(display_output_for_window());   // the display's vertical blanks (platform/display_link_macos.jai)
     return true;
 }
 
-// Draw the latest frame. (fph and raster are the beam simulator's, which
-// isn't ported yet.)
+// Draw the latest frame. With the beam simulator (fph > 0): this
+// refresh's part of the CRT frame, `raster` (0..1) into it (beam.metal).
 present_frame :: (fph: float = 0, raster: float = 0) {
     if !layer  return;
     pool := objc_autoreleasePoolPush();
@@ -167,13 +202,55 @@ present_frame :: (fph: float = 0, raster: float = 0) {
         objc_send(layer, "setDrawableSize:", NSSize.{cast(float64) w, cast(float64) h});
         drawable_w, drawable_h = w, h;
     }
-    upload_frame();
+    display_output_check();
+    fresh := upload_frame();
     drawable := objc_msg(layer, "nextDrawable", *void);
     if !drawable  return;
     command_buffer := objc_msg(queue, "commandBuffer", *void);
-    draw_window(command_buffer, objc_msg(drawable, "texture", *void), w, h);
+    target := objc_msg(drawable, "texture", *void);
+    drawn := false;
+    if fph > 0 && beam_ready() {
+        // The beam simulator: the game's frame (through the TV) into the
+        // beam's newest picture when there's a new one, then this
+        // refresh's band of it (beam.metal).
+        if fresh || beam_needs_frame(w, h) {
+            picture := beam_next_target(w, h);
+            if picture { draw_window(command_buffer, picture, w, h, with_overlay = false); beam_frame_done(); }
+        }
+        drawn = beam_draw(command_buffer, target, w, h, cast(float) fph, cast(float) raster, game_settings.beam_gain / 100.0);
+        if drawn  overlay_draw(command_buffer, target, w, h);
+    }
+    if !drawn  draw_window(command_buffer, target, w, h);
     objc_send(command_buffer, "presentDrawable:", drawable);
     objc_send(command_buffer, "commit");
+}
+
+// TOKI_BEAM_SHOTS=1 (development): F10 saves each refresh of a CRT frame as
+// the beam simulator draws it.
+save_beam_pictures :: (dir: string, fph: float) -> s64 {
+    w := game_window.width; h := game_window.height;
+    if w <= 0 || h <= 0 || fph <= 0 || !beam_ready()  return 0;
+    pool := objc_autoreleasePoolPush();
+    defer objc_autoreleasePoolPop(pool);
+    upload_frame();
+    command_buffer := objc_msg(queue, "commandBuffer", *void);
+    for 1..2 {   // the frame as both the newest and the one before
+        picture := beam_next_target(w, h);
+        if !picture  return 0;
+        draw_window(command_buffer, picture, w, h, with_overlay = false);
+        beam_frame_done();
+    }
+    objc_send(command_buffer, "commit");
+    target := make_readable_target(w, h);
+    if !target  return 0;
+    defer objc_send(target, "release");
+    count := cast(s64) (fph + 0.999);
+    for k: 0..count - 1 {
+        command_buffer = objc_msg(queue, "commandBuffer", *void);
+        if !beam_draw(command_buffer, target, w, h, fph, k / fph, game_settings.beam_gain / 100.0)  return k;
+        if !read_back_png(command_buffer, target, w, h, tprint("%/beam_%.png", dir, k))  return k;
+    }
+    return count;
 }
 
 // The window's picture as it's shown, drawn again offscreen and saved as a
@@ -183,31 +260,32 @@ save_window_picture :: (path: string) -> bool {
     if !device || w <= 0 || h <= 0  return false;
     pool := objc_autoreleasePoolPush();
     defer objc_autoreleasePoolPop(pool);
-    td := objc_msg(objc_class("MTLTextureDescriptor"), "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", *void,
-                   cast(u64) MTLPixelFormatBGRA8Unorm, cast(u64) w, cast(u64) h, NO_);
-    objc_send(td, "setUsage:", cast(u64) 4 /* RenderTarget */);
-    objc_send(td, "setStorageMode:", cast(u64) MTLStorageModeManaged);
-    target := objc_msg(device, "newTextureWithDescriptor:", *void, td);
+    target := make_readable_target(w, h);
     if !target  return false;
     defer objc_send(target, "release");
     upload_frame();
     command_buffer := objc_msg(queue, "commandBuffer", *void);
     draw_window(command_buffer, target, w, h);
-    blit := objc_msg(command_buffer, "blitCommandEncoder", *void);
-    objc_send(blit, "synchronizeResource:", target);
-    objc_send(blit, "endEncoding");
-    objc_send(command_buffer, "commit");
-    objc_send(command_buffer, "waitUntilCompleted");
-    bgra := NewArray(w * h * 4, u8,, temp);
-    region := MTLRegion.{.{0, 0, 0}, .{cast(u64) w, cast(u64) h, 1}};
-    objc_send(target, "getBytes:bytesPerRow:fromRegion:mipmapLevel:", cast(*void) bgra.data, cast(u64) (w * 4), region, cast(u64) 0);
-    for i: 0..w * h - 1  bgra[i * 4 + 3] = 255;
-    return write_png_bgra(path, w, h, bgra);
+    return read_back_png(command_buffer, target, w, h, path);
 }
 
-// The function keys: the CRT display isn't on macOS yet.
-present_next_crt :: () { game_notify("TV", "The CRT display isn't on macOS yet"); }
-present_toggle_curvature :: () { present_next_crt(); }
-present_next_white :: () { present_next_crt(); }
+// The function keys: change a setting, say so on screen, and keep it
+// (--settings).
+present_next_crt :: () {
+    crt_set_preset(cast(Crt_Preset) ((cast(s64) crt_preset + 1) % CRT_PRESET_NAMES.count));
+    game_notify("TV", CRT_PRESET_TITLES[cast(s64) crt_preset]);
+    game_settings_save();
+}
 
-save_beam_pictures :: (dir: string, fph: float) -> s64 { return 0; }
+present_toggle_curvature :: () {
+    crt_set_curvature(!crt_curvature);
+    game_notify("Screen curvature", ifx crt_curvature then "On" else "Off");
+    game_settings_save();
+}
+
+present_next_white :: () {
+    crt_set_white(cast(Crt_White) ((cast(s64) crt_white + 1) % CRT_WHITE_NAMES.count));
+    game_notify("Colour temperature", crt_white_title(crt_white));
+    game_settings_save();
+}
+

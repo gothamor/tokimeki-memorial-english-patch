@@ -30,6 +30,15 @@ SetEvent :: (event: HANDLE) -> s32 {
     return 1;
 }
 
+// SetEvent for callbacks on threads with no Jai context (CVDisplayLink's).
+SetEvent_c :: (event: HANDLE) #c_call {
+    o := cast(*Win_Object) event;
+    pthread_mutex_lock(*o.mutex);
+    o.count = 1;
+    pthread_cond_broadcast(*o.cond);
+    pthread_mutex_unlock(*o.mutex);
+}
+
 ResetEvent :: (event: HANDLE) -> s32 {
     o := cast(*Win_Object) event;
     pthread_mutex_lock(*o.mutex);

@@ -3,6 +3,9 @@
 // together: the keyboard (game_window.jai), Xbox pads through XInput, and
 // HID gamepads through Raw Input: DualShock 4, DualSense and Switch Pro
 // reports parsed here, any other gamepad through hid.dll's report parser.
+// On macOS the same reports come from IOKit's HID manager (any other
+// gamepad read element by element), and Xbox pads through the
+// GameController framework.
 //
 // Buttons are mapped by position, as on a PlayStation pad: the right face
 // button is Circle (confirm, the Japanese convention the game uses), the
@@ -81,7 +84,7 @@ XInputGetState_Type :: #type (index: u32, state: *XINPUT_STATE) -> u32 #c_call;
 
 Pad_Kind :: enum u8 { IGNORED; DUALSHOCK4; DUALSENSE; SWITCH_PRO; GENERIC; }
 
-Axis :: struct { usage: u16; min, max: s32; }
+Axis :: struct { usage: u16; min, max: s32; element: *void; /* macOS: its IOHIDElement */ }
 
 Hid_Pad :: struct {
     device:   HANDLE;
@@ -91,6 +94,9 @@ Hid_Pad :: struct {
     preparsed: [] u8;          // generic pads: hid.dll's parser data
     axes:     [..] Axis;       // generic pads: X, Y, hat
     usb_handshake_done: bool;  // Switch Pro over USB
+    // macOS
+    report:   [] u8;           // where IOKit writes the input reports
+    button_elements: [12] *void;  // generic pads: buttons 1-12 (IOHIDElements)
 }
 
 Controllers :: struct {
@@ -103,6 +109,8 @@ Controllers :: struct {
     xinput_connected: [4] bool;
     xinput_retry: [4] u32;              // frame of the next try for an empty slot
     xinput_buttons: u16;
+    gc_buttons: u16;                    // macOS: Xbox pads (GameController), polled on the window thread
+    gc_count:  s64;
     lock:      Mutex;                   // pads (window thread) against reads (game thread)
 }
 
@@ -303,7 +311,7 @@ add_pad :: (device: HANDLE) -> *Hid_Pad {
                         v := vcaps[it];
                         if v.usage_page != 0x01 || v.is_range  continue;
                         if v.usage_min == 0x30 || v.usage_min == 0x31 || v.usage_min == 0x39
-                            array_add(*pad.axes, .{v.usage_min, v.logical_min, v.logical_max});
+                            array_add(*pad.axes, .{v.usage_min, v.logical_min, v.logical_max, null});
                     }
                 }
             }
@@ -311,6 +319,158 @@ add_pad :: (device: HANDLE) -> *Hid_Pad {
     }
     print("Controller: % (%:%)\n", pad.kind, formatInt(info.vendor, base = 16, minimum_digits = 4), formatInt(info.product, base = 16, minimum_digits = 4));
     return pad;
+}
+} else {
+// macOS: IOKit's HID manager calls these on the main run loop (the window
+// thread, as WM_INPUT on Windows).
+iokit_input          :: #library,system,link_always "IOKit";
+gamecontroller_input :: #library,system,link_always "GameController";
+IOHIDManagerCreate :: (allocator: *void, options: u32) -> *void #foreign iokit_input;
+IOHIDManagerSetDeviceMatchingMultiple :: (manager: *void, multiple: *void) #foreign iokit_input;
+IOHIDManagerRegisterDeviceMatchingCallback :: (manager: *void, callback: Hid_Device_Callback, user: *void) #foreign iokit_input;
+IOHIDManagerRegisterDeviceRemovalCallback :: (manager: *void, callback: Hid_Device_Callback, user: *void) #foreign iokit_input;
+IOHIDManagerScheduleWithRunLoop :: (manager: *void, run_loop: *void, mode: *void) #foreign iokit_input;
+IOHIDManagerOpen :: (manager: *void, options: u32) -> s32 #foreign iokit_input;
+IOHIDDeviceGetProperty :: (device: *void, key: *void) -> *void #foreign iokit_input;
+IOHIDDeviceRegisterInputReportCallback :: (device: *void, report: *u8, length: s64, callback: Hid_Report_Callback, user: *void) #foreign iokit_input;
+IOHIDDeviceSetReport :: (device: *void, type: u32, report_id: s64, report: *u8, length: s64) -> s32 #foreign iokit_input;
+IOHIDDeviceCopyMatchingElements :: (device: *void, matching: *void, options: u32) -> *void #foreign iokit_input;
+IOHIDDeviceGetValue :: (device: *void, element: *void, value: **void) -> s32 #foreign iokit_input;
+IOHIDElementGetUsagePage :: (element: *void) -> u32 #foreign iokit_input;
+IOHIDElementGetUsage :: (element: *void) -> u32 #foreign iokit_input;
+IOHIDElementGetLogicalMin :: (element: *void) -> s64 #foreign iokit_input;
+IOHIDElementGetLogicalMax :: (element: *void) -> s64 #foreign iokit_input;
+IOHIDValueGetIntegerValue :: (value: *void) -> s64 #foreign iokit_input;
+CFRunLoopGetMain :: () -> *void #foreign iokit_input;   // CoreFoundation, through IOKit's
+CFRelease_input :: (cf: *void) #foreign iokit_input "CFRelease";
+
+Hid_Device_Callback :: #type (user: *void, result: s32, sender: *void, device: *void) #c_call;
+Hid_Report_Callback :: #type (user: *void, result: s32, sender: *void, type: u32, report_id: u32, report: *u8, length: s64) #c_call;
+
+hid_context: #Context;
+
+// A device property as a number (an NSNumber is a CFNumber), 0 if none.
+hid_number :: (device: *void, key: string) -> s64 {
+    n := IOHIDDeviceGetProperty(device, ns_string(key));
+    if !n || !objc_msg(n, "respondsToSelector:", s8, objc_sel("longLongValue"))  return 0;
+    return objc_msg(n, "longLongValue", s64);
+}
+
+hid_string :: (device: *void, key: string) -> string {
+    v := IOHIDDeviceGetProperty(device, ns_string(key));
+    if !v || !objc_msg(v, "respondsToSelector:", s8, objc_sel("UTF8String"))  return "";
+    return from_ns_string(v);
+}
+
+hid_element_value :: (device: *void, element: *void) -> s64 {
+    value: *void;
+    if !element || IOHIDDeviceGetValue(device, element, *value) != 0 || !value  return 0;
+    return IOHIDValueGetIntegerValue(value);
+}
+
+// Generic: as on Windows, read from the elements' latest values.
+parse_generic :: (pad: *Hid_Pad) -> u16 {
+    b: u16;
+    for el, i: pad.button_elements  if el && hid_element_value(pad.device, el)  b |= GENERIC_BUTTONS[i];
+    x, y: float;
+    for pad.axes {
+        v := hid_element_value(pad.device, it.element);
+        if it.usage == 0x39 { b |= hat_dpad(v - it.min); continue; }
+        if it.max <= it.min  continue;
+        f := (cast(float) (v - it.min) / cast(float) (it.max - it.min)) * 2 - 1;
+        if it.usage == 0x30  x = f;
+        if it.usage == 0x31  y = f;
+    }
+    return b | stick_dpad(x, y);
+}
+
+add_pad :: (device: *void) -> *Hid_Pad {
+    for * controllers.pads  if it.device == device  return it;
+    pad := array_add(*controllers.pads);
+    pad.device = device;
+    pad.name = copy_string(hid_string(device, "Product"));
+    vendor := hid_number(device, "VendorID");
+    product := hid_number(device, "ProductID");
+    if vendor == 0x045E  return pad;   // Microsoft: an Xbox pad, read through GameController
+    if vendor == 0x054C && array_find(s64.[0x05C4, 0x09CC, 0x0BA0], product)  pad.kind = .DUALSHOCK4;
+    else if vendor == 0x054C && array_find(s64.[0x0CE6, 0x0DF2], product)  pad.kind = .DUALSENSE;
+    else if vendor == 0x057E && product == 0x2009  pad.kind = .SWITCH_PRO;
+    else {
+        pad.kind = .GENERIC;
+        elements := IOHIDDeviceCopyMatchingElements(device, null, 0);
+        if elements {
+            defer CFRelease_input(elements);
+            for 0..objc_msg(elements, "count", s64) - 1 {
+                el := objc_msg(elements, "objectAtIndex:", *void, cast(u64) it);
+                page := IOHIDElementGetUsagePage(el);
+                usage := IOHIDElementGetUsage(el);
+                if page == 0x09 && usage >= 1 && usage <= GENERIC_BUTTONS.count {
+                    if !pad.button_elements[usage - 1]  pad.button_elements[usage - 1] = el;
+                } else if page == 0x01 && (usage == 0x30 || usage == 0x31 || usage == 0x39) {
+                    found := false;
+                    for pad.axes  if it.usage == usage  found = true;
+                    if !found  array_add(*pad.axes, .{cast(u16) usage, cast(s32) IOHIDElementGetLogicalMin(el), cast(s32) IOHIDElementGetLogicalMax(el), el});
+                }
+            }
+        }
+    }
+    size := hid_number(device, "MaxInputReportSize");
+    if size <= 0 || size > 4096  size = 64;
+    pad.report = NewArray(size, u8);   // on the heap: IOKit keeps writing here while the pad is there
+    IOHIDDeviceRegisterInputReportCallback(device, pad.report.data, size, hid_report, null);
+    // The Switch Pro controller sends no input reports over USB until told
+    // to (handshake, then "USB only, no timeout").
+    if pad.kind == .SWITCH_PRO && hid_string(device, "Transport") == "USB" {
+        pad.usb_handshake_done = true;
+        for cmd: u8.[0x02, 0x04] {
+            report: [64] u8;
+            report[0] = 0x80; report[1] = cmd;
+            IOHIDDeviceSetReport(device, 1 /* output */, 0x80, report.data, report.count);
+        }
+    }
+    print("Controller: % (%:%)\n", pad.kind, formatInt(vendor, base = 16, minimum_digits = 4), formatInt(product, base = 16, minimum_digits = 4));
+    return pad;
+}
+
+hid_added :: (user: *void, result: s32, sender: *void, device: *void) #c_call {
+    push_context hid_context {
+        lock(*controllers.lock);
+        defer unlock(*controllers.lock);
+        add_pad(device);
+    }
+}
+
+hid_removed :: (user: *void, result: s32, sender: *void, device: *void) #c_call {
+    push_context hid_context {
+        lock(*controllers.lock);
+        defer unlock(*controllers.lock);
+        for controllers.pads  if it.device == device {
+            if it.kind != .IGNORED  print("Controller removed: %\n", it.kind);
+            // The report buffer is left: IOKit may still hold it.
+            array_unordered_remove_by_index(*controllers.pads, it_index);
+            break;
+        }
+    }
+}
+
+hid_report :: (user: *void, result: s32, sender: *void, type: u32, report_id: u32, report: *u8, length: s64) #c_call {
+    push_context hid_context {
+        if result != 0 || length <= 0  return;
+        lock(*controllers.lock);
+        defer unlock(*controllers.lock);
+        for * pad: controllers.pads  if pad.device == sender {
+            // The report as on Windows: its ID byte first.
+            r: [] u8;
+            r.data = report; r.count = length;
+            if pad.kind == {
+              case .DUALSHOCK4; pad.buttons = parse_dualshock4(r);
+              case .DUALSENSE;  pad.buttons = parse_dualsense(r);
+              case .SWITCH_PRO; pad.buttons = parse_switch_pro(r);
+              case .GENERIC;    pad.buttons = parse_generic(pad);
+            }
+            break;
+        }
+    }
 }
 }
 
@@ -376,9 +536,80 @@ input_device_change :: (wparam: WPARAM, lparam: LPARAM) {
     }
 }
 } else {
-    // macOS: the keyboard only, until the controllers are ported
-    // (NEXT_STEPS.md, macOS M5: IOHIDManager and GameController).
-    input_init :: (window: *void) { init(*controllers.lock); }
+// Joysticks and gamepads through IOKit's HID manager, on the main run loop
+// (the window's pump runs it). No permission is asked for: only gamepads
+// and joysticks are matched, not keyboards.
+input_init :: (window: *void) {
+    init(*controllers.lock);
+    hid_context = context;
+    manager := IOHIDManagerCreate(null, 0);
+    if !manager { print("The HID manager isn't available; only the keyboard and Xbox pads work\n"); return; }
+    matches := objc_msg(objc_class("NSMutableArray"), "array", *void);
+    for usage: s32.[0x04 /* joystick */, 0x05 /* gamepad */] {
+        d := objc_msg(objc_class("NSMutableDictionary"), "dictionary", *void);
+        objc_send(d, "setObject:forKey:", objc_msg(objc_class("NSNumber"), "numberWithInt:", *void, cast(s32) 0x01), ns_string("DeviceUsagePage"));
+        objc_send(d, "setObject:forKey:", objc_msg(objc_class("NSNumber"), "numberWithInt:", *void, usage), ns_string("DeviceUsage"));
+        objc_send(matches, "addObject:", d);
+    }
+    IOHIDManagerSetDeviceMatchingMultiple(manager, matches);
+    IOHIDManagerRegisterDeviceMatchingCallback(manager, hid_added, null);
+    IOHIDManagerRegisterDeviceRemovalCallback(manager, hid_removed, null);
+    IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), ns_string("kCFRunLoopCommonModes"));
+    result := IOHIDManagerOpen(manager, 0);
+    if result != 0  print("The HID manager didn't open (0x%); only the keyboard and Xbox pads work\n", formatInt(cast,no_check(u32) result, base = 16));
+}
+
+// Xbox pads, through the GameController framework (window thread, each
+// pump: its objects belong to the main thread). The other pads it knows
+// come through the HID manager, so they're skipped here.
+input_poll :: () {
+    list := objc_msg(objc_class("GCController"), "controllers", *void);
+    count := ifx list then objc_msg(list, "count", s64) else 0;
+    b: u16;
+    xbox := 0;
+    for 0..count - 1 {
+        c := objc_msg(list, "objectAtIndex:", *void, cast(u64) it);
+        category := from_ns_string(objc_msg(c, "productCategory", *void),, temp);
+        if !contains(category, "Xbox")  continue;
+        pad := objc_msg(c, "extendedGamepad", *void);
+        if !pad  continue;
+        xbox += 1;
+        pressed :: (element: string) -> bool #expand {
+            e := objc_msg(pad, element, *void);
+            return e && objc_msg(e, "isPressed", s8) != 0;
+        }
+        if pressed("buttonA")  b |= FACE_DOWN;
+        if pressed("buttonB")  b |= FACE_RIGHT;
+        if pressed("buttonX")  b |= FACE_LEFT;
+        if pressed("buttonY")  b |= FACE_UP;
+        if pressed("leftShoulder")   b |= PAD_L1;
+        if pressed("rightShoulder")  b |= PAD_R1;
+        if pressed("leftTrigger")    b |= PAD_L2;
+        if pressed("rightTrigger")   b |= PAD_R2;
+        if pressed("buttonMenu")     b |= PAD_START;
+        if pressed("buttonOptions")  b |= PAD_SELECT;    // View
+        if pressed("leftThumbstickButton")   b |= PAD_L3;
+        if pressed("rightThumbstickButton")  b |= PAD_R3;
+        dpad := objc_msg(pad, "dpad", *void);
+        direction :: (name: string) -> bool #expand {
+            e := objc_msg(dpad, name, *void);
+            return e && objc_msg(e, "isPressed", s8) != 0;
+        }
+        if direction("up")     b |= PAD_UP;
+        if direction("down")   b |= PAD_DOWN;
+        if direction("left")   b |= PAD_LEFT;
+        if direction("right")  b |= PAD_RIGHT;
+        stick := objc_msg(pad, "leftThumbstick", *void);
+        x := objc_msg(objc_msg(stick, "xAxis", *void), "value", float32);
+        y := objc_msg(objc_msg(stick, "yAxis", *void), "value", float32);
+        b |= stick_dpad(x, -y);   // up is positive here
+    }
+    if xbox != controllers.gc_count {
+        print("Xbox controllers: %\n", xbox);
+        controllers.gc_count = xbox;
+    }
+    controllers.gc_buttons = b;
+}
 }
 
 // The window lost focus: nothing stays held.
@@ -389,6 +620,7 @@ input_release_all :: () {
     lock(*controllers.lock);
     for * controllers.pads  it.buttons = 0;
     unlock(*controllers.lock);
+    controllers.gc_buttons = 0;
 }
 
 // All controllers' buttons (game thread, once a frame). The gamepads' go
@@ -435,6 +667,7 @@ input_buttons :: () -> u16 {
         }
         pads |= controllers.xinput_buttons;
     }
+    pads |= controllers.gc_buttons;   // macOS's Xbox pads (0 on Windows: XInput above)
     if controllers.pads.count {
         lock(*controllers.lock);
         for controllers.pads  pads |= it.buttons;

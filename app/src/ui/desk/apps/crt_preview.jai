@@ -142,7 +142,29 @@ draw_crt_preview :: (w: *Desk_Win, body: Rect, active: bool) {
                 } else message = "Starting...";
             }
         } else {
-            message = "The CRT display comes to macOS later.";   // NEXT_STEPS.md, macOS M5
+            // Metal: the passes in their own command buffer on the UI's
+            // queue, so they run before the frame that shows the target.
+            if crt_device() != dev && !preview_crt_failed {
+                crt_release();
+                if !crt_init(dev)  preview_crt_failed = true;
+            }
+            if preview_crt_failed  message = "The CRT display isn't available on this graphics card.";
+            else {
+                if p.target && (p.target_w != dw || p.target_h != dh) { renderer_free_image(p.target); p.target = 0; }
+                if !p.target { p.target = renderer_create_target(dw, dh); p.target_w, p.target_h = dw, dh; }
+                target := renderer_target_view(p.target);
+                source_view := renderer_image_view(src);
+                if target && source_view {
+                    p.frames += 1;
+                    serial := look_serial(look) ^ (cast(u64) game_panel.white << 40) ^ ((ifx game_panel.curvature then cast(u64) 1 else 0) << 48);
+                    command_buffer := objc_msg(ctx, "commandBuffer", *void);
+                    crt_present(source_view, PREVIEW_W, PREVIEW_H, PREVIEW_W, p.frames, look, tv, serial,
+                                game_panel.curvature, crt_white_kelvin_for(game_panel.white, look), command_buffer, target, dw, dh, dest_rgba = true);
+                    objc_send(command_buffer, "commit");
+                    uv := float32.[cast(float) sx0 / dw, cast(float) sy0 / dh, cast(float) (sx0 + seen_w) / dw, cast(float) (sy0 + seen_h) / dh];
+                    draw_image(shown, p.target, uv);   // one pixel for one: never filtered
+                } else message = "Starting...";
+            }
         }
     }
     if message.count  draw_text_centered(message, view.x + view.w / 2, view.y + view.h / 2 - 8 * S, Text_Style.{font = .BOLD, size = 12 * S, color = rgb(0xC9D3DD)});

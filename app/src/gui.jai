@@ -83,11 +83,7 @@
 #load "ui/desk/apps/file_dialog.jai";
 #load "ui/desk/apps/find_text.jai";
 #load "ui/desk/apps/control.jai";
-#if OS == .WINDOWS  #load "ui/desk/game_menu.jai";   // the game's Esc window (play mode)
-else {              // macOS: NEXT_STEPS.md, M5
-    game_menu_install :: () {}
-    game_menu_dim := true;
-}
+#load "ui/desk/game_menu.jai";   // the game's Esc window (play mode)
 #load "ui/desk/apps/crt_preview.jai";
 #load "ui/desk/apps/help.jai";
 #load "ui/desk/apps/run.jai";

@@ -1681,10 +1681,9 @@ What the runtime needs:
   Jai's compile-time evaluation of the shifts gave wrong values (117 for
   `'auou'`), so the default output unit wasn't found.
 
-Not on macOS yet (M5): the CRT display and the beam simulator (F4/F5 say
-so in the log), the Esc window (Esc does nothing; notifications are
-printed), gamepads, the GDB stub, following the display's refresh: the
-game keeps the console's 59.83 Hz clock (`pacing_start` isn't called).
+Left for M5 at the time: the CRT display and the beam simulator, the
+Esc window, gamepads, the GDB stub, and following the display's refresh.
+They're done since (next paragraph).
 
 **Checked (2026-12-03):** release `tkn play` on arm64 and the x86_64 build
 under Rosetta, and the release launcher's `--play`, each from the real
@@ -1717,3 +1716,108 @@ build.
   the GDB protocol `tools/emu/gdbstub.py` uses (P6), so the forcers,
   `text_trace.py`, `scene.py`, `trace_reads.py` and `ram_census.py` run
   against both.
+
+**Everything else in the PC version on macOS (M5, 2026-12-03):**
+- **CRT display** (`render/crt_metal.jai` + `crt.metal`, `crt.hlsl`'s
+  twin): the same nine passes into RGBA16F targets, each its own render
+  encoder on the presenter's command buffer; the last into the drawable
+  (BGRA8) or an RGBA8 target (the Live Preview). The constants, the colour
+  matrix and the picture's size moved from `crt_d3d11.jai` into
+  `crt_looks.jai` (`crt_constants`, `crt_color_matrix`,
+  `crt_picture_size`), so both backends compute them the same way.
+  Translation rules, each needed for the same picture:
+  - `Texture2D.Load` outside the texture returns 0 in HLSL and is undefined
+    in MSL: an `ld()` helper bounds-checks every load.
+  - The BORDER sampler is `address::clamp_to_zero`; `ddy` is `dfdy`.
+  - Vector ternaries are `select()`.
+  - The noise hashes use `precise::sin`, so fast-math doesn't change them.
+  Check a `.metal` file offline with
+  `xcrun -sdk macosx metal -c FILE -o /dev/null`; the game compiles the
+  source at startup (`newLibraryWithSource`), so players need no tools.
+- **Beam simulator** (`render/beam_metal.jai` + `beam.metal`, Blur
+  Busters' MIT header kept): two private BGRA8 pictures at the window's
+  size, this refresh's band of them drawn into the drawable.
+  `TOKI_BEAM_SHOTS=1` with F10 saves each refresh, as on Windows.
+- **Following the display** (`platform/display_link_macos.jai`): a
+  `CVDisplayLink` for the window's display gives `pacing.jai` its blanks.
+  Its callback runs on CoreVideo's thread with no Jai context, so it only
+  calls `SetEvent_c` (`win32_posix.jai`, `#c_call`). Every 60 frames
+  `display_output_check` looks at the window's display (`NSScreenNumber`);
+  when it changes, `pacing_set_output` gets the new one, as Windows does
+  with `IDXGIOutput`.
+- **Overlay** (`render/overlay.jai` shared, `overlay_d3d11.jai` /
+  `overlay_metal.jai` + `overlay.metal`): the state, the glyph atlas, the
+  layout of the notification, the fast-forward badge and tkn's Paused card
+  are shared.
+  - Each backend draws the vertex list and rasterizes glyphs
+    (`ov_raster_glyph`): GDI's `GetGlyphOutline` on Windows, CoreText
+    (`CTFontDrawGlyphs` into a grey `CGBitmapContext`, font smoothing off)
+    on macOS, from the same embedded M PLUS Rounded files.
+  - `Game_Menu_Hooks` takes neutral types: `Overlay_Target` (D3D11 device,
+    context and RTV; Metal device, queue, command buffer and drawable
+    texture) and `Os_Event` (a window message, or an NSEvent).
+  - On macOS the game view gives every key and mouse event to
+    `overlay_event` first. While the window is open the Cmd keys go there
+    too (copy and paste in Notes), except Ctrl+Cmd+F.
+  - The launcher's Esc window (`game_menu.jai`) passes NSEvents to
+    `window_macos.jai`'s `input_handle_event`, which runs the launcher
+    view's handlers as if the game's view were its own.
+  - The cursor is the app's on macOS, so the `cursor` hook sets it and
+    returns null.
+- **Controllers** (`input/input.jai`'s macOS branches):
+  - IOKit's HID manager matches joysticks and gamepads (usage page 1,
+    usages 4 and 5; no Input Monitoring permission is needed for those) on
+    the main run loop, which the window's pump runs.
+  - Each pad's input reports go to the same parsers. IOKit's reports start
+    with the report ID byte, as Raw Input's do.
+  - A generic pad is read element by element (buttons 1–12, X, Y, the hat)
+    with `IOHIDDeviceGetValue`.
+  - The Switch Pro's USB handshake goes out with `IOHIDDeviceSetReport`.
+  - Microsoft's pads are skipped there: Xbox pads come through the
+    GameController framework (`extendedGamepad`, polled each pump on the
+    main thread, A bottom, B right), as XInput does on Windows.
+- **GDB stub**: `debug.jai`'s BSD-socket branch (from M1) ran for the first
+  time: `tkn play --gdb PORT` builds the debug `game.dylib` (about 25 s).
+- **Development aid:** `TOKI_WINDOW_SHOT_WITH=menu|notify` with
+  `TOKI_WINDOW_SHOT_FRAME=N` opens the Esc window (the game pauses) or
+  shows a notification at frame N; the window's picture is taken half a
+  second later.
+
+**Checked (2026-12-03), every run muted, from the real disc:**
+- **Pacing:** release `tkn` locks to the 60 Hz built-in display
+  ("[pacing] display 60.0 Hz: the game follows it"; 300 blanks and 300
+  frames every 5 s, the sound queue steady).
+- **CRT:** window pictures (1920x1440) of `trinitron`, `tv` (composite)
+  and `pvm` look like the Windows ones.
+- **Beam simulator:** its three refreshes at 2.4 refreshes a frame,
+  through a forced call: the lit band top, middle, bottom. This Mac's
+  display is 60 Hz, so the simulator can't run live here.
+- **Overlay:** tkn's Paused card and a notification ("TV Japanese TV,
+  composite").
+- **Esc window:** the launcher's `--play` with Game Properties over the
+  paused game (TV tab, composite and Trinitron). A temporary test posted a
+  synthesized click to the game's own window (`sendEvent:`, never to the
+  focused window) on the Notes tab: it opened, listing a scratch Desktop
+  folder's note with its text.
+- **Live Preview:** the launcher's Live Preview on the composite TV
+  (screenshot).
+- **GDB stub:** connecting stopped the game; registers and memory read; a
+  breakpoint hit three times (`S05`); Ctrl-C stopped the running game; the
+  game ran on after a detach.
+- **Controllers:** with none connected, the HID manager opens quietly.
+- **x86_64 under Rosetta:** the PVM with a notification in `tkn`, and
+  Game Properties on the Trinitron in the launcher.
+- `check_windows.jai` 0 errors, `crt_test` and `settings_test` pass.
+
+**Not checked:**
+- any real gamepad (none at hand): the DualSense over USB and Bluetooth,
+  an Xbox pad, the Switch Pro's handshake, a generic pad's element
+  mapping, and whether the GameController framework leaves Sony pads'
+  HID reports to the HID manager;
+- the Esc window with a real mouse and keyboard (typing, dragging the
+  sliders, the drop-downs, Cmd+C/V);
+- the beam simulator live (it needs 100 Hz or more: a ProMotion display);
+- a display change while playing;
+- the Windows build of the shared changes (`overlay.jai` split,
+  `crt_d3d11.jai` on `crt_looks.jai`'s helpers, `game_menu.jai`, the
+  Live Preview, `input.jai`), which has only been type-checked.

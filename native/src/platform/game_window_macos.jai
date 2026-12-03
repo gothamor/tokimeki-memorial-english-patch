@@ -36,6 +36,9 @@ Game_Window :: struct {
 
 game_window: Game_Window;
 
+// The game's NSView (the Esc window takes its events: game_menu.jai).
+game_window_view :: () -> *void { return gw_view; }
+
 // Windows needs the game to hand the foreground back to the launcher;
 // macOS lets the launcher activate itself.
 game_allow_foreground :: () {}
@@ -126,16 +129,28 @@ game_window_pump :: () -> bool {
         if !event  break;
         objc_send(app, "sendEvent:", event);
     }
+    input_poll();   // Xbox pads (GameController's objects are the main thread's)
     update_cursor();
     // TOKI_WINDOW_SHOT_FRAME=N (development): the window's picture once the
     // game reaches frame N, into --screenshots DIR (window_N.png), since a
     // test can't press F10 or capture the screen without permission.
+    // TOKI_WINDOW_SHOT_WITH=menu opens the Esc window at frame N (the game
+    // pauses), =notify shows a notification; the picture is taken 0.5 s on.
     if !gw_shot_taken && runtime.screenshot_dir {
         at := env("TOKI_WINDOW_SHOT_FRAME");
         if at.count && runtime.libetc.vblanks >= cast(u32) string_to_int(at) {
-            gw_shot_taken = true;
-            name := tprint("%/window_%.png", runtime.screenshot_dir, at);
-            if save_window_picture(name)  print("Saved the window's picture: %\n", name);
+            now := seconds_since_init();
+            if !gw_shot_start {
+                gw_shot_start = now;
+                with := env("TOKI_WINDOW_SHOT_WITH");
+                if with == "menu"    overlay_open_menu();
+                if with == "notify"  game_notify("TV", CRT_PRESET_TITLES[cast(s64) crt_preset]);
+            }
+            if now - gw_shot_start >= 0.5 || !env("TOKI_WINDOW_SHOT_WITH").count {
+                gw_shot_taken = true;
+                name := tprint("%/window_%.png", runtime.screenshot_dir, at);
+                if save_window_picture(name)  print("Saved the window's picture: %\n", name);
+            }
         }
     }
     return !runtime.screen.quit;
@@ -177,6 +192,7 @@ game_window_set_scale :: (scale: s32) {
 
 gw_context:  #Context;
 gw_view:     *void;
+gw_shot_start: float64;   // TOKI_WINDOW_SHOT_WITH: when it was shown
 gw_delegate: *void;
 gw_timer:    *void;          // presents while AppKit runs its own loop (live resize)
 gw_inside:   bool;           // the pointer is over the view
@@ -284,8 +300,11 @@ screenshot :: () {
     runtime.screenshot_count += 1;
     lock(*runtime.screen.lock);
     name := tprint("shot_%.png", formatInt(runtime.screenshot_count, minimum_digits = 4));
-    // TOKI_WINDOW_SHOTS=1 (development): the window as it's shown.
-    if env("TOKI_WINDOW_SHOTS") == "1" { if save_window_picture(tprint("%/%", runtime.screenshot_dir, name))  print("Saved the window's picture: %\n", name); }
+    // TOKI_BEAM_SHOTS=1 (development): each refresh of the beam simulator;
+    // TOKI_WINDOW_SHOTS=1: the window as it's shown.
+    if env("TOKI_BEAM_SHOTS") == "1" && beam_wanted() {
+        print("Saved % beam refreshes\n", save_beam_pictures(runtime.screenshot_dir, cast(float) pacing.beam_fph));
+    } else if env("TOKI_WINDOW_SHOTS") == "1" { if save_window_picture(tprint("%/%", runtime.screenshot_dir, name))  print("Saved the window's picture: %\n", name); }
     else save_screenshot(tprint("%/%", runtime.screenshot_dir, name));
     unlock(*runtime.screen.lock);
     game_notify("Screenshot", name);
@@ -300,9 +319,11 @@ view_key_down :: (self: *void, cmd: *void, event: *void) #c_call {
             // Ctrl+Cmd+F: fullscreen, as in Mac apps. Other Cmd keys belong
             // to the menu (they reach here only when no item took them).
             vk := mac_keycode_to_vk(objc_msg(event, "keyCode", u16));
-            if vk == 0x46 && (flags & MASK_CONTROL) && !objc_msg(event, "isARepeat", s8)  toggle_fullscreen();
+            if vk == 0x46 && (flags & MASK_CONTROL) { if !objc_msg(event, "isARepeat", s8)  toggle_fullscreen(); }
+            else if overlay_menu_open()  overlay_event(event);   // Cmd+C, Cmd+V... in the Esc window's notes
             return;
         }
+        if overlay_event(event)  return;   // Esc, and every key while its window is open
         vk := mac_keycode_to_vk(objc_msg(event, "keyCode", u16));
         repeat := objc_msg(event, "isARepeat", s8) != 0;
         if vk == {
@@ -324,13 +345,17 @@ view_key_down :: (self: *void, cmd: *void, event: *void) #c_call {
 }
 
 view_key_up :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context gw_context { key_up(mac_keycode_to_vk(objc_msg(event, "keyCode", u16))); }
+    push_context gw_context {
+        if overlay_event(event)  return;
+        key_up(mac_keycode_to_vk(objc_msg(event, "keyCode", u16)));
+    }
 }
 
 // Shift, Control and Option: down or up by their flag (either side).
 view_flags_changed :: (self: *void, cmd: *void, event: *void) #c_call {
     push_context gw_context {
         flags := objc_msg(event, "modifierFlags", u64);
+        if overlay_event(event) { gw_flags = flags; return; }
         MASKS :: u64.[MASK_SHIFT, MASK_CONTROL, MASK_OPTION];
         VKS   :: u32.[0x10, 0x11, 0x12];   // VK_SHIFT, VK_CONTROL, VK_MENU
         for mask, i: MASKS {
@@ -351,6 +376,7 @@ view_mouse_moved :: (self: *void, cmd: *void, event: *void) #c_call {
         game_window.mouse_x = x;
         game_window.mouse_y = y;
         gw_inside = true;
+        if overlay_event(event) { overlay_cursor(); return; }
         // A real move, not a nudge: a twentieth of the window's height.
         if game_settings.mouse && !game_window.mouse_mode {
             game_window.mouse_travel += moved;
@@ -360,10 +386,11 @@ view_mouse_moved :: (self: *void, cmd: *void, event: *void) #c_call {
 }
 
 view_mouse_exited :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context gw_context { gw_inside = false; }
+    push_context gw_context { gw_inside = false; overlay_event(event); }
 }
 
 mouse_button :: (event: *void, button: u8, down: bool) {
+    if overlay_event(event) { game_window.mouse_buttons = 0; return; }
     if down {
         if !game_settings.mouse  return;
         game_window.mouse_x, game_window.mouse_y = event_point(event);
@@ -378,6 +405,8 @@ view_left_down  :: (self: *void, cmd: *void, event: *void) #c_call { push_contex
 view_left_up    :: (self: *void, cmd: *void, event: *void) #c_call { push_context gw_context { mouse_button(event, MOUSE_LEFT, false); } }
 view_right_down :: (self: *void, cmd: *void, event: *void) #c_call { push_context gw_context { mouse_button(event, MOUSE_RIGHT, true); } }
 view_right_up   :: (self: *void, cmd: *void, event: *void) #c_call { push_context gw_context { mouse_button(event, MOUSE_RIGHT, false); } }
+
+view_scroll :: (self: *void, cmd: *void, event: *void) #c_call { push_context gw_context { overlay_event(event); } }   // only the Esc window scrolls
 
 view_yes :: (self: *void, cmd: *void) -> s8 #c_call { return YES_; }
 view_no  :: (self: *void, cmd: *void) -> s8 #c_call { return NO_; }
@@ -476,6 +505,7 @@ define_game_classes :: () {
         objc_add_method(c, "mouseUp:", xx view_left_up, "v@:@");
         objc_add_method(c, "rightMouseDown:", xx view_right_down, "v@:@");
         objc_add_method(c, "rightMouseUp:", xx view_right_up, "v@:@");
+        objc_add_method(c, "scrollWheel:", xx view_scroll, "v@:@");
     });
     objc_define_class("TokiGameDelegate".data, "NSObject", (c: *void) {
         objc_add_method(c, "windowShouldClose:", xx delegate_should_close, "c@:@");

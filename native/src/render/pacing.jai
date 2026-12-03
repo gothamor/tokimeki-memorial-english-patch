@@ -248,14 +248,7 @@ abs_f64 :: (x: float64) -> float64 { return ifx x < 0 then -x else x; }
     display_output_keep       :: (o: *Display_Output) { IUnknown_AddRef(o); }
     display_output_release    :: (o: *Display_Output) { IUnknown_Release(o); }
     display_output_wait_blank :: (o: *Display_Output) -> bool { return SUCCEEDED(IDXGIOutput_WaitForVBlank(o)); }
-} else {
-    // macOS: not yet (NEXT_STEPS.md, macOS M4: CVDisplayLink's callbacks);
-    // pacing_start isn't called there, so the game keeps the console's clock.
-    Display_Output :: void;
-    display_output_keep       :: (o: *Display_Output) {}
-    display_output_release    :: (o: *Display_Output) {}
-    display_output_wait_blank :: (o: *Display_Output) -> bool { return false; }
-}
+}   // macOS: platform/display_link_macos.jai (a CVDisplayLink per display)
 
 #if OS == .WINDOWS {
     kernel32_pacing :: #system_library "kernel32";

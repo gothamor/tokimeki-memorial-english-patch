@@ -3,9 +3,9 @@
 // common.jai imports and loads the shared app files (files_windows.jai or
 // files_posix.jai, patch/patch.jai, render/png.jai).
 //
-// On macOS the game's window, presenter, CRT display and Esc window aren't
-// ported yet (NEXT_STEPS.md, macOS M4 and M5): platform/game_macos.jai
-// stands in for them, so the launcher builds; playing says it isn't ready.
+// The game's window, presenter, CRT display and overlay are per system:
+// *_d3d11.jai and game_window.jai on Windows, *_metal.jai and
+// game_window_macos.jai on macOS (docs/native-port.md "Playing on macOS").
 
 #load "vdisc.jai";
 #load "recomp/mips.jai";
@@ -42,12 +42,13 @@ else                #load "audio/coreaudio.jai";
 #load "audio/spu.jai";
 #load "audio/cd.jai";
 #load "render/crt_looks.jai";
+#load "render/overlay.jai";
 #load "settings.jai";
 #if OS == .WINDOWS {
     #load "render/crt_d3d11.jai";
     #load "render/beam_d3d11.jai";
     #load "render/present_d3d11.jai";
-    #load "render/overlay.jai";
+    #load "render/overlay_d3d11.jai";
     #load "platform/game_window.jai";
     #load "toolchain/process_windows.jai";
 } else {
@@ -55,8 +56,11 @@ else                #load "audio/coreaudio.jai";
     #load "runtime/crash_posix.jai";
     #load "platform/mac_keys.jai";
     #load "platform/game_window_macos.jai";
+    #load "platform/display_link_macos.jai";
+    #load "render/crt_metal.jai";
+    #load "render/beam_metal.jai";
     #load "render/present_metal.jai";
-    #load "platform/game_macos.jai";
+    #load "render/overlay_metal.jai";
     #load "toolchain/process_posix.jai";
 }
 #load "launch.jai";

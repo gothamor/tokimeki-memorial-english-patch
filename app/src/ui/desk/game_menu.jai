@@ -43,9 +43,6 @@ game_menu_install :: () {
 
 #scope_file
 
-user32_gm :: #system_library "user32";
-gm_dpi_for :: (hwnd: HWND) -> u32 #foreign user32_gm "GetDpiForWindow";
-
 GM_TABS :: string.["TV", "Display", "Controls", "Play", "Notes"];
 GM_NOTES_TAB :: 4;
 GM_W :: 640.0;   // the window, logical pixels
@@ -77,14 +74,43 @@ gm: struct {
     listed:    bool;           // the notes were looked for since the window opened
 }
 
-gm_message :: (hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
-    // A hidden window (--hidden, the harness posting its clicks) is never
-    // under the mouse: Windows says the mouse left right after every move.
-    if msg == 0x02A3 /* WM_MOUSELEAVE */ && runtime.screen.hidden  return true;
-    return input_handle_message(hwnd, msg, wparam, lparam);
-}
+#if OS == .WINDOWS {
+    user32_gm :: #system_library "user32";
+    gm_dpi_for :: (hwnd: HWND) -> u32 #foreign user32_gm "GetDpiForWindow";
 
-gm_cursor :: () -> *void { return ui_cursor_handle(); }
+    gm_message :: (e: *Os_Event) -> bool {
+        // A hidden window (--hidden, the harness posting its clicks) is never
+        // under the mouse: Windows says the mouse left right after every move.
+        if e.msg == 0x02A3 /* WM_MOUSELEAVE */ && runtime.screen.hidden  return true;
+        return input_handle_message(e.hwnd, e.msg, e.wparam, e.lparam);
+    }
+
+    gm_cursor :: () -> *void { return ui_cursor_handle(); }
+
+    // The game window's DPI.
+    gm_dpi :: () -> u32 { return gm_dpi_for(game_window.hwnd); }
+
+    // The mouse where it is (it may not move before the first click).
+    gm_find_mouse :: () {
+        pt: POINT;
+        GetCursorPos(*pt);
+        ScreenToClient(game_window.hwnd, *pt);
+        input.mouse_x = cast(float) pt.x;
+        input.mouse_y = cast(float) pt.y;
+        input.mouse_inside = pt.x >= 0 && pt.y >= 0 && pt.x < game_window.width && pt.y < game_window.height;
+    }
+} else {
+    gm_message :: (e: *Os_Event) -> bool { return input_handle_event(e.event, game_window_view()); }
+
+    gm_cursor :: () -> *void { input_show_cursor(); return null; }
+
+    gm_dpi :: () -> u32 {
+        scale := ifx game_window.hwnd then objc_msg(game_window.hwnd, "backingScaleFactor", float64) else 1;
+        return cast(u32) (96 * scale + 0.5);
+    }
+
+    gm_find_mouse :: () { input_mouse_over(game_window_view()); }
+}
 
 gm_opened :: () {
     // The settings as the game has them now (the function keys may have
@@ -104,13 +130,7 @@ gm_opened :: () {
     gm.applied_crt, gm.applied_white, gm.applied_curve, gm.applied_full = crt_preset, crt_white, crt_curvature, game_window.fullscreen;
     gm.listed = false;
     menu_close();
-    // The mouse where it is (it may not move before the first click).
-    pt: POINT;
-    GetCursorPos(*pt);
-    ScreenToClient(game_window.hwnd, *pt);
-    input.mouse_x = cast(float) pt.x;
-    input.mouse_y = cast(float) pt.y;
-    input.mouse_inside = pt.x >= 0 && pt.y >= 0 && pt.x < game_window.width && pt.y < game_window.height;
+    gm_find_mouse();
     input.mouse_down = false;
     gm.last_time = seconds_since_init();
 }
@@ -141,9 +161,11 @@ gm_set_tab :: (tab: s32) {
 
 // --- Each frame ---
 
-gm_draw :: (device: *ID3D11Device, ctx: *ID3D11DeviceContext, rtv: *ID3D11RenderTargetView, width: s32, height: s32) {
+gm_draw :: (target: *Overlay_Target, width: s32, height: s32) {
     if !gm.ready {
-        if !renderer_init_shared(device, ctx) || !text_init() {
+        #if OS == .WINDOWS  shared := renderer_init_shared(target.device, target.ctx);
+        else                shared := renderer_init_shared(target.device, target.queue);
+        if !shared || !text_init() {
             // No window then: tkn's "Paused" card instead.
             print("Couldn't start the Esc window's renderer; showing the plain one\n");
             game_menu_hooks = .{};
@@ -159,7 +181,7 @@ gm_draw :: (device: *ID3D11Device, ctx: *ID3D11DeviceContext, rtv: *ID3D11Render
     gm.last_time = now;
 
     // The UI's size: the monitor's scale, smaller if the game's window is.
-    dpi := gm_dpi_for(game_window.hwnd);
+    dpi := gm_dpi();
     if !dpi  dpi = 96;
     fit := min(width / (GM_W + 24), height / (GM_H + 24));
     window_dpi = cast(u32) (max(min(dpi / 96.0, fit), 0.5) * 96);
@@ -231,7 +253,8 @@ gm_draw :: (device: *ID3D11Device, ctx: *ID3D11DeviceContext, rtv: *ID3D11Render
     if pressed == .CLOSE  back = true;
     if game_panel.close_menu { game_panel.close_menu = false; back = true; }   // a save state's Save or Load
 
-    renderer_draw_over(rtv, width, height, draw_list, ui.time);
+    #if OS == .WINDOWS  renderer_draw_over(target.rtv, width, height, draw_list, ui.time);
+    else                renderer_draw_over(target.texture, target.command_buffer, width, height, draw_list, ui.time);
     input_end_frame();
     if quit       overlay_quit_game();
     else if back  overlay_close_menu();

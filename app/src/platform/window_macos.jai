@@ -217,6 +217,46 @@ window_release_input :: () {
     input.alt_alone = false;
 }
 
+// An event of another view (the game's, while its Esc window is open:
+// game_menu.jai) for the UI's `input`, as if it were this window's.
+input_handle_event :: (event: *void, view: *void) -> bool {
+    saved_view, saved_window := content_view, window_handle;
+    content_view = view;
+    window_handle = objc_msg(view, "window", *void);
+    defer { content_view = saved_view; window_handle = saved_window; }
+    type := objc_msg(event, "type", u64);
+    if type == {
+      case 1;  on_mouse_down(event);
+      case 2;  on_mouse_up(event);
+      case 3;  on_right_down(event);
+      case 4;  on_right_up(event);
+      case 5; #through; case 6; #through; case 7; #through; case 8; on_mouse_moved(event);
+      case 9;  on_mouse_exited(event);
+      case 10; on_key_down(event);
+      case 12; on_flags_changed(event);
+      case 22; on_scroll(event);
+      case;    return false;
+    }
+    return true;
+}
+
+// Where the mouse is over another view, in its pixels (input_handle_event).
+input_mouse_over :: (view: *void) {
+    saved_view, saved_window := content_view, window_handle;
+    content_view = view;
+    window_handle = objc_msg(view, "window", *void);
+    defer { content_view = saved_view; window_handle = saved_window; }
+    screen := objc_msg(objc_class("NSEvent"), "mouseLocation", NSPoint);
+    in_window := objc_msg(window_handle, "convertPointFromScreen:", NSPoint, screen);
+    input.mouse_x, input.mouse_y = view_point(in_window);
+    bounds := objc_rect(view, "bounds");
+    scale := objc_msg(window_handle, "backingScaleFactor", float64);
+    input.mouse_inside = input.mouse_x >= 0 && input.mouse_y >= 0 && input.mouse_x < bounds.size.width * scale && input.mouse_y < bounds.size.height * scale;
+}
+
+// The cursor the UI asked for this frame (chrome_cursor), shown.
+input_show_cursor :: () { update_cursor(); }
+
 window_toggle_maximize :: () { objc_send(window_handle, "zoom:", cast(*void) null); }
 window_close :: () { input.close_requested = true; }
 
@@ -485,133 +525,124 @@ set_drag_point :: (info: *void) {
 
 M :: #type (self: *void, cmd: *void, event: *void) #c_call;
 
-view_mouse_down :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context saved_context {
-        set_modifiers(objc_msg(event, "modifierFlags", u64));
-        x, y := view_point(objc_msg(event, "locationInWindow", NSPoint));
-        // Ctrl+click is a right click on a Mac.
-        if objc_msg(event, "modifierFlags", u64) & MASK_CONTROL {
-            input.mouse_x, input.mouse_y = x, y;
-            input.mouse_inside = true;
-            input.right_pressed = true;
-            input.right_released = true;
-            return;
-        }
-        if in_caption(x, y) {
-            if objc_msg(event, "clickCount", s64) == 2  window_toggle_maximize();
-            else  objc_send(window_handle, "performWindowDragWithEvent:", event);
-            return;
-        }
-        input.mouse_inside = true;
-        input.mouse_down = true;
-        input.mouse_pressed = true;
+view_mouse_down :: (self: *void, cmd: *void, event: *void) #c_call { push_context saved_context { on_mouse_down(event); } }
+on_mouse_down :: (event: *void) {
+    set_modifiers(objc_msg(event, "modifierFlags", u64));
+    x, y := view_point(objc_msg(event, "locationInWindow", NSPoint));
+    // Ctrl+click is a right click on a Mac.
+    if objc_msg(event, "modifierFlags", u64) & MASK_CONTROL {
         input.mouse_x, input.mouse_y = x, y;
-    }
-}
-
-view_mouse_up :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context saved_context {
-        if !input.mouse_down  return;   // a drag of the title bar ended
-        set_mouse(event);
-        input.mouse_down = false;
-        input.mouse_released = true;
-    }
-}
-
-view_mouse_moved :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context saved_context {
-        set_mouse(event);
-        input.mouse_inside = true;
-        update_cursor();
-    }
-}
-
-view_mouse_exited :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context saved_context {
-        if input.mouse_down  return;   // still dragging: the moves keep coming
-        input.mouse_inside = false;
-        input.mouse_x = -10000;
-        input.mouse_y = -10000;
-    }
-}
-
-view_right_down :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context saved_context {
-        set_mouse(event);
         input.mouse_inside = true;
         input.right_pressed = true;
-    }
-}
-
-view_right_up :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context saved_context {
-        set_mouse(event);
         input.right_released = true;
+        return;
+    }
+    if in_caption(x, y) {
+        if objc_msg(event, "clickCount", s64) == 2  window_toggle_maximize();
+        else  objc_send(window_handle, "performWindowDragWithEvent:", event);
+        return;
+    }
+    input.mouse_inside = true;
+    input.mouse_down = true;
+    input.mouse_pressed = true;
+    input.mouse_x, input.mouse_y = x, y;
+}
+
+view_mouse_up :: (self: *void, cmd: *void, event: *void) #c_call { push_context saved_context { on_mouse_up(event); } }
+on_mouse_up :: (event: *void) {
+    if !input.mouse_down  return;   // a drag of the title bar ended
+    set_mouse(event);
+    input.mouse_down = false;
+    input.mouse_released = true;
+}
+
+view_mouse_moved :: (self: *void, cmd: *void, event: *void) #c_call { push_context saved_context { on_mouse_moved(event); } }
+on_mouse_moved :: (event: *void) {
+    set_mouse(event);
+    input.mouse_inside = true;
+    update_cursor();
+}
+
+view_mouse_exited :: (self: *void, cmd: *void, event: *void) #c_call { push_context saved_context { on_mouse_exited(event); } }
+on_mouse_exited :: (event: *void) {
+    if input.mouse_down  return;   // still dragging: the moves keep coming
+    input.mouse_inside = false;
+    input.mouse_x = -10000;
+    input.mouse_y = -10000;
+}
+
+view_right_down :: (self: *void, cmd: *void, event: *void) #c_call { push_context saved_context { on_right_down(event); } }
+on_right_down :: (event: *void) {
+    set_mouse(event);
+    input.mouse_inside = true;
+    input.right_pressed = true;
+}
+
+view_right_up :: (self: *void, cmd: *void, event: *void) #c_call { push_context saved_context { on_right_up(event); } }
+on_right_up :: (event: *void) {
+    set_mouse(event);
+    input.right_released = true;
+}
+
+view_scroll :: (self: *void, cmd: *void, event: *void) #c_call { push_context saved_context { on_scroll(event); } }
+on_scroll :: (event: *void) {
+    if objc_msg(event, "hasPreciseScrollingDeltas", s8) {
+        // A trackpad or Magic Mouse: points, about 10 to a wheel notch.
+        input.wheel += cast(float) (objc_msg(event, "scrollingDeltaY", float64) / 10);
+    } else {
+        input.wheel += cast(float) objc_msg(event, "scrollingDeltaY", float64);
     }
 }
 
-view_scroll :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context saved_context {
-        if objc_msg(event, "hasPreciseScrollingDeltas", s8) {
-            // A trackpad or Magic Mouse: points, about 10 to a wheel notch.
-            input.wheel += cast(float) (objc_msg(event, "scrollingDeltaY", float64) / 10);
-        } else {
-            input.wheel += cast(float) objc_msg(event, "scrollingDeltaY", float64);
-        }
+view_key_down :: (self: *void, cmd: *void, event: *void) #c_call { push_context saved_context { on_key_down(event); } }
+on_key_down :: (event: *void) {
+    flags := objc_msg(event, "modifierFlags", u64);
+    set_modifiers(flags);
+    input.alt_alone = false;
+    code := objc_msg(event, "keyCode", u16);
+    vk := mac_keycode_to_vk(code);
+    repeat := objc_msg(event, "isARepeat", s8) != 0;
+    if !repeat  input.vk_pressed = vk;
+    command := (flags & MASK_COMMAND) != 0;
+    option := (flags & MASK_OPTION) != 0;
+
+    // Cmd+W: what Alt+F4 does on Windows (closes the active window).
+    if command && vk == 0x57 { input.ctrl = false; input.alt = true; push_key(.F4); return; }
+    // Shift+F10: the context menu, as on Windows.
+    if vk == 0x79 && (flags & MASK_SHIFT) { push_key(.MENU); return; }
+    // Option+letter: a menu's mnemonic (no text).
+    if option && !command {
+        if vk >= 0x41 && vk <= 0x5A { input.alt_char = cast(u8) (vk + 32); return; }
+        if vk == 0x73 { push_key(.F4); return; }
+    }
+    push_vk(vk);
+    if command || (flags & MASK_CONTROL) || option  return;
+
+    // Typed text (the UI reads it only while a text field has the keyboard).
+    chars := from_ns_string(objc_msg(event, "characters", *void));
+    i := 0;
+    while i < chars.count {
+        c, n := utf8_char_at(chars, i);
+        i += max(n, 1);
+        if c < 32 || c == 127 || (c >= 0xF700 && c <= 0xF8FF)  continue;   // control characters and function keys
+        for k: 0..n - 1  if input.text_count < input.text.count { input.text[input.text_count] = chars[i - n + k]; input.text_count += 1; }
     }
 }
 
-view_key_down :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context saved_context {
-        flags := objc_msg(event, "modifierFlags", u64);
-        set_modifiers(flags);
-        input.alt_alone = false;
-        code := objc_msg(event, "keyCode", u16);
-        vk := mac_keycode_to_vk(code);
-        repeat := objc_msg(event, "isARepeat", s8) != 0;
-        if !repeat  input.vk_pressed = vk;
-        command := (flags & MASK_COMMAND) != 0;
-        option := (flags & MASK_OPTION) != 0;
-
-        // Cmd+W: what Alt+F4 does on Windows (closes the active window).
-        if command && vk == 0x57 { input.ctrl = false; input.alt = true; push_key(.F4); return; }
-        // Shift+F10: the context menu, as on Windows.
-        if vk == 0x79 && (flags & MASK_SHIFT) { push_key(.MENU); return; }
-        // Option+letter: a menu's mnemonic (no text).
-        if option && !command {
-            if vk >= 0x41 && vk <= 0x5A { input.alt_char = cast(u8) (vk + 32); return; }
-            if vk == 0x73 { push_key(.F4); return; }
-        }
-        push_vk(vk);
-        if command || (flags & MASK_CONTROL) || option  return;
-
-        // Typed text (the UI reads it only while a text field has the keyboard).
-        chars := from_ns_string(objc_msg(event, "characters", *void));
-        i := 0;
-        while i < chars.count {
-            c, n := utf8_char_at(chars, i);
-            i += max(n, 1);
-            if c < 32 || c == 127 || (c >= 0xF700 && c <= 0xF8FF)  continue;   // control characters and function keys
-            for k: 0..n - 1  if input.text_count < input.text.count { input.text[input.text_count] = chars[i - n + k]; input.text_count += 1; }
-        }
-    }
-}
-
-view_flags_changed :: (self: *void, cmd: *void, event: *void) #c_call {
-    push_context saved_context {
-        flags := objc_msg(event, "modifierFlags", u64);
-        was_alt := input.alt;
-        set_modifiers(flags);
-        code := objc_msg(event, "keyCode", u16);
-        if code == 0x3A || code == 0x3D {   // Option
-            if input.alt && !was_alt  input.alt_alone = true;
-            else if !input.alt {
-                if input.alt_alone  push_key(.ALT);   // pressed and released alone: the menu bar
-                input.alt_alone = false;
-            }
-        } else {
+view_flags_changed :: (self: *void, cmd: *void, event: *void) #c_call { push_context saved_context { on_flags_changed(event); } }
+on_flags_changed :: (event: *void) {
+    flags := objc_msg(event, "modifierFlags", u64);
+    was_alt := input.alt;
+    set_modifiers(flags);
+    code := objc_msg(event, "keyCode", u16);
+    if code == 0x3A || code == 0x3D {   // Option
+        if input.alt && !was_alt  input.alt_alone = true;
+        else if !input.alt {
+            if input.alt_alone  push_key(.ALT);   // pressed and released alone: the menu bar
             input.alt_alone = false;
         }
+    } else {
+        input.alt_alone = false;
     }
 }
 
