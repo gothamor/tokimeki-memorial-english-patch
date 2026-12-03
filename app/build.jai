@@ -21,6 +21,9 @@
 //                         the launcher that builds and runs the native PC
 //                         version (native/, compiled in)
 //   tokipatch-cli.exe     the same engine on the command line
+// On macOS (no .exe) also "Tokimeki Memorial English Patch.app", the app as
+// a bundle (Info.plist, the icon, ad-hoc signed), and in release builds
+// TokimekiPatcher-macos-arm64.zip (or -x86_64.zip) with it, for a release.
 // The patch bundle app/data/english.tkp is embedded in both; make it with:
 //   python -m tokipatch.bundle <original game.cue>
 // Fonts and shaders are baked into app/.build/gen first (bake.jai).
@@ -95,6 +98,13 @@ build_launcher :: (root: string, output_dir: string, gen_dir: string, release: b
 }
 } else {
 #load "bake.jai";
+#load "src/version.jai";
+#import "Process";
+#import "File_Utilities";
+
+BUNDLE_NAME :: "Tokimeki Memorial English Patch";
+BUNDLE_ID   :: "io.github.gothamor.tokimeki-memorial-english-patch";   // the project's page (app.jai, PROJECT_URL)
+
 build_launcher :: (root: string, output_dir: string, gen_dir: string, release: bool, cpu: type_of(CPU)) {
     // The Metal shaders (.metal) are embedded as source and compiled by the
     // system when the app starts, so nothing but the font atlas is baked.
@@ -104,8 +114,72 @@ build_launcher :: (root: string, output_dir: string, gen_dir: string, release: b
         .{tprint("%assets/fonts/MPLUSRounded1c-ExtraBold.subset.ttf", root), .["ascii", "punct", "kana", "kanji"]},
     ];
     if !bake_font_atlas(fonts, tprint("%/fonts.tkfa", gen_dir)) { compiler_report("Baking the app's assets failed."); return; }
-    build_target("TokimekiPatcher", tprint("%src/gui.jai", root), output_dir, release, gui = true, cpu);
+    if !make_icns(tprint("%/app.icns", gen_dir)) { compiler_report("Making the app's icon failed."); return; }
+    w := build_target("TokimekiPatcher", tprint("%src/gui.jai", root), output_dir, release, gui = true, cpu);
+    if !w  return;
+    written := false;
+    while true {
+        message := compiler_wait_for_message();
+        if message.kind == .PHASE {
+            phase := cast(*Message_Phase) message;
+            if phase.phase == .POST_WRITE_EXECUTABLE && !phase.executable_write_failed  written = true;
+        }
+        if message.kind == .COMPLETE  break;
+    }
+    compiler_end_intercept(w);
+    if written && !make_bundle(output_dir, gen_dir, release, cpu)  compiler_report("Making the app bundle failed.");
 }
+
+// The .app: Contents/MacOS/TokimekiPatcher (a copy of the executable),
+// Contents/Resources/app.icns, Contents/Info.plist; signed ad hoc (there's
+// no developer ID: a player opens it once with right-click > Open). A
+// release build also zips it with ditto, which keeps the signature.
+make_bundle :: (output_dir: string, gen_dir: string, release: bool, cpu: type_of(CPU)) -> bool {
+    app := tprint("%/%.app", output_dir, BUNDLE_NAME);
+    run_command("rm", "-rf", app);
+    contents := tprint("%/Contents", app);
+    make_directory_if_it_does_not_exist(tprint("%/MacOS", contents), recursive = true);
+    make_directory_if_it_does_not_exist(tprint("%/Resources", contents), recursive = true);
+    if !copy_file(tprint("%/TokimekiPatcher", output_dir), tprint("%/MacOS/TokimekiPatcher", contents))  return false;
+    run_command("chmod", "755", tprint("%/MacOS/TokimekiPatcher", contents));
+    if !copy_file(tprint("%/app.icns", gen_dir), tprint("%/Resources/app.icns", contents))  return false;
+    plist := tprint(INFO_PLIST, BUNDLE_NAME, BUNDLE_ID, APP_VERSION, APP_VERSION);
+    if !write_entire_file(tprint("%/Info.plist", contents), plist)  return false;
+    result := run_command("codesign", "--force", "--sign", "-", "--timestamp=none", app);
+    if result.exit_code != 0 { print("codesign failed\n"); return false; }
+    if release {
+        zip := tprint("%/TokimekiPatcher-macos-%.zip", output_dir, ifx cpu == .ARM64 then "arm64" else "x86_64");
+        file_delete(zip);
+        result = run_command("ditto", "-c", "-k", "--norsrc", "--noextattr", "--noacl", "--keepParent", app, zip);   // no ._ files for the build's extended attributes
+        if result.exit_code != 0 { print("ditto failed\n"); return false; }
+    }
+    return true;
+}
+
+INFO_PLIST :: #string PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>     <string>en</string>
+    <key>CFBundleDisplayName</key>           <string>%1</string>
+    <key>CFBundleName</key>                  <string>Tokimeki</string>
+    <key>CFBundleExecutable</key>            <string>TokimekiPatcher</string>
+    <key>CFBundleIconFile</key>              <string>app.icns</string>
+    <key>CFBundleIdentifier</key>            <string>%2</string>
+    <key>CFBundleInfoDictionaryVersion</key> <string>6.0</string>
+    <key>CFBundlePackageType</key>           <string>APPL</string>
+    <key>CFBundleShortVersionString</key>    <string>%3</string>
+    <key>CFBundleVersion</key>               <string>%4</string>
+    <key>LSMinimumSystemVersion</key>        <string>13.0</string>
+    <key>LSApplicationCategoryType</key>     <string>public.app-category.games</string>
+    <key>NSHighResolutionCapable</key>       <true/>
+    <key>NSSupportsAutomaticGraphicsSwitching</key> <true/>
+    <key>NSPrincipalClass</key>              <string>NSApplication</string>
+</dict>
+</plist>
+PLIST
+
 }
 
 build_target :: (name: string, main_file: string, output_dir: string, release: bool, gui: bool, cpu: type_of(CPU)) -> Workspace {
@@ -130,11 +204,11 @@ build_target :: (name: string, main_file: string, output_dir: string, release: b
     }
     #if OS == .WINDOWS  if gui  options.additional_linker_arguments = .["/SUBSYSTEM:windows", "/ENTRY:mainCRTStartup"];
     set_build_options(options, w);
-    if gui && OS == .WINDOWS  compiler_begin_intercept(w);
+    if gui  compiler_begin_intercept(w);
     // The launcher tells a debug build's player that the game will be slow.
     add_build_string(tprint("LAUNCHER_DEBUG_BUILD :: %;", !release), w);
     add_build_file(main_file, w);
-    return ifx gui && OS == .WINDOWS then w else 0;
+    return ifx gui then w else 0;
 }
 
 #run build();

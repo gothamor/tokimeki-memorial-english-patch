@@ -236,6 +236,44 @@ make_icon :: (out_path: string) -> bool {
     return write_entire_file(out_path, *b);
 }
 
+#if OS == .MACOS {
+#load "src/render/png.jai";                     // the icon's PNGs
+#load "../native/src/toolchain/inflate.jai";    // (png.jai's reader needs it)
+#load "src/patch/crc32.jai";                    // (and its chunks' CRCs)
+
+// The icon as an .icns of PNGs: the same heart as Windows' .ico
+// (bake.jai, render_icon), drawn at 80% of the square with a margin, as
+// macOS's icons are (824 of 1024).
+make_icns :: (out_path: string) -> bool {
+    Entry :: struct { type: string; size: s32; }
+    entries :: Entry.[.{"icp4", 16}, .{"icp5", 32}, .{"icp6", 64}, .{"ic07", 128}, .{"ic08", 256}, .{"ic09", 512}, .{"ic10", 1024}];
+    b: String_Builder;
+    put32 :: (b: *String_Builder, v: u32) {
+        be := u8.[cast,trunc(u8) (v >> 24), cast,trunc(u8) (v >> 16), cast,trunc(u8) (v >> 8), cast,trunc(u8) v];
+        append(b, be.data, 4);
+    }
+    pngs: [entries.count] [] u8;
+    total := 8;
+    for e, n: entries {
+        inner := cast(s32) (e.size * 824 / 1024);
+        icon := render_icon(inner);
+        canvas := NewArray(e.size * e.size * 4, u8);
+        off := (e.size - inner) / 2;
+        for y: 0..inner - 1  memcpy(canvas.data + ((y + off) * e.size + off) * 4, icon.data + y * inner * 4, inner * 4);
+        pngs[n] = png_encode_rgba(e.size, e.size, canvas);
+        total += 8 + pngs[n].count;
+    }
+    append(*b, "icns");
+    put32(*b, cast(u32) total);
+    for e, n: entries {
+        append(*b, e.type);
+        put32(*b, cast(u32) (8 + pngs[n].count));
+        append(*b, pngs[n].data, pngs[n].count);
+    }
+    return write_entire_file(out_path, *b);
+}
+}
+
 #scope_file
 
 sd_round_box_cpu :: (px: float, py: float, hx: float, hy: float, r: float) -> float {

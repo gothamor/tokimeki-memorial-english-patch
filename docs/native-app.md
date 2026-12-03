@@ -1113,9 +1113,10 @@ is the centered Japanese form, so English UI text uses `...`.
 The launcher and the PC version are being ported to macOS with Metal, for
 Apple Silicon and Intel Macs, released as **two separate builds** (never a
 universal binary). The phases are in NEXT_STEPS.md "Port the launcher and
-the PC version to macOS". So far `tokipatch-cli`, the app's tests and the
-launcher build there, and the game builds (docs/native-port.md "Building
-the game on macOS"); it doesn't play yet (M4).
+the PC version to macOS". `tokipatch-cli`, the app's tests and the
+launcher build there and ship as an `.app` (below), the game builds and
+plays (docs/native-port.md "Building the game on macOS", "Playing on
+macOS").
 
 Requirements: Jai for macOS (`jai-macos`, universal) and Xcode's command
 line tools (Jai links with Apple's `ld`). If macOS refuses to load a
@@ -1187,7 +1188,7 @@ the macOS ones:
 | `app/src/platform/objc.jai` | Calls Objective-C: `objc_msg(obj, "selector:", R, args...)` / `objc_send` (no result) / `objc_rect` (an `NSRect` result: `objc_msgSend_stret` on x86-64), `ns_string`, `objc_define_class` for the window's own classes. `objc_msgSend` is looked up once with `dlsym`: a `#foreign` declaration clashes with the Objective_C module's (another type), which some module pulls in on x86-64. Frameworks reached only through `objc_msgSend` are `#library,system,link_always`. |
 | `app/src/platform/window_macos.jai` | The window (`window_windows.jai`'s procedures and globals): an `NSWindow` with a full-size content view and the title bar's buttons hidden, so the app draws its own chrome; clicks in `chrome_caption_height` go to `performWindowDragWithEvent` (a double click zooms), the edges are AppKit's. `window_dpi` is 96 × `backingScaleFactor`. Keys become Windows virtual-key codes, so `settings.ini` and remapped keys mean the same on both systems; Cmd acts as Ctrl, Option as Alt (menu mnemonics), Cmd+W as Alt+F4, Ctrl+click as a right click. Closing (the red button's place, Cmd+Q) sets `close_requested` and is refused to AppKit, so unsaved notes are asked about as on Windows. During a live resize an 8 ms timer in the common run-loop modes draws through `window_frame_callback`. `pick_file` from a worker thread runs `NSOpenPanel` on the main thread (`performSelectorOnMainThread`) and waits. `os_message_box` is an `NSAlert`; shell calls go through `NSWorkspace`. |
 | `app/src/render/metal.jai`, `shaders.metal` | The renderer (`d3d11.jai`'s interface). `shaders.metal` is `shaders.hlsl` translated by hand; its source is embedded and compiled at startup (`newLibraryWithSource`), so neither the build nor the player needs Metal's compiler. Check it with `xcrun -sdk macosx metal -c app/src/render/shaders.metal -o /dev/null`. Textures are *managed* and filled with `replaceRegion` (Intel Macs can't have shared textures); `renderer_capture` synchronizes with a blit and reads back with `getBytes`. Instances go into three shared buffers in turn, each waiting for its last command buffer. The `CAMetalLayer` is BGRA8 with an **sRGB colour space**, so macOS's colour management leaves the colours as drawn. There's no device loss on Metal (those procedures do nothing). |
-| `app/src/platform/install_macos.jai` | Not done (M2): the Add/Remove Programs page says to move the app in the Finder. |
+| `app/src/platform/install_macos.jai` | Add/Remove Programs and `--install`/`--uninstall` on a Mac: installing is **moving the app to Applications** (below). |
 | `native/src/platform/win32_posix.jai` | The few Win32 calls the shared runtime makes, under their Windows names: events, semaphores, threads (with the stack size asked for; a thread's handle is signalled when it ends), `WaitForSingleObject`, the performance counter (nanoseconds), FILETIME. `runtime.jai`, `pacing.jai`, `debug.jai` (BSD sockets in Winsock's shapes), `display.jai` and `states.jai` keep one body each; a per-file `#if OS == .WINDOWS` picks the declarations. |
 | `native/src/platform/game_window_macos.jai`, `native/src/render/*_metal.jai` | The game's window, presenter, CRT display, beam simulator and overlay on macOS (docs/native-port.md "Playing on macOS", and its M5 paragraph). In the launcher's `--play`, the Esc window (`game_menu.jai`) draws with `renderer_init_shared`/`renderer_draw_over` on the presenter's Metal device. The game view's NSEvents reach the UI's `input` through `window_macos.jai`'s `input_handle_event`, which runs the launcher view's own handlers with the game's view and window. The Live Preview (`crt_preview.jai`) runs the Metal CRT in its own command buffer on the UI's queue, into an RGBA8 target. |
 | `native/src/audio/coreaudio.jai`, `audio_out.jai` | The sound output (M2): `wasapi.jai`'s system-neutral half moved to `audio_out.jai`; `coreaudio.jai` feeds a DefaultOutput AudioUnit from it. |
@@ -1202,6 +1203,69 @@ Two things to know when writing shared code: the desk's `system` global is
 `desk_system` (the POSIX module declares `system()`), and Basic declares
 `nanosleep` with another type than the POSIX module does, so calling
 `nanosleep` fails to compile: use `usleep` or `sleep_milliseconds`.
+
+**The `.app` and the release zips (M2, 2026-12-03).** On macOS,
+`app/build.jai` also makes `Tokimeki Memorial English Patch.app` in the
+output folder once the launcher is written (`make_bundle`, intercepting
+the compiler's messages as the Windows build does for its resources):
+
+- `Contents/MacOS/TokimekiPatcher` (a copy of the executable),
+  `Contents/Resources/app.icns`, `Contents/Info.plist` (bundle ID
+  `io.github.gothamor.tokimeki-memorial-english-patch`, version
+  `APP_VERSION`, `LSMinimumSystemVersion` 13.0, `NSHighResolutionCapable`,
+  category Games);
+- the icon is `bake.jai`'s `make_icns`: Windows' heart (`render_icon`)
+  drawn at 824/1024 of the square with a margin, as macOS icons are, seven
+  sizes from 16 to 1024 as PNG entries (`png_encode_rgba`) in an `.icns`
+  written directly (no `iconutil`);
+- signed ad hoc (`codesign --force --sign -`), since there's no developer
+  ID;
+- release builds (the default) zip it with `ditto -c -k --keepParent
+  --norsrc --noextattr --noacl` into `TokimekiPatcher-macos-arm64.zip` or
+  `-x86_64.zip` beside it. Without `--noextattr` the zip carries `._` files
+  for the build's extended attributes. The signature survives the zip.
+
+Each CPU's bundle has only its own architecture (`lipo -archs`). A player
+opening the downloaded app the first time meets Gatekeeper (no developer
+ID, not notarized): on macOS 13 and 14 right-click ▸ Open; on macOS 15 and
+later, System Settings ▸ Privacy & Security ▸ Open Anyway.
+
+**Moving to Applications (M2).** `install_macos.jai` implements
+`install_windows.jai`'s procedures, and the page, the Start menu item
+("Move to Applications...") and `--install`/`--uninstall` call them
+unchanged:
+
+- **Install** copies this copy's `.app` to `/Applications` (or
+  `~/Applications` when `/Applications` isn't writable: a standard
+  account) under a hidden temporary name. Any older installed copy goes to
+  the Trash, and the new copy is renamed into place. "Start it now" runs
+  `open -n` on the installed copy as this one quits.
+- **Uninstall** moves the installed copy to the Trash (an app may move
+  itself while it runs).
+- **No shortcuts:** Launchpad and Spotlight find apps in Applications by
+  themselves. The page has no desktop-shortcut checkbox on a Mac, and its
+  Install button is disabled when this copy is the one in Applications.
+- **Detecting it:** "installed" means the bundle exists in either
+  Applications folder. Its version is read from its Info.plist
+  (`NSBundle`), "this copy is the installed one" compares inodes, and
+  "same build" compares the executables' bytes.
+- **Testing:** `TOKI_INSTALL_TEST=<folder>` stands in for both Applications
+  folders and deletes instead of trashing.
+
+The page's text comes from per-system constants at the top of
+`ui/desk/apps/install.jai`. The real host is named by `HOST_MACHINE`,
+`HOST_SHOW` and related constants in `native_side.jai`: "Show in Finder" for
+Windows' "Open in Windows", "this Mac", Cmd and Option in the reserved-keys
+note, and `GAME_LIBRARY` (`game.dylib`). The desk's own ときめき OS names
+(Explorer, Start, "PC version") stay as they are on both systems.
+
+**Not checked:** a quarantined download. Gatekeeper's app translocation
+runs such an app from a random read-only path, which only affects where
+the copy comes from. A copy made by the app keeps the quarantine flag, so
+macOS may translocate the installed copy too until the player has opened it
+once from the Finder. In that case the page reports "running from where
+you downloaded it". Also not checked: the real `/Applications` and Trash,
+and "Start it now".
 
 **Checked (2026-12-03):** the launcher builds for arm64 and x86_64;
 `--screenshot` of `split` (2x), `ready`, `native-game`, `native-music` and

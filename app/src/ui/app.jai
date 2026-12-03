@@ -471,7 +471,8 @@ intro: struct {
     card_a, dlg_a, tag_a: float;
 }
 
-SPLIT_DIALOGUE :: "Hi! There are two ways to play in English: make an English copy of your disc for an emulator, or build the game to run right on this PC. Pick a side!";
+#if OS == .WINDOWS  SPLIT_DIALOGUE :: "Hi! There are two ways to play in English: make an English copy of your disc for an emulator, or build the game to run right on this PC. Pick a side!";
+else                SPLIT_DIALOGUE :: "Hi! There are two ways to play in English: make an English copy of your disc for an emulator, or build the game to run right on this Mac. Pick a side!";
 
 app_frame :: (dt: float) {
     S := ui_scale();
@@ -865,7 +866,7 @@ draw_patch_morph :: (open_card: Rect, teaser: Rect, l: float) {
 // --- The split screen: a card for each side ---
 
 teaser_texts :: (native: bool) -> title: string, sub: string, body: string {
-    if native  return "Play on this PC", "The native PC version: no emulator",
+    if native  return tprint("Play on this %", HOST_MACHINE), "The native PC version: no emulator",
                       tprint("Builds the game into a % program from your own disc, once. Then it's one click to play, in a window or fullscreen.", HOST_SYSTEM);
     return "Make an English disc", "For DuckStation and other emulators",
            "Writes the English translation into a copy of your BIN/CUE. Your original files stay untouched.";
@@ -977,7 +978,7 @@ teaser_status :: (side: Mode) -> string, Color {
     if side == .PATCH {
         if app.job_running  return "Patching...", info;
         if app.screen == .DONE  return "English copy made", ready;
-        for scan_results()  if it.check.status == .OK  return "Your disc is on this PC", ready;
+        for scan_results()  if it.check.status == .OK  return tprint("Your disc is on this %", HOST_MACHINE), ready;
         return "Takes under a second", info;
     }
     if nat.build  return tprint("Building... %1%2", cast(s64) (build_fraction(nat.build) * 100), "%"), info;
@@ -1550,7 +1551,7 @@ draw_drag_overlay :: (dt: float) {
                          (side == .NATIVE && app.mode == .NATIVE && nat.screen == .SELECT);
     if !showing_drop_zone {
         label := Text_Style.{font = .HEAVY, size = 22 * S, color = with_alpha(Theme.pink_text, g)};
-        text := ifx side == .PATCH then "Drop to make an English copy" else "Drop to play it on this PC";
+        text := ifx side == .PATCH then "Drop to make an English copy" else tprint("Drop to play it on this %", HOST_MACHINE);
         draw_text_centered(text, r.x + r.w / 2, r.y + r.h / 2, label);
     }
 }

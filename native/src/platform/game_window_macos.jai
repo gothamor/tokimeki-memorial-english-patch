@@ -8,15 +8,14 @@
 // (mac_keys.jai), so settings.ini means the same on both systems. Shift,
 // Control and Option count as keys too (they may be remapped). F11 or
 // Ctrl+Cmd+F: fullscreen (its own Space, as Mac apps do). F4/F5: the CRT
-// display, not on macOS yet. F10: a screenshot into --screenshots DIR. Cmd
+// display's TV and white. F10: a screenshot into --screenshots DIR. Esc:
+// Game Properties (render/overlay_metal.jai takes every event first). Cmd
 // combinations go to the menu (Cmd+Q quits, Cmd+H hides), never the game.
 //
 // Sizes are in points: N times 240 lines means N times 240 points, so a
 // Retina display shows the same window size as a standard one. The mouse's
 // place (mouse_x, mouse_y) and width/height are in the drawable's pixels,
 // as display.jai's pointer maths expects.
-//
-// Not yet (NEXT_STEPS.md, macOS M5): the Esc window, gamepads.
 
 MOUSE_LEFT  :: 0x08;
 MOUSE_RIGHT :: 0x04;

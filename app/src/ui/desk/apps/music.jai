@@ -346,7 +346,7 @@ draw_music_deck :: (deck: Rect, salt: u64, current: *Music_Track, can_seek: bool
     if x_folder + small + 8 * S < x_stop - small {
         folder := media_folder(w);
         if music_orb(hash_id("folder", salt), x_folder, cy, small, .FOLDER, enabled = folder.count > 0)  open_folder(folder);
-        orb_tip(x_folder, "Open the music's folder in Windows");
+        orb_tip(x_folder, tprint(HOST_SHOW_TIP, "music's"));
     }
 
     // The volume at the right, when there's room: a speaker and a slider.

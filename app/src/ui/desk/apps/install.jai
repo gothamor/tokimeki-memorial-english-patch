@@ -1,6 +1,36 @@
 // Control Panel ▸ Add/Remove Programs: installing the launcher on this PC
-// (platform/install_windows.jai), or removing it. The Start menu offers it
-// too while the app runs from a download.
+// (platform/install_windows.jai; on a Mac install_macos.jai, moving the app
+// to Applications), or removing it. The Start menu offers it too while the
+// app runs from a download.
+
+// What the page says, per system.
+#if OS == .WINDOWS {
+    INSTALL_PANEL_TIP   :: "Installs this app on your PC, with a Start menu shortcut, or removes it.";
+    INSTALL_MENU_ITEM   :: "Install on this PC...";
+    INSTALL_DONE        :: "% is installed. You'll find it in the Start menu, and in Windows' list of apps.\nStart the installed copy now? You can then delete the one you downloaded.";
+    INSTALL_REMOVED_NOW :: "% was removed from this PC. It closes now.\nYour saves, settings, notes and the PC build are kept.";
+    INSTALL_IS_THIS     :: "Installed on this PC: it's in the Start menu, and Windows lists it in Settings > Apps, where it can be uninstalled too.";
+    INSTALL_NOT_YET     :: "Running from where you downloaded it. Install it to keep it on this PC, in the Start menu and in Windows' list of apps, like any other program.";
+    INSTALL_SAME        :: "Running from where you downloaded it. The same version is also installed on this PC.";
+    INSTALL_OLDER       :: "Running from where you downloaded it. Version % is installed on this PC: install this copy to replace it.";
+    INSTALL_ASK_THIS    :: "Remove % from this PC? This window closes once it's done.\nYour saves, settings, notes and the PC build are kept.";
+    INSTALL_ASK_OTHER   :: "Remove the installed copy from this PC? This copy, the one you downloaded, stays.\nYour saves, settings, notes and the PC build are kept.";
+    INSTALL_KEPT        :: "Saves, settings, notes and the PC build live in your AppData folder, not with the program: a downloaded copy and the installed one use the same ones.";
+    INSTALL_NO_FOLDER   :: "(no AppData folder)";
+} else {
+    INSTALL_PANEL_TIP   :: "Moves this app into your Applications folder, or to the Trash.";
+    INSTALL_MENU_ITEM   :: "Move to Applications...";
+    INSTALL_DONE        :: "% is in your Applications folder now: Launchpad and Spotlight find it.\nStart that copy now? You can then delete the one you downloaded.";
+    INSTALL_REMOVED_NOW :: "% was moved to the Trash. It closes now.\nYour saves, settings, notes and the PC build are kept.";
+    INSTALL_IS_THIS     :: "Installed: this copy is the one in Applications, where Launchpad and Spotlight find it.";
+    INSTALL_NOT_YET     :: "Running from where you downloaded it. Move it to Applications to keep it there, where Launchpad and Spotlight find it, like any other app.";
+    INSTALL_SAME        :: "Running from where you downloaded it. The same version is also in Applications.";
+    INSTALL_OLDER       :: "Running from where you downloaded it. Version % is in Applications: install this copy to replace it.";
+    INSTALL_ASK_THIS    :: "Move % to the Trash? This window closes once it's done.\nYour saves, settings, notes and the PC build are kept.";
+    INSTALL_ASK_OTHER   :: "Move the copy in Applications to the Trash? This copy, the one you downloaded, stays.\nYour saves, settings, notes and the PC build are kept.";
+    INSTALL_KEPT        :: "Saves, settings, notes and the PC build live in your Application Support folder, not with the app: a downloaded copy and the installed one use the same ones.";
+    INSTALL_NO_FOLDER   :: "(no Applications folder)";
+}
 
 install_panel: struct {
     info:     Install_Info;   // strings owned here (install_refresh)
@@ -28,7 +58,7 @@ install_menu_label :: () -> string {
     ip := *install_panel;
     if !ip.info.checked  install_refresh();
     if ip.info.running_installed  return "";
-    if !ip.info.installed  return "Install on this PC...";
+    if !ip.info.installed  return INSTALL_MENU_ITEM;
     if !ip.info.same_build  return "Update the installed copy...";
     return "";
 }
@@ -50,7 +80,7 @@ install_poll :: () {
         return;
     }
     if uninstall {
-        if quit_now  desk_message(.UNINSTALLED, "Add/Remove Programs", tprint("% was removed from this PC. It closes now.\nYour saves, settings, notes and the PC build are kept.", INSTALL_NAME));
+        if quit_now  desk_message(.UNINSTALLED, "Add/Remove Programs", tprint(INSTALL_REMOVED_NOW, INSTALL_NAME));
         else         desk_message(.INFO, "Add/Remove Programs", tprint("The installed copy was removed. This one stays where it is.\nYour saves, settings, notes and the PC build are kept."));
         return;
     }
@@ -58,8 +88,7 @@ install_poll :: () {
         desk_message(.INFO, "Add/Remove Programs", "The shortcuts were made again.");
         return;
     }
-    desk_message(.INSTALLED, "Add/Remove Programs",
-                 tprint("% is installed. You'll find it in the Start menu, and in Windows' list of apps.\nStart the installed copy now? You can then delete the one you downloaded.", INSTALL_NAME));
+    desk_message(.INSTALLED, "Add/Remove Programs", tprint(INSTALL_DONE, INSTALL_NAME));
 }
 
 draw_install_page :: (w: *Desk_Win, page: Rect, salt: u64) {
@@ -87,10 +116,10 @@ draw_install_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     desk_heading("THIS COPY", x, y, right);
     y += 24 * S;
     status: string;
-    if info.running_installed      status = "Installed on this PC: it's in the Start menu, and Windows lists it in Settings > Apps, where it can be uninstalled too.";
-    else if !info.installed        status = "Running from where you downloaded it. Install it to keep it on this PC, in the Start menu and in Windows' list of apps, like any other program.";
-    else if info.same_build        status = "Running from where you downloaded it. The same version is also installed on this PC.";
-    else                           status = tprint("Running from where you downloaded it. Version % is installed on this PC: install this copy to replace it.", ifx info.version.count then info.version else "(unknown)");
+    if info.running_installed      status = INSTALL_IS_THIS;
+    else if !info.installed        status = INSTALL_NOT_YET;
+    else if info.same_build        status = INSTALL_SAME;
+    else                           status = tprint(INSTALL_OLDER, ifx info.version.count then info.version else "(unknown)");
     para(status, style);
     y += 14 * S;
 
@@ -98,26 +127,31 @@ draw_install_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     y += 24 * S;
     box := Rect.{x, y, inner_w - 84 * S, 26 * S};
     draw_bevel(box, sunken = true, face = rgb(0xF4F7FA));
-    shown := ifx info.folder.count then info.folder else "(no AppData folder)";
+    shown := ifx info.folder.count then info.folder else INSTALL_NO_FOLDER;
     draw_text(ellipsize_middle(shown, box.w - 12 * S, soft), box.x + 6 * S, box.y + (box.h - text_line_height(soft)) / 2, soft);
     if button("Open", .{box.x + box.w + 8 * S, y - 1 * S, 76 * S, 28 * S}, .GEL_SMALL, tprint("ipopen%", w.id), enabled = info.installed)  open_folder(info.folder);
     y += 36 * S;
-    desk_checkbox(x, y, inner_w, "Put a shortcut on the desktop", *ip.desktop, salt, enabled = !install_busy());
-    y += 30 * S;
+    #if OS == .WINDOWS {   // (a Mac has no shortcuts: Launchpad and Spotlight find the app)
+        desk_checkbox(x, y, inner_w, "Put a shortcut on the desktop", *ip.desktop, salt, enabled = !install_busy());
+        y += 30 * S;
+        can_install := true;
+        shortcuts := "Make Shortcuts";
+    } else {
+        can_install := !info.running_installed;   // already the one in Applications
+        shortcuts := "Installed";
+    }
 
     busy := install_busy();
-    label := ifx !info.installed then "Install" else ifx info.running_installed then "Make Shortcuts" else ifx info.same_build then "Reinstall" else "Update";
+    label := ifx !info.installed then "Install" else ifx info.running_installed then shortcuts else ifx info.same_build then "Reinstall" else "Update";
     if busy  label = ifx ip.job.uninstall then "Removing..." else "Installing...";
-    if button(label, .{x, y, 130 * S, 28 * S}, .GEL_SMALL, tprint("ipinstall%", w.id), enabled = !busy && info.folder.count > 0)
+    if button(label, .{x, y, 130 * S, 28 * S}, .GEL_SMALL, tprint("ipinstall%", w.id), enabled = !busy && info.folder.count > 0 && can_install)
         ip.job = install_start(uninstall = false, desktop = ip.desktop);
     if button("Uninstall...", .{x + 138 * S, y, 120 * S, 28 * S}, .GEL_SMALL, tprint("ipremove%", w.id), enabled = !busy && info.installed) {
-        text := ifx info.running_installed
-            then tprint("Remove % from this PC? This window closes once it's done.\nYour saves, settings, notes and the PC build are kept.", INSTALL_NAME)
-            else "Remove the installed copy from this PC? This copy, the one you downloaded, stays.\nYour saves, settings, notes and the PC build are kept.";
+        text := ifx info.running_installed then tprint(INSTALL_ASK_THIS, INSTALL_NAME) else INSTALL_ASK_OTHER;
         desk_message(.UNINSTALL, "Confirm Uninstall", text);
     }
     y += 44 * S;
-    para("Saves, settings, notes and the PC build live in your AppData folder, not with the program: a downloaded copy and the installed one use the same ones.", soft);
+    para(INSTALL_KEPT, soft);
 }
 
 // The message boxes' answers (message.jai).

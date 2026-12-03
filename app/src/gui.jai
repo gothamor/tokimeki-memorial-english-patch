@@ -269,7 +269,8 @@ install_mode :: (args: [] string) -> s32 {
         else      os_message_box(INSTALL_NAME, error, .ERROR);
         return 1;
     }
-    if !quiet  os_message_box(INSTALL_NAME, tprint("% is installed: it's in the Start menu.", INSTALL_NAME), .INFO);
+    #if OS == .WINDOWS  where := "it's in the Start menu"; else where := "it's in Applications";
+    if !quiet  os_message_box(INSTALL_NAME, tprint("% is installed: %.", INSTALL_NAME, where), .INFO);
     return 0;
 }
 
@@ -278,7 +279,7 @@ install_mode :: (args: [] string) -> s32 {
 uninstall_mode :: (args: [] string) -> s32 {
     quiet := array_find(args, "--quiet");
     if !quiet {
-        text := tprint("Remove % from this PC?\n\nYour saves, settings, notes and the PC build are kept.", INSTALL_NAME);
+        text := tprint("Remove % from this %?\n\nYour saves, settings, notes and the PC build are kept.", INSTALL_NAME, HOST_MACHINE);
         if !os_message_box(INSTALL_NAME, text, .QUESTION)  return 0;
     }
     ok, error := uninstall_launcher();
@@ -287,7 +288,7 @@ uninstall_mode :: (args: [] string) -> s32 {
         else      os_message_box(INSTALL_NAME, error, .ERROR);
         return 1;
     }
-    if !quiet  os_message_box(INSTALL_NAME, tprint("% was removed from this PC.", INSTALL_NAME), .INFO);
+    if !quiet  os_message_box(INSTALL_NAME, tprint("% was removed from this %.", INSTALL_NAME, HOST_MACHINE), .INFO);
     return 0;
 }
 
@@ -391,7 +392,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         j.progress.total = 29;
         nat.build = j;
         native_go(.BUILDING);
-        nat_say("Building! Your PC is turning the game's own code into a Windows program. This only happens once.");
+        nat_say(tprint("Building! Your % is turning the game's own code into a % program. This only happens once.", HOST_MACHINE, HOST_SYSTEM));
       case "native-play";
         native_fake(.CURRENT);
         native_go(.PLAY);

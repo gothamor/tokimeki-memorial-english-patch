@@ -188,7 +188,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
           case .SAVES;
             add("Save Viewer", .CARD);
             add("Import Memory Card...", .CARD_IMPORT);
-            add("Open in Windows", .SAVES_IN_WINDOWS);
+            add(HOST_SHOW, .SAVES_IN_WINDOWS);
           case .IMAGES;
             add("Extract the Pictures from the Disc", .IMAGE_EXTRACT, enabled = !pictures.lib.ok && !pictures.extract && music_known_disc().count > 0 && !busy);
           case .MUSIC;
@@ -230,7 +230,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
         // (a picture being shown is open already)
         if w.kind == .MUSIC || !w.pics || !w.pics.viewing { add(ifx w.kind == .MUSIC then "Play" else "Open", .MEDIA_OPEN, bold = true); sep(); }
         add("Open File Location", .MEDIA_SHOW_FILE, enabled = media_item_file(w).count > 0);
-        add("Open Folder in Windows", .MEDIA_OPEN_FOLDER, enabled = media_folder(w).count > 0);
+        add(HOST_SHOW_FOLDER, .MEDIA_OPEN_FOLDER, enabled = media_folder(w).count > 0);
 
       case .EX_OTHER;
         add("Open", .EX_OPEN, bold = true);
@@ -282,7 +282,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             sep();
             add("Mini Player", .MUSIC_MINI, check = xx ifx music.mini then 1 else 0, payload = w.id);
             add("Visualizations", .MUSIC_VISUALS, check = xx ifx music.visuals then 1 else 0, payload = w.id);
-            add("Open Folder in Windows", .MEDIA_OPEN_FOLDER, enabled = media_folder(w).count > 0, payload = w.id);
+            add(HOST_SHOW_FOLDER, .MEDIA_OPEN_FOLDER, enabled = media_folder(w).count > 0, payload = w.id);
         }
         // Its companions, shown or not.
         defs := companion_defs_of(w);
@@ -821,7 +821,7 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
           case .FILE;
             add("&Copy to Desktop", .IMG_COPY, enabled = viewing && st.image != 0 && files.folder.count > 0);
             add("Open File &Location", .MEDIA_SHOW_FILE, enabled = media_item_file(w).count > 0);
-            add("Open &Folder in Windows", .MEDIA_OPEN_FOLDER, enabled = media_folder(w).count > 0);
+            add(HOST_SHOW_FOLDER_MENU, .MEDIA_OPEN_FOLDER, enabled = media_folder(w).count > 0);
             add("&Extract the Pictures from the Disc", .IMAGE_EXTRACT, enabled = !pictures.lib.ok && !pictures.extract && music_known_disc().count > 0);
             sep();
             close();

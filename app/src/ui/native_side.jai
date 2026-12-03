@@ -49,9 +49,23 @@ nat: struct {
     initial_check: bool;        // checking the remembered disc at start: no messages
 }
 
-// The real computer, in what the launcher says.
-#if OS == .WINDOWS { HOST_MACHINE :: "PC";  HOST_SYSTEM :: "Windows"; }
-else               { HOST_MACHINE :: "Mac"; HOST_SYSTEM :: "Mac"; }
+// The real computer, in what the launcher says. (The desk's own system,
+// ときめき OS, keeps its Windows-like names on both: Explorer, Start.)
+#if OS == .WINDOWS {
+    HOST_MACHINE :: "PC";  HOST_SYSTEM :: "Windows";
+    HOST_SHOW         :: "Open in Windows";            // a real folder, in the system's file manager
+    HOST_SHOW_FOLDER  :: "Open Folder in Windows";
+    HOST_SHOW_FOLDER_MENU :: "Open &Folder in Windows";
+    HOST_SHOW_TIP     :: "Open the % folder in Windows";
+    HOST_KEYS_TAKEN   :: "Esc, F4, F5, F10, F11, Alt, Shift and the Windows key are the game's own.";
+} else {
+    HOST_MACHINE :: "Mac"; HOST_SYSTEM :: "Mac";
+    HOST_SHOW         :: "Show in Finder";
+    HOST_SHOW_FOLDER  :: "Show Folder in Finder";
+    HOST_SHOW_FOLDER_MENU :: "Show &Folder in Finder";
+    HOST_SHOW_TIP     :: "Show the % folder in the Finder";
+    HOST_KEYS_TAKEN   :: "Esc, F4, F5, F10, F11, Option, Shift and Cmd are the game's own.";
+}
 
 processor_count :: () -> s64 {
     if !cached_processors  cached_processors = get_number_of_processors();
@@ -64,7 +78,7 @@ native_init :: (saved_disc: string, saved_crt: string) {
     nat.saves_dir = default_saves_dir();
     for CRT_PRESET_NAMES  if it == saved_crt  nat.crt = cast(s32) it_index;
     spring_snap(*nat.panel_height, 300);
-    nat_say("This side plays the game right on your PC, no emulator needed. Bring your copy of the disc: I'll build it once, and then it's one click to play.");
+    nat_say(tprint("This side plays the game right on your %, no emulator needed. Bring your copy of the disc: I'll build it once, and then it's one click to play.", HOST_MACHINE));
     if saved_disc.count && app.bundle_ok {
         nat.initial_check = true;
         nat_pick_path(saved_disc);
@@ -533,7 +547,7 @@ native_calm :: () -> bool {
 native_tab_label :: () -> string {
     if nat.shown_screen == {
       case .SELECT;   return "Choose your game";
-      case .BUILD;    return ifx nat.state == .OUT_OF_DATE then "Time for an update" else "Build for your PC";
+      case .BUILD;    return ifx nat.state == .OUT_OF_DATE then "Time for an update" else tprint("Build for your %", HOST_MACHINE);
       case .BUILDING; return "Building";
       case .PLAY;     return "Ready to play";
       case .PLAYING;  return "Playing";
@@ -631,7 +645,7 @@ native_screen_build :: (c: Rect) -> float {
     game_note := ifx nat.state == .OUT_OF_DATE
         then "Out of date: the English patch was updated since the last build"
         else tprint("Not built yet. Your % turns the game's code into a % program; nothing of the game is downloaded", HOST_MACHINE, HOST_SYSTEM);
-    y += checklist_row(c, y, .TODO, "The game for this PC", game_note);
+    y += checklist_row(c, y, .TODO, tprint("The game for this %", HOST_MACHINE), game_note);
 
     bw := min(330 * S, c.w);
     go_button := Rect.{c.x + (c.w - bw) / 2, y + 6 * S, bw, 48 * S};
@@ -671,7 +685,7 @@ native_screen_building :: (c: Rect) -> float {
     array_add(*steps, .{.ANALYSING, "Find every function"});
     array_add(*steps, .{.WRITING, "Write it out as C"});
     array_add(*steps, .{.COMPILING, ifx p.total > 0 && p.stage >= .COMPILING then tprint("Compile it  (% of % pieces)", min(p.done, p.total), p.total) else "Compile it"});
-    array_add(*steps, .{.LINKING, "Put game.dll together"});
+    array_add(*steps, .{.LINKING, tprint("Put % together", GAME_LIBRARY)});
     row_h := 26 * S;
     list := Rect.{c.x, y, c.w, steps.count * row_h + 8 * S};
     draw_field(list, rgb(0xFFFFFF));
@@ -715,7 +729,7 @@ progress_bar :: (bar: Rect, progress: float) -> float {
 
 native_screen_play :: (c: Rect) -> float {
     S := ui_scale();
-    y := native_disc_header(c, c.y, tprint("Built for this PC  ·  %", path_name(nat.disc_path)));
+    y := native_disc_header(c, c.y, tprint("Built for this %  ·  %", HOST_MACHINE, path_name(nat.disc_path)));
     label_w := 96 * S;
 
     // Display: the TV the game is shown on (every CRT preset of the PC

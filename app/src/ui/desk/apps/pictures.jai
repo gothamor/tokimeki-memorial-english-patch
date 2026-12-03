@@ -272,16 +272,16 @@ draw_image_viewer :: (w: *Desk_Win, body: Rect, active: bool) {
     if arrow_tool(*bx, bar, "Previous", false, can_step, salt)  pictures_step(w, -1);
     if arrow_tool(*bx, bar, "Next", true, can_step, salt)  pictures_step(w, 1);
     // (Copy to Desktop is in the File menu only.)
-    // At the right: the pictures' folder in Windows.
+    // At the right: the pictures' folder in Windows (the Finder on a Mac).
     {
-        label := "Open in Windows";
+        label := HOST_SHOW;
         tw := toolbar_button_width(label);
         r := Rect.{bar.x + bar.w - tw - 4 * S, bar.y + 3 * S, tw, bar.h - 8 * S};
         if r.x > bx + 8 * S {
             folder := media_folder(w);
             if toolbar_button(r, label, .FOLDER_TEAL, folder.count > 0, hash_id(label, salt))  open_folder(folder);
             if !ui.blocked && input.mouse_inside && contains(r, input.mouse_x, input.mouse_y) {
-                desk.tip = "Open the pictures' folder in Windows";
+                desk.tip = tprint(HOST_SHOW_TIP, "pictures'");
                 desk.tip_x = input.mouse_x; desk.tip_y = input.mouse_y + 22 * S;
             }
         }

@@ -186,7 +186,7 @@ draw_launcher_morph :: (launcher: Rect, card: Rect, l: float) {
 native_status_text :: () -> string {
     if nat.shown_screen == {
       case .SELECT;   return ifx nat.check_task then "Checking the disc..." else "Waiting for your game";
-      case .BUILD;    return ifx nat.state == .OUT_OF_DATE then "game.dll: out of date" else "game.dll: not built yet";
+      case .BUILD;    return ifx nat.state == .OUT_OF_DATE then tprint("%: out of date", GAME_LIBRARY) else tprint("%: not built yet", GAME_LIBRARY);
       case .BUILDING; return ifx nat.build then tprint("Building... %1%2", cast(s64) (build_fraction(nat.build) * 100), "%") else "Building...";
       case .PLAY;     return "Ready";
       case .PLAYING;  return "Running";

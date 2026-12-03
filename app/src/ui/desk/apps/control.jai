@@ -14,7 +14,7 @@ PANEL_TIPS  :: string.[
     "Changes how fast a double click must be.",
     "Changes what the taskbar shows.",
     "Turns the system's sounds on or off.",
-    "Installs this app on your PC, with a Start menu shortcut, or removes it.",
+    INSTALL_PANEL_TIP,
 ];
 
 open_panel :: (panel: Panel, from := Rect.{}) {
@@ -180,7 +180,7 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
         else {
             draw_icon_glyph(.CDROM, x + 18 * S, y, 36 * S);
             draw_text("Tokimeki Memorial ~forever with you~", x + 48 * S, y + 2 * S, Text_Style.{font = .HEAVY, size = 13.5 * S, color = Desk.ink});
-            status := ifx !nat.has_check then "No disc chosen yet" else ifx nat.state == .CURRENT then "Built for this PC, ready to play" else "Not built yet (or out of date)";
+            status := ifx !nat.has_check then "No disc chosen yet" else ifx nat.state == .CURRENT then tprint("Built for this %, ready to play", HOST_MACHINE) else "Not built yet (or out of date)";
             draw_text(status, x + 48 * S, y + 22 * S, soft);
             y += 52 * S;
             draw_etched(page.x + 12 * S, page.x + page.w - 12 * S, y);
@@ -638,7 +638,7 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
             game_panel.note = "";
             game_panel.capture = -1;
         } else if reserved {
-            game_panel.note = "Esc, F4, F5, F10, F11, Alt, Shift and the Windows key are the game's own.";
+            game_panel.note = HOST_KEYS_TAKEN;
         } else {
             game_panel.note = "";
             // A key is one button's or one hotkey's: it leaves the other.
