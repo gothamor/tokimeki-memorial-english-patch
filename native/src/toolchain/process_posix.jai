@@ -56,13 +56,19 @@ run_tool :: (args: [] string, cancel: *s32 = null) -> ok: bool, output: string, 
 own_exe_path :: () -> string { return os_executable_path(); }
 
 // Starts a program that lives on after this one (the game, from the
-// launcher), its output (crash reports) going to `log_path`. Returns its
-// pid; wait_process waits for it.
+// launcher), its output (crash reports) going to `log_path` ("": nowhere).
+// Returns its pid; wait_process waits for it. The log's folder is made
+// first: posix_spawn fails as a whole ("No such file or directory") when
+// it can't open the file, and ~/Library/Logs/TokimekiNative doesn't exist
+// until something makes it.
 start_detached :: (args: [] string, log_path: string) -> Process_Handle, error: string {
     actions: *void;
     posix_spawn_file_actions_init(*actions);
     defer posix_spawn_file_actions_destroy(*actions);
-    log_c := to_c_string(log_path,, temp);
+    log := ifx log_path.count then log_path else "/dev/null";
+    folder := path_parent(log);
+    if folder.count && !os_make_directory(folder)  return 0, tprint("Couldn't create %: %", folder, os_error_string());
+    log_c := to_c_string(log,, temp);
     posix_spawn_file_actions_addopen(*actions, 1, log_c, O_WRONLY | O_CREAT | O_TRUNC, 0x1A4 /* 0644 */);
     posix_spawn_file_actions_adddup2(*actions, 1, 2);
     attr: *void;
