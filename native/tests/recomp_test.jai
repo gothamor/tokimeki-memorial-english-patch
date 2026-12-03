@@ -223,7 +223,7 @@ test_bios :: (t: *Tk, vector: u32, pc: u32) #c_call {
 
 main :: () {
     tc, found := find_toolchain(env("TKN_CLANG_DIR"));
-    if !found { print("FAIL: clang.exe and lld-link.exe not found (PATH or TKN_CLANG_DIR)\n"); exit(1); }
+    if !found { print("FAIL: no build tools found (Windows: clang.exe and lld-link.exe on PATH or in TKN_CLANG_DIR; macOS: the Command Line Tools)\n"); exit(1); }
 
     a := assemble();
     p := New(Program);

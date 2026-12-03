@@ -55,9 +55,19 @@ load_hooks :: (p: *Program, text: string) -> error: string {
 
 Toolchain :: struct {
     clang:    string;
-    lld_link: string;
+    lld_link: string;        // Windows; on macOS clang links (Apple's ld)
     lld_flavor_link: bool;   // lld_link is ld.lld (llvm-mingw): run it as `-flavor link`
+    sdk:      string;        // macOS: the SDK (xcrun --show-sdk-path), for -isysroot
 }
+
+// The game's library, in the build folder.
+#if OS == .WINDOWS  GAME_LIBRARY :: "game.dll";
+else                GAME_LIBRARY :: "game.dylib";
+
+// macOS: what the game library is built for, this program's own CPU (the
+// Apple Silicon launcher builds an arm64 game, the Intel one an x86-64 one).
+#if CPU == .ARM64  MACOS_TARGET :: "arm64-apple-macos13";
+else               MACOS_TARGET :: "x86_64-apple-macos13";
 
 Recompile_Options :: struct {
     build_dir:  string;
@@ -211,6 +221,7 @@ program_code_hash :: (p: *Program, hooks_text: string) -> string {
         sha256_update(*s, cast(*u8) m.words.data, m.words.count * 4);
     }
     sha256_update(*s, hooks_text.data, hooks_text.count);
+    #if OS != .WINDOWS  sha256_update(*s, MACOS_TARGET.data, MACOS_TARGET.count);   // another CPU: another build
     digest := sha256_final(*s);
     hex :: "0123456789abcdef";
     out := alloc_string(64);
@@ -384,27 +395,27 @@ static int tk_resume_one(Tk *t, u32 a) {
     return resume[0](t, k);
 }
 
-__declspec(dllexport) void tk_continue(Tk *t, u32 pc) {
+TK_EXPORT void tk_continue(Tk *t, u32 pc) {
     for (;;) {
         if (!tk_resume_one(t, pc)) { t->api->bad_jump(t, pc, 0); return; }
         pc = t->r[31];
     }
 }
 
-__declspec(dllexport) u32 tk_abi_version(void) { return TK_ABI_VERSION; }
-__declspec(dllexport) u32 tk_sizeof_tk(void) { return (u32)sizeof(Tk); }
-__declspec(dllexport) u32 tk_sizeof_api(void) { return (u32)sizeof(Tk_Api); }
-__declspec(dllexport) u32 tk_module_count(void) { return TK_MODULES; }
-__declspec(dllexport) const char *tk_module_name(u32 i) { return i < TK_MODULES ? module_names[i] : 0; }
-__declspec(dllexport) u32 tk_module_lba(u32 i) { return i < TK_MODULES ? module_lbas[i] : 0; }
-__declspec(dllexport) void tk_call(Tk *t, u32 a) { tk_icall(t, a, 0); }
-__declspec(dllexport) u32 tk_hook_count(void) { return TK_HOOKS; }
-__declspec(dllexport) const char *tk_hook_name(u32 i) { return i < TK_HOOKS ? hook_names[i] : 0; }
+TK_EXPORT u32 tk_abi_version(void) { return TK_ABI_VERSION; }
+TK_EXPORT u32 tk_sizeof_tk(void) { return (u32)sizeof(Tk); }
+TK_EXPORT u32 tk_sizeof_api(void) { return (u32)sizeof(Tk_Api); }
+TK_EXPORT u32 tk_module_count(void) { return TK_MODULES; }
+TK_EXPORT const char *tk_module_name(u32 i) { return i < TK_MODULES ? module_names[i] : 0; }
+TK_EXPORT u32 tk_module_lba(u32 i) { return i < TK_MODULES ? module_lbas[i] : 0; }
+TK_EXPORT void tk_call(Tk *t, u32 a) { tk_icall(t, a, 0); }
+TK_EXPORT u32 tk_hook_count(void) { return TK_HOOKS; }
+TK_EXPORT const char *tk_hook_name(u32 i) { return i < TK_HOOKS ? hook_names[i] : 0; }
 C);
         entry := find_function(p, p.modules[0], p.entry);
         if !entry  fail("The entry point isn't a function");
-        print_to_builder(*b, "__declspec(dllexport) void tk_run(Tk *t) { %(t); }\n", func_name(entry));
-        print_to_builder(*b, "__declspec(dllexport) const char *tk_code_hash(void) { return \"%\"; }\n", program_code_hash(p, opts.hooks_text));
+        print_to_builder(*b, "TK_EXPORT void tk_run(Tk *t) { %(t); }\n", func_name(entry));
+        print_to_builder(*b, "TK_EXPORT const char *tk_code_hash(void) { return \"%\"; }\n", program_code_hash(p, opts.hooks_text));
         path := copy_string(tprint("%/dispatch.c", c_dir));
         write_if_changed(path, builder_to_string(*b));
         array_add(*c_files, path);
@@ -421,15 +432,28 @@ C);
     commands: [..] [] string;
     objects: [..] string;
     for c: c_files {
-        obj := tprint("%/%.obj", obj_dir, path_strip_extension(path_filename(c)));
+        obj := tprint("%/%.%", obj_dir, path_strip_extension(path_filename(c)), OBJECT_EXTENSION);
         array_add(*objects, obj);
         om := file_mtime(obj);
         if om && om >= file_mtime(c) && om >= headers  continue;
-        array_add(*commands, array_copy(string.[
-            opts.toolchain.clang, "--target=x86_64-pc-windows-msvc", opts.opt,
-            "-ffreestanding", "-fno-builtin", "-nostdlib", "-fno-stack-protector", "-mno-stack-arg-probe",
-            "-w", "-g", "-gcodeview", "-c", "-o", obj, c,
-        ]));
+        #if OS == .WINDOWS {
+            array_add(*commands, array_copy(string.[
+                opts.toolchain.clang, "--target=x86_64-pc-windows-msvc", opts.opt,
+                "-ffreestanding", "-fno-builtin", "-nostdlib", "-fno-stack-protector", "-mno-stack-arg-probe",
+                "-w", "-g", "-gcodeview", "-c", "-o", obj, c,
+            ]));
+        } else {
+            // -fno-strict-aliasing: clang assumes strict aliasing for
+            // Darwin (it doesn't for the MSVC target), and the game's RAM
+            // is read at mixed widths; without it accesses are reordered.
+            command: [..] string;
+            array_add(*command, opts.toolchain.clang, tprint("--target=%", MACOS_TARGET), opts.opt,
+                      "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-strict-aliasing",
+                      "-fvisibility=hidden", "-w", "-g");
+            if opts.toolchain.sdk.count  array_add(*command, "-isysroot", opts.toolchain.sdk);
+            array_add(*command, "-c", "-o", obj, c);
+            array_add(*commands, command);
+        }
     }
     r.compiled = commands.count;
     if progress { progress.done = 0; progress.total = cast(s32) commands.count; }
@@ -455,21 +479,74 @@ C);
     r.seconds_compile = to_float64_seconds(t3 - t2);
 
     stage(.LINKING);
-    r.dll_path = tprint("%/game.dll", opts.build_dir);
+    r.dll_path = tprint("%/%", opts.build_dir, GAME_LIBRARY);
     link: [..] string;
-    array_add(*link, opts.toolchain.lld_link);
-    if opts.toolchain.lld_flavor_link  array_add(*link, "-flavor", "link");
-    array_add(*link, "-dll", "-noentry", "-nodefaultlib", "-debug", "-machine:x64",
-              tprint("-out:%", r.dll_path), tprint("-pdb:%/game.pdb", opts.build_dir));
-    array_add(*link, ..objects);
+    #if OS == .WINDOWS {
+        array_add(*link, opts.toolchain.lld_link);
+        if opts.toolchain.lld_flavor_link  array_add(*link, "-flavor", "link");
+        array_add(*link, "-dll", "-noentry", "-nodefaultlib", "-debug", "-machine:x64",
+                  tprint("-out:%", r.dll_path), tprint("-pdb:%/game.pdb", opts.build_dir));
+        array_add(*link, ..objects);
+    } else {
+        // Linked to a new name, then renamed over the old one: macOS may
+        // kill a process whose loaded, signed library is rewritten in place.
+        // (ld signs arm64 output ad hoc by itself.) libSystem only for what
+        // clang itself may call (memcpy for a large copy, stack probes).
+        linked := tprint("%.new", r.dll_path);
+        array_add(*link, opts.toolchain.clang, tprint("--target=%", MACOS_TARGET), "-dynamiclib", "-nostdlib", "-lSystem",
+                  tprint("-Wl,-install_name,@rpath/%", GAME_LIBRARY), "-o", linked);
+        if opts.toolchain.sdk.count  array_add(*link, "-isysroot", opts.toolchain.sdk);
+        array_add(*link, ..objects);
+    }
     ok, out, cancelled := run_tool(link, cancel);
     if cancelled { r.cancelled = true; fail("Cancelled"); }
     if !ok  fail(tprint("Linking failed:\n%", out));
+    #if OS != .WINDOWS {
+        if !os_move_replace(tprint("%.new", r.dll_path), r.dll_path)  fail(tprint("Couldn't replace %", r.dll_path));
+        // The code hash beside the library, so the launcher can tell whether
+        // it's current without loading it (game_build_state).
+        if !write_entire_file(tprint("%/%", opts.build_dir, GAME_HASH_FILE), program_code_hash(p, opts.hooks_text))
+            fail(tprint("Couldn't write %/%", opts.build_dir, GAME_HASH_FILE));
+    }
     r.seconds_link = to_float64_seconds(current_time_monotonic() - t3);
     if progress  progress.stage = .DONE;
     r.ok = true;
     return r;
 }
+
+#if OS == .WINDOWS  OBJECT_EXTENSION :: "obj";
+else                OBJECT_EXTENSION :: "o";
+
+// macOS: the game library's code hash, written after a successful link.
+GAME_HASH_FILE :: "game.hash";
+
+#if OS != .WINDOWS {
+
+// macOS: Xcode's clang (the Command Line Tools or Xcode). `xcode-select -p`
+// first: with no developer tools, `xcrun` and /usr/bin/clang open the
+// system's "install the tools?" dialog, which only a click should do
+// (install_toolchain).
+find_toolchain :: (explicit_dir := "") -> Toolchain, ok: bool {
+    tc: Toolchain;
+    if explicit_dir.count {
+        clang := path_combine(explicit_dir, "clang");
+        if os_path_kind(clang) != .FILE  return tc, false;
+        tc.clang = copy_string(clang);
+        return tc, true;
+    }
+    selected, path := run_tool(string.["/usr/bin/xcode-select", "-p"]);
+    if !selected || !trim(path).count  return tc, false;
+    found, clang := run_tool(string.["/usr/bin/xcrun", "--find", "clang"]);
+    clang = trim(clang);
+    if !found || os_path_kind(clang) != .FILE  return tc, false;
+    tc.clang = copy_string(clang);
+    has_sdk, sdk := run_tool(string.["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-path"]);
+    sdk = trim(sdk);
+    if has_sdk && os_path_kind(sdk) == .DIRECTORY  tc.sdk = copy_string(sdk);
+    return tc, true;
+}
+
+} else {
 
 // clang and lld-link: an explicit folder, then the installed build tools,
 // then PATH.
@@ -489,4 +566,6 @@ find_toolchain :: (explicit_dir := "") -> Toolchain, ok: bool {
         if it.count && try_dir(trim(it, "\""), *tc)  return tc, true;
     }
     return tc, false;
+}
+
 }

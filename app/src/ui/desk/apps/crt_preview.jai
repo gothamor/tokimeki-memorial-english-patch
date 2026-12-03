@@ -118,27 +118,31 @@ draw_crt_preview :: (w: *Desk_Win, body: Rect, active: bool) {
             draw_image(r, src, float32.[cu0, cv0, cu1, cv1]);
         }
     } else {
-        if crt_device() != dev && !preview_crt_failed {
-            crt_release();
-            if !crt_init(dev, ctx)  preview_crt_failed = true;
-        }
-        if preview_crt_failed  message = "The CRT display isn't available on this graphics card.";
-        else {
-            if p.target && (p.target_w != dw || p.target_h != dh) { renderer_free_image(p.target); p.target = 0; }
-            if !p.target { p.target = renderer_create_target(dw, dh); p.target_w, p.target_h = dw, dh; }
-            rtv := renderer_target_view(p.target);
-            source_view := renderer_image_view(src);
-            if rtv && source_view {
-                black := float.[0, 0, 0, 1];
-                ID3D11DeviceContext_ClearRenderTargetView(ctx, rtv, *black);
-                p.frames += 1;
-                // The panel's white and curve, as they'd be after Apply.
-                serial := look_serial(look) ^ (cast(u64) game_panel.white << 40) ^ ((ifx game_panel.curvature then cast(u64) 1 else 0) << 48);
-                crt_present(source_view, PREVIEW_W, PREVIEW_H, PREVIEW_W, p.frames, look, tv, serial,
-                            game_panel.curvature, crt_white_kelvin_for(game_panel.white, look), rtv, dw, dh);
-                uv := float32.[cast(float) sx0 / dw, cast(float) sy0 / dh, cast(float) (sx0 + seen_w) / dw, cast(float) (sy0 + seen_h) / dh];
-                draw_image(shown, p.target, uv);   // one pixel for one: never filtered
-            } else message = "Starting...";
+        #if OS == .WINDOWS {
+            if crt_device() != dev && !preview_crt_failed {
+                crt_release();
+                if !crt_init(dev, ctx)  preview_crt_failed = true;
+            }
+            if preview_crt_failed  message = "The CRT display isn't available on this graphics card.";
+            else {
+                if p.target && (p.target_w != dw || p.target_h != dh) { renderer_free_image(p.target); p.target = 0; }
+                if !p.target { p.target = renderer_create_target(dw, dh); p.target_w, p.target_h = dw, dh; }
+                rtv := renderer_target_view(p.target);
+                source_view := renderer_image_view(src);
+                if rtv && source_view {
+                    black := float.[0, 0, 0, 1];
+                    ID3D11DeviceContext_ClearRenderTargetView(ctx, rtv, *black);
+                    p.frames += 1;
+                    // The panel's white and curve, as they'd be after Apply.
+                    serial := look_serial(look) ^ (cast(u64) game_panel.white << 40) ^ ((ifx game_panel.curvature then cast(u64) 1 else 0) << 48);
+                    crt_present(source_view, PREVIEW_W, PREVIEW_H, PREVIEW_W, p.frames, look, tv, serial,
+                                game_panel.curvature, crt_white_kelvin_for(game_panel.white, look), rtv, dw, dh);
+                    uv := float32.[cast(float) sx0 / dw, cast(float) sy0 / dh, cast(float) (sx0 + seen_w) / dw, cast(float) (sy0 + seen_h) / dh];
+                    draw_image(shown, p.target, uv);   // one pixel for one: never filtered
+                } else message = "Starting...";
+            }
+        } else {
+            message = "The CRT display comes to macOS later.";   // NEXT_STEPS.md, macOS M5
         }
     }
     if message.count  draw_text_centered(message, view.x + view.w / 2, view.y + view.h / 2 - 8 * S, Text_Style.{font = .BOLD, size = 12 * S, color = rgb(0xC9D3DD)});
@@ -190,20 +194,14 @@ fit_4_3 :: (w: float, h: float) -> Rect {
 // PlayStation's height at the screen's DPI, at most 90% of the work area.
 preview_game_window_size :: () -> s64, s64 {
     ch := 720 * cast(s64) window_dpi / 96;
-    mi: MONITORINFO;
-    mi.cbSize = size_of(MONITORINFO);
-    if GetMonitorInfoW(MonitorFromWindow(window_handle, MONITOR_DEFAULTTONEAREST), *mi) {
-        work_h := cast(s64) (mi.rcWork.bottom - mi.rcWork.top);
-        if ch > work_h * 9 / 10  ch = work_h * 9 / 10;
-    }
+    _, _, work_h := monitor_size();
+    if work_h > 0 && ch > work_h * 9 / 10  ch = work_h * 9 / 10;
     return ch * 4 / 3, ch;
 }
 
 preview_monitor_size :: () -> s64, s64 {
-    mi: MONITORINFO;
-    mi.cbSize = size_of(MONITORINFO);
-    if GetMonitorInfoW(MonitorFromWindow(window_handle, MONITOR_DEFAULTTONEAREST), *mi)
-        return cast(s64) (mi.rcMonitor.right - mi.rcMonitor.left), cast(s64) (mi.rcMonitor.bottom - mi.rcMonitor.top);
+    w, h := monitor_size();
+    if w > 0 && h > 0  return w, h;
     return 1920, 1080;
 }
 
@@ -256,7 +254,7 @@ make_scene_picture :: () -> s32 {
         if it.title == "D_01_54"  break;
     }
     if pick {
-        data, ok := read_entire_file(tprint("%\\%", pictures.lib.folder, pick.file), log_errors = false);
+        data, ok := read_entire_file(path_combine(pictures.lib.folder, pick.file), log_errors = false);
         if ok {
             bw, bh, rgba, error := read_png(cast([] u8) data);
             if !error.count && bw == 320 && bh == 160  background = renderer_create_image(bw, bh, rgba.data);

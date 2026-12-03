@@ -164,7 +164,7 @@ main :: () {
                              formatFloat(r.seconds_link, trailing_width = 2));
         print("\n");
         if !r.ok { print("Build failed:\n%\n", r.error); return false; }
-        print("Built % in %\n", ifx emit_only then "C sources" else "game.dll", out);
+        print("Built % in %\n", ifx emit_only then "C sources" else GAME_LIBRARY, out);
         return true;
     }
 
@@ -176,7 +176,7 @@ main :: () {
     if command == "run" || command == "play" {
         // A debugger needs the debug build (instruction checks), kept in its own folder.
         if debug  out = copy_string(tprint("%/debug", out));   // heap: the build resets temporary storage
-        dll := copy_string(tprint("%/game.dll", out));
+        dll := copy_string(tprint("%/%", out, GAME_LIBRARY));
         expected, hash_problem := expected_code_hash(*vd, HOOKS_TXT, debug);
         if hash_problem { print("%\n", hash_problem); exit(1); }
         // A game.dll that is missing, from another runtime version, or made
@@ -184,14 +184,14 @@ main :: () {
         // first: incremental, seconds when little changed.
         game, ok, error := load_game_dll(dll);
         if !ok || game.code_hash != expected {
-            if ok  FreeLibrary(game.handle);
+            if ok  library_close(game.handle);
             print("% %; building it.\n", dll, ifx !ok then error else "is out of date (the English patch or the hooks changed)");
             if !build(*vd, out, jobs, opt, clang_dir, false, debug)  exit(1);
             game, ok, error = load_game_dll(dll);
             if !ok { print("%\n", error); exit(1); }
             if game.code_hash != expected { print("% still doesn't match this disc and patch\n", dll); exit(1); }
         }
-        print("game.dll: % modules, % hooks\n", game.module_count, game.hook_names.count);
+        print("%: % modules, % hooks\n", GAME_LIBRARY, game.module_count, game.hook_names.count);
         runtime.max_frames = frames;
         if command == "play" && !runtime.memcards.saves_dir  runtime.memcards.saves_dir = default_saves_dir();
         if runtime.memcards.saves_dir  print("Memory cards: %\n", runtime.memcards.saves_dir);

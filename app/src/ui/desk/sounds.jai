@@ -1,26 +1,45 @@
 // The system's sounds: a chime when ときめき OS starts, a ding for an
 // error or a notice, paper crumpling when the Trash is emptied, a falling
 // chime at Shut Down. They're made here (no files), as 16-bit WAVs in
-// memory, and played by Windows' PlaySound (winmm), so the Music Player's
+// memory, and played by Windows' PlaySound (winmm) or AppKit's NSSound, so the Music Player's
 // own audio output is never touched. Off in the Control Panel (Sounds),
 // and never while the game runs.
 
 System_Sound :: enum u8 { START; ERROR; NOTICE; EMPTY_TRASH; SHUT_DOWN; }
 SOUND_NAMES :: string.["Start", "Error", "Notice", "Empty Trash", "Shut Down"];
 
-winmm :: #library,system "winmm";
-PlaySoundW :: (sound: *void, module: *void, flags: u32) -> s32 #foreign winmm;
-SND_ASYNC     :: 0x0001;
-SND_NODEFAULT :: 0x0002;
-SND_MEMORY    :: 0x0004;
-
 sound_wavs: [5] [..] u8;   // made once; PlaySound reads them while they play
 
-play_system_sound :: (sound: System_Sound, force := false) {
-    if !force && (!files.display.sounds || nat.play)  return;
-    wav := *sound_wavs[cast(s64) sound];
-    if !wav.count  make_sound(wav, sound);
-    PlaySoundW(wav.data, null, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+#if OS == .WINDOWS {
+    winmm :: #library,system "winmm";
+    PlaySoundW :: (sound: *void, module: *void, flags: u32) -> s32 #foreign winmm;
+    SND_ASYNC     :: 0x0001;
+    SND_NODEFAULT :: 0x0002;
+    SND_MEMORY    :: 0x0004;
+
+    play_system_sound :: (sound: System_Sound, force := false) {
+        if !force && (!files.display.sounds || nat.play)  return;
+        wav := *sound_wavs[cast(s64) sound];
+        if !wav.count  make_sound(wav, sound);
+        PlaySoundW(wav.data, null, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+    }
+} else {
+    // macOS: an NSSound made once from the WAV (AppKit plays it on its own).
+    ns_sounds: [5] *void;
+
+    play_system_sound :: (sound: System_Sound, force := false) {
+        if !force && (!files.display.sounds || nat.play)  return;
+        i := cast(s64) sound;
+        if !ns_sounds[i] {
+            wav := *sound_wavs[i];
+            if !wav.count  make_sound(wav, sound);
+            data := objc_msg(objc_class("NSData"), "dataWithBytes:length:", *void, wav.data, cast(u64) wav.count);
+            ns_sounds[i] = objc_msg(objc_msg(objc_class("NSSound"), "alloc", *void), "initWithData:", *void, data);
+            if !ns_sounds[i]  return;
+        }
+        objc_send(ns_sounds[i], "stop");
+        objc_send(ns_sounds[i], "play");
+    }
 }
 
 #scope_file

@@ -1538,7 +1538,7 @@ What it showed about the game, for anyone who returns to it:
   be squeezed to the game's own line width (its slots up to the last
   inked column of the last glyph) to stay inside the box.
 
-## macOS (planned, 2026-12-03)
+## macOS (in progress since 2026-12-03)
 
 Decisions with the user:
 - **Apple Silicon and Intel Macs**, macOS 13 or later, released as two
@@ -1554,6 +1554,48 @@ Decisions with the user:
 
 Phases and their state: NEXT_STEPS.md "Port the launcher and the PC
 version to macOS". The launcher side is in docs/native-app.md "On macOS".
+
+**Building the game on macOS (M3, 2026-12-03).** `recompile.jai` makes
+`game.dylib` in place of `game.dll`, for the CPU the launcher or `tkn`
+itself runs on (`MACOS_TARGET`: `arm64-apple-macos13` or
+`x86_64-apple-macos13`):
+- **The tools.** `find_toolchain` runs `/usr/bin/xcode-select -p` first:
+  with no developer tools, `xcrun` and `/usr/bin/clang` open macOS's
+  "install the tools?" dialog by themselves. Then `xcrun --find clang` and
+  `xcrun --sdk macosx --show-sdk-path` (passed as `-isysroot`). Missing
+  tools: `install_toolchain` runs `xcode-select --install` (macOS's own
+  install dialog) and the build stops with a message to try again after.
+  Xcode's clang works as well as the Command Line Tools'.
+- **Compile:** `clang --target=MACOS_TARGET -O2 -ffreestanding -fno-builtin
+  -fno-stack-protector -fno-strict-aliasing -fvisibility=hidden -w -g -c`,
+  objects `obj/*.o`. The entry points are `TK_EXPORT` (`tk_runtime.h`:
+  `__declspec(dllexport)` under `_WIN32`, else visibility default).
+- **Link:** `clang -dynamiclib -nostdlib -lSystem
+  -Wl,-install_name,@rpath/game.dylib` to `game.dylib.new`, then renamed
+  over `game.dylib` (a loaded, signed library must not be rewritten in
+  place). ld signs it ad hoc. The game's code imports nothing (`nm -u` is
+  empty on both CPUs).
+- **The code hash** also covers `MACOS_TARGET`, and the build writes it to
+  `game.hash` beside the library; `game_build_state` reads that file
+  instead of loading the library. The launcher builds into
+  `~/Library/Application Support/TokimekiNative/build/arm64` or
+  `/x86_64`, so the two builds never overwrite each other.
+- **Loading** is `dlopen(RTLD_NOW | RTLD_LOCAL)` and `dlsym`
+  (`library_open`/`library_symbol` in `runtime.jai`).
+
+`tkn` builds on macOS too (`jai native/build.jai`; under `arch -x86_64` for
+Intel, same output path). `tkn build` and the headless `tkn run` work;
+`tkn play` doesn't until M4.
+
+**Checked (2026-12-03):** `tkn build` from the real disc on arm64: 25
+modules, 32 C files, 45 s (34 s compiling, 4 jobs); exactly the twelve
+`tk_*` symbols exported, no imports, ad-hoc signed. The x86_64 `tkn` under
+Rosetta built an x86_64 `game.dylib` the same way (48 s). `tkn run
+--frames 1500` played the attract sequence headless on both; frame 1500
+is **byte-identical** on arm64 and x86_64. `native/tests/recomp_test.jai`
+passes on macOS. **Not checked:** a build started from the launcher's
+window, the Command Line Tools install path on a Mac without them, a
+frame-by-frame comparison with the Windows build (M4).
 
 What the generated C needs on macOS, checked with Apple clang 21 on
 snippets (2026-12-03):
@@ -1591,8 +1633,19 @@ What the runtime needs:
 - `crt.hlsl` relies on `Load` outside the texture returning 0; in Metal
   that read is undefined, so the MSL clamps or samples with
   `clamp_to_zero`.
-- On Intel Macs, Metal textures can't use shared storage: uploads and
-  read-backs go through a shared buffer and a blit (on both CPUs, one path).
+- On Intel Macs, Metal textures can't use shared storage: they're
+  *managed* (one path on both CPUs), filled with `replaceRegion` and read
+  back after a blit's `synchronizeResource` (the launcher's `metal.jai`
+  does this since M1).
+- Since M1 (2026-12-03) the runtime's shared files compile on macOS:
+  `native/src/platform/win32_posix.jai` gives the few Win32 calls they make
+  (events, semaphores, threads, waits, the performance counter, FILETIME)
+  under the same names, and `platform/game_macos.jai` stands in for the
+  window, presenter, CRT and Esc window, so playing says it isn't ready.
+  The crash and stall reports, the vertical-blank pacing
+  (`Display_Output` in `pacing.jai`), the controllers and the toolchain
+  download are Windows-only until M3–M5 (docs/native-app.md "The launcher
+  on macOS").
 - `settings.ini` keeps Windows key codes; the macOS window layer
   translates `kVK_*` to them, so the file and remapped keys are portable.
 

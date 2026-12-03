@@ -11,6 +11,7 @@
 // user32), XInput loaded at run time.
 
 #scope_file
+#if OS == .WINDOWS {
 user32_input   :: #system_library "user32";
 kernel32_input :: #system_library "kernel32";
 hid_input      :: #system_library "hid";
@@ -67,6 +68,7 @@ HidP_GetCaps :: (preparsed: *void, caps: *HIDP_CAPS) -> s32 #foreign hid_input;
 HidP_GetValueCaps :: (report_type: s32, caps: *HIDP_VALUE_CAPS, length: *u16, preparsed: *void) -> s32 #foreign hid_input;
 HidP_GetUsages :: (report_type: s32, usage_page: u16, link: u16, usages: *u16, length: *u32, preparsed: *void, report: *u8, report_length: u32) -> s32 #foreign hid_input;
 HidP_GetUsageValue :: (report_type: s32, usage_page: u16, link: u16, usage: u16, value: *u32, preparsed: *void, report: *u8, report_length: u32) -> s32 #foreign hid_input;
+}
 
 XINPUT_STATE :: struct {
     packet: u32;
@@ -221,6 +223,7 @@ parse_switch_pro :: (r: [] u8) -> u16 {
 // X/Y and the hat.
 GENERIC_BUTTONS :: u16.[FACE_DOWN, FACE_RIGHT, FACE_LEFT, FACE_UP, PAD_L1, PAD_R1, PAD_L2, PAD_R2, PAD_SELECT, PAD_START, PAD_L3, PAD_R3];
 
+#if OS == .WINDOWS {
 parse_generic :: (pad: *Hid_Pad, r: [] u8) -> u16 {
     if !pad.preparsed.count  return 0;
     b: u16;
@@ -309,9 +312,11 @@ add_pad :: (device: HANDLE) -> *Hid_Pad {
     print("Controller: % (%:%)\n", pad.kind, formatInt(info.vendor, base = 16, minimum_digits = 4), formatInt(info.product, base = 16, minimum_digits = 4));
     return pad;
 }
+}
 
 #scope_export
 
+#if OS == .WINDOWS {
 // Raw Input for joysticks and gamepads, delivered to the game window.
 input_init :: (hwnd: HWND) {
     init(*controllers.lock);
@@ -369,6 +374,11 @@ input_device_change :: (wparam: WPARAM, lparam: LPARAM) {
         array_unordered_remove_by_index(*controllers.pads, it_index);
         break;
     }
+}
+} else {
+    // macOS: the keyboard only, until the controllers are ported
+    // (NEXT_STEPS.md, macOS M5: IOHIDManager and GameController).
+    input_init :: (window: *void) { init(*controllers.lock); }
 }
 
 // The window lost focus: nothing stays held.

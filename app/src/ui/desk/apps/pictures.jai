@@ -55,7 +55,7 @@ pictures_view_reset :: (st: *Pictures_View) {
 }
 
 pictures_view_unload :: (st: *Pictures_View) {
-    if st.load { while !task_finished(st.load)  Sleep(1); free_picture_load(st.load); st.load = null; }
+    if st.load { while !task_finished(st.load)  sleep_milliseconds(1); free_picture_load(st.load); st.load = null; }
     if st.image  renderer_free_image(st.image);
     st.image = 0;
     st.image_w, st.image_h = 0, 0;

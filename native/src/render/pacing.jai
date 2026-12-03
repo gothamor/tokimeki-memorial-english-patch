@@ -33,7 +33,7 @@ pacing: struct {
     tick:       HANDLE;        // a semaphore: game frames that may start (locked); none are lost when the thread wakes late
     frame:      HANDLE;        // auto-reset: the game thread made a new frame
     lock:       Mutex;
-    output:     *IDXGIOutput;  // the window's monitor (the window thread swaps it)
+    output:     *Display_Output;  // the window's monitor (the window thread swaps it)
     // The vblank thread's, read by the others.
     hz:         float64;       // the display's refresh, measured (0 until it's known)
     n:          s32;           // refreshes per game frame when they fit, else 0
@@ -52,7 +52,7 @@ pacing_root_trace: Stack_Trace_Node;
 
 // The window thread, once the presenter is up: start ticking on `output`'s
 // vertical blank.
-pacing_start :: (output: *IDXGIOutput) {
+pacing_start :: (output: *Display_Output) {
     p := *pacing;
     if p.started  return;
     p.started = true;
@@ -75,14 +75,14 @@ pacing_start :: (output: *IDXGIOutput) {
 }
 
 // The window thread: the window may be on another monitor now.
-pacing_set_output :: (output: *IDXGIOutput) {
+pacing_set_output :: (output: *Display_Output) {
     p := *pacing;
     if !p.started || !output  return;
     lock(*p.lock);
     old := p.output;
     p.output = output;
     unlock(*p.lock);
-    if old && old != output  IUnknown_Release(old);
+    if old && old != output  display_output_release(old);
 }
 
 // The game thread, each frame (pace_frame): wait for the display's tick
@@ -165,11 +165,11 @@ pacing_thread :: () {
     while true {
         lock(*p.lock);
         output := p.output;
-        if output  IUnknown_AddRef(output);
+        if output  display_output_keep(output);
         unlock(*p.lock);
-        ok := output && SUCCEEDED(IDXGIOutput_WaitForVBlank(output));
-        if output  IUnknown_Release(output);
-        if !ok { Sleep(16); last = 0; continue; }
+        ok := output && display_output_wait_blank(output);
+        if output  display_output_release(output);
+        if !ok { sleep_milliseconds(16); last = 0; continue; }
         now: s64;
         QueryPerformanceCounter_p(*now);
         // The refresh rate, from the time between blanks (a blank the
@@ -242,11 +242,36 @@ pacing_thread :: () {
 
 abs_f64 :: (x: float64) -> float64 { return ifx x < 0 then -x else x; }
 
-kernel32_pacing :: #system_library "kernel32";
-CreateEventW_p :: (attributes: *void, manual_reset: s32, initial: s32, name: *u16) -> HANDLE #foreign kernel32_pacing "CreateEventW";
-SetEvent_p :: (event: HANDLE) -> s32 #foreign kernel32_pacing "SetEvent";
-CreateSemaphoreW_p :: (attributes: *void, initial: s32, maximum: s32, name: *u16) -> HANDLE #foreign kernel32_pacing "CreateSemaphoreW";
-ReleaseSemaphore_p :: (semaphore: HANDLE, count: s32, previous: *s32) -> s32 #foreign kernel32_pacing "ReleaseSemaphore";
-SetThreadPriority_p :: (thread: HANDLE, priority: s32) -> s32 #foreign kernel32_pacing "SetThreadPriority";
-QueryPerformanceCounter_p   :: (count: *s64) -> s32 #foreign kernel32_pacing "QueryPerformanceCounter";
-QueryPerformanceFrequency_p :: (freq: *s64) -> s32 #foreign kernel32_pacing "QueryPerformanceFrequency";
+// The monitor whose vertical blanks the thread waits for.
+#if OS == .WINDOWS {
+    Display_Output :: IDXGIOutput;
+    display_output_keep       :: (o: *Display_Output) { IUnknown_AddRef(o); }
+    display_output_release    :: (o: *Display_Output) { IUnknown_Release(o); }
+    display_output_wait_blank :: (o: *Display_Output) -> bool { return SUCCEEDED(IDXGIOutput_WaitForVBlank(o)); }
+} else {
+    // macOS: not yet (NEXT_STEPS.md, macOS M4: CVDisplayLink's callbacks);
+    // pacing_start isn't called there, so the game keeps the console's clock.
+    Display_Output :: void;
+    display_output_keep       :: (o: *Display_Output) {}
+    display_output_release    :: (o: *Display_Output) {}
+    display_output_wait_blank :: (o: *Display_Output) -> bool { return false; }
+}
+
+#if OS == .WINDOWS {
+    kernel32_pacing :: #system_library "kernel32";
+    CreateEventW_p :: (attributes: *void, manual_reset: s32, initial: s32, name: *u16) -> HANDLE #foreign kernel32_pacing "CreateEventW";
+    SetEvent_p :: (event: HANDLE) -> s32 #foreign kernel32_pacing "SetEvent";
+    CreateSemaphoreW_p :: (attributes: *void, initial: s32, maximum: s32, name: *u16) -> HANDLE #foreign kernel32_pacing "CreateSemaphoreW";
+    ReleaseSemaphore_p :: (semaphore: HANDLE, count: s32, previous: *s32) -> s32 #foreign kernel32_pacing "ReleaseSemaphore";
+    SetThreadPriority_p :: (thread: HANDLE, priority: s32) -> s32 #foreign kernel32_pacing "SetThreadPriority";
+    QueryPerformanceCounter_p   :: (count: *s64) -> s32 #foreign kernel32_pacing "QueryPerformanceCounter";
+    QueryPerformanceFrequency_p :: (freq: *s64) -> s32 #foreign kernel32_pacing "QueryPerformanceFrequency";
+} else {   // platform/win32_posix.jai
+    CreateEventW_p      :: CreateEventW;
+    SetEvent_p          :: SetEvent;
+    CreateSemaphoreW_p  :: CreateSemaphoreW;
+    ReleaseSemaphore_p  :: ReleaseSemaphore;
+    SetThreadPriority_p :: SetThreadPriority;
+    QueryPerformanceCounter_p   :: QueryPerformanceCounter;
+    QueryPerformanceFrequency_p :: QueryPerformanceFrequency;
+}

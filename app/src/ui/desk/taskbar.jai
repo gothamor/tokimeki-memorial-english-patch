@@ -94,7 +94,7 @@ draw_desk_taskbar :: (area: Rect) {
     clock_hit := Rect.{tray.x + extra, tray.y, tray.w - extra, tray.h};
     clock_clicked, clock_anim := interact(hash_id("desk-clock"), ifx live then clock_hit else Rect.{}, focusable = false);
     if clock_clicked  toggle_calendar();
-    if clock_anim.hover.value > 0.5 && !system.calendar {
+    if clock_anim.hover.value > 0.5 && !desk_system.calendar {
         DAYS :: string.["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
         MONTHS :: string.["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
         desk.tip = tprint("%, % %, %", DAYS[now.day_of_week_starting_at_0], MONTHS[now.month_starting_at_0], now.day_of_month_starting_at_0 + 1, now.year);

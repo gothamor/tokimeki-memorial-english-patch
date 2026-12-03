@@ -87,10 +87,12 @@ own_exe_path :: () -> string {
     return wide_to_utf8(buffer.data, n,, temp);
 }
 
+Process_Handle :: HANDLE;
+
 // Starts a program that lives on after this one (the game, from the
 // launcher), its output (crash reports) going to `log_path`. Returns the
-// process handle, which the caller closes.
-start_detached :: (args: [] string, log_path: string) -> HANDLE, error: string {
+// process handle; wait_process waits for it and closes it.
+start_detached :: (args: [] string, log_path: string) -> Process_Handle, error: string {
     sa: SECURITY_ATTRIBUTES;
     sa.nLength = size_of(SECURITY_ATTRIBUTES);
     sa.bInheritHandle = 1;
@@ -109,4 +111,13 @@ start_detached :: (args: [] string, log_path: string) -> HANDLE, error: string {
     if !ok  return null, tprint("Couldn't start the game: %", os_error_string());
     CloseHandle(pi.hThread);
     return pi.hProcess, "";
+}
+
+// Waits for a process start_detached started, and closes it: its exit code.
+wait_process :: (process: Process_Handle) -> u32 {
+    code: u32;
+    WaitForSingleObject(process, INFINITE);
+    GetExitCodeProcess(process, *code);
+    CloseHandle(process);
+    return code;
 }

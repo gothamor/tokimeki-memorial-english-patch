@@ -127,7 +127,7 @@ app_init :: (picked_on_start: string) {
     if !app.bundle_ok  app.bundle_error = copy_string(app.bundle_error);
 
     saved_disc, saved_crt: string;
-    appdata := known_folder(.APPDATA);
+    appdata := app_folder(.SETTINGS);
     if appdata.count {
         folder := path_combine(appdata, "TokimekiPatcher");
         os_make_directory(folder);
@@ -220,7 +220,7 @@ settings_text :: () -> string {
 save_settings_now :: () {
     if !app.settings_path.count  return;
     if app.settings_task {
-        while !task_finished(app.settings_task)  Sleep(2);
+        while !task_finished(app.settings_task)  sleep_milliseconds(2);
         free_settings_task(app.settings_task);
         app.settings_task = null;
         free(app.settings_queued);
@@ -376,7 +376,7 @@ poll_tasks :: () {
 
 // For the screenshot harness only: let background work finish.
 app_wait_for_tasks :: () {
-    while app.disc_task || app.output_task || app.queued_pick.count { poll_tasks(); Sleep(2); }
+    while app.disc_task || app.output_task || app.queued_pick.count { poll_tasks(); sleep_milliseconds(2); }
     native_wait_for_tasks();
 }
 
@@ -454,13 +454,13 @@ app_shutdown :: () {
         // on a slow drive: the window is already gone by then.
         window_hide();
         app.job.cancel = 1;
-        while !patch_job_finished(*app.job)  Sleep(5);
+        while !patch_job_finished(*app.job)  sleep_milliseconds(5);
     }
     music_shutdown();
     pictures_shutdown();
     native_shutdown();
     desk_flush();
-    while app.settings_task && !task_finished(app.settings_task)  Sleep(2);
+    while app.settings_task && !task_finished(app.settings_task)  sleep_milliseconds(2);
 }
 
 // --- Frame ---
@@ -866,7 +866,7 @@ draw_patch_morph :: (open_card: Rect, teaser: Rect, l: float) {
 
 teaser_texts :: (native: bool) -> title: string, sub: string, body: string {
     if native  return "Play on this PC", "The native PC version: no emulator",
-                      "Builds the game into a Windows program from your own disc, once. Then it's one click to play, in a window or fullscreen.";
+                      tprint("Builds the game into a % program from your own disc, once. Then it's one click to play, in a window or fullscreen.", HOST_SYSTEM);
     return "Make an English disc", "For DuckStation and other emulators",
            "Writes the English translation into a copy of your BIN/CUE. Your original files stay untouched.";
 }

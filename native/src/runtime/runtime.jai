@@ -19,9 +19,9 @@ Game_Dll :: struct {
 
 load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
     g: Game_Dll;
-    g.handle = LoadLibraryW(wide_path(path));
-    if !g.handle  return g, false, tprint("Couldn't load %: %", path, os_error_string());
-    get :: (g: *Game_Dll, name: *u8) -> *void { return GetProcAddress(g.handle, name); }
+    g.handle = library_open(path);
+    if !g.handle  return g, false, tprint("Couldn't load %: %", path, library_error());
+    get :: (g: *Game_Dll, name: *u8) -> *void { return library_symbol(g.handle, name); }
     abi      := cast(#type () -> u32 #c_call) get(*g, "tk_abi_version");
     size_tk  := cast(#type () -> u32 #c_call) get(*g, "tk_sizeof_tk");
     size_api := cast(#type () -> u32 #c_call) get(*g, "tk_sizeof_api");
@@ -36,12 +36,12 @@ load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
     g.cont   = cast(type_of(g.cont)) get(*g, "tk_continue");
     // A rejected DLL is unloaded, so it can be rebuilt in place.
     if !abi || !size_tk || !size_api || !count || !name || !lba || !g.run || !g.call || !g.cont || !hook_count || !hook_name || !code_hash {
-        FreeLibrary(g.handle);
+        library_close(g.handle);
         return g, false, tprint("% isn't a game build of this version (missing exports); rebuild it", path);
     }
     g.code_hash = copy_string(to_string(code_hash()));
     if abi() != TK_ABI_VERSION || size_tk() != size_of(Tk) || size_api() != size_of(Tk_Api) {
-        FreeLibrary(g.handle);
+        library_close(g.handle);
         return g, false, tprint("% was built for another runtime version; rebuild it", path);
     }
     g.module_count = count();
@@ -51,6 +51,19 @@ load_game_dll :: (path: string) -> Game_Dll, ok: bool, error: string {
     }
     for i: 0..cast(s64) hook_count() - 1  array_add(*g.hook_names, copy_string(to_string(hook_name(cast(u32) i))));
     return g, true, "";
+}
+
+// The game's library: game.dll on Windows, game.dylib on macOS.
+#if OS == .WINDOWS {
+    library_open   :: (path: string) -> HMODULE { return LoadLibraryW(wide_path(path)); }
+    library_symbol :: (library: HMODULE, name: *u8) -> *void { return GetProcAddress(library, name); }
+    library_close  :: (library: HMODULE) { FreeLibrary(library); }
+    library_error  :: () -> string { return os_error_string(); }
+} else {
+    library_open   :: (path: string) -> HMODULE { return dlopen(temp_c_string(path), RTLD_NOW | RTLD_LOCAL); }
+    library_symbol :: (library: HMODULE, name: *u8) -> *void { return dlsym(library, name); }
+    library_close  :: (library: HMODULE) { dlclose(library); }
+    library_error  :: () -> string { e := dlerror(); return ifx e then copy_temporary_string(to_string(e)) else "unknown error"; }
 }
 
 // --- The machine the game runs on ---
@@ -268,8 +281,10 @@ GAME_STACK :: 256 * 1024 * 1024;
 // (states.jai: game.dll's tk_continue).
 runtime_start :: (resume_pc: u32 = 0) -> HANDLE {
     proc :: (param: *void) -> u32 #c_call {
-        guarantee: u32 = 256 * 1024;   // stack left for the crash report after an overflow
-        SetThreadStackGuarantee(*guarantee);
+        #if OS == .WINDOWS {
+            guarantee: u32 = 256 * 1024;   // stack left for the crash report after an overflow
+            SetThreadStackGuarantee(*guarantee);
+        }
         marker: u64;
         runtime.stack_top = cast(u64) *marker;
         pc := cast(u32) cast(u64) param;
@@ -303,7 +318,7 @@ runtime_play :: () {
         if runtime.screen.paused  overlay_pad(input_buttons());
         // A hidden window's Present returns at once (occluded): draw nothing
         // and pump messages about once a frame instead of spinning.
-        if runtime.screen.hidden  Sleep(8);
+        if runtime.screen.hidden  sleep_milliseconds(8);
         else if beam_wanted() && runtime.screen.fast == 0 {
             // The CRT beam simulator: every refresh, its band of the CRT
             // frame; on the blank where a CRT frame starts, the game's frame
@@ -354,6 +369,9 @@ runtime_run :: () {
     }
 }
 
+STACK_SIZE_PARAM_IS_A_RESERVATION :: 0x0001_0000;
+
+#if OS == .WINDOWS {
 // Where the game thread is when no frame has passed for 5 s: offsets into
 // game.dll (and tkn.exe) for llvm-symbolizer.
 report_stall :: (thread: HANDLE) {
@@ -388,8 +406,6 @@ report_stall :: (thread: HANDLE) {
     print("   VSync calls by mode (<0, 0, 1, >1): % % % %; CdReads %; OT entries %\n", e.vsync_calls[0], e.vsync_calls[1], e.vsync_calls[2], e.vsync_calls[3], runtime.libcd.reads, runtime.gpu.packets);
     ResumeThread(thread);
 }
-
-STACK_SIZE_PARAM_IS_A_RESERVATION :: 0x0001_0000;
 
 // A crash (development): where, as offsets into game.dll and tkn.exe for
 // llvm-symbolizer (add the image bases 0x180000000, 0x140000000).
@@ -552,6 +568,15 @@ install_crash_report :: () {
     }
     AddVectoredExceptionHandler(1, handler);
     SetUnhandledExceptionFilter_(filter);
+}
+} else {
+    // macOS: not yet (NEXT_STEPS.md, macOS M4: thread_get_state for the
+    // stall, sigaction and sigaltstack for crashes).
+    report_stall :: (thread: HANDLE) {
+        print("\n== No frame for 5 s (frame %); overlay %, v0 % a0 % ra %\n", runtime.libetc.vblanks, runtime.tk.overlay,
+              hex32(runtime.tk.r[2]), hex32(runtime.tk.r[4]), hex32(runtime.tk.r[31]));
+    }
+    install_crash_report :: () {}
 }
 
 // --- P1 services: report and stop ---

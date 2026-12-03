@@ -49,6 +49,10 @@ nat: struct {
     initial_check: bool;        // checking the remembered disc at start: no messages
 }
 
+// The real computer, in what the launcher says.
+#if OS == .WINDOWS { HOST_MACHINE :: "PC";  HOST_SYSTEM :: "Windows"; }
+else               { HOST_MACHINE :: "Mac"; HOST_SYSTEM :: "Mac"; }
+
 processor_count :: () -> s64 {
     if !cached_processors  cached_processors = get_number_of_processors();
     return cached_processors;
@@ -146,7 +150,8 @@ start_native_check :: (path: string, bundle: *Bundle, build_dir: string) -> *Nat
                 vdisc_close(*vd);
             }
             _, tools_found := find_toolchain();
-            t.download = ifx tools_found then 0 else toolchain_download_size();
+            #if OS == .WINDOWS  t.download = ifx tools_found then 0 else toolchain_download_size();
+            else                t.download = ifx tools_found then 0 else -1;   // the Command Line Tools: macOS installs them
         }
         reset_temporary_storage();
     }
@@ -246,7 +251,7 @@ start_build :: (fresh := false) {
         if j.fresh {
             // Every object again (an incremental build only compiles changed C files).
             obj := tprint("%/obj", j.build_dir);
-            if os_path_kind(obj) == .DIRECTORY  for file_list(obj)  if ends_with(it, ".obj")  file_delete(it);
+            if os_path_kind(obj) == .DIRECTORY  for file_list(obj)  if ends_with(it, tprint(".%", OBJECT_EXTENSION))  file_delete(it);
         }
         tc, found := find_toolchain();
         if !found {
@@ -272,7 +277,7 @@ start_build :: (fresh := false) {
     task_start(j, work);
     nat.build = j;
     native_go(.BUILDING);
-    nat_say("Building! Your PC is turning the game's own code into a Windows program. This only happens once.");
+    nat_say(tprint("Building! Your % is turning the game's own code into a % program. This only happens once.", HOST_MACHINE, HOST_SYSTEM));
 }
 
 build_fraction :: (j: *Build_Job) -> float {
@@ -393,9 +398,7 @@ start_play :: () {
         t := cast(*Play_Task) task;
         process, error := start_detached(t.args, t.log_path);
         if !process { t.error = copy_string(error); return; }
-        WaitForSingleObject(process, INFINITE);
-        GetExitCodeProcess(process, *t.exit_code);
-        CloseHandle(process);
+        t.exit_code = wait_process(process);
         if t.exit_code != 0 {
             text, ok := read_entire_file(t.log_path, log_errors = false);
             if ok  t.log_tail = copy_string(last_lines(text, 6, 600));
@@ -510,14 +513,14 @@ native_poll :: () {
 }
 
 native_wait_for_tasks :: () {
-    while nat.check_task || nat.queued_pick.count { native_poll(); Sleep(2); }
+    while nat.check_task || nat.queued_pick.count { native_poll(); sleep_milliseconds(2); }
 }
 
 native_shutdown :: () {
     if nat.build {
         window_hide();
         nat.build.progress.cancel = 1;
-        while !thread_is_done(*nat.build.thread, 0)  Sleep(5);
+        while !thread_is_done(*nat.build.thread, 0)  sleep_milliseconds(5);
     }
 }
 
@@ -615,13 +618,19 @@ native_screen_build :: (c: Rect) -> float {
 
     desk_heading("SETUP", c.x, y, c.x + c.w);
     y += 24 * S;
-    tools_note := ifx nat.tools_download > 0
-        then tprint("clang and lld from llvm-mingw, % MB, fetched once and checked", (nat.tools_download + 524287) / 1048576)
-        else "Installed: clang and lld";
+    #if OS == .WINDOWS {
+        tools_note := ifx nat.tools_download > 0
+            then tprint("clang and lld from llvm-mingw, % MB, fetched once and checked", (nat.tools_download + 524287) / 1048576)
+            else "Installed: clang and lld";
+    } else {
+        tools_note := ifx nat.tools_download != 0
+            then "Apple's Command Line Tools: not on this Mac yet. macOS offers to install them when you build"
+            else "Installed: Apple's Command Line Tools (clang)";
+    }
     y += checklist_row(c, y, ifx nat.tools_download == 0 then Step_State.DONE else .TODO, "Build tools", tools_note);
     game_note := ifx nat.state == .OUT_OF_DATE
         then "Out of date: the English patch was updated since the last build"
-        else "Not built yet. Your PC turns the game's code into a Windows program; nothing of the game is downloaded";
+        else tprint("Not built yet. Your % turns the game's code into a % program; nothing of the game is downloaded", HOST_MACHINE, HOST_SYSTEM);
     y += checklist_row(c, y, .TODO, "The game for this PC", game_note);
 
     bw := min(330 * S, c.w);

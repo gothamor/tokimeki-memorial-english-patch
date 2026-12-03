@@ -19,9 +19,9 @@ built and run on the Windows box before release.
 | Phase | What | State |
 |---|---|---|
 | M0 | Builds on macOS; `files_posix.jai`; `tokipatch-cli`; the app's tests; the Windows type-check | **Done** 2026-12-03: CLI output byte-identical to Python on arm64 and x86_64 (Rosetta); 5 app tests pass |
-| M1 | Launcher window (`window_macos.jai`, AppKit), Metal renderer (`metal.jai`, `shaders.metal`), the `--screen` harness | |
+| M1 | Launcher window (`window_macos.jai`, AppKit), Metal renderer (`metal.jai`, `shaders.metal`), the `--screen` harness | Builds and runs 2026-12-03 on arm64 and x86_64 (Rosetta): screenshots right at 1x/2x, live window draws; shared runtime compiles through `win32_posix.jai`. **Left:** input in the live window checked by hand |
 | M2 | Shell calls, file pickers on the main thread, sounds, CoreAudio output (`coreaudio.jai`, shared `audio_out.jai`), `posix_spawn`/`waitpid`, Move to Applications, host-OS wording, the `.app` bundle | |
-| M3 | Building the game: Xcode CLT lookup, `TK_EXPORT`, `-fno-strict-aliasing`, `game.dylib` (temp name + rename), hash file, `dlopen`; `recomp_test` | |
+| M3 | Building the game: Xcode CLT lookup, `TK_EXPORT`, `-fno-strict-aliasing`, `game.dylib` (temp name + rename), hash file, `dlopen`; `recomp_test` | **Done** 2026-12-03 (ahead of M2, on the user's request): `tkn build` on arm64 and x86_64, `recomp_test` passes, headless frame 1500 byte-identical on both CPUs. **Left:** a build from the launcher's window checked by hand |
 | M4 | The game plays: window, Metal presenter, pthread game thread (256 MB), mach timing, `CVDisplayLink` pacing, crash reports; frame dumps byte-identical to Windows | |
 | M5 | CRT and beam in Metal, neutral CRT/Esc-window interfaces, controllers (IOHID + GameController), GDB stub on POSIX sockets | |
 | M6 | Docs, AGENTS.md rows, README | |

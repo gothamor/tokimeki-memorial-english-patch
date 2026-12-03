@@ -317,7 +317,7 @@ files_load :: () {
               case "recent";       if files.recent.count < 10  array_add(*files.recent, copy_string(value));
               case "word_wrap";    files.note_no_wrap = number() == 0;
               case "music_view";   read_music_view(value);
-              case "open";         array_add(*system.reopen, copy_string(value));
+              case "open";         array_add(*desk_system.reopen, copy_string(value));
             }
         }
         free(text);
@@ -449,7 +449,7 @@ files_poll :: () {
 }
 
 files_flush :: () {
-    while files.ini_task && !task_finished(files.ini_task)  Sleep(2);
+    while files.ini_task && !task_finished(files.ini_task)  sleep_milliseconds(2);
     if files.ini_dirty && files.folder.count  write_entire_file(path_combine(files.folder, "desktop.ini"), files_ini_text());
     files.ini_dirty = false;
 }

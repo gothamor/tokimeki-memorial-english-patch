@@ -1113,8 +1113,9 @@ is the centered Japanese form, so English UI text uses `...`.
 The launcher and the PC version are being ported to macOS with Metal, for
 Apple Silicon and Intel Macs, released as **two separate builds** (never a
 universal binary). The phases are in NEXT_STEPS.md "Port the launcher and
-the PC version to macOS". So far only `tokipatch-cli` and the app's tests
-build there.
+the PC version to macOS". So far `tokipatch-cli`, the app's tests and the
+launcher build there, and the game builds (docs/native-port.md "Building
+the game on macOS"); it doesn't play yet (M4).
 
 Requirements: Jai for macOS (`jai-macos`, universal) and Xcode's command
 line tools (Jai links with Apple's `ld`). If macOS refuses to load a
@@ -1174,6 +1175,44 @@ explicit return type. `pictures/decode.jai`'s VLC table is
 `pictures_test`). A deliberate type error in `files_windows.jai` was
 reported, so a clean check means the Windows code still compiles; it
 still has to be built and run on Windows.
+
+**The launcher on macOS (M1, 2026-12-03).** `jai app/build.jai - debug`
+(or `arch -x86_64 ~/bin/jai/bin/jai-macos app/build.jai - debug`) builds
+`TokimekiPatcher` beside the CLI. The load lists in `gui.jai`,
+`native/src/common.jai` and `native/src/port.jai` pick a file per system;
+the macOS ones:
+
+| File | What it does |
+|---|---|
+| `app/src/platform/objc.jai` | Calls Objective-C: `objc_msg(obj, "selector:", R, args...)` / `objc_send` (no result) / `objc_rect` (an `NSRect` result: `objc_msgSend_stret` on x86-64), `ns_string`, `objc_define_class` for the window's own classes. `objc_msgSend` is looked up once with `dlsym`: a `#foreign` declaration clashes with the Objective_C module's (another type), which some module pulls in on x86-64. Frameworks reached only through `objc_msgSend` are `#library,system,link_always`. |
+| `app/src/platform/window_macos.jai` | The window (`window_windows.jai`'s procedures and globals): an `NSWindow` with a full-size content view and the title bar's buttons hidden, so the app draws its own chrome; clicks in `chrome_caption_height` go to `performWindowDragWithEvent` (a double click zooms), the edges are AppKit's. `window_dpi` is 96 × `backingScaleFactor`. Keys become Windows virtual-key codes, so `settings.ini` and remapped keys mean the same on both systems; Cmd acts as Ctrl, Option as Alt (menu mnemonics), Cmd+W as Alt+F4, Ctrl+click as a right click. Closing (the red button's place, Cmd+Q) sets `close_requested` and is refused to AppKit, so unsaved notes are asked about as on Windows. During a live resize an 8 ms timer in the common run-loop modes draws through `window_frame_callback`. `pick_file` from a worker thread runs `NSOpenPanel` on the main thread (`performSelectorOnMainThread`) and waits. `os_message_box` is an `NSAlert`; shell calls go through `NSWorkspace`. |
+| `app/src/render/metal.jai`, `shaders.metal` | The renderer (`d3d11.jai`'s interface). `shaders.metal` is `shaders.hlsl` translated by hand; its source is embedded and compiled at startup (`newLibraryWithSource`), so neither the build nor the player needs Metal's compiler. Check it with `xcrun -sdk macosx metal -c app/src/render/shaders.metal -o /dev/null`. Textures are *managed* and filled with `replaceRegion` (Intel Macs can't have shared textures); `renderer_capture` synchronizes with a blit and reads back with `getBytes`. Instances go into three shared buffers in turn, each waiting for its last command buffer. The `CAMetalLayer` is BGRA8 with an **sRGB colour space**, so macOS's colour management leaves the colours as drawn. There's no device loss on Metal (those procedures do nothing). |
+| `app/src/platform/install_macos.jai` | Not done (M2): the Add/Remove Programs page says to move the app in the Finder. |
+| `native/src/platform/win32_posix.jai` | The few Win32 calls the shared runtime makes, under their Windows names: events, semaphores, threads (with the stack size asked for; a thread's handle is signalled when it ends), `WaitForSingleObject`, the performance counter (nanoseconds), FILETIME. `runtime.jai`, `pacing.jai`, `debug.jai` (BSD sockets in Winsock's shapes), `display.jai` and `states.jai` keep one body each; a per-file `#if OS == .WINDOWS` picks the declarations. |
+| `native/src/platform/game_macos.jai` | Stands in for the game's window, presenter, CRT and Esc window until M4/M5: playing prints that it isn't ready (the game builds; the launcher's Play then shows that message). The Esc window (`game_menu.jai`), the Live Preview's CRT and the controllers (keyboard only) are Windows-only until then. |
+| `native/src/audio/coreaudio.jai`, `audio_out.jai` | The sound output (M2): `wasapi.jai`'s system-neutral half moved to `audio_out.jai`; `coreaudio.jai` feeds a DefaultOutput AudioUnit from it. |
+| `native/src/toolchain/process_posix.jai` | `run_tool` (`posix_spawnp`, a pipe, its own process group: a cancel kills the whole group), `start_detached`, `wait_process`. macOS has no job object: a launcher that crashes mid-build can leave a compiler running until it finishes. |
+
+Folders (`app_folder`): settings, notes, saves, the build and the Music and
+Image libraries in `~/Library/Application Support/` (`TokimekiPatcher`,
+`TokimekiNative`); not Caches, which macOS may empty (a rebuild takes
+minutes); logs in `~/Library/Logs/`.
+
+Two things to know when writing shared code: the desk's `system` global is
+`desk_system` (the POSIX module declares `system()`), and Basic declares
+`nanosleep` with another type than the POSIX module does, so calling
+`nanosleep` fails to compile: use `usleep` or `sleep_milliseconds`.
+
+**Checked (2026-12-03):** the launcher builds for arm64 and x86_64;
+`--screenshot` of `split` (2x), `ready`, `native-game`, `native-music` and
+`native-saves` (1x) look like the Windows ones, the x86_64 build under
+Rosetta the same (only the clock differs); the live window opened, drew and
+animated for a few seconds on both CPUs (first frame after 172 ms on
+arm64), with no input given. The app's tests, the Python tests and the
+Windows check pass. **Not tried yet:** anything done in the live window
+(resizing, dragging, the menus, typing, Cmd shortcuts, the file picker,
+dropping a `.cue`, patching from it), Retina/non-Retina moves, and the
+Intel build on a real Intel Mac.
 
 ## Installing on this PC (2026-12-03)
 

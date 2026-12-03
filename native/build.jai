@@ -30,12 +30,10 @@ build :: () {
     #if OS == .WINDOWS {
         ok := compile_native_shaders(compile_shader);
         if !ok { compiler_report("Compiling the presenter's shaders failed."); return; }
-    } else {
-        // The game's window, presenter, audio and input aren't ported yet
-        // (docs/native-port.md "macOS").
-        print("tkn isn't ported to this system yet.\n");
-        return;
     }
+    // On macOS, tkn builds the game (`tkn build`) and runs it headless; the
+    // window, presenter and controllers aren't ported yet (docs/native-port.md
+    // "macOS"), so `tkn play` says so.
 
     w := compiler_create_workspace("tkn");
     if !w { compiler_report("Couldn't create a workspace"); return; }
@@ -47,6 +45,7 @@ build :: () {
         set_optimization(*options, .VERY_OPTIMIZED);
         options.backend = .LLVM;
     }
+    #if CPU == .ARM64  options.backend = .LLVM;   // Jai's own backend makes only x86-64 code
     set_build_options(options, w);
     add_build_file(tprint("%src/tkn.jai", root), w);
 }

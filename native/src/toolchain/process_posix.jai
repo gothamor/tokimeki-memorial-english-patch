@@ -1,0 +1,127 @@
+// Running the build tools (clang) and the game's own process on macOS:
+// the same procedures as process_windows.jai, with posix_spawn. A tool runs
+// in its own process group, so cancelling stops it and anything it started.
+// (Windows also kills the tools when the launcher quits, through a job
+// object; macOS has nothing like it, so a launcher that crashes mid-build
+// can leave a compiler running until it finishes.)
+
+Process_Handle :: s32;   // a pid; 0 = none
+
+// Runs a tool and waits for it. `cancel` (set by another thread) stops it.
+// The output (stdout and stderr together) is in temporary storage.
+run_tool :: (args: [] string, cancel: *s32 = null) -> ok: bool, output: string, cancelled: bool {
+    if cancel && cancel.*  return false, "", true;
+    fds: [2] s32;
+    if pipe(*fds) != 0  return false, tprint("Couldn't create a pipe: %", os_error_string()), false;
+    read_end, write_end := fds[0], fds[1];
+    defer close(read_end);
+    fcntl(read_end, F_SETFL, O_NONBLOCK);
+
+    actions: *void;
+    posix_spawn_file_actions_init(*actions);
+    defer posix_spawn_file_actions_destroy(*actions);
+    posix_spawn_file_actions_adddup2(*actions, write_end, 1);
+    posix_spawn_file_actions_adddup2(*actions, write_end, 2);
+    attr: *void;
+    posix_spawnattr_init(*attr);
+    defer posix_spawnattr_destroy(*attr);
+    posix_spawnattr_setflags(*attr, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT);
+    posix_spawnattr_setpgroup(*attr, 0);   // its own group
+
+    pid: s32;
+    result := spawn(*pid, args, *actions, *attr);
+    close(write_end);   // only the child writes now: reads see the end when it exits
+    if result != 0  return false, tprint("Couldn't start %: %", args[0], to_string(strerror_p(result))), false;
+
+    b: String_Builder;
+    b.allocator = temp;
+    cancelled := false;
+    status: s32;
+    while true {
+        drain(read_end, *b);
+        done := waitpid(pid, *status, WNOHANG_);
+        if done == pid  break;
+        if done < 0 && errno() != EINTR  break;
+        if cancel && cancel.* && !cancelled {
+            kill(-pid, SIGTERM_);
+            cancelled = true;
+        }
+        usleep(10_000);
+    }
+    drain(read_end, *b);
+    return !cancelled && exit_code_of(status) == 0, builder_to_string(*b,, temp), cancelled;
+}
+
+// This program's own path (the launcher starts itself to play).
+own_exe_path :: () -> string { return os_executable_path(); }
+
+// Starts a program that lives on after this one (the game, from the
+// launcher), its output (crash reports) going to `log_path`. Returns its
+// pid; wait_process waits for it.
+start_detached :: (args: [] string, log_path: string) -> Process_Handle, error: string {
+    actions: *void;
+    posix_spawn_file_actions_init(*actions);
+    defer posix_spawn_file_actions_destroy(*actions);
+    log_c := to_c_string(log_path,, temp);
+    posix_spawn_file_actions_addopen(*actions, 1, log_c, O_WRONLY | O_CREAT | O_TRUNC, 0x1A4 /* 0644 */);
+    posix_spawn_file_actions_adddup2(*actions, 1, 2);
+    attr: *void;
+    posix_spawnattr_init(*attr);
+    defer posix_spawnattr_destroy(*attr);
+    posix_spawnattr_setflags(*attr, POSIX_SPAWN_CLOEXEC_DEFAULT);
+    pid: s32;
+    result := spawn(*pid, args, *actions, *attr);
+    if result != 0  return 0, tprint("Couldn't start the game: %", to_string(strerror_p(result)));
+    return pid, "";
+}
+
+// Waits for a process start_detached started; its exit code (128 + the
+// signal if one ended it).
+wait_process :: (process: Process_Handle) -> u32 {
+    status: s32;
+    while waitpid(process, *status, 0) < 0 {
+        if errno() != EINTR  return 1;
+    }
+    return exit_code_of(status);
+}
+
+#scope_file
+
+libsystem_p :: #library,system "libSystem";
+posix_spawnp :: (pid: *s32, file: *u8, actions: **void, attr: **void, argv: **u8, envp: **u8) -> s32 #foreign libsystem_p;
+posix_spawn_file_actions_init    :: (actions: **void) -> s32 #foreign libsystem_p;
+posix_spawn_file_actions_destroy :: (actions: **void) -> s32 #foreign libsystem_p;
+posix_spawn_file_actions_adddup2 :: (actions: **void, fd: s32, new_fd: s32) -> s32 #foreign libsystem_p;
+posix_spawn_file_actions_addopen :: (actions: **void, fd: s32, path: *u8, flags: s32, mode: u16) -> s32 #foreign libsystem_p;
+posix_spawnattr_init     :: (attr: **void) -> s32 #foreign libsystem_p;
+posix_spawnattr_destroy  :: (attr: **void) -> s32 #foreign libsystem_p;
+posix_spawnattr_setflags :: (attr: **void, flags: s16) -> s32 #foreign libsystem_p;
+posix_spawnattr_setpgroup :: (attr: **void, group: s32) -> s32 #foreign libsystem_p;
+_NSGetEnviron :: () -> ***u8 #foreign libsystem_p;
+strerror_p :: (code: s32) -> *u8 #foreign libsystem_p "strerror";
+
+POSIX_SPAWN_SETPGROUP       :: 0x0002;
+POSIX_SPAWN_CLOEXEC_DEFAULT :: 0x4000;
+WNOHANG_ :: 1;
+SIGTERM_ :: 15;
+
+spawn :: (pid: *s32, args: [] string, actions: **void, attr: **void) -> s32 {
+    argv := NewArray(args.count + 1, *u8,, temp);
+    for args  argv[it_index] = to_c_string(it,, temp);
+    argv[args.count] = null;
+    return posix_spawnp(pid, argv[0], actions, attr, argv.data, _NSGetEnviron().*);
+}
+
+drain :: (fd: s32, b: *String_Builder) {
+    buffer: [4096] u8;
+    while true {
+        n := read(fd, buffer.data, buffer.count);
+        if n <= 0  return;
+        append(b, buffer.data, n);
+    }
+}
+
+exit_code_of :: (status: s32) -> u32 {
+    if (status & 0x7F) == 0  return cast(u32) ((status >> 8) & 0xFF);   // exited
+    return cast(u32) (128 + (status & 0x7F));                          // a signal
+}

@@ -126,7 +126,7 @@ pictures_extract_work :: (task: *Task) {
     // One picture into the library (consumes p).
     save :: (p: *Picture, category: string, name: string, title: string, source: string, offset: s64) #expand {
         defer free_picture(p);
-        file := tprint("%\\%.png", category, name);
+        file := path_combine(category, tprint("%.png", name));
         out := path_combine(t.folder, file);
         if !write_png_rgba(out, p.w, p.h, p.rgba)  fail(tprint("Couldn't write %.", out));
         print_to_builder(*ini, "pic=%|%|%|%|%|%|%\n", category, file, title, p.w, p.h, source, offset);

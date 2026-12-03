@@ -29,19 +29,30 @@
 #import "System";
 #import "File_Utilities";
 #import "Clipboard";
-#import "Windows";
-#import "Windows_Utf8";
-#import "d3d11"()(INCLUDE_DEBUG_BINDINGS = false);
-#import "dxgi";
+#if OS == .WINDOWS {
+    #import "Windows";
+    #import "Windows_Utf8";
+    #import "d3d11"()(INCLUDE_DEBUG_BINDINGS = false);
+    #import "dxgi";
+    #load "platform/files_windows.jai";
+    #load "platform/window_windows.jai";
+    #load "platform/install_windows.jai";
+    #load "render/d3d11.jai";
+    GRAPHICS_FAILED :: "Couldn't start Direct3D 11. Please make sure your graphics drivers are installed.";
+} else {
+    #import "POSIX";
+    #load "platform/objc.jai";
+    #load "platform/files_posix.jai";
+    #load "platform/window_macos.jai";
+    #load "platform/install_macos.jai";
+    #load "render/metal.jai";
+    GRAPHICS_FAILED :: "Couldn't start Metal: this Mac can't draw the app.";
+}
 
 #load "version.jai";
-#load "platform/files_windows.jai";
-#load "platform/window_windows.jai";
-#load "platform/install_windows.jai";
 #load "patch/patch.jai";
 #load "render/draw.jai";
 #load "render/text.jai";
-#load "render/d3d11.jai";
 #load "render/png.jai";
 #load "ui/anim.jai";
 #load "ui/theme.jai";
@@ -72,7 +83,11 @@
 #load "ui/desk/apps/file_dialog.jai";
 #load "ui/desk/apps/find_text.jai";
 #load "ui/desk/apps/control.jai";
-#load "ui/desk/game_menu.jai";   // the game's Esc window (play mode)
+#if OS == .WINDOWS  #load "ui/desk/game_menu.jai";   // the game's Esc window (play mode)
+else {              // macOS: NEXT_STEPS.md, M5
+    game_menu_install :: () {}
+    game_menu_dim := true;
+}
 #load "ui/desk/apps/crt_preview.jai";
 #load "ui/desk/apps/help.jai";
 #load "ui/desk/apps/run.jai";
@@ -171,17 +186,17 @@ main :: () {
         phase_mark("app init (while the driver loads)");
         while true {
             done, ok := renderer_device_ready();
-            if done { if !ok { fatal("Couldn't start Direct3D 11. Please make sure your graphics drivers are installed."); return; } break; }
+            if done { if !ok { fatal(GRAPHICS_FAILED); return; } break; }
             window_pump(wait = false);
             // Closing while the driver loads: quit now (the loader thread
             // ends with the process).
-            if input.closing || input.close_requested { DestroyWindow(window_handle); exit(0); }
-            Sleep(1);
+            if input.closing || input.close_requested { window_destroy(); exit(0); }
+            sleep_milliseconds(1);
         }
-        phase_mark("D3D11 device");
+        phase_mark("graphics device");
     }
     if !renderer_init(window_handle) {
-        fatal("Couldn't start Direct3D 11. Please make sure your graphics drivers are installed.");
+        fatal(GRAPHICS_FAILED);
         return;
     }
     phase_mark("swap chain");
@@ -244,7 +259,7 @@ main :: () {
         }
     }
     app_shutdown();
-    DestroyWindow(window_handle);
+    window_destroy();
     if install_panel.start_installed_on_exit  install_open_installed();   // after settings and notes are written
 }
 
@@ -253,13 +268,12 @@ main :: () {
 install_mode :: (args: [] string) -> s32 {
     quiet := array_find(args, "--quiet");
     ok, error := install_launcher(desktop_shortcut = array_find(args, "--desktop-shortcut"));
-    title := utf8_to_wide(INSTALL_NAME);
     if !ok {
         if quiet  print("%\n", error);
-        else      MessageBoxW(null, utf8_to_wide(error), title, MB_OK | MB_ICONERROR);
+        else      os_message_box(INSTALL_NAME, error, .ERROR);
         return 1;
     }
-    if !quiet  MessageBoxW(null, utf8_to_wide(tprint("% is installed: it's in the Start menu.", INSTALL_NAME)), title, MB_OK | MB_ICONINFORMATION);
+    if !quiet  os_message_box(INSTALL_NAME, tprint("% is installed: it's in the Start menu.", INSTALL_NAME), .INFO);
     return 0;
 }
 
@@ -267,18 +281,17 @@ install_mode :: (args: [] string) -> s32 {
 // runs (the registered UninstallString). Asks first unless --quiet.
 uninstall_mode :: (args: [] string) -> s32 {
     quiet := array_find(args, "--quiet");
-    title := utf8_to_wide(INSTALL_NAME);
     if !quiet {
         text := tprint("Remove % from this PC?\n\nYour saves, settings, notes and the PC build are kept.", INSTALL_NAME);
-        if MessageBoxW(null, utf8_to_wide(text), title, MB_YESNO | MB_ICONQUESTION) != IDYES  return 0;
+        if !os_message_box(INSTALL_NAME, text, .QUESTION)  return 0;
     }
     ok, error := uninstall_launcher();
     if !ok {
         if quiet  print("%\n", error);
-        else      MessageBoxW(null, utf8_to_wide(error), title, MB_OK | MB_ICONERROR);
+        else      os_message_box(INSTALL_NAME, error, .ERROR);
         return 1;
     }
-    if !quiet  MessageBoxW(null, utf8_to_wide(tprint("% was removed from this PC.", INSTALL_NAME)), title, MB_OK | MB_ICONINFORMATION);
+    if !quiet  os_message_box(INSTALL_NAME, tprint("% was removed from this PC.", INSTALL_NAME), .INFO);
     return 0;
 }
 
@@ -322,7 +335,7 @@ play_mode :: (args: [] string) -> s32 {
 }
 
 fatal :: (message: string) {
-    MessageBoxW(null, utf8_to_wide(message), utf8_to_wide("Tokimeki Memorial English Patch"), MB_OK | MB_ICONERROR);
+    os_message_box("Tokimeki Memorial English Patch", message, .ERROR);
 }
 
 #scope_file
@@ -346,7 +359,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
     app_init(ifx begins_with(screen_name, "native") then "" else disc_arg);
     app.settings_path = "";   // pictures only: never touch the real settings
     // Let the scan finish so the found list is deterministic.
-    while !scan_finished()  Sleep(5);
+    while !scan_finished()  sleep_milliseconds(5);
     app_wait_for_tasks();
     if hover_side == "left"   { input.mouse_x = window_w * 0.25; input.mouse_y = window_h * 0.4; }
     if hover_side == "right"  { input.mouse_x = window_w * 0.75; input.mouse_y = window_h * 0.4; }
@@ -482,7 +495,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         // library in --output, or the user's own (only read).
         native_fake(.CURRENT);
         native_go(.PLAY);
-        music_dir_override = copy_string(ifx output_arg.count then output_arg else tprint("%\\TokimekiPatcher\\Music", env("LOCALAPPDATA")));
+        music_dir_override = copy_string(ifx output_arg.count then output_arg else path_combine(path_combine(app_folder(.LOCAL), "TokimekiPatcher"), "Music"));
         music_library_load(*music.lib);
         for music.lib.tracks  if it.kind == .XA { music.current = it_index; music.selected = it_index; music.position = it.seconds * 0.4; break; }
         // --hover paused | visuals[:STYLE] | mini[:visuals[:STYLE]]: the
@@ -525,7 +538,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         // with View > Smooth, "empty" the window with no library.
         native_fake(.CURRENT);
         native_go(.PLAY);
-        if hover_side != "empty"  pictures_dir_override = copy_string(ifx output_arg.count then output_arg else tprint("%\\TokimekiPatcher\\Pictures", env("LOCALAPPDATA")));
+        if hover_side != "empty"  pictures_dir_override = copy_string(ifx output_arg.count then output_arg else path_combine(path_combine(app_folder(.LOCAL), "TokimekiPatcher"), "Pictures"));
         else                     pictures_dir_override = copy_string("Z:\\no-pictures-here");
         w := open_image_viewer();
         if pictures.lib.ok {
@@ -533,7 +546,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             if hover_side == "portraits" || hover_side == "portrait"  for pictures.lib.categories  if it == "Portraits"  w.pics.category = it_index;
             if hover_side == "portrait"  pictures_show(w.pics, pictures_in_category(w.pics)[0]);
             thumbs_want(*pictures.thumbs);
-            while pictures.thumbs.task && pictures.thumbs.task.done < pictures.thumbs.task.results.count  Sleep(5);
+            while pictures.thumbs.task && pictures.thumbs.task.done < pictures.thumbs.task.results.count  sleep_milliseconds(5);
             thumbs_poll(*pictures.thumbs);
             if hover_side == "view" || hover_side == "smooth" || hover_side == "view:menu" {
                 pictures_show(w.pics, 0);
@@ -595,7 +608,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             app_frame(1.0 / 60.0);
             input_end_frame();
             reset_temporary_storage();
-            Sleep(16);
+            sleep_milliseconds(16);
         }
         print("patch finished: % in % s %\n", app.job.stage, formatFloat(app.result_seconds, trailing_width = 2), app.result_error);
     }
@@ -663,7 +676,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             // The picture's load (a worker) finished before the shot.
             w := desk_find_kind(.IMAGE_VIEWER);
             if w && w.pics && w.pics.load {
-                while !thread_is_done(*w.pics.load.thread, 0)  Sleep(5);
+                while !thread_is_done(*w.pics.load.thread, 0)  sleep_milliseconds(5);
                 array_reset_keeping_memory(*draw_list);
                 app_frame(dt);
                 input_end_frame();

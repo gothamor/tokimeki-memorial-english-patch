@@ -306,3 +306,25 @@ path_absolute :: (path: string) -> string {
     for parts { append(*builder, "/"); append(*builder, it); }
     return builder_to_string(*builder,, allocator = temp);
 }
+
+// Where the app keeps its files (temporary storage, "" if unknown):
+// SETTINGS for settings, notes and saves, LOCAL for what can be made again
+// (the game's build, the Music and Pictures libraries), LOGS for logs.
+// Callers add their own folder name. On macOS both SETTINGS and LOCAL are
+// ~/Library/Application Support: Caches may be emptied by the system, and
+// building the game again takes minutes.
+App_Folder :: enum u8 { SETTINGS; LOCAL; LOGS; }
+
+app_folder :: (kind: App_Folder) -> string {
+    home_c := getenv("HOME");
+    if !home_c  return "";
+    home := to_string(home_c);
+    if !home.count  return "";
+    #if OS == .MACOS {
+        if kind == .LOGS  return tprint("%/Library/Logs", home);
+        return tprint("%/Library/Application Support", home);
+    } else {
+        if kind == .SETTINGS  return tprint("%/.config", home);
+        return tprint("%/.local/share", home);
+    }
+}

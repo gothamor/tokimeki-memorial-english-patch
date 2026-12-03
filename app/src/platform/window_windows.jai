@@ -872,3 +872,24 @@ known_folder :: (which: Known_Folder) -> string {
     defer CoTaskMemFree(wide);
     return wide_to_utf8(wide);
 }
+
+// The window gone (before quitting).
+window_destroy :: () { DestroyWindow(window_handle); }
+
+// A message box of the system's (before or without the window).
+Message_Kind :: enum u8 { ERROR; INFO; QUESTION; }
+os_message_box :: (title: string, text: string, kind: Message_Kind) -> yes: bool {
+    flags := cast(u32) (MB_OK | MB_ICONINFORMATION);
+    if kind == .ERROR     flags = cast(u32) (MB_OK | MB_ICONERROR);
+    if kind == .QUESTION  flags = cast(u32) (MB_YESNO | MB_ICONQUESTION);
+    return MessageBoxW(null, utf8_to_wide(text,, allocator = temp), utf8_to_wide(title,, allocator = temp), flags) == IDYES;
+}
+
+// The monitor the window is on, in physical pixels, and the height of its
+// work area (without the taskbar). 0s if unknown.
+monitor_size :: () -> w: s64, h: s64, work_h: s64 {
+    mi: MONITORINFO;
+    mi.cbSize = size_of(MONITORINFO);
+    if !GetMonitorInfoW(MonitorFromWindow(window_handle, MONITOR_DEFAULTTONEAREST), *mi)  return 0, 0, 0;
+    return mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top, mi.rcWork.bottom - mi.rcWork.top;
+}

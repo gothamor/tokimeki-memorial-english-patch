@@ -97,10 +97,10 @@ music_playing :: () -> bool { return music.current >= 0 && !music.paused; }
 
 // The app is closing: stop the sound and let the thread go.
 music_shutdown :: () {
-    if music.extract { music.extract.cancel = true; while !task_finished(music.extract)  Sleep(5); free_music_task(music.extract); music.extract = null; }
+    if music.extract { music.extract.cancel = true; while !task_finished(music.extract)  sleep_milliseconds(5); free_music_task(music.extract); music.extract = null; }
     if !music.started  return;
     music_send(.QUIT);
-    while !thread_is_done(*music.thread, 0)  Sleep(2);
+    while !thread_is_done(*music.thread, 0)  sleep_milliseconds(2);
     thread_deinit(*music.thread);
     music.started = false;
 }
@@ -292,7 +292,7 @@ music_thread_proc :: (thread: *Thread) -> s64 {
                 if !out.count  break;
             }
         }
-        Sleep(5);
+        sleep_milliseconds(5);
         reset_temporary_storage();
     }
     array_free(out);

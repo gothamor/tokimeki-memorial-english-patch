@@ -159,39 +159,102 @@ debugger_start :: (port: u16) {
 
 #scope_file
 
-kernel32_dbg :: #system_library "kernel32";
-ws2_32 :: #system_library "ws2_32";
-CreateEventW_dbg :: (attributes: *void, manual_reset: s32, initial: s32, name: *u16) -> HANDLE #foreign kernel32_dbg "CreateEventW";
-SetEvent_dbg :: (event: HANDLE) -> s32 #foreign kernel32_dbg "SetEvent";
-ResetEvent_dbg :: (event: HANDLE) -> s32 #foreign kernel32_dbg "ResetEvent";
-Sleep_dbg :: (ms: u32) #foreign kernel32_dbg "Sleep";
-GetEnvironmentVariableA_dbg :: (name: *u8, buffer: *u8, size: u32) -> u32 #foreign kernel32_dbg "GetEnvironmentVariableA";
+#if OS == .WINDOWS {
+    kernel32_dbg :: #system_library "kernel32";
+    ws2_32 :: #system_library "ws2_32";
+    CreateEventW_dbg :: (attributes: *void, manual_reset: s32, initial: s32, name: *u16) -> HANDLE #foreign kernel32_dbg "CreateEventW";
+    SetEvent_dbg :: (event: HANDLE) -> s32 #foreign kernel32_dbg "SetEvent";
+    ResetEvent_dbg :: (event: HANDLE) -> s32 #foreign kernel32_dbg "ResetEvent";
+    Sleep_dbg :: (ms: u32) #foreign kernel32_dbg "Sleep";
+    GetEnvironmentVariableA_dbg :: (name: *u8, buffer: *u8, size: u32) -> u32 #foreign kernel32_dbg "GetEnvironmentVariableA";
 
-get_environment_variable_dbg :: (name: string) -> string {
-    buffer: [1024] u8;
-    n := GetEnvironmentVariableA_dbg(temp_c_string(name), buffer.data, buffer.count);
-    if n == 0 || n >= buffer.count  return "";
-    return copy_string(string.{n, buffer.data});
+    get_environment_variable_dbg :: (name: string) -> string {
+        buffer: [1024] u8;
+        n := GetEnvironmentVariableA_dbg(temp_c_string(name), buffer.data, buffer.count);
+        if n == 0 || n >= buffer.count  return "";
+        return copy_string(string.{n, buffer.data});
+    }
+
+    SOCKET_ :: u64;
+    INVALID_SOCKET_ :: 0xFFFF_FFFF_FFFF_FFFF;
+    sockaddr_in_ :: struct { family: u16; port: u16; addr: u32; zero: [8] u8; }
+    WSADATA_ :: struct { data: [512] u8; }
+    timeval_ :: struct { sec: s32; usec: s32; }
+    fd_set_ :: struct { count: u32; sockets: [64] SOCKET_; }
+
+    WSAStartup_  :: (version: u16, data: *WSADATA_) -> s32 #foreign ws2_32 "WSAStartup";
+    socket_      :: (af: s32, type: s32, protocol: s32) -> SOCKET_ #foreign ws2_32 "socket";
+    bind_        :: (s: SOCKET_, addr: *sockaddr_in_, len: s32) -> s32 #foreign ws2_32 "bind";
+    listen_      :: (s: SOCKET_, backlog: s32) -> s32 #foreign ws2_32 "listen";
+    accept_      :: (s: SOCKET_, addr: *void, len: *s32) -> SOCKET_ #foreign ws2_32 "accept";
+    recv_        :: (s: SOCKET_, buf: *u8, len: s32, flags: s32) -> s32 #foreign ws2_32 "recv";
+    send_        :: (s: SOCKET_, buf: *u8, len: s32, flags: s32) -> s32 #foreign ws2_32 "send";
+    closesocket_ :: (s: SOCKET_) -> s32 #foreign ws2_32 "closesocket";
+    select_      :: (n: s32, readfds: *fd_set_, writefds: *fd_set_, exceptfds: *fd_set_, timeout: *timeval_) -> s32 #foreign ws2_32 "select";
+    setsockopt_  :: (s: SOCKET_, level: s32, name: s32, value: *u8, len: s32) -> s32 #foreign ws2_32 "setsockopt";
+    htons_       :: (v: u16) -> u16 #foreign ws2_32 "htons";
+} else {
+    // POSIX (macOS): the same calls (platform/win32_posix.jai), and BSD
+    // sockets in Winsock's shapes, so the server below stays one body.
+    CreateEventW_dbg :: CreateEventW;
+    SetEvent_dbg     :: SetEvent;
+    ResetEvent_dbg   :: ResetEvent;
+    Sleep_dbg :: (ms: u32) { if ms  usleep(ms * 1000); else sched_yield(); }
+
+    get_environment_variable_dbg :: (name: string) -> string {
+        value := getenv(temp_c_string(name));
+        if !value  return "";
+        return copy_string(to_string(value));
+    }
+
+    libc_dbg :: #library,system "libc";
+    socket_bsd     :: (af: s32, type: s32, protocol: s32) -> s32 #foreign libc_dbg "socket";
+    bind_bsd       :: (s: s32, addr: *void, len: u32) -> s32 #foreign libc_dbg "bind";
+    listen_bsd     :: (s: s32, backlog: s32) -> s32 #foreign libc_dbg "listen";
+    accept_bsd     :: (s: s32, addr: *void, len: *u32) -> s32 #foreign libc_dbg "accept";
+    recv_bsd       :: (s: s32, buf: *void, len: u64, flags: s32) -> s64 #foreign libc_dbg "recv";
+    send_bsd       :: (s: s32, buf: *void, len: u64, flags: s32) -> s64 #foreign libc_dbg "send";
+    setsockopt_bsd :: (s: s32, level: s32, name: s32, value: *void, len: u32) -> s32 #foreign libc_dbg "setsockopt";
+
+    SOCKET_ :: u64;
+    INVALID_SOCKET_ :: 0xFFFF_FFFF_FFFF_FFFF;
+    sockaddr_in_ :: struct { len: u8 = 16; family: u8; port: u16; addr: u32; zero: [8] u8; }
+    WSADATA_ :: struct { data: [512] u8; }
+    timeval_ :: struct { sec: s32; usec: s32; }
+    fd_set_ :: struct { count: u32; sockets: [64] SOCKET_; }
+
+    WSAStartup_ :: (version: u16, data: *WSADATA_) -> s32 { return 0; }
+    socket_ :: (af: s32, type: s32, protocol: s32) -> SOCKET_ {
+        s := socket_bsd(af, type, protocol);
+        return ifx s < 0 then INVALID_SOCKET_ else cast(SOCKET_) s;
+    }
+    bind_   :: (s: SOCKET_, addr: *sockaddr_in_, len: s32) -> s32 { return bind_bsd(cast(s32) s, addr, cast(u32) len); }
+    listen_ :: (s: SOCKET_, backlog: s32) -> s32 { return listen_bsd(cast(s32) s, backlog); }
+    accept_ :: (s: SOCKET_, addr: *void, len: *s32) -> SOCKET_ {
+        c := accept_bsd(cast(s32) s, null, null);
+        if c < 0  return INVALID_SOCKET_;
+        one: s32 = 1;
+        setsockopt_bsd(c, 0xFFFF /* SOL_SOCKET */, 0x1022 /* SO_NOSIGPIPE */, *one, 4);   // a client gone: an error, not SIGPIPE
+        return cast(SOCKET_) c;
+    }
+    recv_ :: (s: SOCKET_, buf: *u8, len: s32, flags: s32) -> s32 { return cast(s32) recv_bsd(cast(s32) s, buf, cast(u64) len, flags); }
+    send_ :: (s: SOCKET_, buf: *u8, len: s32, flags: s32) -> s32 { return cast(s32) send_bsd(cast(s32) s, buf, cast(u64) len, flags); }
+    closesocket_ :: (s: SOCKET_) -> s32 { return close(cast(s32) s); }
+    // Only the read set, as the server uses it: the sockets left are the readable ones.
+    select_ :: (n: s32, readfds: *fd_set_, writefds: *fd_set_, exceptfds: *fd_set_, timeout: *timeval_) -> s32 {
+        fds: [64] pollfd;
+        for i: 0..readfds.count - 1  fds[i] = .{fd = cast(s32) readfds.sockets[i], events = POLLIN};
+        ms := ifx timeout then timeout.sec * 1000 + timeout.usec / 1000 else -1;
+        ready := poll(fds.data, cast(nfds_t) readfds.count, ms);
+        if ready <= 0  return ready;
+        kept: u32;
+        for i: 0..readfds.count - 1  if fds[i].revents { readfds.sockets[kept] = readfds.sockets[i]; kept += 1; }
+        readfds.count = kept;
+        return ready;
+    }
+    setsockopt_ :: (s: SOCKET_, level: s32, name: s32, value: *u8, len: s32) -> s32 { return setsockopt_bsd(cast(s32) s, level, name, value, cast(u32) len); }
+    htons_ :: (v: u16) -> u16 { return (v >> 8) | (v << 8); }
 }
-
-SOCKET_ :: u64;
-INVALID_SOCKET_ :: 0xFFFF_FFFF_FFFF_FFFF;
-sockaddr_in_ :: struct { family: u16; port: u16; addr: u32; zero: [8] u8; }
-WSADATA_ :: struct { data: [512] u8; }
-timeval_ :: struct { sec: s32; usec: s32; }
-fd_set_ :: struct { count: u32; sockets: [64] SOCKET_; }
-
-WSAStartup_  :: (version: u16, data: *WSADATA_) -> s32 #foreign ws2_32 "WSAStartup";
-socket_      :: (af: s32, type: s32, protocol: s32) -> SOCKET_ #foreign ws2_32 "socket";
-bind_        :: (s: SOCKET_, addr: *sockaddr_in_, len: s32) -> s32 #foreign ws2_32 "bind";
-listen_      :: (s: SOCKET_, backlog: s32) -> s32 #foreign ws2_32 "listen";
-accept_      :: (s: SOCKET_, addr: *void, len: *s32) -> SOCKET_ #foreign ws2_32 "accept";
-recv_        :: (s: SOCKET_, buf: *u8, len: s32, flags: s32) -> s32 #foreign ws2_32 "recv";
-send_        :: (s: SOCKET_, buf: *u8, len: s32, flags: s32) -> s32 #foreign ws2_32 "send";
-closesocket_ :: (s: SOCKET_) -> s32 #foreign ws2_32 "closesocket";
-select_      :: (n: s32, readfds: *fd_set_, writefds: *fd_set_, exceptfds: *fd_set_, timeout: *timeval_) -> s32 #foreign ws2_32 "select";
-setsockopt_  :: (s: SOCKET_, level: s32, name: s32, value: *u8, len: s32) -> s32 #foreign ws2_32 "setsockopt";
-htons_       :: (v: u16) -> u16 #foreign ws2_32 "htons";
 
 Connection :: struct {
     s:   SOCKET_;

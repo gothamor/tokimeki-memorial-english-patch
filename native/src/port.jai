@@ -1,7 +1,11 @@
 // The native port's sources, loaded by tkn (common.jai), its tests and the
 // launcher (app/src/gui.jai). Whoever loads this also imports the modules
-// common.jai imports and loads the shared app files (files_windows.jai,
-// patch/patch.jai, render/png.jai).
+// common.jai imports and loads the shared app files (files_windows.jai or
+// files_posix.jai, patch/patch.jai, render/png.jai).
+//
+// On macOS the game's window, presenter, CRT display and Esc window aren't
+// ported yet (NEXT_STEPS.md, macOS M4 and M5): platform/game_macos.jai
+// stands in for them, so the launcher builds; playing says it isn't ready.
 
 #load "vdisc.jai";
 #load "recomp/mips.jai";
@@ -10,7 +14,7 @@
 #load "recomp/recompile.jai";
 #load "toolchain/sha256.jai";
 #load "toolchain/inflate.jai";
-#load "toolchain/http_windows.jai";
+#if OS == .WINDOWS  #load "toolchain/http_windows.jai";
 #load "toolchain/toolchain.jai";
 #load "runtime/abi.jai";
 #load "runtime/runtime.jai";
@@ -32,23 +36,37 @@
 #load "render/pacing.jai";
 #load "input/input.jai";
 #load "audio/gauss.jai";
-#load "audio/wasapi.jai";
+#load "audio/audio_out.jai";
+#if OS == .WINDOWS  #load "audio/wasapi.jai";
+else                #load "audio/coreaudio.jai";
 #load "audio/spu.jai";
 #load "audio/cd.jai";
 #load "render/crt_looks.jai";
 #load "settings.jai";
-#load "render/crt_d3d11.jai";
-#load "render/beam_d3d11.jai";
-#load "render/present_d3d11.jai";
-#load "render/overlay.jai";
-#load "platform/game_window.jai";
-#load "toolchain/process_windows.jai";
+#if OS == .WINDOWS {
+    #load "render/crt_d3d11.jai";
+    #load "render/beam_d3d11.jai";
+    #load "render/present_d3d11.jai";
+    #load "render/overlay.jai";
+    #load "platform/game_window.jai";
+    #load "toolchain/process_windows.jai";
+} else {
+    #load "platform/win32_posix.jai";
+    #load "platform/game_macos.jai";
+    #load "toolchain/process_posix.jai";
+}
 #load "launch.jai";
 
 // An environment variable, in temporary storage ("" if unset).
 env :: (name: string) -> string {
-    value := _wgetenv(cast(*s16) utf8_to_wide(name,, temp));
-    if !value  return "";
-    return wide_to_utf8(cast(*u16) value,, temp);
+    #if OS == .WINDOWS {
+        value := _wgetenv(cast(*s16) utf8_to_wide(name,, temp));
+        if !value  return "";
+        return wide_to_utf8(cast(*u16) value,, temp);
+    } else {
+        value := getenv(to_c_string(name,, temp));
+        if !value  return "";
+        return copy_temporary_string(to_string(value));
+    }
 }
 

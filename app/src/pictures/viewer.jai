@@ -41,7 +41,7 @@ pictures_poll :: () {
 pictures_shutdown :: () {
     if pictures.extract {
         pictures.extract.cancel = true;
-        while !task_finished(pictures.extract)  Sleep(5);
+        while !task_finished(pictures.extract)  sleep_milliseconds(5);
         free_pictures_task(pictures.extract);
         pictures.extract = null;
     }
@@ -101,7 +101,7 @@ thumbs_want :: (c: *Thumb_Cache) {
 thumbs_reset :: (c: *Thumb_Cache) {
     if c.task {
         c.task.cancel = true;
-        while !task_finished(c.task)  Sleep(2);
+        while !task_finished(c.task)  sleep_milliseconds(2);
         thumb_task_free(c.task);
         c.task = null;
     }

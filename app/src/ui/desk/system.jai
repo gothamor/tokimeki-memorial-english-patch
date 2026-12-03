@@ -3,7 +3,7 @@
 // the shutdown screen, the Shut Down dialog, and the windows that were
 // open last time coming back.
 
-system: struct {
+desk_system: struct {
     calendar:     bool;           // the clock's calendar is open
     calendar_rect: Rect;
     balloons:     [..] Balloon;
@@ -34,18 +34,18 @@ Balloon :: struct {
 
 desk_balloon :: (title: string, text: string, icon := Icon_Kind.APP, action := Desk_Action.NONE) {
     // One at a time, as Windows does: the newest replaces the one showing.
-    for system.balloons { free(it.title); free(it.text); }
-    array_reset_keeping_memory(*system.balloons);
-    array_add(*system.balloons, .{copy_string(title), copy_string(text), icon, action, ui.time});
+    for desk_system.balloons { free(it.title); free(it.text); }
+    array_reset_keeping_memory(*desk_system.balloons);
+    array_add(*desk_system.balloons, .{copy_string(title), copy_string(text), icon, action, ui.time});
 }
 
 draw_balloons :: () {
-    if !system.balloons.count || !desk_interactive()  return;
+    if !desk_system.balloons.count || !desk_interactive()  return;
     S := ui_scale();
-    b := *system.balloons[0];
+    b := *desk_system.balloons[0];
     age := ui.time - b.at;
     LIFE :: 8.0;
-    if age > LIFE { free(b.title); free(b.text); array_reset_keeping_memory(*system.balloons); return; }
+    if age > LIFE { free(b.title); free(b.text); array_reset_keeping_memory(*desk_system.balloons); return; }
     alpha := clamp(age / 0.2, 0, 1) * clamp((LIFE - age) / 0.5, 0, 1);
     old := global_alpha;
     defer global_alpha = old;
@@ -70,7 +70,7 @@ draw_balloons :: () {
     if input.mouse_pressed && contains(r, input.mouse_x, input.mouse_y) && !menu_is_open() && !desk.modal {
         action := ifx contains(close, input.mouse_x, input.mouse_y) then Desk_Action.NONE else b.action;
         free(b.title); free(b.text);
-        array_reset_keeping_memory(*system.balloons);
+        array_reset_keeping_memory(*desk_system.balloons);
         input.mouse_pressed = false;   // (not also a click on what's under it)
         if action != .NONE  desk_do(action);
     }
@@ -102,17 +102,17 @@ draw_tray_icons :: (x_right: float, cy: float) -> float {
     return 22 * S;
 }
 
-toggle_calendar :: () { system.calendar = !system.calendar; }
+toggle_calendar :: () { desk_system.calendar = !desk_system.calendar; }
 
 draw_calendar_popup :: () {
-    if !system.calendar  return;
-    if !desk_interactive() { system.calendar = false; return; }
+    if !desk_system.calendar  return;
+    if !desk_interactive() { desk_system.calendar = false; return; }
     S := ui_scale();
     W := cast(float) window_w;
     H := cast(float) window_h;
     now := to_calendar(current_time_consensus(), .LOCAL);
     r := Rect.{W - 262 * S, H - TASKBAR_H * S - 276 * S, 254 * S, 268 * S};
-    system.calendar_rect = r;
+    desk_system.calendar_rect = r;
     draw_shadow(r, 0, 6 * S, rgb(0x05303D, 0.35), 3 * S);
     draw_rect(r, Desk.face, border = 1 * S, border_color = Desk.dark);
     time := clock_text(now, files.display.clock_24h, seconds = true);
@@ -126,7 +126,7 @@ draw_calendar_popup :: () {
     draw_month(grid, now);
     // A click anywhere else closes it (the clock's own click toggles it).
     if (input.mouse_pressed || input.right_pressed) && !contains(r, input.mouse_x, input.mouse_y) && input.mouse_y < H - TASKBAR_H * S
-        system.calendar = false;
+        desk_system.calendar = false;
 }
 
 // --- Activity, the screen saver, the boot and shutdown screens ---
@@ -138,38 +138,38 @@ draw_calendar_popup :: () {
 // open last time. With "Skip the startup screen" (Display Properties, on by
 // default) the sound and the windows come at once.
 system_boot :: () {
-    if !files.display.skip_boot { system.boot_at = ui.time; return; }
-    system.boot_at = -100;
+    if !files.display.skip_boot { desk_system.boot_at = ui.time; return; }
+    desk_system.boot_at = -100;
     play_system_sound(.START);
     reopen_windows();
 }
 
 system_frame :: () {
-    moved := abs(input.mouse_x - system.last_mouse.x) + abs(input.mouse_y - system.last_mouse.y) > 2;
-    system.last_mouse = .{input.mouse_x, input.mouse_y};
+    moved := abs(input.mouse_x - desk_system.last_mouse.x) + abs(input.mouse_y - desk_system.last_mouse.y) > 2;
+    desk_system.last_mouse = .{input.mouse_x, input.mouse_y};
     active := moved || input.mouse_pressed || input.right_pressed || input.key_count > 0 || input.text_count > 0 || input.wheel != 0 || input.mouse_down;
-    if active  system.last_input = ui.time;
-    if !desk_interactive() { system.saver = false; return; }
+    if active  desk_system.last_input = ui.time;
+    if !desk_interactive() { desk_system.saver = false; return; }
 
     // Starting ときめき OS: once a session, the first time the PC side opens.
-    if !system.booted { system.booted = true; system_boot(); }
-    booting := ui.time - system.boot_at < BOOT_SECONDS;
-    if booting && (input.mouse_pressed || input.key_count > 0)  system.boot_at = ui.time - BOOT_SECONDS;   // skipped
-    if !booting && system.boot_at > 0 && ui.time - system.boot_at < BOOT_SECONDS + 0.1 {
+    if !desk_system.booted { desk_system.booted = true; system_boot(); }
+    booting := ui.time - desk_system.boot_at < BOOT_SECONDS;
+    if booting && (input.mouse_pressed || input.key_count > 0)  desk_system.boot_at = ui.time - BOOT_SECONDS;   // skipped
+    if !booting && desk_system.boot_at > 0 && ui.time - desk_system.boot_at < BOOT_SECONDS + 0.1 {
         play_system_sound(.START);
-        system.boot_at = -100;
+        desk_system.boot_at = -100;
         reopen_windows();
     }
-    if booting || system.saver || ui.time - system.down_at < DOWN_SECONDS + 0.3 {
-        if system.saver && active && ui.time - system.saver_from > 0.5  system.saver = false;
+    if booting || desk_system.saver || ui.time - desk_system.down_at < DOWN_SECONDS + 0.3 {
+        if desk_system.saver && active && ui.time - desk_system.saver_from > 0.5  desk_system.saver = false;
         swallow_input();
         return;
     }
     d := files.display;
-    if d.saver > 0 && !nat.play && !window_minimized && ui.time - system.last_input > d.saver_minutes * 60.0 {
-        system.saver = true;
-        system.saver_kind = d.saver;
-        system.saver_from = ui.time;
+    if d.saver > 0 && !nat.play && !window_minimized && ui.time - desk_system.last_input > d.saver_minutes * 60.0 {
+        desk_system.saver = true;
+        desk_system.saver_kind = d.saver;
+        desk_system.saver_from = ui.time;
         menu_close();
     }
 }
@@ -177,10 +177,10 @@ system_frame :: () {
 // Starts the screen saver now (Display Properties' Preview).
 saver_preview :: (kind: s32) {
     if kind <= 0  return;
-    system.saver = true;
-    system.saver_kind = kind;
-    system.saver_from = ui.time;
-    system.last_input = ui.time;
+    desk_system.saver = true;
+    desk_system.saver_kind = kind;
+    desk_system.saver_from = ui.time;
+    desk_system.last_input = ui.time;
 }
 
 swallow_input :: () {
@@ -199,23 +199,23 @@ draw_system_overlay :: () {
     if !desk_interactive()  return;
     S := ui_scale();
     full := Rect.{0, 0, cast(float) window_w, cast(float) window_h};
-    if system.saver {
-        fade := clamp((ui.time - system.saver_from) / 0.6, 0, 1);
+    if desk_system.saver {
+        fade := clamp((ui.time - desk_system.saver_from) / 0.6, 0, 1);
         old := global_alpha;
         global_alpha = fade;
-        draw_saver(system.saver_kind, full, ui.time - system.saver_from);
+        draw_saver(desk_system.saver_kind, full, ui.time - desk_system.saver_from);
         global_alpha = old;
     }
     // (under the app's own title bar, which stays usable)
     screen := Rect.{0, CAPTION_HEIGHT * S, full.w, full.h - CAPTION_HEIGHT * S};
-    boot := ui.time - system.boot_at;
+    boot := ui.time - desk_system.boot_at;
     if boot >= 0 && boot < BOOT_SECONDS + 0.5  draw_boot_screen(screen, boot);
-    down := ui.time - system.down_at;
+    down := ui.time - desk_system.down_at;
     if down >= 0 && down < DOWN_SECONDS + 0.3 {
         draw_down_screen(screen, down);
-        if down >= DOWN_SECONDS && system.down_then != .NONE {
-            choice := system.down_then;
-            system.down_then = .NONE;
+        if down >= DOWN_SECONDS && desk_system.down_then != .NONE {
+            choice := desk_system.down_then;
+            desk_system.down_then = .NONE;
             if choice == {
               case .SHUT_DOWN; input.close_requested = true;
               case .RESTART;   system_boot();   // and it starts again
@@ -254,7 +254,7 @@ draw_down_screen :: (r: Rect, t: float) {
     cx, cy := r.x + r.w / 2, r.y + r.h * 0.45;
     hr := 40 * S * (1 - 0.3 * clamp(t / DOWN_SECONDS, 0, 1));
     draw_shape(.HEART, .{cx - hr, cy - hr * 0.9, 2 * hr, 2 * hr * 0.92}, .{fill = rgb(0xFF7EB6, 0.8)});
-    text := ifx system.down_then == .RESTART || (system.down_then == .NONE && system.boot_at > system.down_at) then "ときめき OS is restarting..." else "ときめき OS is shutting down...";
+    text := ifx desk_system.down_then == .RESTART || (desk_system.down_then == .NONE && desk_system.boot_at > desk_system.down_at) then "ときめき OS is restarting..." else "ときめき OS is shutting down...";
     draw_text_centered(text, cx, cy + 60 * S, Text_Style.{font = .HEAVY, size = 18 * S, color = rgb(0xFFFFFF)});
     draw_text_centered("See you soon ♥", cx, cy + 92 * S, Text_Style.{font = .BOLD, size = 13 * S, color = rgb(0xA4E6EE)});
 }
@@ -375,8 +375,8 @@ shutdown_do :: (choice: Shutdown_Choice) {
         // Notes not saved are asked about first (then the app closes).
         if !app_request_close()  return;
         play_system_sound(.SHUT_DOWN);
-        system.down_at = ui.time;
-        system.down_then = .SHUT_DOWN;
+        desk_system.down_at = ui.time;
+        desk_system.down_then = .SHUT_DOWN;
       case .RESTART;
         for desk.wins  if it.kind == .NOTEPAD && !it.closed && notepad_modified(it) {
             desk_message(.INFO, "Restart", "Save or close the notes you're writing first, then restart.");
@@ -388,8 +388,8 @@ shutdown_do :: (choice: Shutdown_Choice) {
         desk.focus = -1;
         menu_close();
         files_refresh();
-        system.down_at = ui.time;
-        system.down_then = .RESTART;
+        desk_system.down_at = ui.time;
+        desk_system.down_then = .RESTART;
     }
 }
 
@@ -430,7 +430,7 @@ open_window_lines :: (b: *String_Builder) {
 
 // After the boot screen: they open again, where they were.
 reopen_windows :: () {
-    for line: system.reopen {
+    for line: desk_system.reopen {
         bar := find_index_from_left(line, #char "|");
         if bar < 0  continue;
         key := slice(line, 0, bar);
@@ -473,8 +473,8 @@ reopen_windows :: () {
           case;         desk_open_window(kind);
         }
     }
-    for system.reopen  free(it);
-    array_reset_keeping_memory(*system.reopen);
+    for desk_system.reopen  free(it);
+    array_reset_keeping_memory(*desk_system.reopen);
     // The launcher stays in front, as it was the window last used to start.
     if desk.launcher { desk.launcher.closed = false; desk_raise(desk.launcher); desk.focus = desk.launcher.id; }
 }

@@ -40,9 +40,9 @@ pictures_dir_override: string;   // --pictures (development): another folder
 pictures_folder :: () -> string {
     if pictures_dir_override.count  return pictures_dir_override;
     if !app.settings_path.count  return "";
-    local := env("LOCALAPPDATA");
+    local := app_folder(.LOCAL);
     if !local.count  return "";
-    return tprint("%\\TokimekiPatcher\\Pictures", local);
+    return path_combine(path_combine(local, "TokimekiPatcher"), "Pictures");
 }
 
 picture_library_free :: (lib: *Picture_Library) {
@@ -118,7 +118,7 @@ pictures_dev_mode :: (args: [] string) -> s32 {
         if !ok { print("bundle: %\n", error); return 1; }
         started := seconds_since_init();
         t := start_pictures_extract(args[3], *bundle);
-        while !task_finished(t)  Sleep(50);
+        while !task_finished(t)  sleep_milliseconds(50);
         if !t.ok { print("Failed: %\n", t.error); return 1; }
         print("Extracted % pictures to % in % s (% skipped)\n", t.written, t.folder, seconds_since_init() - started, t.skipped);
         for t.problems  print("  %\n", it);

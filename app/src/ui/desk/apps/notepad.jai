@@ -22,7 +22,7 @@ notepad_save :: (w: *Desk_Win, wait := false) {
 
 // Its save still being written, finished.
 notepad_wait :: (w: *Desk_Win) {
-    while w.save && !task_finished(w.save)  Sleep(2);
+    while w.save && !task_finished(w.save)  sleep_milliseconds(2);
     if w.save { free_settings_task(w.save); w.save = null; }
 }
 

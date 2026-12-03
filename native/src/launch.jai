@@ -2,23 +2,22 @@
 // where things go, whether game.dll is current, and the launcher's play
 // mode (`TokimekiPatcher.exe --play <disc>`, the game in its own process).
 
-default_saves_dir :: () -> string {
-    appdata := env("APPDATA");
-    if !appdata.count  appdata = ".";
-    return copy_string(tprint("%\\TokimekiNative\\saves", appdata));
-}
+default_saves_dir :: () -> string { return native_path(.SETTINGS, "saves"); }
 
-default_build_dir :: () -> string {
-    local := env("LOCALAPPDATA");
-    if !local.count  local = ".";
-    return copy_string(tprint("%\\TokimekiNative\\build", local));
-}
+// On macOS one folder per CPU, so the Apple Silicon and Intel launchers
+// (one under Rosetta) don't rebuild over each other.
+#if OS == .WINDOWS  default_build_dir :: () -> string { return native_path(.LOCAL, "build"); }
+else #if CPU == .ARM64  default_build_dir :: () -> string { return native_path(.LOCAL, "build/arm64"); }
+else                default_build_dir :: () -> string { return native_path(.LOCAL, "build/x86_64"); }
 
 // The game's output (crash reports) when the launcher starts it.
-default_play_log :: () -> string {
-    local := env("LOCALAPPDATA");
-    if !local.count  local = ".";
-    return copy_string(tprint("%\\TokimekiNative\\last_play.log", local));
+default_play_log :: () -> string { return native_path(.LOGS, "last_play.log"); }
+
+// `name` in the native version's folder of that kind (heap).
+native_path :: (kind: App_Folder, name: string) -> string {
+    base := app_folder(kind);
+    if !base.count  base = ".";
+    return copy_string(path_combine(path_combine(base, "TokimekiNative"), name));
 }
 
 Game_Build_State :: enum u8 {
@@ -27,17 +26,26 @@ Game_Build_State :: enum u8 {
     CURRENT;
 }
 
-// Whether `build_dir`'s game.dll was made from this disc and bundle. Loads
-// the DLL to read its hash, then unloads it (so it can be rebuilt).
+// Whether `build_dir`'s game library was made from this disc and bundle.
+// Windows loads game.dll to read its hash, then unloads it (so it can be
+// rebuilt); macOS reads the hash file the build writes beside game.dylib
+// (dlclose may leave a library loaded).
 game_build_state :: (vd: *Virtual_Disc, build_dir: string) -> Game_Build_State, problem: string {
     expected, problem := expected_code_hash(vd, HOOKS_TXT);
     if problem  return .MISSING, problem;
-    dll := tprint("%/game.dll", build_dir);
+    dll := tprint("%/%", build_dir, GAME_LIBRARY);
     if os_path_kind(dll) != .FILE  return .MISSING, "";
-    game, ok := load_game_dll(dll);
-    if !ok  return .OUT_OF_DATE, "";
-    FreeLibrary(game.handle);
-    return ifx game.code_hash == expected then Game_Build_State.CURRENT else .OUT_OF_DATE, "";
+    #if OS == .WINDOWS {
+        game, ok := load_game_dll(dll);
+        if !ok  return .OUT_OF_DATE, "";
+        library_close(game.handle);
+        hash := game.code_hash;
+    } else {
+        hash, ok := read_entire_file(tprint("%/%", build_dir, GAME_HASH_FILE),, temp);
+        if !ok  return .OUT_OF_DATE, "";
+        hash = trim(hash);
+    }
+    return ifx hash == expected then Game_Build_State.CURRENT else .OUT_OF_DATE, "";
 }
 
 // The launcher's play mode: the disc's game.dll must be current (the
@@ -52,12 +60,12 @@ play_built_game :: (disc_path: string, build_dir: string, saves_dir: string) -> 
     print("Disc: % (%)\n", check.disc.track1_path, ifx vd.patch then "original, English applied in memory" else "already English");
     expected, hash_problem := expected_code_hash(*vd, HOOKS_TXT);
     if hash_problem { print("%\n", hash_problem); return 1; }
-    dll := copy_string(tprint("%/game.dll", build_dir));
+    dll := copy_string(tprint("%/%", build_dir, GAME_LIBRARY));
     game, ok, error := load_game_dll(dll);
     if !ok { print("%\n", error); return 1; }
     if game.code_hash != expected { print("% doesn't match this disc and patch; build it again\n", dll); return 1; }
     runtime.memcards.saves_dir = saves_dir;
-    print("game.dll: % modules, % hooks\nMemory cards: %\n", game.module_count, game.hook_names.count, saves_dir);
+    print("%: % modules, % hooks\nMemory cards: %\n", GAME_LIBRARY, game.module_count, game.hook_names.count, saves_dir);
     init_ok, init_error := runtime_init(*vd, *game);
     if !init_ok { print("%\n", init_error); return 1; }
     runtime_play();   // ends the process

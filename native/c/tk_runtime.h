@@ -3,7 +3,7 @@
  * Hand-written and committed; it holds no game code. Every generated C file
  * includes it. The layouts of Tk and Tk_Api must match
  * native/src/runtime/abi.jai exactly (tk_abi_check verifies the sizes and
- * offsets when game.dll is loaded).
+ * offsets when game.dll or game.dylib is loaded).
  *
  * Compiled freestanding: no headers, no CRT, no imports. */
 
@@ -20,6 +20,15 @@ typedef unsigned long long u64;
 typedef signed long long   s64;
 
 #define TK_ABI_VERSION 4
+
+/* An entry point the runtime looks up (tk_run, tk_code_hash...): exported
+ * from game.dll on Windows, visible in game.dylib on macOS (everything else
+ * is hidden there, -fvisibility=hidden). */
+#ifdef _WIN32
+#define TK_EXPORT __declspec(dllexport)
+#else
+#define TK_EXPORT __attribute__((visibility("default")))
+#endif
 
 typedef struct Tk Tk;
 

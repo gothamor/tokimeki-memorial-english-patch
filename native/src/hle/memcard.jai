@@ -61,7 +61,7 @@ memcards_flush :: (now := false) {
         if !now && runtime.libetc.vblanks - c.changed_frame < CARD_WRITE_DELAY  continue;
         tmp := tprint("%.tmp", c.path);
         if !write_entire_file(tmp, c.data.data, c.data.count) { print("Can't write %\n", tmp); continue; }
-        if !MoveFileExW(utf8_to_wide(tmp,, temp), utf8_to_wide(c.path,, temp), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) {
+        if !card_replace(tmp, c.path) {
             print("Can't replace %\n", c.path);
             continue;
         }
@@ -80,7 +80,7 @@ import_card :: (source: string, saves_dir: string, slot: s64) -> bool, string {
     dest := tprint("%/card%.mcd", saves_dir, slot + 1);
     if file_exists(dest) {
         backup := tprint("%.bak", dest);
-        if !MoveFileExW(utf8_to_wide(dest,, temp), utf8_to_wide(backup,, temp), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+        if !card_replace(dest, backup)
             return false, tprint("Can't keep the old card as %", backup);
         print("The old card is kept as %\n", backup);
     }
@@ -275,7 +275,15 @@ card_format :: (path: string) -> s32 {
 }
 
 #scope_file
-kernel32_card :: #system_library "kernel32";
-MOVEFILE_REPLACE_EXISTING :: 0x1;
-MOVEFILE_WRITE_THROUGH    :: 0x8;
-MoveFileExW :: (from: *u16, to: *u16, flags: u32) -> s32 #foreign kernel32_card;
+// Replaces `to` with `from`, written through to the disk.
+#if OS == .WINDOWS {
+    card_replace :: (from: string, to: string) -> bool {
+        return MoveFileExW(utf8_to_wide(from,, temp), utf8_to_wide(to,, temp), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    }
+    kernel32_card :: #system_library "kernel32";
+    MOVEFILE_REPLACE_EXISTING :: 0x1;
+    MOVEFILE_WRITE_THROUGH    :: 0x8;
+    MoveFileExW :: (from: *u16, to: *u16, flags: u32) -> s32 #foreign kernel32_card;
+} else {
+    card_replace :: (from: string, to: string) -> bool { return os_move_replace(from, to); }
+}

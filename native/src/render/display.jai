@@ -152,12 +152,19 @@ pace_frame :: () {
     frame_stats(now, freq, remaining);
     if remaining <= 0  return;
     // Sleep for most of it, then spin the last half millisecond.
-    if !s.timer  s.timer = CreateWaitableTimerExW(null, null, 0x2 /* HIGH_RESOLUTION */, 0x1F0003 /* TIMER_ALL_ACCESS */);
     spin := freq / 2000;
-    if remaining > spin && s.timer {
-        due: s64 = -((remaining - spin) * 10_000_000 / freq);   // relative, in 100 ns units
-        SetWaitableTimer(s.timer, *due, 0, null, null, 0);
-        WaitForSingleObject(s.timer, 0xFFFF_FFFF);
+    #if OS == .WINDOWS {
+        if !s.timer  s.timer = CreateWaitableTimerExW(null, null, 0x2 /* HIGH_RESOLUTION */, 0x1F0003 /* TIMER_ALL_ACCESS */);
+        if remaining > spin && s.timer {
+            due: s64 = -((remaining - spin) * 10_000_000 / freq);   // relative, in 100 ns units
+            SetWaitableTimer(s.timer, *due, 0, null, null, 0);
+            WaitForSingleObject(s.timer, 0xFFFF_FFFF);
+        }
+    } else {
+        if remaining > spin {
+            wait := cast(s64) ((cast(float64) (remaining - spin) / freq) * 1_000_000_000);
+            usleep(cast(u32) (wait / 1000));
+        }
     }
     while true {
         QueryPerformanceCounter_(*now);
@@ -331,8 +338,13 @@ mouse_step :: (want: s32, speed: s32) -> s32 {
 }
 
 #scope_file
-kernel32_screen :: #system_library "kernel32";
-CreateWaitableTimerExW :: (attributes: *void, name: *u16, flags: u32, access: u32) -> HANDLE #foreign kernel32_screen;
-SetWaitableTimer :: (timer: HANDLE, due: *s64, period: s32, routine: *void, arg: *void, resume: s32) -> s32 #foreign kernel32_screen;
-QueryPerformanceCounter_   :: (count: *s64) -> s32 #foreign kernel32_screen "QueryPerformanceCounter";
-QueryPerformanceFrequency_ :: (freq: *s64) -> s32 #foreign kernel32_screen "QueryPerformanceFrequency";
+#if OS == .WINDOWS {
+    kernel32_screen :: #system_library "kernel32";
+    CreateWaitableTimerExW :: (attributes: *void, name: *u16, flags: u32, access: u32) -> HANDLE #foreign kernel32_screen;
+    SetWaitableTimer :: (timer: HANDLE, due: *s64, period: s32, routine: *void, arg: *void, resume: s32) -> s32 #foreign kernel32_screen;
+    QueryPerformanceCounter_   :: (count: *s64) -> s32 #foreign kernel32_screen "QueryPerformanceCounter";
+    QueryPerformanceFrequency_ :: (freq: *s64) -> s32 #foreign kernel32_screen "QueryPerformanceFrequency";
+} else {
+    QueryPerformanceCounter_   :: QueryPerformanceCounter;     // platform/win32_posix.jai
+    QueryPerformanceFrequency_ :: QueryPerformanceFrequency;
+}

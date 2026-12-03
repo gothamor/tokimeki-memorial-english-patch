@@ -269,3 +269,16 @@ path_absolute :: (path: string) -> string {
     if got == 0  return path;
     return wide_to_utf8(buffer, cast(s32) got,, allocator = temp);
 }
+
+// Where the app keeps its files (temporary storage, "" if unknown):
+// SETTINGS for settings, notes and saves (%APPDATA%), LOCAL for what can be
+// made again (%LOCALAPPDATA%: the game's build, the Music and Pictures
+// libraries), LOGS for logs. Callers add their own folder name.
+App_Folder :: enum u8 { SETTINGS; LOCAL; LOGS; }
+
+app_folder :: (kind: App_Folder) -> string {
+    name := ifx kind == .SETTINGS then "APPDATA" else "LOCALAPPDATA";
+    value := _wgetenv(cast(*s16) utf8_to_wide(name,, temp));
+    if !value  return "";
+    return wide_to_utf8(cast(*u16) value,, temp);
+}

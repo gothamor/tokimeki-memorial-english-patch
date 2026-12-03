@@ -46,9 +46,9 @@ music_dir_override: string;   // --music (development): another folder
 music_folder :: () -> string {
     if music_dir_override.count  return music_dir_override;
     if !app.settings_path.count  return "";
-    local := env("LOCALAPPDATA");
+    local := app_folder(.LOCAL);
     if !local.count  return "";
-    return tprint("%\\TokimekiPatcher\\Music", local);
+    return path_combine(path_combine(local, "TokimekiPatcher"), "Music");
 }
 
 // The file a track is played from ("" if none).
@@ -187,7 +187,7 @@ music_dev_mode :: (args: [] string) -> s32 {
         if !ok { print("bundle: %\n", error); return 1; }
         started := seconds_since_init();
         t := start_music_extract(args[3], *bundle);
-        while !task_finished(t)  Sleep(50);
+        while !task_finished(t)  sleep_milliseconds(50);
         if !t.ok { print("Failed: %\n", t.error); return 1; }
         print("Extracted to % in % s\n", t.folder, seconds_since_init() - started);
         return 0;

@@ -39,7 +39,7 @@
 #if OS == .WINDOWS {
     #load "bake.jai";
     #load "../native/shaders.jai";
-}
+}   // (macOS: bake.jai below)
 
 build :: () {
     set_build_options_dc(.{do_output = false});
@@ -94,10 +94,17 @@ build_launcher :: (root: string, output_dir: string, gen_dir: string, release: b
     }
 }
 } else {
+#load "bake.jai";
 build_launcher :: (root: string, output_dir: string, gen_dir: string, release: bool, cpu: type_of(CPU)) {
-    // The launcher's window, renderer and game runtime aren't ported yet
-    // (docs/native-app.md "macOS").
-    print("Only tokipatch-cli is built on this system so far.\n");
+    // The Metal shaders (.metal) are embedded as source and compiled by the
+    // system when the app starts, so nothing but the font atlas is baked.
+    fonts := Font_Spec.[
+        .{tprint("%assets/fonts/MPLUSRounded1c-Regular.subset.ttf", root),   .["ascii", "latin1", "punct"]},
+        .{tprint("%assets/fonts/MPLUSRounded1c-Bold.subset.ttf", root),      .["ascii", "latin1", "punct", "kana", "kanji"]},
+        .{tprint("%assets/fonts/MPLUSRounded1c-ExtraBold.subset.ttf", root), .["ascii", "punct", "kana", "kanji"]},
+    ];
+    if !bake_font_atlas(fonts, tprint("%/fonts.tkfa", gen_dir)) { compiler_report("Baking the app's assets failed."); return; }
+    build_target("TokimekiPatcher", tprint("%src/gui.jai", root), output_dir, release, gui = true, cpu);
 }
 }
 
@@ -123,11 +130,11 @@ build_target :: (name: string, main_file: string, output_dir: string, release: b
     }
     #if OS == .WINDOWS  if gui  options.additional_linker_arguments = .["/SUBSYSTEM:windows", "/ENTRY:mainCRTStartup"];
     set_build_options(options, w);
-    if gui  compiler_begin_intercept(w);
+    if gui && OS == .WINDOWS  compiler_begin_intercept(w);
     // The launcher tells a debug build's player that the game will be slow.
     add_build_string(tprint("LAUNCHER_DEBUG_BUILD :: %;", !release), w);
     add_build_file(main_file, w);
-    return ifx gui then w else 0;
+    return ifx gui && OS == .WINDOWS then w else 0;
 }
 
 #run build();

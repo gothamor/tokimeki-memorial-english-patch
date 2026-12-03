@@ -126,10 +126,16 @@ state_slot_info :: (slot: s32) -> State_Slot_Info {
 
 // "12/3 21:40" in local time.
 state_time_text :: (filetime: u64) -> string {
-    utc, local: SYSTEMTIME_;
-    ft := filetime;
-    if !FileTimeToSystemTime_(*ft, *utc) || !SystemTimeToTzSpecificLocalTime_(null, *utc, *local)  return "";
-    return tprint("%/% %:%", local.month, local.day, local.hour, formatInt(local.minute, minimum_digits = 2));
+    #if OS == .WINDOWS {
+        utc, local: SYSTEMTIME_;
+        ft := filetime;
+        if !FileTimeToSystemTime_(*ft, *utc) || !SystemTimeToTzSpecificLocalTime_(null, *utc, *local)  return "";
+        return tprint("%/% %:%", local.month, local.day, local.hour, formatInt(local.minute, minimum_digits = 2));
+    } else {
+        ok, year, month, day, hour, minute := filetime_to_local(filetime);   // platform/win32_posix.jai
+        if !ok  return "";
+        return tprint("%/% %:%", month, day, hour, formatInt(minute, minimum_digits = 2));
+    }
 }
 
 // The game thread, at the end of every VSync (hle_vsync): do what was asked.
@@ -277,7 +283,7 @@ state_save :: (t: *Tk, slot: s32) -> bool, string {
     temp_path := tprint("%.new", path);
     bytes := builder_string_length(*b);
     if !write_entire_file(temp_path, *b)  return false, tprint("Can't write %", temp_path);
-    if !MoveFileExW_(utf8_to_wide(temp_path,, temp), utf8_to_wide(path,, temp), 0x1 /* REPLACE_EXISTING */)  return false, tprint("Can't replace %", path);
+    if !os_move_replace(temp_path, path)  return false, tprint("Can't replace %", path);
     print("[state] saved slot % at frame %, resume at 0x% (% bytes)\n", slot, r.libetc.vblanks, formatInt(t.r[31], base = 16), bytes);
     return true, "";
 }
@@ -389,10 +395,14 @@ state_load :: (t: *Tk, slot: s32) -> bool, string {
     return true, "";
 }
 
-SYSTEMTIME_ :: struct { year, month, day_of_week, day, hour, minute, second, milliseconds: u16; }
-kernel32_states :: #system_library "kernel32";
-GetSystemTimeAsFileTime_ :: (ft: *u64) #foreign kernel32_states "GetSystemTimeAsFileTime";
-FileTimeToSystemTime_ :: (ft: *u64, st: *SYSTEMTIME_) -> s32 #foreign kernel32_states "FileTimeToSystemTime";
-SystemTimeToTzSpecificLocalTime_ :: (tz: *void, utc: *SYSTEMTIME_, local: *SYSTEMTIME_) -> s32 #foreign kernel32_states "SystemTimeToTzSpecificLocalTime";
-MoveFileExW_ :: (from: *u16, to: *u16, flags: u32) -> s32 #foreign kernel32_states "MoveFileExW";
-ExitThread_ :: (code: u32) #foreign kernel32_states "ExitThread";
+#if OS == .WINDOWS {
+    SYSTEMTIME_ :: struct { year, month, day_of_week, day, hour, minute, second, milliseconds: u16; }
+    kernel32_states :: #system_library "kernel32";
+    GetSystemTimeAsFileTime_ :: (ft: *u64) #foreign kernel32_states "GetSystemTimeAsFileTime";
+    FileTimeToSystemTime_ :: (ft: *u64, st: *SYSTEMTIME_) -> s32 #foreign kernel32_states "FileTimeToSystemTime";
+    SystemTimeToTzSpecificLocalTime_ :: (tz: *void, utc: *SYSTEMTIME_, local: *SYSTEMTIME_) -> s32 #foreign kernel32_states "SystemTimeToTzSpecificLocalTime";
+    ExitThread_ :: (code: u32) #foreign kernel32_states "ExitThread";
+} else {   // platform/win32_posix.jai
+    GetSystemTimeAsFileTime_ :: GetSystemTimeAsFileTime;
+    ExitThread_ :: ExitThread;
+}
