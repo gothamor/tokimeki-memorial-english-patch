@@ -70,6 +70,10 @@ CreateThread :: (attributes: *void, stack_size: u64, start: *void, param: *void,
     size := ifx stack_size then stack_size else 8 * 1024 * 1024;
     size = (size + 16383) & ~cast(u64) 16383;   // a multiple of the page size
     pthread_attr_setstacksize(*attr, size);
+    // The game's threads keep the console's time: the performance cores
+    // (macOS schedules a thread by its QoS class; the default may run it on
+    // the efficiency cores).
+    pthread_attr_set_qos_class_np(*attr, QOS_CLASS_USER_INTERACTIVE, 0);
     trampoline :: (param: *void) -> *void #c_call {
         o := cast(*Win_Object) param;
         pthread_setspecific(thread_key, o);
@@ -86,6 +90,13 @@ ExitThread :: (code: u32) {
     o := cast(*Win_Object) pthread_getspecific(thread_key);
     if o  thread_ended(o);
     pthread_exit(null);
+}
+
+// A thread's Mach port (the stall report reads its registers).
+thread_mach_port :: (thread: HANDLE) -> u32 {
+    o := cast(*Win_Object) thread;
+    if !o || o.kind != .THREAD  return 0;
+    return pthread_mach_thread_np(o.thread);
 }
 
 ExitProcess :: (code: u32) { _exit(cast(s32) code); }
@@ -144,6 +155,10 @@ filetime_to_local :: (filetime: u64) -> ok: bool, year: s64, month: s64, day: s6
 }
 
 #scope_file
+
+libsystem_w32 :: #library,system "libSystem";
+pthread_attr_set_qos_class_np :: (attr: *pthread_attr_t, qos: u32, relative_priority: s32) -> s32 #foreign libsystem_w32;
+QOS_CLASS_USER_INTERACTIVE :: 0x21;
 
 Thread_Start :: #type (param: *void) -> u32 #c_call;
 

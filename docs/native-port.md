@@ -1640,14 +1640,64 @@ What the runtime needs:
 - Since M1 (2026-12-03) the runtime's shared files compile on macOS:
   `native/src/platform/win32_posix.jai` gives the few Win32 calls they make
   (events, semaphores, threads, waits, the performance counter, FILETIME)
-  under the same names, and `platform/game_macos.jai` stands in for the
-  window, presenter, CRT and Esc window, so playing says it isn't ready.
-  The crash and stall reports, the vertical-blank pacing
-  (`Display_Output` in `pacing.jai`), the controllers and the toolchain
-  download are Windows-only until M3–M5 (docs/native-app.md "The launcher
-  on macOS").
+  under the same names. Its `CreateThread` honours the stack size and asks
+  for the `USER_INTERACTIVE` QoS class (the performance cores).
 - `settings.ini` keeps Windows key codes; the macOS window layer
   translates `kVK_*` to them, so the file and remapped keys are portable.
+
+**Playing on macOS (M4, 2026-12-03).** `tkn play` and the launcher's
+`--play` show the game in a window, with sound and the keyboard and mouse:
+- `platform/game_window_macos.jai`: an `NSWindow` whose view hosts the
+  presenter's `CAMetalLayer`, on the main thread (AppKit's rule). Sizes are
+  in points (N times 240 lines is N times 240 points, so a Retina display
+  shows the same window size); `width`/`height` and the mouse are in the
+  drawable's pixels, which `display.jai`'s pointer maths expects. Keys go
+  through `mac_keys.jai` (`kVK_*` to Windows virtual-key codes, shared with
+  the launcher) to `key_buttons` and the hotkeys; Shift, Control and
+  Option count as keys (by their flag). F11 or Ctrl+Cmd+F (and View ▸
+  Enter Full Screen): fullscreen in its own Space; F10 a screenshot; Cmd
+  keys belong to the menu (Cmd+Q and the close button quit as the Esc
+  window's Quit does, cards written first). Losing the keyboard focus
+  releases every key. A manual resize is kept for the next start
+  (`window_w`/`window_h`, in points on macOS); a timer keeps presenting
+  while AppKit runs its live-resize loop.
+- `render/present_metal.jai` + `present.metal` (`present.hlsl`'s twin,
+  compiled at startup): the frame into a managed 1024x512 BGRA texture with
+  `replaceRegion`, drawn 4:3 letterboxed with point sampling; `nextDrawable`
+  waits for the display. `save_window_picture` draws the same offscreen and
+  reads it back. `TOKI_WINDOW_SHOT_FRAME=N` (development, with
+  `--screenshots DIR`) saves the window's picture once the game reaches
+  frame N, since a test can't press F10 or capture the screen without the
+  Screen Recording permission.
+- `runtime/crash_posix.jai`: a crash (SIGSEGV, SIGBUS, SIGILL, SIGFPE,
+  SIGTRAP) is reported from a `sigaltstack` (one per thread: the game
+  thread sets its own) with `write(2)` only: the place and the return
+  addresses up the frame-pointer chain as `game.dylib +0x…`/`tkn +0x…`
+  with the nearest symbol (`dladdr` finds the generated `f_8005…` names),
+  then the guest registers; exit code 5, as on Windows. The stall report
+  suspends the game thread, reads it with `thread_get_state`
+  (`ARM_THREAD_STATE64` or `x86_THREAD_STATE64`) and walks its frames.
+- `audio/coreaudio.jai`: the four-character codes are written as numbers:
+  Jai's compile-time evaluation of the shifts gave wrong values (117 for
+  `'auou'`), so the default output unit wasn't found.
+
+Not on macOS yet (M5): the CRT display and the beam simulator (F4/F5 say
+so in the log), the Esc window (Esc does nothing; notifications are
+printed), gamepads, the GDB stub, following the display's refresh: the
+game keeps the console's 59.83 Hz clock (`pacing_start` isn't called).
+
+**Checked (2026-12-03):** release `tkn play` on arm64 and the x86_64 build
+under Rosetta, and the release launcher's `--play`, each from the real
+disc: 300 frames every 5 s (`TOKI_FRAME_STATS=1`), no sound dry-out after
+the start; the window's picture at frame 900 (1920x1440 on a 2x display)
+the attract sequence's frame, 4:3 and the right way up. A debug launcher is
+too slow for the game (20 ms frames), as on Windows. A sampled run: the
+game thread works about 3.5 ms a frame and sleeps the rest. A stall report
+(forced in a scratch build) and a crash report (SIGSEGV sent to the
+process) printed as described. `check_windows.jai`: 0 errors. The user then played it on the Mac and
+confirmed it works (the individual keys and window actions tried weren't
+reported). **Not checked:** a frame-by-frame comparison with the Windows
+build.
 
 ## Testing
 

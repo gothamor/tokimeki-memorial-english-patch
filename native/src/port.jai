@@ -52,6 +52,10 @@ else                #load "audio/coreaudio.jai";
     #load "toolchain/process_windows.jai";
 } else {
     #load "platform/win32_posix.jai";
+    #load "runtime/crash_posix.jai";
+    #load "platform/mac_keys.jai";
+    #load "platform/game_window_macos.jai";
+    #load "render/present_metal.jai";
     #load "platform/game_macos.jai";
     #load "toolchain/process_posix.jai";
 }

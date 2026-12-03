@@ -13,19 +13,21 @@ audio_out_start_from :: (base: #Context) {
     audio_out_set_context(base);
 
     desc := AudioComponentDescription.{
-        componentType = FOURCC("auou"), componentSubType = FOURCC("def "), componentManufacturer = FOURCC("appl"),
+        componentType = 0x6175_6F75 /* auou */, componentSubType = 0x6465_6620 /* "def " */, componentManufacturer = 0x6170_706C /* appl */,
     };
     comp := AudioComponentFindNext(null, *desc);
     unit: *void;
-    if !comp || AudioComponentInstanceNew(comp, *unit) != 0 {
-        print("No sound output found; playing without sound\n");
+    status: s32 = -1;
+    if comp  status = AudioComponentInstanceNew(comp, *unit);
+    if status != 0 {
+        print("No sound output found (status %); playing without sound\n", status);
         a.running = true;   // the ring is still consumed: see audio_out_queue's callers
         a.open = false;
         return;
     }
     callback := AURenderCallbackStruct.{render, null};
     format := AudioStreamBasicDescription.{
-        mSampleRate = AUDIO_RATE, mFormatID = FOURCC("lpcm"), mFormatFlags = 0x4 /* SignedInteger */ | 0x8 /* Packed */,
+        mSampleRate = AUDIO_RATE, mFormatID = 0x6C70_636D /* lpcm */, mFormatFlags = 0x4 /* SignedInteger */ | 0x8 /* Packed */,
         mBytesPerPacket = 4, mFramesPerPacket = 1, mBytesPerFrame = 4, mChannelsPerFrame = 2, mBitsPerChannel = 16,
     };
     ok := AudioUnitSetProperty(unit, 23 /* SetRenderCallback */, 1 /* Input scope */, 0, *callback, size_of(AURenderCallbackStruct)) == 0
@@ -62,10 +64,6 @@ audio_out_stop :: () {
 #scope_file
 
 AudioToolbox_ :: #library,system "AudioToolbox";
-
-FOURCC :: (s: string) -> u32 #compile_time {
-    return (cast(u32) s[0] << 24) | (cast(u32) s[1] << 16) | (cast(u32) s[2] << 8) | cast(u32) s[3];
-}
 
 AudioComponentDescription :: struct {
     componentType:         u32;

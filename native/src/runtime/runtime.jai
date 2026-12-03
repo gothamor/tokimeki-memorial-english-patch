@@ -284,6 +284,8 @@ runtime_start :: (resume_pc: u32 = 0) -> HANDLE {
         #if OS == .WINDOWS {
             guarantee: u32 = 256 * 1024;   // stack left for the crash report after an overflow
             SetThreadStackGuarantee(*guarantee);
+        } else {
+            crash_thread_setup();   // the crash report's own stack, for an overflow
         }
         marker: u64;
         runtime.stack_top = cast(u64) *marker;
@@ -304,7 +306,7 @@ runtime_start :: (resume_pc: u32 = 0) -> HANDLE {
 runtime_play :: () {
     runtime.screen.realtime = true;
     if !game_window_create("Tokimeki Memorial (English, native)") { print("Couldn't create the window\n"); exit(1); }
-    if !present_init(game_window.hwnd) { print("Couldn't start Direct3D 11\n"); exit(1); }
+    if !present_init(game_window.hwnd) { print("Couldn't start the presenter\n"); exit(1); }
     input_init(game_window.hwnd);
     audio_out_start();
     runtime_start();
@@ -569,15 +571,7 @@ install_crash_report :: () {
     AddVectoredExceptionHandler(1, handler);
     SetUnhandledExceptionFilter_(filter);
 }
-} else {
-    // macOS: not yet (NEXT_STEPS.md, macOS M4: thread_get_state for the
-    // stall, sigaction and sigaltstack for crashes).
-    report_stall :: (thread: HANDLE) {
-        print("\n== No frame for 5 s (frame %); overlay %, v0 % a0 % ra %\n", runtime.libetc.vblanks, runtime.tk.overlay,
-              hex32(runtime.tk.r[2]), hex32(runtime.tk.r[4]), hex32(runtime.tk.r[31]));
-    }
-    install_crash_report :: () {}
-}
+}   // macOS: runtime/crash_posix.jai
 
 // --- P1 services: report and stop ---
 
