@@ -919,7 +919,7 @@ toolchain's `inflate`.
 
 ### The window
 
-- **Open Folder** at the right of the toolbar (and File ▸ Open Folder in
+- **Open in Windows** at the right of the toolbar (and File ▸ Open Folder in
   Windows) opens the library's folder in Windows; right-clicking a
   thumbnail or the shown picture, or File ▸ Open File Location, opens
   Explorer with that picture's PNG selected (2026-12-03; not for a

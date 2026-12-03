@@ -274,7 +274,7 @@ draw_image_viewer :: (w: *Desk_Win, body: Rect, active: bool) {
     // (Copy to Desktop is in the File menu only.)
     // At the right: the pictures' folder in Windows.
     {
-        label := "Open Folder";
+        label := "Open in Windows";
         tw := toolbar_button_width(label);
         r := Rect.{bar.x + bar.w - tw - 4 * S, bar.y + 3 * S, tw, bar.h - 8 * S};
         if r.x > bx + 8 * S {
