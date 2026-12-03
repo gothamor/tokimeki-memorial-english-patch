@@ -516,6 +516,61 @@ vk_one_shot_end :: (cmd: VkCommandBuffer) -> bool {
     return ok;
 }
 
+// --- Work submitted without waiting (the launcher's CRT preview: its
+// passes go ahead of the frame that shows them; the queue's order and the
+// images' barriers keep them in turn) ---
+
+Vk_Async :: struct {
+    device:  VkDevice;   // made on (another device: made again)
+    pool:    VkCommandPool;
+    cmds:    [4] VkCommandBuffer;
+    fences:  [4] VkFence;
+    used:    [4] bool;
+    next:    s64;
+}
+
+// A command buffer to record into, once the one used four submits ago is
+// done (null if that takes over a second).
+vk_async_begin :: (a: *Vk_Async) -> VkCommandBuffer {
+    if !vk.device  return null;
+    if a.device != vk.device {
+        a.* = .{};   // (the old device's objects went with it)
+        pool_info := VkCommandPoolCreateInfo.{flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, queueFamilyIndex = vk.queue_family};
+        if !vk_check(vkCreateCommandPool(vk.device, *pool_info, null, *a.pool), "vkCreateCommandPool")  return null;
+        alloc := VkCommandBufferAllocateInfo.{commandPool = a.pool, level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, commandBufferCount = a.cmds.count};
+        if !vk_check(vkAllocateCommandBuffers(vk.device, *alloc, a.cmds.data), "vkAllocateCommandBuffers")  return null;
+        for * a.fences {
+            fence_info := VkFenceCreateInfo.{};
+            vkCreateFence(vk.device, *fence_info, null, it);
+        }
+        a.device = vk.device;
+    }
+    i := a.next;
+    if a.used[i] {
+        if vkWaitForFences(vk.device, 1, *a.fences[i], VK_TRUE, 1_000_000_000) != VK_SUCCESS  return null;
+        a.used[i] = false;
+    }
+    vkResetFences(vk.device, 1, *a.fences[i]);
+    vkResetCommandBuffer(a.cmds[i], 0);
+    begin := VkCommandBufferBeginInfo.{flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    vkBeginCommandBuffer(a.cmds[i], *begin);
+    return a.cmds[i];
+}
+
+vk_async_submit :: (a: *Vk_Async, cmd: VkCommandBuffer) -> bool {
+    i := a.next;
+    if cmd != a.cmds[i]  return false;
+    vkEndCommandBuffer(cmd);
+    submit := VkSubmitInfo.{commandBufferCount = 1, pCommandBuffers = *cmd};
+    lock(*vk.queue_lock);
+    result := vkQueueSubmit(vk.queue, 1, *submit, a.fences[i]);
+    unlock(*vk.queue_lock);
+    if !vk_check(result, "vkQueueSubmit")  return false;
+    a.used[i] = true;
+    a.next = (i + 1) % a.cmds.count;
+    return true;
+}
+
 // Copies w*h pixels (bytes_per_pixel each, rows `pitch` bytes apart) into
 // (x, y) of `img`, which ends up SHADER_READ_ONLY.
 vk_upload :: (img: *Vk_Image, x: s64, y: s64, w: s64, h: s64, pixels: *void, pitch: s64, bytes_per_pixel: s64) -> bool {

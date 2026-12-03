@@ -6,11 +6,11 @@
 //
 // Vulkan is shared with vk_common.jai (the launcher's renderer uses the same
 // helpers; in play mode the launcher's Esc window draws with this device).
-// The swapchain is FIFO: presenting keeps the window thread at the
-// display's rate. On Wayland a present waits for the compositor's frame
-// callback first (game_wayland.jai), so a hidden window never blocks it.
-// The CRT display and the beam simulator on Vulkan come with crt_vulkan.jai
-// and beam_vulkan.jai; until then a TV shows the plain picture.
+// The swapchain is FIFO. On Wayland a present waits for the compositor's
+// frame callback first (game_wayland.jai), so a hidden window never blocks
+// it. With a TV chosen the frame goes through the CRT display
+// (crt_vulkan.jai), and on a display of 100 Hz or more the beam simulator
+// (beam_vulkan.jai) can draw it a band per refresh.
 
 present_init :: (window: *void) -> bool {
     target: Vk_Present_Target;
@@ -36,8 +36,8 @@ present_init :: (window: *void) -> bool {
     texture, ok = vk_image_create(FRAME_MAX_W, FRAME_MAX_H, VK_FORMAT_B8G8R8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
     if !sampler || !ok  return false;
     // Black until the first frame.
-    black := NewArray(FRAME_MAX_W * 4, u8,, temp);
-    for 0..FRAME_MAX_H - 1  if !vk_upload(*texture, 0, it, FRAME_MAX_W, 1, black.data, FRAME_MAX_W * 4, 4)  return false;
+    black := NewArray(FRAME_MAX_W * FRAME_MAX_H * 4, u8,, temp);
+    if !vk_upload(*texture, 0, 0, FRAME_MAX_W, FRAME_MAX_H, black.data, FRAME_MAX_W * 4, 4)  return false;
     for * frames {
         pool_info := VkCommandPoolCreateInfo.{flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, queueFamilyIndex = vk.queue_family};
         if !vk_check(vkCreateCommandPool(vk.device, *pool_info, null, *it.pool), "vkCreateCommandPool")  return false;
@@ -50,8 +50,9 @@ present_init :: (window: *void) -> bool {
         it.staging, ok = vk_buffer_create(CONSTANTS + FRAME_MAX_W * FRAME_MAX_H * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         if !ok  return false;
     }
-    copy = NewArray(FRAME_MAX_W * FRAME_MAX_H, u32);
     if !overlay_init()  print("The settings page is unavailable.\n");
+    if !crt_init()  print("The CRT display is unavailable.\n");
+    if !beam_init()  print("The CRT beam simulator is unavailable.\n");
     game_window.resized = true;
     pacing_start(display_output_for_window());
     return true;
@@ -79,10 +80,31 @@ present_frame :: (fph: float = 0, raster: float = 0) {
     vkResetCommandBuffer(f.cmd, 0);
     begin := VkCommandBufferBeginInfo.{flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     vkBeginCommandBuffer(f.cmd, *begin);
-    upload_frame(f);
+    fresh := upload_frame(f);
     image := swapchain.images[index];
-    vk_barrier(f.cmd, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-    draw_window(f, image, swapchain.views[index], swapchain.format, cast(s32) swapchain.w, cast(s32) swapchain.h);
+    view := swapchain.views[index];
+    sw, sh := cast(s32) swapchain.w, cast(s32) swapchain.h;
+    drawn := false;
+    if fph > 0 && beam_ready() {
+        // The beam simulator: the game's frame (through the TV) into the
+        // beam's newest picture when there's a new one, then this
+        // refresh's band of it (beam.hlsl).
+        if fresh || beam_needs_frame(sw, sh) {
+            picture := beam_next_target(sw, sh);
+            if picture {
+                vk_transition(f.cmd, picture, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+                draw_window(f, picture.image, picture.view, picture.format, sw, sh, with_overlay = false);
+                vk_transition(f.cmd, picture, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                beam_frame_done();
+            }
+        }
+        vk_barrier(f.cmd, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        drawn = beam_draw(f.cmd, view, swapchain.format, sw, sh, fph, raster, game_settings.beam_gain / 100.0);
+        if drawn  overlay_draw(f.cmd, image, view, swapchain.format, sw, sh);
+    } else {
+        vk_barrier(f.cmd, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    }
+    if !drawn  draw_window(f, image, view, swapchain.format, sw, sh);
     vk_barrier(f.cmd, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
     vkEndCommandBuffer(f.cmd);
     wait_stage: VkPipelineStageFlags = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
@@ -103,8 +125,36 @@ present_frame :: (fph: float = 0, raster: float = 0) {
 
 present_count: s64;   // presents so far (window_test)
 
-// TOKI_BEAM_SHOTS=1 (development): the beam simulator's refreshes (beam_vulkan.jai).
-save_beam_pictures :: (dir: string, fph: float) -> s64 { return 0; }
+// TOKI_BEAM_SHOTS=1 (development): F10 saves each refresh of a CRT frame as
+// the beam simulator draws it.
+save_beam_pictures :: (dir: string, fph: float) -> s64 {
+    w := game_window.width; h := game_window.height;
+    if !vk.device || w <= 0 || h <= 0 || fph <= 0 || !beam_ready()  return 0;
+    target, ok := vk_image_create(w, h, VK_FORMAT_B8G8R8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+    if !ok  return 0;
+    defer vk_image_destroy(*target);
+    f := offscreen_begin();
+    shown_serial = 0;   // the newest frame again
+    upload_frame(f);
+    for 1..2 {   // the frame as both the newest and the one before
+        picture := beam_next_target(w, h);
+        if !picture { offscreen_end(f); return 0; }
+        vk_transition(f.cmd, picture, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        draw_window(f, picture.image, picture.view, picture.format, w, h, with_overlay = false);
+        vk_transition(f.cmd, picture, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        beam_frame_done();
+    }
+    if !offscreen_end(f)  return 0;
+    count := cast(s64) (fph + 0.999);
+    for k: 0..count - 1 {
+        f = offscreen_begin();
+        vk_transition(f.cmd, *target, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        drew := beam_draw(f.cmd, target.view, target.format, w, h, fph, k / fph, game_settings.beam_gain / 100.0);
+        if !offscreen_end(f) || !drew  return k;
+        if !save_target(*target, tprint("%/beam_%.png", dir, k))  return k;
+    }
+    return count;
+}
 
 // The window's picture as it's shown, drawn again offscreen and saved as a
 // PNG (F10 with TOKI_WINDOW_SHOTS=1; TOKI_WINDOW_SHOT_FRAME).
@@ -114,29 +164,13 @@ save_window_picture :: (path: string) -> bool {
     target, ok := vk_image_create(w, h, VK_FORMAT_B8G8R8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     if !ok  return false;
     defer vk_image_destroy(*target);
-    vkDeviceWaitIdle(vk.device);   // the frames' staging buffers are free
-    for * frames  it.used = false;
-    f := *frames[0];
-    vkResetFences(vk.device, 1, *f.fence);
-    vkResetCommandBuffer(f.cmd, 0);
-    begin := VkCommandBufferBeginInfo.{flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
-    vkBeginCommandBuffer(f.cmd, *begin);
+    f := offscreen_begin();
     shown_serial = 0;   // the newest frame again
     upload_frame(f);
     vk_transition(f.cmd, *target, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
     draw_window(f, target.image, target.view, target.format, w, h);
-    vkEndCommandBuffer(f.cmd);
-    submit := VkSubmitInfo.{commandBufferCount = 1, pCommandBuffers = *f.cmd};
-    lock(*vk.queue_lock);
-    result := vkQueueSubmit(vk.queue, 1, *submit, f.fence);
-    unlock(*vk.queue_lock);
-    if result != VK_SUCCESS  return false;
-    vkWaitForFences(vk.device, 1, *f.fence, VK_TRUE, 5_000_000_000);
-    bgra := vk_read_image(*target);
-    if !bgra.count  return false;
-    defer array_free(bgra);
-    for i: 0..w * h - 1  bgra[i * 4 + 3] = 255;
-    return write_png_bgra(path, w, h, bgra);
+    if !offscreen_end(f)  return false;
+    return save_target(*target, path);
 }
 
 // The function keys: change a setting, say so on screen, and keep it
@@ -197,7 +231,41 @@ texture:  Vk_Image;      // FRAME_MAX_W x FRAME_MAX_H, BGRA8
 pipelines: [..] struct { format: VkFormat; pipeline: VkPipeline; };
 shown_serial: u64;
 frame_w, frame_h: s32;
-copy: [] u32;
+
+// A command buffer for drawing offscreen (window pictures), with nothing
+// else in flight: frame 0's, after the device is idle.
+offscreen_begin :: () -> *Frame {
+    lock(*vk.queue_lock);
+    vkDeviceWaitIdle(vk.device);   // the frames' staging buffers are free
+    unlock(*vk.queue_lock);
+    for * frames  it.used = false;
+    f := *frames[0];
+    vkResetFences(vk.device, 1, *f.fence);
+    vkResetCommandBuffer(f.cmd, 0);
+    begin := VkCommandBufferBeginInfo.{flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    vkBeginCommandBuffer(f.cmd, *begin);
+    return f;
+}
+
+// Submits and waits.
+offscreen_end :: (f: *Frame) -> bool {
+    vkEndCommandBuffer(f.cmd);
+    submit := VkSubmitInfo.{commandBufferCount = 1, pCommandBuffers = *f.cmd};
+    lock(*vk.queue_lock);
+    result := vkQueueSubmit(vk.queue, 1, *submit, f.fence);
+    unlock(*vk.queue_lock);
+    if result != VK_SUCCESS  return false;
+    return vkWaitForFences(vk.device, 1, *f.fence, VK_TRUE, 5_000_000_000) == VK_SUCCESS;
+}
+
+// An offscreen BGRA8 image as a PNG (opaque).
+save_target :: (target: *Vk_Image, path: string) -> bool {
+    bgra := vk_read_image(target);
+    if !bgra.count  return false;
+    defer array_free(bgra);
+    for i: 0..target.w * target.h - 1  bgra[i * 4 + 3] = 255;
+    return write_png_bgra(path, target.w, target.h, bgra);
+}
 
 next_frame :: () -> *Frame {
     frame_index = (frame_index + 1) % FRAMES;
@@ -210,8 +278,8 @@ next_frame :: () -> *Frame {
 }
 
 // The game's newest frame into the texture, in `f`'s command buffer (when
-// there's a new one).
-upload_frame :: (f: *Frame) {
+// there's a new one: fresh).
+upload_frame :: (f: *Frame) -> fresh: bool {
     s := *runtime.screen;
     lock(*s.lock);
     fresh := s.latest.serial != shown_serial;
@@ -221,7 +289,7 @@ upload_frame :: (f: *Frame) {
         if frame_w > 0 && frame_h > 0  memcpy(f.staging.mapped + CONSTANTS, s.latest.pixels.data, FRAME_MAX_W * frame_h * 4);
     }
     unlock(*s.lock);
-    if !fresh || frame_w <= 0 || frame_h <= 0  return;
+    if !fresh || frame_w <= 0 || frame_h <= 0  return fresh;
     vk_transition(f.cmd, *texture, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     region := VkBufferImageCopy.{
         bufferOffset = CONSTANTS, bufferRowLength = FRAME_MAX_W,
@@ -230,6 +298,7 @@ upload_frame :: (f: *Frame) {
     };
     vkCmdCopyBufferToImage(f.cmd, f.staging.buffer, texture.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, *region);
     vk_transition(f.cmd, *texture, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    return true;
 }
 
 pipeline_for :: (format: VkFormat) -> VkPipeline {
@@ -244,8 +313,14 @@ pipeline_for :: (format: VkFormat) -> VkPipeline {
 }
 
 // The frame, letterboxed 4:3, into `view` (w x h, COLOR_ATTACHMENT_OPTIMAL),
-// then the overlay.
+// through the CRT when a TV is chosen, then the overlay.
 draw_window :: (f: *Frame, image: VkImage, view: VkImageView, format: VkFormat, w: s32, h: s32, with_overlay := true) {
+    if crt_preset != .OFF && crt_ready() && frame_w > 0 && frame_h > 0 {
+        crt_present(*texture, frame_w, frame_h, frame_w, shown_serial, *crt_looks[cast(s64) crt_preset], cast(s64) crt_preset,
+                    crt_settings_serial, crt_curvature, crt_white_kelvin(), f.cmd, view, format, w, h);
+        if with_overlay  overlay_draw(f.cmd, image, view, format, w, h);
+        return;
+    }
     vk_begin_drawing(f.cmd, view, w, h, clear = true);
     pipeline := pipeline_for(format);
     if pipeline && frame_w > 0 && frame_h > 0 {

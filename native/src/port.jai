@@ -67,9 +67,11 @@ else #if OS == .LINUX  #load "audio/alsa.jai";
     #load "platform/game_window_linux.jai";
     #load "platform/linux/game_x11.jai";
     #load "platform/linux/game_wayland.jai";
+    #load "render/crt_vulkan.jai";
+    #load "render/beam_vulkan.jai";
     #load "render/present_vulkan.jai";
     #load "render/overlay_vulkan.jai";
-    #load "platform/game_linux_stub.jai";
+    #load "platform/display_output_linux.jai";
     #load "toolchain/process_posix.jai";
 } else {
     #load "platform/win32_posix.jai";

@@ -127,6 +127,55 @@ main :: () {
         expect(changed > 5000 && seen.count > 100, "the notification is drawn, its text antialiased");
     }
 
+    // The CRT display: every TV through crt.hlsl's passes. Each picture is
+    // lit across the 4:3 area (not black, not the plain bars).
+    for name, i: CRT_PRESET_NAMES {
+        if i == 0  continue;
+        crt_set_preset(cast(Crt_Preset) i);
+        run(0.3);
+        path := tprint("%/crt_%.png", dir, name);
+        if !save_window_picture(path) { expect(false, tprint("the % picture was saved", name)); continue; }
+        w, h, pixels, ok := load_picture(path);
+        _, _, plain, _ := load_picture(tprint("%/window.png", dir));
+        lit, differ := 0, 0;
+        y := h / 2;
+        for x: 0..w - 1 {
+            p := pixels[y * w + x];
+            if ((p >> 16) & 0xFF) + ((p >> 8) & 0xFF) + (p & 0xFF) > 60  lit += 1;
+            if plain.count == pixels.count && p != plain[y * w + x]  differ += 1;
+        }
+        print("% %: % of % lit in the middle row, % differ from the plain picture\n", name, path, lit, w, differ);
+        expect(ok && lit > w / 2 && differ > w / 2, tprint("the % TV draws the picture", name));
+    }
+
+    // The beam simulator (forced, as with TOKI_BEAM_SHOTS; this display is
+    // under 100 Hz): 2.4 refreshes a CRT frame, each lighting its band.
+    crt_set_preset(.TRINITRON);
+    run(0.3);
+    count := save_beam_pictures(dir, 2.4);
+    expect(count == 3, tprint("three refreshes drawn (%)", count));
+    for k: 0..count - 1 {
+        w, h, pixels, ok := load_picture(tprint("%/beam_%.png", dir, k));
+        if !ok  continue;
+        sums: [3] s64;
+        for y: 0..h - 1  for x: 0..w - 1 {
+            p := pixels[y * w + x];
+            sums[min(y * 3 / h, 2)] += ((p >> 16) & 0xFF) + ((p >> 8) & 0xFF) + (p & 0xFF);
+        }
+        brightest := 0;
+        for 1..2  if sums[it] > sums[brightest]  brightest = it;
+        print("beam %: thirds % % %\n", k, sums[0] / (w * h / 3), sums[1] / (w * h / 3), sums[2] / (w * h / 3));
+        expect(brightest == k, tprint("refresh % lights band %", k, k));
+    }
+    crt_set_preset(.OFF);
+
+    // Frame pacing: the pacing thread measures the display's rate from the
+    // clock (display_output_linux.jai).
+    run(1.5);
+    want := game_window_refresh_hz();
+    print("pacing measured % Hz, the display %\n", pacing.hz, want);
+    expect(want > 0 && pacing.hz > want * 0.99 && pacing.hz < want * 1.01, "the pacing thread follows the display's clock");
+
     // Fullscreen and back.
     before_w, before_h := game_window.width, game_window.height;
     toggle_fullscreen(save = false);

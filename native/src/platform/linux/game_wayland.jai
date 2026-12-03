@@ -154,6 +154,17 @@ gwl_set_cursor :: (name: string) {
     apply_cursor();
 }
 
+// The refresh rate of the window's output, 0 if unknown: the compositor's
+// own figure from the last presentation, else the mode of the output the
+// window is on (the largest one before it's on any).
+gwl_refresh_hz :: () -> float64 {
+    if presented_refresh_ns > 0  return 1_000_000_000.0 / presented_refresh_ns;
+    mhz: s32;
+    for outputs  if it.entered  mhz = max(mhz, it.refresh_mhz);
+    if !mhz  for outputs  mhz = max(mhz, it.refresh_mhz);
+    return mhz / 1000.0;
+}
+
 // Before a present: false while the last one's frame callback hasn't come
 // back (the window is hidden, minimized or on no output).
 gwl_can_present :: () -> bool { return !frame_callback; }
@@ -166,6 +177,10 @@ gwl_presenting :: () {
         frame_callback = wl_surface_frame(surface);
         listen(frame_callback, .CALLBACK);
         frame_requested_at = seconds_since_init();
+    }
+    if presentation {   // when it's shown: the display clock's phase (display_output_linux.jai)
+        feedback := wp_presentation_feedback(presentation, surface);
+        listen(feedback, .FEEDBACK);
     }
     if viewport && scale120 {
         wp_viewport_set_destination(viewport, cast(s32) logical_w, cast(s32) logical_h);
@@ -189,6 +204,9 @@ fractional_manager: *void;
 cursor_shape_manager: *void;
 activation: *void;
 idle_manager: *void;
+presentation: *void;
+presentation_clock: u32 = 1;   // CLOCK_MONOTONIC unless the compositor says otherwise
+presented_refresh_ns: s64;
 surface: *void;
 xdg_surface: *void;
 toplevel: *void;
@@ -236,7 +254,7 @@ frame_requested_at: float64;
 Output :: struct { proxy: *void; scale: s32 = 1; w, h: s32; refresh_mhz: s32; entered: bool; }
 outputs: [..] Output;
 
-Kind :: enum u8 { REGISTRY; WM_BASE; SURFACE; XDG_SURFACE; TOPLEVEL; FRACTIONAL; SEAT; POINTER; KEYBOARD; OUTPUT; CALLBACK; }
+Kind :: enum u8 { REGISTRY; WM_BASE; SURFACE; XDG_SURFACE; TOPLEVEL; FRACTIONAL; SEAT; POINTER; KEYBOARD; OUTPUT; CALLBACK; PRESENTATION; FEEDBACK; }
 kinds: [#run type_info(Kind).values.count] Kind;
 
 listen :: (proxy: *void, kind: Kind) {
@@ -350,6 +368,24 @@ dispatch :: (impl: *void, target: *void, opcode: u32, message: *wl_message, args
           case .CALLBACK;
             if target == frame_callback { frame_callback = null; game_window.occluded = false; }
             wl.wl_proxy_destroy(target);
+          case .PRESENTATION;
+            if opcode == WP_PRESENTATION_EVENT_CLOCK_ID  presentation_clock = args[0].u;
+          case .FEEDBACK;
+            if opcode == WP_PRESENTATION_FEEDBACK_EVENT_PRESENTED {
+                // tv_sec_hi, tv_sec_lo, tv_nsec, refresh (ns), seq_hi, seq_lo, flags
+                sec := (cast(s64) args[0].u << 32) | cast(s64) args[1].u;
+                ns := sec * 1_000_000_000 + cast(s64) args[2].u;
+                refresh := cast(s64) args[3].u;
+                if refresh > 0  presented_refresh_ns = refresh;
+                if presentation_clock != 1 {   // the compositor's clock (weston: MONOTONIC_RAW) to ours
+                    t1, t2: timespec;
+                    clock_gettime(cast(clockid_t) presentation_clock, *t1);
+                    clock_gettime(.CLOCK_MONOTONIC, *t2);
+                    ns += (t2.tv_sec - t1.tv_sec) * 1_000_000_000 + (t2.tv_nsec - t1.tv_nsec);
+                }
+                display_output_presented(ns, refresh);
+            }
+            if opcode != WP_PRESENTATION_FEEDBACK_EVENT_SYNC_OUTPUT  wl.wl_proxy_destroy(target);
         }
     }
     return 0;
@@ -381,6 +417,9 @@ on_registry :: (opcode: u32, args: *wl_argument) {
       case "wp_cursor_shape_manager_v1"; cursor_shape_manager = bind(name, *wp_cursor_shape_manager_v1_interface, version, 1);
       case "xdg_activation_v1"; activation = bind(name, *xdg_activation_v1_interface, version, 1);
       case "zwp_idle_inhibit_manager_v1"; idle_manager = bind(name, *zwp_idle_inhibit_manager_v1_interface, version, 1);
+      case "wp_presentation";
+        presentation = bind(name, *wp_presentation_interface, version, 1);
+        listen(presentation, .PRESENTATION);
     }
 }
 

@@ -1883,14 +1883,54 @@ Things that matter:
   (`XDG_ACTIVATION_TOKEN` from xdg-activation on Wayland, a
   `DESKTOP_STARTUP_ID` with the click's time on X11), so focus-stealing
   prevention lets the game's window come to the front.
-- Until L5 a TV shows the plain picture (no CRT passes on Vulkan yet) and
-  the game keeps the console's own clock (no `Display_Output`): the FIFO
-  present paces the window thread.
+
+### The CRT, the beam simulator and frame pacing on Linux (L5)
+
+| File | What |
+|---|---|
+| `native/src/render/crt_vulkan.jai` | The CRT display: `crt.hlsl`'s nine passes (the same source as Direct3D's, compiled to SPIR-V) into RGBA16F targets, the screen pass into the caller's BGRA8 or RGBA8 image. Every pass is its own dynamic rendering in the caller's command buffer; each target's layout is tracked and moved between drawing and reading around its pass. The constants go into an 8-slot uniform ring (256 bytes a slot). |
+| `native/src/render/beam_vulkan.jai` | The beam simulator: two BGRA8 pictures at the window's size (the game's frame through the TV, the newest and the one before) and `beam.hlsl`'s band per refresh. |
+| `native/src/platform/display_output_linux.jai` | The vertical blank for `pacing.jai`, as a clock (below). |
+| `app/src/ui/desk/apps/crt_preview.jai` (Linux branch) | The launcher's Live Preview: the CRT passes in their own command buffers (`vk_async_begin`/`vk_async_submit`, `vk_common.jai`), submitted on the UI's queue before the frame that shows the target. The queue's order and the target's barriers keep them in turn. |
+
+- `crt.hlsl` and `beam.hlsl` needed no change. Their constant buffers are all
+  `float4`s (the beam's four floats), so SPIR-V's std140 layout is the same
+  as Direct3D's packing. Their out-of-range `Load`s read 0 because the
+  device has `robustImageAccess`.
+- **There is no "wait for the vertical blank" call on Linux**, so
+  `Display_Output` is a clock. It holds the display's period and the time
+  of one blank, and `display_output_wait_blank` sleeps
+  (`clock_nanosleep`, absolute, `CLOCK_MONOTONIC`) until its next tick.
+  - **The period on Wayland** is the compositor's own: wp_presentation's
+    `refresh`, else the `wl_output`'s mode.
+  - **The period on X11** is XRandR's mode of the CRTC under the window's
+    centre: the dot clock over the totals, the exact rate. Xwayland's
+    reads 59.886 Hz, and the clock measured 59.886.
+  - **The phase on Wayland** comes from each present's wp_presentation
+    feedback. weston's clock is `CLOCK_MONOTONIC_RAW`, so its times are
+    converted to `CLOCK_MONOTONIC`.
+  - **The phase on X11** isn't known: X gives a Vulkan client no blank
+    times. The FIFO swapchain still shows each frame on its own refresh,
+    since the rate is the display's.
+  - `display_output_check` follows a change of display or mode about once
+    a second.
+  - With no rate (sway's headless output has none unless given a mode;
+    `tools/linux/session.sh` sets 60 Hz), the game keeps the console's
+    clock.
+- `TOKI_BEAM_SHOTS=1` and F10 save the beam's refreshes, as on Windows.
 
 **Testing without the disc:** `native/tests/window_test.jai` opens the
-real window, presenter and overlay with a synthetic frame (colour bars),
-reads the window's picture back and checks the bars 4:3 with point
-sampling, a notification's antialiased text, fullscreen and back; with
+real window, presenter and overlay with a synthetic frame (colour bars).
+It reads the window's picture back and checks:
+- the bars 4:3 with point sampling;
+- a notification's antialiased text;
+- every TV through the CRT, lit and changed;
+- the beam simulator's three refreshes at 2.4 refreshes a frame, each
+  lighting its own band;
+- the pacing thread measuring the display's rate;
+- fullscreen and back.
+
+With
 `input` it waits 20 s for a driver's events (Down as the D-pad, F11 twice,
 Esc opening the Paused card and a click closing it, pointer moves); with
 `hidden` it checks nothing is shown or presented. It runs only in a

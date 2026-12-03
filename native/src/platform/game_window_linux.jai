@@ -154,6 +154,15 @@ game_window_set_scale :: (scale: s32) {
 // The window's DPI (the Esc window's scale: game_menu.jai).
 game_window_dpi :: () -> u32 { return game_window.dpi; }
 
+// The refresh rate of the display the window is on (display_output_linux.jai), 0 if unknown.
+game_window_refresh_hz :: () -> float64 {
+    if game_window.backend == {
+      case .X11;     return gx_refresh_hz();
+      case .WAYLAND; return gwl_refresh_hz();
+    }
+    return 0;
+}
+
 // The mouse where it is, in window pixels (the Esc window, on opening).
 game_window_mouse :: () -> x: float, y: float, inside: bool {
     if !game_window.inside  return -10000, -10000, false;

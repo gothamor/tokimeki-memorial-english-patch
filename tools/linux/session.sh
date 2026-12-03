@@ -13,7 +13,7 @@ start)
     mkdir -p "$dir/sway" "$dir/weston"; chmod 700 "$dir/sway" "$dir/weston"
     cat > "$dir/sway.conf" <<CONF
 xwayland disable
-output HEADLESS-1 resolution 1600x1100 scale $scale
+output HEADLESS-1 mode --custom 1600x1100@60Hz scale $scale
 default_border none
 focus_follows_mouse no
 CONF

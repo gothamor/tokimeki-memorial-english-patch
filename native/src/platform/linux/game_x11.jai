@@ -139,6 +139,16 @@ gx_set_cursor :: (name: string) {
     xlib.XFlush(display);
 }
 
+// The refresh rate of the monitor showing the window's centre (XRandR), 0
+// if unknown.
+gx_refresh_hz :: () -> float64 {
+    if !display || !window  return 0;
+    child: Window_X;
+    x, y: s32;
+    xlib.XTranslateCoordinates(display, window, root, game_window.width / 2, game_window.height / 2, *x, *y, *child);
+    return x_refresh_rate_at(display, root, x, y);
+}
+
 #scope_file
 
 display: *Display_X;
