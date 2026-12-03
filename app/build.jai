@@ -219,8 +219,8 @@ build_launcher :: (root: string, output_dir: string, gen_dir: string, release: b
 }
 
 // TokimekiPatcher-linux-x86_64.tar.gz: a folder with both programs, the
-// icons and a .desktop file (the app's "Install on this PC" writes its own
-// .desktop file with the installed path: install_linux.jai).
+// icons and a README. No .desktop file: one needs the program's absolute
+// path, so the app's "Install on this PC" writes it (install_linux.jai).
 make_release_tarball :: (output_dir: string, gen_dir: string, cpu: type_of(CPU)) -> bool {
     arch := ifx cpu == .ARM64 then "arm64" else "x86_64";
     name := tprint("TokimekiPatcher-linux-%", arch);

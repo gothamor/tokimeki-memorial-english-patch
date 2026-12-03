@@ -1941,6 +1941,76 @@ Apple's GPU, not an Intel or AMD one.
 - **GDB stub:** `tkn play … --gdb PORT` takes the same packets as on
   Windows (docs/native-port.md).
 
+## Testing on Linux (2026-12-03)
+
+The DuckStation harness (`tools/emu/`, `scene.py`, the forcers) is
+Windows-only. On Linux these checks are available (docs/native-app.md
+"On Linux", docs/native-port.md "Linux"). Build output and pictures go to a
+scratch folder, never the repo.
+
+**Never draw on or type into the desktop the user is working in.** Every
+live-window test runs in a private, headless display server started by
+`tools/linux/session.sh start DIR [SCALE]` (and stopped with `stop DIR`).
+It starts two servers, each with its runtime folder in DIR, and prints the
+environment for each:
+- **Wayland:** sway, headless, at a fractional scale (1.5 by default), with
+  a 60 Hz output. `tools/linux/wl_drive.py` (a small Wayland client in plain
+  Python) takes screenshots through wlr-screencopy and drives a virtual
+  pointer and keyboard (`serve FIFO W H`, then lines like `move X Y`,
+  `click 1`, `key EVDEV_CODE`, `type TEXT`). It refuses the desktop's own
+  runtime folder (`/run/user/UID`).
+- **X11:** Xwayland inside a headless weston. `tools/linux/x_drive.py
+  :N` drives it with XTest (`find NAME`, `move`, `click`, `key KEYSYM`,
+  `type`). It refuses `:0` (or the desktop's display named in
+  `TOKI_DESKTOP_DISPLAY`).
+
+Leftover servers from an earlier run hold the sockets: stop them with
+`session.sh stop` (it kills only the PIDs it recorded) before starting
+again. Never `pkill -f` with a pattern that's also in your own shell's
+command line.
+
+The checks:
+- **The patcher:** `tokipatch-cli <cue> -o DIR` must write output
+  byte-identical to `python -m tokipatch` (`cmp` all three files).
+- **Windows and macOS code:** `~/jai/bin/jai-linux tools/check_os.jai -
+  windows macos linux` type-checks every program and test for each
+  system; 0 `Error:` lines. macOS's launcher is skipped (it needs a Mac).
+  It doesn't replace a build and run there. (`jai` is often a shell alias:
+  give the binary's path to `timeout` and the like.)
+- **Libraries:** `readelf -d` on `tkn`, `TokimekiPatcher` and
+  `tokipatch-cli` lists only `libc.so.6`.
+- **App tests:** `engine_test`, `save_test`, `pictures_test`,
+  `settings_test`, `crt_test` (`app/tests/`), `native/tests/recomp_test.jai`,
+  `native/tests/alsa_test.jai` (sound through ALSA's `file` device, no
+  speakers needed).
+- **The game's window without the disc:** `native/tests/window_test.jai
+  [OUT_DIR] [input|hidden]` (in a private session). It checks the real
+  window, presenter, overlay, every TV, the beam simulator, frame pacing
+  and fullscreen with colour bars standing in for the game. With `input`,
+  it waits 20 s for a driver's events (Down, F11 twice, Esc, a click,
+  pointer moves); with `hidden`, nothing may be shown or presented.
+- **Launcher screens:** `TokimekiPatcher --screenshot FILE --screen NAME
+  [--hover …]` draws offscreen with no display server at all (unset
+  `DISPLAY` and `WAYLAND_DISPLAY`).
+- **GPUs:** `TOKI_VK_DEVICE=llvmpipe` uses Mesa's CPU Vulkan;
+  `TOKI_VK_DEVICE=list` lists the devices. `TOKI_VK_VALIDATE=1` turns on
+  the Khronos validation layer (`vulkan-validationlayers`); a run must
+  print no validation messages.
+- **X11 or Wayland:** `TOKI_VIDEO=x11` forces X11 (with `DISPLAY` set);
+  otherwise Wayland is used when `WAYLAND_DISPLAY` is set.
+- **The game, in a window:** `tkn play <cue> --hidden --mute
+  --screenshots DIR` (or the launcher's `--play`) with
+  `TOKI_WINDOW_SHOT_FRAME=N`, `TOKI_WINDOW_SHOT_WITH=menu|notify`,
+  `TOKI_FRAME_STATS=1` and `TOKI_BEAM_SHOTS=1`, as on the Mac. A hidden
+  window is never mapped (on Wayland a present would map it), and its
+  pictures are drawn offscreen.
+- **File pickers:** the desktop portal runs in a private `dbus-run-session`
+  over the test session's display, so no dialog opens on the user's
+  desktop. `TOKI_FILE_DIALOG=portal|zenity|kdialog` picks one.
+- **Install:** `TOKI_INSTALL_TEST=<folder> … --install --quiet` (and
+  `--uninstall`) installs into that folder in place of `~/.local/share`
+  and the desktop.
+
 ## Windows-specific gotchas
 - Run `drive.ps1` with **Windows PowerShell 5.1** (`powershell.exe`). In pwsh 7,
   its `Add-Type` code doesn't compile without extra assembly references.
