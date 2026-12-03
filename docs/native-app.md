@@ -2,7 +2,8 @@
 
 `TokimekiPatcher.exe` is a double-clickable patcher and launcher for
 players. It is written in [Jai](https://jai.community/), renders with
-Direct3D 11, and needs no Python. It has two sides:
+Direct3D 11, and needs no Python. On macOS it's `Tokimeki Memorial English
+Patch.app`, rendering with Metal ("On macOS" below). It has two sides:
 - **Make an English disc** (left): you pick or drop your own disc image and
   get the same English copy as `python -m tokipatch` writes, byte for byte.
 - **Play on this PC** (right): it builds the native PC version
@@ -1108,7 +1109,7 @@ The OFL text is in `app/assets/fonts/OFL.txt`. To add a character to the
 UI, add it to the subset and to the matching set in `bake.jai`. Its `…`
 is the centered Japanese form, so English UI text uses `...`.
 
-### On macOS (in progress since 2026-12-03)
+### On macOS (2026-12-03)
 
 The launcher and the PC version are being ported to macOS with Metal, for
 Apple Silicon and Intel Macs, released as **two separate builds** (never a

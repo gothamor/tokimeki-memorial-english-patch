@@ -55,6 +55,35 @@ original files, and writes exactly the same English copy as the steps below,
 in under a second plus the time to copy the game. Build it from source with
 `jai app/build.jai - release` (see [docs/native-app.md](docs/native-app.md)).
 
+Its other side, **Play on this PC**, builds the game from your disc into a
+native program and plays it without an emulator
+([docs/native-port.md](docs/native-port.md)).
+
+### With the Mac app
+
+The same app runs on macOS 13 or later, with Metal. Mac releases come as
+two downloads: `TokimekiPatcher-macos-arm64.zip` for Apple Silicon Macs (M1
+and later) and `TokimekiPatcher-macos-x86_64.zip` for Intel Macs.
+
+1. Unzip it to get **Tokimeki Memorial English Patch.app**.
+2. The app is signed but not notarized, so macOS asks before the first
+   start:
+   - macOS 13 and 14: right-click the app → **Open**, then **Open**.
+   - macOS 15 and later: open it once, then go to **System Settings →
+     Privacy & Security** and click **Open Anyway**.
+3. Patch your disc on the left side, as on Windows. To play on the Mac
+   itself, use the right side, **Play on this Mac**. It builds the game
+   once with Apple's free command line tools; if they're missing, the app
+   asks macOS to install them (`xcode-select --install`).
+4. Optional: Start → **Move to Applications...** keeps the app in
+   Applications, where Launchpad and Spotlight find it.
+
+Saves, settings and the build are kept in `~/Library/Application Support/`
+(`TokimekiPatcher`, `TokimekiNative`), whichever copy of the app you run.
+Build it from source with `jai app/build.jai` (Apple Silicon) or `arch
+-x86_64 ~/bin/jai/bin/jai-macos app/build.jai` (Intel); see
+[docs/native-app.md](docs/native-app.md) "On macOS".
+
 ### With Python
 
 You only need Python and this project. Nothing else gets installed.
@@ -319,7 +348,8 @@ keep the patched game bootable are in [AGENTS.md](AGENTS.md).
 | [docs/game-internals.md](docs/game-internals.md) | Disc, executable, overlays, loader, checksums, text, font and graphics formats, with addresses |
 | [docs/translation-guide.md](docs/translation-guide.md) | Adding text and graphics patches |
 | [docs/testing.md](docs/testing.md) | Verifying in an isolated, scriptable DuckStation, with GDB tracing and VRAM dumps |
-| [docs/native-app.md](docs/native-app.md) | The native Windows app (`app/`): patch bundle, build, engine, renderer and design |
+| [docs/native-app.md](docs/native-app.md) | The native app for Windows and macOS (`app/`): patch bundle, build, engine, renderer and design |
+| [docs/native-port.md](docs/native-port.md) | The native PC version (`native/`): the game recompiled to C from your disc, no emulator |
 
 | Path | Purpose |
 |---|---|
@@ -329,7 +359,7 @@ keep the patched game bootable are in [AGENTS.md](AGENTS.md).
 | `tools/` | Developer tools: disc extraction, text search, drafting and checking translations, graphics generation, translation progress (`progress.py`) |
 | `tools/emu/` | Emulator test harness: isolated DuckStation, input driver, GDB client, file-load tracer and scene forcers |
 | `tests/` | Unit tests on synthetic data (`python -m unittest discover tests`) |
-| `app/` | Native patcher app (Jai, Direct3D 11): applies `app/data/english.tkp`, the translation as a sector-level bundle made by `python -m tokipatch.bundle`; see [docs/native-app.md](docs/native-app.md) |
+| `app/` | Native patcher app and launcher (Jai; Direct3D 11 on Windows, Metal on macOS): applies `app/data/english.tkp`, the translation as a sector-level bundle made by `python -m tokipatch.bundle`; see [docs/native-app.md](docs/native-app.md) |
 
 How it works, in brief:
 

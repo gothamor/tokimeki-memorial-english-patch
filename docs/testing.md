@@ -1895,6 +1895,52 @@ Mio, confessions, cold-mood pauses).
    `TITLE.NBN` are stored out of upload order (game-internals §7).
 6. Set `DumpCPUToVRAMCopies = false` again afterwards.
 
+## Testing on macOS (2026-12-03)
+
+The DuckStation harness (`tools/emu/`, `scene.py`, the forcers) is
+Windows-only, and so is everything above that drives the emulator. On a
+Mac, these checks are available (docs/native-app.md "On macOS",
+docs/native-port.md "macOS"). Build output and pictures go to a scratch
+folder, never the repo. Test the Intel build with the x86_64 compiler
+under Rosetta (`arch -x86_64 ~/bin/jai/bin/jai-macos …`); it runs
+Apple's GPU, not an Intel or AMD one.
+
+- **The patcher:** `tokipatch-cli <cue> -o DIR` must write output
+  byte-identical to `python -m tokipatch` (`cmp` all three files), on both
+  CPUs.
+- **The Windows code:** `arch -x86_64 ~/bin/jai/bin/jai-macos
+  tools/check_windows.jai` type-checks the Windows launcher, CLI, `tkn`
+  and tests; 0 `Error:` lines. It doesn't replace a Windows build and run.
+- **App tests:** `engine_test`, `save_test`, `pictures_test`,
+  `settings_test`, `crt_test` (`app/tests/`) and
+  `native/tests/recomp_test.jai`.
+- **Launcher screens:** `TokimekiPatcher --screenshot FILE --screen NAME
+  [--hover …]` draws a screen offscreen, as on Windows (no window shown,
+  no input). Run it from the `.app`'s `Contents/MacOS/` to check the
+  bundle; `open -n -W APP --args …` goes through LaunchServices.
+- **The game, headless:** `tkn run <cue> --frames N --screenshot FILE`;
+  the same frame from the arm64 and x86_64 builds must be byte-identical.
+- **The game, in a window:** `tkn play <cue> --hidden --mute
+  --screenshots DIR` (or the launcher's `--play` with the same flags and
+  `--settings`/`--saves` copies). A test can't press F10 or capture the
+  screen without the Screen Recording permission, so:
+  - `TOKI_WINDOW_SHOT_FRAME=N` saves the window's picture at frame N;
+  - `TOKI_WINDOW_SHOT_WITH=menu|notify` first opens the Esc window or
+    shows a notification (the picture is taken 0.5 s later);
+  - `TOKI_FRAME_STATS=1` prints frames, refreshes and sound dry-outs
+    every 5 s; `TOKI_BEAM_SHOTS=1` saves the beam simulator's refreshes.
+- **Input:** never send keys to the focused window. Synthesized events can
+  be posted only to the app's own window (`sendEvent:` from a scratch
+  build), so the live window is mostly checked by hand.
+- **Install:** `TOKI_INSTALL_TEST=<folder> … --install --quiet` (and
+  `--uninstall`) uses that folder for Applications and deletes instead of
+  trashing.
+- **The bundle:** `lipo -archs` shows only the build's own CPU;
+  `codesign --verify --strict` passes on the `.app` and on a copy
+  unzipped with `ditto -x -k`.
+- **GDB stub:** `tkn play … --gdb PORT` takes the same packets as on
+  Windows (docs/native-port.md).
+
 ## Windows-specific gotchas
 - Run `drive.ps1` with **Windows PowerShell 5.1** (`powershell.exe`). In pwsh 7,
   its `Add-Type` code doesn't compile without extra assembly references.

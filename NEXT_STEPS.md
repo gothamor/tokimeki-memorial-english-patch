@@ -1,6 +1,6 @@
 # Next steps
 
-## Port the launcher and the PC version to macOS (started 2026-12-03)
+## Port the launcher and the PC version to macOS (2026-12-03)
 
 The launcher (`app/`) and the PC version (`native/`) have to run natively
 on macOS with Metal, on Apple Silicon and Intel Macs, as two separate
@@ -24,10 +24,23 @@ built and run on the Windows box before release.
 | M3 | Building the game: Xcode CLT lookup, `TK_EXPORT`, `-fno-strict-aliasing`, `game.dylib` (temp name + rename), hash file, `dlopen`; `recomp_test` | **Done** 2026-12-03 (ahead of M2, on the user's request): `tkn build` on arm64 and x86_64, `recomp_test` passes, headless frame 1500 byte-identical on both CPUs. **Left:** a build from the launcher's window checked by hand |
 | M4 | The game plays: window, Metal presenter, pthread game thread (256 MB), mach timing, `CVDisplayLink` pacing, crash reports; frame dumps byte-identical to Windows | **Mostly done** 2026-12-03: window, Metal presenter, keyboard and mouse, CoreAudio fixed, crash and stall reports; plays at full speed on arm64 and x86_64 (Rosetta), from `tkn` and the launcher. The user played it and confirmed it works. `CVDisplayLink` pacing done in M5. **Left:** the frame comparison with Windows |
 | M5 | CRT and beam in Metal, neutral CRT/Esc-window interfaces, controllers (IOHID + GameController), GDB stub on POSIX sockets | **Done** 2026-12-03 (docs/native-port.md, M5 paragraph): CRT and beam in Metal, display-following pacing, overlay split (CoreText glyphs), Game Properties over the game, Live Preview's CRT, HID manager + GameController pads, GDB stub run. **Left:** real gamepads, the Esc window by hand, the beam on a 100+ Hz display, a Windows build of the shared changes |
-| M6 | Docs, AGENTS.md rows, README | |
+| M6 | Docs, AGENTS.md rows, README | **Done** 2026-12-03: README "With the Mac app", testing.md "Testing on macOS", the macOS sections of native-app.md and native-port.md brought up to date, AGENTS.md's docs table and Mac note |
 
 Not covered by this Mac: an Intel or AMD GPU's Metal driver (Rosetta runs
 Apple's GPU). One check on a real Intel Mac before the first Intel release.
+
+**Before the first Mac release**, still open:
+- a Windows build and run of every shared change (M1–M5 were only
+  type-checked with `tools/check_windows.jai`);
+- the frame-by-frame comparison with Windows (`tkn run --frames N
+  --screenshot`, same frame on both systems);
+- by hand in the live window: the file picker, dropping a `.cue`, Show in
+  Finder, the system sounds, a build started from the launcher, the Esc
+  window with a real mouse and keyboard;
+- a real gamepad (DualSense, Xbox), the beam on a 100+ Hz display;
+- a downloaded zip through Gatekeeper, and Move to Applications into the
+  real `/Applications`;
+- an Intel Mac (above).
 
 ## Done: rewrite the whole translation into natural English (2026-11-29 to 2026-11-30)
 

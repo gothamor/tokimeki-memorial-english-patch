@@ -9,7 +9,7 @@ the patcher or the translation. The detailed knowledge lives in `docs/`:
 | [docs/translation-guide.md](docs/translation-guide.md) | How to add text and graphics patches, and their constraints |
 | [docs/style-guide.md](docs/style-guide.md) | How the English should read: principles, punctuation, set phrases, honorifics, choices, character voices, glossary |
 | [docs/testing.md](docs/testing.md) | How to verify a patch in an emulator: isolated DuckStation, input driver, GDB tracing, VRAM dumps |
-| [docs/native-app.md](docs/native-app.md) | The native Windows app (`app/`, Jai + D3D11): the `.tkp` patch bundle, build, engine, renderer, design |
+| [docs/native-app.md](docs/native-app.md) | The native app for Windows and macOS (`app/`, Jai; D3D11 or Metal): the `.tkp` patch bundle, build, engine, renderer, design, the `.app` |
 | [docs/native-port.md](docs/native-port.md) | The native PC port in progress (`native/`, Jai runtime + game code recompiled to C on the player's PC, no emulation): decisions, architecture, phases, status |
 
 **When you learn something new about the game, write it into `docs/` in the same
@@ -266,7 +266,10 @@ Update this table when you verify something.
 On the Mac (the macOS port, NEXT_STEPS.md): build with `jai` for Apple
 Silicon and `arch -x86_64 ~/bin/jai/bin/jai-macos` for Intel; a compile-time
 `#run` that reads a file must be `#run,host` (docs/native-app.md "On
-macOS"); the DuckStation harness below is Windows-only.
+macOS"); the DuckStation harness below is Windows-only. What can be
+checked on a Mac, and how, is in testing.md "Testing on macOS". Shared
+files edited there are only type-checked (`tools/check_windows.jai`) until
+they're built and run on the Windows box: say so in the verification row.
 
 - Use `tools/emu/` for testing, never the user's own DuckStation install or
   settings. **The harness must never write outside the repo** (memory cards,

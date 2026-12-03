@@ -1538,7 +1538,7 @@ What it showed about the game, for anyone who returns to it:
   be squeezed to the game's own line width (its slots up to the last
   inked column of the last glyph) to stay inside the box.
 
-## macOS (in progress since 2026-12-03)
+## macOS (2026-12-03)
 
 Decisions with the user:
 - **Apple Silicon and Intel Macs**, macOS 13 or later, released as two
@@ -1553,7 +1553,13 @@ Decisions with the user:
   `com.apple.security.cs.disable-library-validation` entitlement.
 
 Phases and their state: NEXT_STEPS.md "Port the launcher and the PC
-version to macOS". The launcher side is in docs/native-app.md "On macOS".
+version to macOS". The launcher side is in docs/native-app.md "On macOS",
+and how to test on a Mac in testing.md "Testing on macOS". As of
+2026-12-03 everything the Windows version does runs on macOS (M0–M5):
+building, playing, the CRT and beam simulator, the Esc window, save
+states, controllers, the GDB stub. **Still to do:** a frame-by-frame
+comparison with the Windows build, real gamepads, the beam on a 100+ Hz
+display, an Intel Mac's GPU, and a Windows build of the shared changes.
 
 **Building the game on macOS (M3, 2026-12-03).** `recompile.jai` makes
 `game.dylib` in place of `game.dll`, for the CPU the launcher or `tkn`
@@ -1584,8 +1590,8 @@ itself runs on (`MACOS_TARGET`: `arm64-apple-macos13` or
   (`library_open`/`library_symbol` in `runtime.jai`).
 
 `tkn` builds on macOS too (`jai native/build.jai`; under `arch -x86_64` for
-Intel, same output path). `tkn build` and the headless `tkn run` work;
-`tkn play` doesn't until M4.
+Intel, same output path). `tkn build`, the headless `tkn run` and, since
+M4, `tkn play` work.
 
 **Checked (2026-12-03):** `tkn build` from the real disc on arm64: 25
 modules, 32 C files, 45 s (34 s compiling, 4 jobs); exactly the twelve
