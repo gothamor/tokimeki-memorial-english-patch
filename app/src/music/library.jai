@@ -51,6 +51,19 @@ music_folder :: () -> string {
     return tprint("%\\TokimekiPatcher\\Music", local);
 }
 
+// The file a track is played from ("" if none).
+music_track_file :: (index: s64) -> string {
+    lib := *music.lib;
+    if !lib.folder.count || index < 0 || index >= lib.tracks.count  return "";
+    t := *lib.tracks[index];
+    if t.kind == {
+      case .SEQ; return path_combine(path_combine(lib.folder, "seq"), tprint("%.SEQ", t.seq_name));
+      case .XA;  return path_combine(path_combine(lib.folder, "xa"), "BGM378.xa");
+      case .CD;  return path_combine(path_combine(lib.folder, "cdda"), "track02.pcm");
+    }
+    return "";
+}
+
 music_library_free :: (lib: *Music_Library) {
     for lib.tracks { free(it.title); free(it.seq_name); }
     array_reset(*lib.tracks);

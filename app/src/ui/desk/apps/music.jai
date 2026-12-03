@@ -73,7 +73,7 @@ draw_music :: (w: *Desk_Win, body: Rect, active: bool) {
 
     current := ifx music.current >= 0 && music.current < tracks.count then *tracks[music.current] else null;
     can_seek := current && current.kind != .SEQ && current.seconds > 0;
-    draw_music_deck(.{body.x, body.y + body.h - MUSIC_DECK_H * S, body.w, MUSIC_DECK_H * S}, salt, current, can_seek);
+    draw_music_deck(.{body.x, body.y + body.h - MUSIC_DECK_H * S, body.w, MUSIC_DECK_H * S}, salt, current, can_seek, w);
 
     if focused {
         for k: 0..input.key_count - 1  if input.keys[k] == .V && !input.ctrl  music_toggle_visuals();
@@ -165,6 +165,12 @@ draw_music :: (w: *Desk_Win, body: Rect, active: bool) {
         if r.y + r.h < view.y || r.y > view.y + view.h  continue;
         id := hash_id(tprint("row%", it_index), salt);
         clicked := interact(id, ifx contains(view, input.mouse_x, input.mouse_y) then r else Rect.{}, focusable = false);
+        // Right-click: select it, and its menu (Play, Open File Location).
+        if over && input.right_released && desk.owner == w.id && !menu_is_open() && contains(r, input.mouse_x, input.mouse_y) {
+            music.selected = it_index;
+            desk.focus = w.id;
+            menu_open(.MEDIA_ITEM, w.id, input.mouse_x, input.mouse_y);
+        }
         if clicked {
             if music.last_row == it_index && ui.time - music.last_click < 0.45  music_play(it_index);
             music.selected = it_index;
@@ -266,9 +272,9 @@ read_music_view :: (value: string) {
     music.mini = number(2) != 0;
 }
 
-Music_Glyph :: enum u8 { PLAY; PAUSE; STOP; PREV; NEXT; REPEAT; VISUALS; }
+Music_Glyph :: enum u8 { PLAY; PAUSE; STOP; PREV; NEXT; REPEAT; VISUALS; FOLDER; }
 
-draw_music_deck :: (deck: Rect, salt: u64, current: *Music_Track, can_seek: bool) {
+draw_music_deck :: (deck: Rect, salt: u64, current: *Music_Track, can_seek: bool, w: *Desk_Win) {
     S := ui_scale();
     pad := 12 * S;
     draw_rect(deck, rgb(0xF4F7FB), fill_bottom = rgb(0xC9D4E2));
@@ -324,14 +330,23 @@ draw_music_deck :: (deck: Rect, salt: u64, current: *Music_Track, can_seek: bool
         music_play(min(tracks.count - 1, (ifx music.current >= 0 then music.current else music.selected) + 1));
     if music_orb(hash_id("repeat", salt), x_rep, cy, small, .REPEAT, lit = music.repeat)  music.repeat = !music.repeat;
 
-    // Visualizations, at the left, lit while shown.
+    // Visualizations, at the left, lit while shown; then the music's folder in Windows.
+    orb_tip :: (x: float, text: string) #expand {
+        if !ui.blocked && input.mouse_inside && abs(input.mouse_x - x) < `small && abs(input.mouse_y - `cy) < `small {
+            desk.tip = text;
+            desk.tip_x = input.mouse_x; desk.tip_y = input.mouse_y + 22 * `S;
+        }
+    }
     x_vis := deck.x + pad + small + 2 * S;
     if x_vis + small + 8 * S < x_stop - small {
         if music_orb(hash_id("visuals", salt), x_vis, cy, small, .VISUALS, lit = music.visuals)  music_toggle_visuals();
-        if !ui.blocked && input.mouse_inside && abs(input.mouse_x - x_vis) < small && abs(input.mouse_y - cy) < small {
-            desk.tip = ifx music.visuals then "Show the list" else "Visualizations";
-            desk.tip_x = input.mouse_x; desk.tip_y = input.mouse_y + 22 * S;
-        }
+        orb_tip(x_vis, ifx music.visuals then "Show the list" else "Visualizations");
+    }
+    x_folder := x_vis + 2 * small + 6 * S;
+    if x_folder + small + 8 * S < x_stop - small {
+        folder := media_folder(w);
+        if music_orb(hash_id("folder", salt), x_folder, cy, small, .FOLDER, enabled = folder.count > 0)  open_folder(folder);
+        orb_tip(x_folder, "Open the music's folder in Windows");
     }
 
     // The volume at the right, when there's room: a speaker and a slider.
@@ -420,6 +435,12 @@ draw_music_glyph :: (glyph: Music_Glyph, cx: float, cy: float, g: float, ink: Co
         tri(cx + g * 0.2,  cy, g * 0.46, LEFT);
         tri(cx - g * 0.08, cy, g * 0.46, LEFT);
         draw_rect(.{cx - g * 0.36, cy - g * 0.23, g * 0.11, g * 0.46}, ink, 0.5 * S);
+      case .FOLDER;
+        // A folder: its tab, and the front a little lower.
+        fw, fh := g * 0.84, g * 0.6;
+        fx, fy := cx - fw / 2, cy - fh / 2 + g * 0.04;
+        draw_rect(.{fx, fy - g * 0.1, fw * 0.42, g * 0.2}, ink, 1 * S);
+        draw_rect(.{fx, fy, fw, fh}, ink, 1.2 * S);
       case .VISUALS;
         // An equalizer: three bars of different heights on a baseline.
         bw := g * 0.18;

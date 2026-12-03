@@ -11,7 +11,8 @@
 // under their names; along an open bar, the mouse or Left/Right move to
 // the next menu.
 
-Menu_Context :: enum u8 { DESKTOP; ICON; WINDOW; TASKBAR; TEXT; START; TRASH_ITEM; BAR; EX_ITEM; EX_OTHER; EX_BACKGROUND; DROPDOWN; }
+Menu_Context :: enum u8 { DESKTOP; ICON; WINDOW; TASKBAR; TEXT; START; TRASH_ITEM; BAR; EX_ITEM; EX_OTHER; EX_BACKGROUND; DROPDOWN;
+                          MEDIA_ITEM; }   // a Music Player track or an Image Viewer picture
 Menu_Id :: enum u8 { MAIN; ARRANGE; NEW; PROGRAMS; DOCUMENTS; SETTINGS; FILE; EDIT; FORMAT; VIEW; HELP; SEARCH; GAME; ACCESSORIES; GAMES; FIND; }
 
 Menu_Item :: struct {
@@ -222,6 +223,15 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
         sep();
         add("Properties", .EX_PROPERTIES);
 
+      case .MEDIA_ITEM;
+        // A track (the selected one) or a picture (selected or shown).
+        w := target_win;
+        if !w  return items;
+        // (a picture being shown is open already)
+        if w.kind == .MUSIC || !w.pics || !w.pics.viewing { add(ifx w.kind == .MUSIC then "Play" else "Open", .MEDIA_OPEN, bold = true); sep(); }
+        add("Open File Location", .MEDIA_SHOW_FILE, enabled = media_item_file(w).count > 0);
+        add("Open Folder in Windows", .MEDIA_OPEN_FOLDER, enabled = media_folder(w).count > 0);
+
       case .EX_OTHER;
         add("Open", .EX_OPEN, bold = true);
         sep();
@@ -272,6 +282,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             sep();
             add("Mini Player", .MUSIC_MINI, check = xx ifx music.mini then 1 else 0, payload = w.id);
             add("Visualizations", .MUSIC_VISUALS, check = xx ifx music.visuals then 1 else 0, payload = w.id);
+            add("Open Folder in Windows", .MEDIA_OPEN_FOLDER, enabled = media_folder(w).count > 0, payload = w.id);
         }
         // Its companions, shown or not.
         defs := companion_defs_of(w);
@@ -809,6 +820,8 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
         if id == {
           case .FILE;
             add("&Copy to Desktop", .IMG_COPY, enabled = viewing && st.image != 0 && files.folder.count > 0);
+            add("Open File &Location", .MEDIA_SHOW_FILE, enabled = media_item_file(w).count > 0);
+            add("Open &Folder in Windows", .MEDIA_OPEN_FOLDER, enabled = media_folder(w).count > 0);
             add("&Extract the Pictures from the Disc", .IMAGE_EXTRACT, enabled = !pictures.lib.ok && !pictures.extract && music_known_disc().count > 0);
             sep();
             close();

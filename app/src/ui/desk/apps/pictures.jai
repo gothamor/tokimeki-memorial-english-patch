@@ -229,6 +229,16 @@ pictures_fit_zoom :: (st: *Pictures_View, area: Rect) -> float {
     return max(z / S, 0.05);
 }
 
+// The PNG of the shown picture, or else of the selected thumbnail ("" for
+// a picture read straight off the disc).
+pictures_item_file :: (st: *Pictures_View) -> string {
+    lib := *pictures.lib;
+    if st.viewing && st.shown == -2  return ifx st.other_disc.count then "" else st.other_path;
+    index := ifx st.viewing then st.shown else st.selected;
+    if !lib.folder.count || index < 0 || index >= lib.entries.count  return "";
+    return path_combine(lib.folder, lib.entries[index].file);
+}
+
 draw_image_viewer :: (w: *Desk_Win, body: Rect, active: bool) {
     S := ui_scale();
     if !w.pics  w.pics = New(Pictures_View);
@@ -262,6 +272,20 @@ draw_image_viewer :: (w: *Desk_Win, body: Rect, active: bool) {
     if arrow_tool(*bx, bar, "Previous", false, can_step, salt)  pictures_step(w, -1);
     if arrow_tool(*bx, bar, "Next", true, can_step, salt)  pictures_step(w, 1);
     // (Copy to Desktop is in the File menu only.)
+    // At the right: the pictures' folder in Windows.
+    {
+        label := "Open Folder";
+        tw := toolbar_button_width(label);
+        r := Rect.{bar.x + bar.w - tw - 4 * S, bar.y + 3 * S, tw, bar.h - 8 * S};
+        if r.x > bx + 8 * S {
+            folder := media_folder(w);
+            if toolbar_button(r, label, .FOLDER_TEAL, folder.count > 0, hash_id(label, salt))  open_folder(folder);
+            if !ui.blocked && input.mouse_inside && contains(r, input.mouse_x, input.mouse_y) {
+                desk.tip = "Open the pictures' folder in Windows";
+                desk.tip_x = input.mouse_x; desk.tip_y = input.mouse_y + 22 * S;
+            }
+        }
+    }
 
     area := pictures_picture_area(body);
     if st.viewing  draw_picture_view(w, st, area, salt, focused);
@@ -447,6 +471,12 @@ draw_thumbnails :: (w: *Desk_Win, st: *Pictures_View, area: Rect, salt: u64, foc
         draw_text_centered(name, r.x + r.w / 2, box.y + box.h + 8 * S, ls);
     }
 
+    if over && input.right_released && hit >= 0 {
+        // Right-click: select it, and its menu (Open, Open File Location).
+        desk.focus = w.id;
+        st.selected = list[hit];
+        menu_open(.MEDIA_ITEM, w.id, input.mouse_x, input.mouse_y);
+    }
     if over && input.mouse_pressed {
         desk.focus = w.id;
         if hit >= 0 {
@@ -533,6 +563,10 @@ draw_picture_view :: (w: *Desk_Win, st: *Pictures_View, area: Rect, salt: u64, f
     id := hash_id("pan", salt);
     _, a := interact(id, ifx over then area else Rect.{}, focusable = false);
     if over && input.mouse_pressed  desk.focus = w.id;
+    if over && input.right_released && contains(img, input.mouse_x, input.mouse_y) {
+        desk.focus = w.id;
+        menu_open(.MEDIA_ITEM, w.id, input.mouse_x, input.mouse_y);
+    }
     if ui.active_id == id && input.mouse_down {
         if !input.mouse_pressed { st.pan_x += input.mouse_x - st.grab_x; st.pan_y += input.mouse_y - st.grab_y; }
         st.grab_x, st.grab_y = input.mouse_x, input.mouse_y;

@@ -3,6 +3,25 @@
 
 // --- What things do ---
 
+// The Music Player's or Image Viewer's folder in Windows ("" when there's
+// none: the screenshot harness).
+media_folder :: (w: *Desk_Win) -> string {
+    if w.kind == .MUSIC         return music.lib.folder;
+    if w.kind == .IMAGE_VIEWER  return pictures.lib.folder;
+    return "";
+}
+
+// The file holding the selected track (a song is one of the game's files:
+// a .SEQ, which may hold several songs, or a stream in BGM378.xa, or CD
+// audio in track02.pcm), or the shown or selected picture's PNG.
+media_item_file :: (w: *Desk_Win) -> string {
+    path: string;
+    if w.kind == .MUSIC  path = music_track_file(music.selected);
+    if w.kind == .IMAGE_VIEWER && w.pics  path = pictures_item_file(w.pics);
+    if !path.count || os_path_kind(path) != .FILE  return "";
+    return path;
+}
+
 Desk_Action :: enum u8 {
     NONE;
     // The launcher's
@@ -33,6 +52,8 @@ Desk_Action :: enum u8 {
     CARD_IMPORT; SAVES_OPEN; SAVES_CARD1; SAVES_CARD2; SAVES_REFRESH;
     // Add/Remove Programs (apps/install.jai)
     INSTALL_PANEL;
+    // The Music Player's and Image Viewer's files (target: the window)
+    MEDIA_OPEN; MEDIA_SHOW_FILE; MEDIA_OPEN_FOLDER;
     // The Image Viewer's
     IMAGE_VIEWER; IMAGE_EXTRACT; IMG_THUMBNAILS; IMG_PREV; IMG_NEXT; IMG_SMOOTH; IMG_COPY;
     SUBMENU;
@@ -118,6 +139,13 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .CONTROL_PANEL; desk_open_window(.CONTROL, from = from);
       case .TASKBAR_PROPERTIES; open_panel(.TASKBAR, from);
       case .INSTALL_PANEL; open_panel(.PROGRAMS, from);
+      case .MEDIA_OPEN;
+        if w && w.kind == .MUSIC && music.selected >= 0  music_play(music.selected);
+        if w && w.kind == .IMAGE_VIEWER && w.pics && !w.pics.viewing && w.pics.selected >= 0  pictures_show(w.pics, w.pics.selected);
+      case .MEDIA_SHOW_FILE;
+        if w { path := media_item_file(w); if path.count  show_in_explorer(path); }
+      case .MEDIA_OPEN_FOLDER;
+        if w { folder := media_folder(w); if folder.count  open_folder(folder); }
       case .FIND_TEXT;     if w && w.kind == .NOTEPAD  find_open(w, replace = false);
       case .REPLACE_TEXT;  if w && w.kind == .NOTEPAD  find_open(w, replace = true);
       case .FIND_NEXT;

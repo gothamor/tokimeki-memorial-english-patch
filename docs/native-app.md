@@ -628,7 +628,14 @@ the music and closes the audio device.
 
 `app/src/ui/desk/apps/music.jai`, `Win_Kind.MUSIC`, has:
 - a lit display: title, group, time or loop count, and a scope;
-- the pieces, in groups;
+- the pieces, in groups. Right-clicking one selects it and opens its menu
+  (`Menu_Context.MEDIA_ITEM`, 2026-12-03): Play, **Open File Location**
+  (Explorer opened on the file it plays from, selected: `seq\NAME.SEQ`,
+  which may hold several songs; `xa\BGM378.xa` for every streamed piece;
+  `cdda\track02.pcm` for the CD audio; these are the game's own formats,
+  not files a media player opens) and **Open Folder in Windows**;
+- next to Visualizations on the deck, a folder button that opens the
+  library's folder in Windows (also in the title bar's window menu);
 - at the bottom, a deck in the style of Windows XP's Media Player
   (`draw_music_deck`, redesigned 2026-12-02):
   - a seek bar with a round knob at the playhead, the elapsed time on its
@@ -912,6 +919,11 @@ toolchain's `inflate`.
 
 ### The window
 
+- **Open Folder** at the right of the toolbar (and File ▸ Open Folder in
+  Windows) opens the library's folder in Windows; right-clicking a
+  thumbnail or the shown picture, or File ▸ Open File Location, opens
+  Explorer with that picture's PNG selected (2026-12-03; not for a
+  picture read straight off the disc).
 - **Thumbnails:** the categories at the left with their counts, a grid at
   the right. A worker reads and shrinks each picture (tiny ones enlarged
   by whole pixels), and the UI packs them into 1280×960 pages of 160×120
@@ -1184,7 +1196,7 @@ dropped on the exe), `--install [--desktop-shortcut] [--quiet]` and
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
   `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
-  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:signal` with the Connection drop-down open, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card, `tab:NAME:apart` with the preview pulled away (the link stretched), `tab:NAME:part` pulled past its reach 1.5 s in (`--time 1.6`: the link parting), `tab:NAME:far` far away (no link) and Game Properties moved 1.5 s in (the preview stays), `tab:NAME:move` docked and Game Properties moved 1.5 s in (the preview follows); `page:window`, `page:play`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:hotkeys`, `page:controls:pads` and `page:controls:mouse` for the Window, Play and Controls tabs; `programs` for Add/Remove Programs instead, `programs:start` with the Start menu open):
+  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:signal` with the Connection drop-down open, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card, `tab:NAME:apart` with the preview pulled away (the link stretched), `tab:NAME:part` pulled past its reach 1.5 s in (`--time 1.6`: the link parting), `tab:NAME:far` far away (no link) and Game Properties moved 1.5 s in (the preview stays), `tab:NAME:move` docked and Game Properties moved 1.5 s in (the preview follows); `page:window`, `page:play`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:hotkeys`, `page:controls:pads` and `page:controls:mouse` for the Window, Play and Controls tabs; `programs` for Add/Remove Programs instead, `programs:start` with the Start menu open; `native-music` and `native-pictures` take `menu` (or `view:menu`) for the right-click menu of the selected track or picture):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`

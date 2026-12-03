@@ -535,7 +535,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             thumbs_want(*pictures.thumbs);
             while pictures.thumbs.task && pictures.thumbs.task.done < pictures.thumbs.task.results.count  Sleep(5);
             thumbs_poll(*pictures.thumbs);
-            if hover_side == "view" || hover_side == "smooth" {
+            if hover_side == "view" || hover_side == "smooth" || hover_side == "view:menu" {
                 pictures_show(w.pics, 0);
                 w.pics.smooth = hover_side == "smooth";
             }
@@ -672,6 +672,14 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         }
         w := desk_find_kind(kind);
         if w { desk_raise(w); desk.focus = w.id; }
+        // native-music/native-pictures --hover ...:menu (or menu): the right-click menu
+        // of the selected track or picture (the fourth thumbnail).
+        if w && (kind == .MUSIC || kind == .IMAGE_VIEWER) && (hover_side == "menu" || ends_with(hover_side, ":menu")) {
+            if kind == .IMAGE_VIEWER && w.pics && !w.pics.viewing  w.pics.selected = 3;
+            menu_open(.MEDIA_ITEM, w.id, w.last.x + w.last.w * 0.4, w.last.y + w.last.h * 0.45);
+            menu.opened_at -= 1;
+            menu.levels[0].opened_at -= 1;
+        }
         if hover_side == "programs:start" { menu_open(.START, 0, 4 * ui_scale(), window_h - 36 * ui_scale()); menu.opened_at -= 1; menu.levels[0].opened_at -= 1; }
     }
     array_reset_keeping_memory(*draw_list);
