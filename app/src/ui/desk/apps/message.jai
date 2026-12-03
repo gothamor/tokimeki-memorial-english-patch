@@ -14,9 +14,10 @@ draw_message :: (w: *Desk_Win, body: Rect) {
     // The icon: information, a question, or an error.
     ic := Rect.{body.x + 20 * S, body.y + 18 * S, 34 * S, 34 * S};
     cx, cy := rect_center(ic);
-    question := w.msg != .ERROR && w.msg != .INFO;
+    info := w.msg == .INFO || w.msg == .UNINSTALLED;
+    question := w.msg != .ERROR && !info;
     draw_circle(cx + 1.5 * S, cy + 2 * S, 17 * S, rgb(0x05303D, 0.25));
-    if w.msg == .INFO {
+    if info {
         draw_circle(cx, cy, 17 * S, rgb(0xFFFFFF), border = 1.5 * S, border_color = rgb(0x1A66A8));
         draw_text_centered("i", cx, cy - 14 * S, Text_Style.{font = .HEAVY, size = 22 * S, color = rgb(0x1A66A8)});
     } else if question {
@@ -42,6 +43,8 @@ draw_message :: (w: *Desk_Win, body: Rect) {
       case .SHUT_DOWN;       choices = Choice.[.{"Shut Down", .YES}, .{"Cancel", .CANCEL}];
       case .SAVE_CHANGES;    choices = Choice.[.{"Yes", .YES}, .{"No", .NO}, .{"Cancel", .CANCEL}];
       case .SAVE_ON_EXIT;    choices = Choice.[.{"Save All", .YES}, .{"Don't Save", .NO}, .{"Cancel", .CANCEL}];
+      case .UNINSTALLED;     choices = Choice.[.{"OK", .YES}];
+      case .INSTALLED;       choices = Choice.[.{"Start It Now", .YES}, .{"Not Now", .CANCEL}];
       case;                  choices = Choice.[.{"Yes", .YES}, .{"No", .CANCEL}];
     }
     salt := tprint("msg%", w.id);
@@ -75,6 +78,10 @@ answer_message :: (w: *Desk_Win, answer: Answer) {
         note.modified = false;
         note.edit.changed = false;
         desk_close(note);
+      case .UNINSTALL; #through;
+      case .UNINSTALLED; #through;
+      case .INSTALLED;
+        install_answer(w.msg, answer);
       case .REPLACE_FILE;
         dialog := desk_find(w.msg_target);
         if dialog && answer == .YES  file_dialog_replace(dialog);

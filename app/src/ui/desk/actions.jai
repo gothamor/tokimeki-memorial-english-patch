@@ -31,6 +31,8 @@ Desk_Action :: enum u8 {
     MINES_NEW; MINES_BEGINNER; MINES_INTERMEDIATE; MINES_EXPERT; MINES_BEST; CALC_COPY; CALC_PASTE; TASKBAR_PROPERTIES;
     // The Save Viewer's (target: its window)
     CARD_IMPORT; SAVES_OPEN; SAVES_CARD1; SAVES_CARD2; SAVES_REFRESH;
+    // Add/Remove Programs (apps/install.jai)
+    INSTALL_PANEL;
     // The Image Viewer's
     IMAGE_VIEWER; IMAGE_EXTRACT; IMG_THUMBNAILS; IMG_PREV; IMG_NEXT; IMG_SMOOTH; IMG_COPY;
     SUBMENU;
@@ -115,6 +117,7 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .MY_COMPUTER; open_explorer(.COMPUTER, from = from);
       case .CONTROL_PANEL; desk_open_window(.CONTROL, from = from);
       case .TASKBAR_PROPERTIES; open_panel(.TASKBAR, from);
+      case .INSTALL_PANEL; open_panel(.PROGRAMS, from);
       case .FIND_TEXT;     if w && w.kind == .NOTEPAD  find_open(w, replace = false);
       case .REPLACE_TEXT;  if w && w.kind == .NOTEPAD  find_open(w, replace = true);
       case .FIND_NEXT;

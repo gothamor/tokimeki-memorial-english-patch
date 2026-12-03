@@ -1,12 +1,12 @@
 // The Control Panel: a folder of settings, each a property sheet with OK,
 // Cancel and Apply. Display is Display Properties; Game, Date/Time, Mouse,
-// Taskbar and Sounds are panels here. Settings live in desktop.ini (the
+// Taskbar and Sounds are panels here; Add/Remove Programs is apps/install.jai. Settings live in desktop.ini (the
 // game's default TV in settings.ini, as the launcher's own button).
 
-Panel :: enum u8 { DISPLAY; GAME; DATE_TIME; MOUSE; TASKBAR; SOUNDS; }
+Panel :: enum u8 { DISPLAY; GAME; DATE_TIME; MOUSE; TASKBAR; SOUNDS; PROGRAMS; }
 
-PANEL_NAMES :: string.["Display", "Game", "Date/Time", "Mouse", "Taskbar", "Sounds"];
-PANEL_ICONS :: Icon_Kind.[.MONITOR, .GAMEPAD, .CLOCK, .MOUSE, .KEYS, .SOUND];
+PANEL_NAMES :: string.["Display", "Game", "Date/Time", "Mouse", "Taskbar", "Sounds", "Add/Remove Programs"];
+PANEL_ICONS :: Icon_Kind.[.MONITOR, .GAMEPAD, .CLOCK, .MOUSE, .KEYS, .SOUND, .INSTALL];
 PANEL_TIPS  :: string.[
     "Changes the wallpaper and the effects of the screen.",
     "Chooses the game's disc, its TV and how each TV looks, and where its saves and build are.",
@@ -14,6 +14,7 @@ PANEL_TIPS  :: string.[
     "Changes how fast a double click must be.",
     "Changes what the taskbar shows.",
     "Turns the system's sounds on or off.",
+    "Installs this app on your PC, with a Start menu shortcut, or removes it.",
 ];
 
 open_panel :: (panel: Panel, from := Rect.{}) {
@@ -131,6 +132,7 @@ draw_control_panel :: (w: *Desk_Win, body: Rect, active: bool) {
 panel_size :: (item: s64) -> w: float, h: float {
     c := win_class(.PANEL);
     if item == cast(s64) Panel.GAME + 1  return 520, 580;
+    if item == cast(s64) Panel.PROGRAMS + 1  return 460, 495;
     return c.w, c.h;
 }
 
@@ -140,6 +142,7 @@ panel_title :: (w: *Desk_Win) -> string {
     p := panel_of(w);
     if p == .GAME  return "Game Properties";
     if p == .DATE_TIME  return "Date/Time Properties";
+    if p == .PROGRAMS  return "Add/Remove Programs Properties";
     return tprint("% Properties", PANEL_NAMES[p]);
 }
 
@@ -149,7 +152,7 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
     salt := hash_id(tprint("panel%", w.id));
     p := panel_of(w);
     tab_names: [5] string;
-    tab_names[0] = ifx p == .GAME then "Tokimeki Memorial" else ifx p == .DATE_TIME then "Date & Time" else ifx p == .TASKBAR then "Taskbar Options" else PANEL_NAMES[p];
+    tab_names[0] = ifx p == .GAME then "Tokimeki Memorial" else ifx p == .DATE_TIME then "Date & Time" else ifx p == .TASKBAR then "Taskbar Options" else ifx p == .PROGRAMS then "Install/Uninstall" else PANEL_NAMES[p];
     tab_names[1] = "CRT settings";
     tab_names[2] = "Display";
     tab_names[3] = "Controls";
@@ -280,6 +283,9 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
         draw_text("The clock shows the date when the mouse rests on it, and a click", x, y, soft);
         draw_text("opens a calendar.", x, y + 18 * S, soft);
         changed = d.show_clock != files.display.show_clock;
+
+      case .PROGRAMS;
+        draw_install_page(w, page, salt);
 
       case .SOUNDS;
         draw_icon_glyph(.SOUND, x + 18 * S, y, 36 * S);

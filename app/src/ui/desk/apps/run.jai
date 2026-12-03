@@ -66,6 +66,8 @@ run_command :: (command: string, from: Rect) -> bool {
       case "control";  desk_do(.CONTROL_PANEL, from = from); return true;
       case "desk.cpl"; #through;
       case "display";  open_panel(.DISPLAY, from); return true;
+      case "appwiz.cpl"; #through;
+      case "install";  open_panel(.PROGRAMS, from); return true;
       case "help"; #through;
       case "winhelp";  open_help(from = from); return true;
       case "find";     open_find(); return true;

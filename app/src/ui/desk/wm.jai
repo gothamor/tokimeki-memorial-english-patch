@@ -12,7 +12,8 @@ Icon_Place :: struct { x, y: float; right, bottom: bool; set: bool; }
 ICON_CELL_W :: 78.0;
 ICON_CELL_H :: 74.0;   // the glyph and two lines of label
 
-Msg_Kind :: enum u8 { NONE; ERROR; INFO; EMPTY_TRASH; DELETE_FOR_GOOD; SHUT_DOWN; SAVE_CHANGES; SAVE_ON_EXIT; REPLACE_FILE; }
+Msg_Kind :: enum u8 { NONE; ERROR; INFO; EMPTY_TRASH; DELETE_FOR_GOOD; SHUT_DOWN; SAVE_CHANGES; SAVE_ON_EXIT; REPLACE_FILE;
+                   UNINSTALL; UNINSTALLED; INSTALLED; }   // (the last three: apps/install.jai)
 
 Answer :: enum u8 { CANCEL; YES; NO; }
 

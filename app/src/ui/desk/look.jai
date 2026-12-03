@@ -58,7 +58,7 @@ lerp_rect :: (a: Rect, b: Rect, t: float) -> Rect {
 }
 
 Icon_Kind :: enum u8 { CDROM; APP; FOLDER; FOLDER_TEAL; IMAGE; TEXT; MUSIC; MAIL; TRASH; TRASH_FULL; CARD; DISC; WEB; POWER; MONITOR; FLOPPY; COMPUTER; FILE; CONTROL; HELP; RUN; FIND; CALC; GAME; CLOCK; SOUND; MOUSE; KEYS; GAMEPAD;
-                       BACK; UP; CUT; COPY; PASTE; DELETE; IMAGE_VIEWER; }
+                       BACK; UP; CUT; COPY; PASTE; DELETE; IMAGE_VIEWER; INSTALL; }
 
 // --- The desktop ---
 
@@ -366,6 +366,16 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
         draw_rect(label, rgb(0xFFFFFF), 1 * u);
         draw_heart_small(label.x + label.w / 2, label.y + label.h / 2, 3.5 * u, Desk.pink);
         for k: 0..4  draw_rect(.{card.x + 3.5 * u + k * (card.w - 7 * u) / 5, card.y + card.h - 6 * u, 1.8 * u, 4 * u}, rgb(0xD9B64A));
+      case .INSTALL;
+        // Add/Remove Programs: a disc going into an open cardboard box.
+        draw_disc(cx + 3 * u, gy + 10 * u, 9 * u, spin = 0);
+        box := Rect.{gx + 4 * u, gy + 15 * u, size - 8 * u, size - 17 * u};
+        draw_shadow(box, 2 * u, 3 * u, rgb(0x05303D, 0.3), 1 * u);
+        draw_rect(box, rgb(0xE2B878), 1.5 * u, fill_bottom = rgb(0xC08A4A), border = 1 * u, border_color = rgb(0x7A5228));
+        draw_shape(.ROUND_RECT, .{box.x - 3 * u, box.y - 3 * u, box.w * 0.5, 4 * u}, .{fill = rgb(0xEDC98E), border = 1 * u, border_color = rgb(0x7A5228), radius = 1 * u, rotation = -0.25});
+        draw_shape(.ROUND_RECT, .{box.x + box.w * 0.5 + 3 * u, box.y - 3 * u, box.w * 0.5, 4 * u}, .{fill = rgb(0xEDC98E), border = 1 * u, border_color = rgb(0x7A5228), radius = 1 * u, rotation = 0.25});
+        draw_rect(.{box.x + box.w * 0.3, box.y + box.h * 0.45, box.w * 0.4, 1.5 * u}, rgb(0x7A5228, 0.6));
+        draw_heart_small(cx, box.y + box.h * 0.72, 3 * u, Desk.pink);
       case .DISC;
         draw_disc(cx, gy + 17 * u, 15 * u, spin = 0);
         draw_heart_small(cx - 8 * u, gy + 10 * u, 4 * u, Desk.pink);

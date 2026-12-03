@@ -155,6 +155,7 @@ app_init :: (picked_on_start: string) {
     say("Bring your own copy of Tokimeki Memorial: forever with you, and I'll make an English copy of it for your emulator. Your original stays untouched.");
     if !app.bundle_ok  say(tprint("The patch data inside this app is damaged (%). Please download the app again.", app.bundle_error));
     native_init(saved_disc, saved_crt);
+    install_cleanup();
     if !app.bundle_ok  nat_say(tprint("The patch data inside this app is damaged (%). Please download the app again.", app.bundle_error));
     if picked_on_start.count { set_mode(.PATCH, snap = true); pick_path(picked_on_start); }
 }
@@ -478,6 +479,7 @@ app_frame :: (dt: float) {
     poll_tasks();
     poll_patch();
     native_poll();
+    install_poll();
     music_poll();
     pictures_poll();
     poll_settings();

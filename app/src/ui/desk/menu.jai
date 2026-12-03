@@ -319,6 +319,9 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
                 enabled = nat.has_check && !busy, icon = .FOLDER, has_icon = true);
             add("Choose a disc...", .DISC, enabled = !nat.build, icon = .CDROM, has_icon = true);
             add("Import memory card...", .CARD_IMPORT, enabled = !nat.play && !nat.dialog_task && !app.dialog_task, icon = .CARD, has_icon = true);
+            // While this copy runs from a download: install it (or update the installed one).
+            install := install_menu_label();
+            if install.count  add(install, .INSTALL_PANEL, icon = .INSTALL, has_icon = true);
             sep();
             submenu("Programs", .PROGRAMS, .FOLDER, true);
             submenu("Documents", .DOCUMENTS, .FOLDER_TEAL, true);
@@ -364,6 +367,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             add("Control Panel", .CONTROL_PANEL, icon = .CONTROL, has_icon = true);
             add("Display...", .DISPLAY_PROPERTIES, icon = .MONITOR, has_icon = true);
             add("Taskbar...", .TASKBAR_PROPERTIES, icon = .KEYS, has_icon = true);
+            add("Add/Remove Programs...", .INSTALL_PANEL, icon = .INSTALL, has_icon = true);
         }
     }
     return items;

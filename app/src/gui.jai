@@ -2,6 +2,11 @@
 // native PC version (Windows, Direct3D 11).
 //
 //   TokimekiPatcher.exe [game.cue | folder]
+//   TokimekiPatcher.exe --install [--desktop-shortcut] [--quiet]
+//   TokimekiPatcher.exe --uninstall [--quiet]
+//                       install this copy on the PC, or remove the installed
+//                       one (Control Panel ▸ Add/Remove Programs does the
+//                       same; platform/install_windows.jai)
 //   TokimekiPatcher.exe --play <game.cue> [--settings FILE] [--hidden] [--mute] [--screenshots DIR] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
@@ -32,6 +37,7 @@
 #load "version.jai";
 #load "platform/files_windows.jai";
 #load "platform/window_windows.jai";
+#load "platform/install_windows.jai";
 #load "patch/patch.jai";
 #load "render/draw.jai";
 #load "render/text.jai";
@@ -74,6 +80,7 @@
 #load "ui/desk/apps/mines.jai";
 #load "ui/desk/apps/saves.jai";
 #load "ui/desk/apps/pictures.jai";
+#load "ui/desk/apps/install.jai";
 #load "saves/tokisave.jai";
 #load "ui/desk/sounds.jai";
 #load "ui/desk/system.jai";
@@ -119,6 +126,8 @@ main :: () {
     startup_time = seconds_since_init();
     args := os_command_line_arguments();
     if args.count >= 3 && args[1] == "--play"  exit(play_mode(args));
+    if args.count >= 2 && args[1] == "--uninstall"  exit(uninstall_mode(args));   // Windows' list of apps
+    if args.count >= 2 && args[1] == "--install"  exit(install_mode(args));
     if args.count >= 2 && args[1] == "--music"  exit(music_dev_mode(args));
     if args.count >= 2 && args[1] == "--pictures"  exit(pictures_dev_mode(args));
     screenshot, screen_name, size_text, disc_arg, open_path, output_arg: string;
@@ -236,6 +245,41 @@ main :: () {
     }
     app_shutdown();
     DestroyWindow(window_handle);
+    if install_panel.start_installed_on_exit  install_open_installed();   // after settings and notes are written
+}
+
+// `TokimekiPatcher.exe --install [--desktop-shortcut] [--quiet]`: installs
+// this copy as Control Panel ▸ Add/Remove Programs does, without the window.
+install_mode :: (args: [] string) -> s32 {
+    quiet := array_find(args, "--quiet");
+    ok, error := install_launcher(desktop_shortcut = array_find(args, "--desktop-shortcut"));
+    title := utf8_to_wide(INSTALL_NAME);
+    if !ok {
+        if quiet  print("%\n", error);
+        else      MessageBoxW(null, utf8_to_wide(error), title, MB_OK | MB_ICONERROR);
+        return 1;
+    }
+    if !quiet  MessageBoxW(null, utf8_to_wide(tprint("% is installed: it's in the Start menu.", INSTALL_NAME)), title, MB_OK | MB_ICONINFORMATION);
+    return 0;
+}
+
+// `TokimekiPatcher.exe --uninstall [--quiet]`: what Windows' list of apps
+// runs (the registered UninstallString). Asks first unless --quiet.
+uninstall_mode :: (args: [] string) -> s32 {
+    quiet := array_find(args, "--quiet");
+    title := utf8_to_wide(INSTALL_NAME);
+    if !quiet {
+        text := tprint("Remove % from this PC?\n\nYour saves, settings, notes and the PC build are kept.", INSTALL_NAME);
+        if MessageBoxW(null, utf8_to_wide(text), title, MB_YESNO | MB_ICONQUESTION) != IDYES  return 0;
+    }
+    ok, error := uninstall_launcher();
+    if !ok {
+        if quiet  print("%\n", error);
+        else      MessageBoxW(null, utf8_to_wide(error), title, MB_OK | MB_ICONERROR);
+        return 1;
+    }
+    if !quiet  MessageBoxW(null, utf8_to_wide(tprint("% was removed from this PC.", INSTALL_NAME)), title, MB_OK | MB_ICONINFORMATION);
+    return 0;
 }
 
 // The game itself, started by the launcher (start_play): no launcher window.
@@ -375,7 +419,8 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             preset, found := crt_preset_from_name(tab_parts[1]);
             if found  nat.crt = cast(s32) preset;
         }
-        open_panel(.GAME);
+        // programs: Add/Remove Programs instead; start: the Start menu open too.
+        open_panel(ifx begins_with(hover_side, "programs") then Panel.PROGRAMS else .GAME);
         w := desk_find_kind(.PANEL);
         if w && begins_with(hover_side, "crt")  dropdown_open_for_shot = hash_id("crt", hash_id(tprint("panel%", w.id)));
         if w && tab_parts.count {
@@ -627,6 +672,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         }
         w := desk_find_kind(kind);
         if w { desk_raise(w); desk.focus = w.id; }
+        if hover_side == "programs:start" { menu_open(.START, 0, 4 * ui_scale(), window_h - 36 * ui_scale()); menu.opened_at -= 1; menu.levels[0].opened_at -= 1; }
     }
     array_reset_keeping_memory(*draw_list);
     if screen_name == "petals"  draw_petal_sheet();

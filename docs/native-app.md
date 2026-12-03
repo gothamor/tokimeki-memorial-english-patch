@@ -1096,6 +1096,76 @@ The OFL text is in `app/assets/fonts/OFL.txt`. To add a character to the
 UI, add it to the subset and to the matching set in `bake.jai`. Its `…`
 is the centered Japanese form, so English UI text uses `...`.
 
+## Installing on this PC (2026-12-03)
+
+`TokimekiPatcher.exe` ships as one file in GitHub releases and runs from
+wherever it was downloaded (portable). The PC side's Control Panel ▸
+**Add/Remove Programs** (and Start ▸ Settings ▸ Add/Remove Programs, Run
+`appwiz.cpl` or `install`) installs it like a regular program. While the
+running copy isn't the installed one, the Start menu also offers
+**Install on this PC...** (or **Update the installed copy...** when a
+different build is installed). `app/src/platform/install_windows.jai`
+does the work; `app/src/ui/desk/apps/install.jai` is the page.
+
+Per user, with no administrator prompt:
+
+| What | Where |
+|---|---|
+| The program | `%LOCALAPPDATA%\Programs\TokimekiPatcher\TokimekiPatcher.exe` (the usual place for per-user programs) |
+| Start menu | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Tokimeki Memorial English Patch.lnk` (always) |
+| Desktop | `<Desktop>\Tokimeki Memorial English Patch.lnk` (the page's checkbox; unticking it removes it on the next install) |
+| Windows' list of apps | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TokimekiPatcher`: `DisplayName`, `DisplayVersion` (`APP_VERSION`), `DisplayIcon`, `Publisher`, `InstallLocation`, `InstallDate`, `URLInfoAbout`, `EstimatedSize`, `NoModify`/`NoRepair`, `UninstallString` = `"…\TokimekiPatcher.exe" --uninstall`, `QuietUninstallString` adds `--quiet` |
+
+- **Data isn't moved.** Settings, notes, the PC build, saves, music and
+  pictures were always in AppData, never beside the exe, so a downloaded
+  copy and the installed one share them, and uninstalling keeps them.
+- **Installing** copies this exe to `TokimekiPatcher.exe.new`, renames an
+  installed copy to `.old` (Windows allows renaming a running exe, so an
+  update works while the installed copy is open), moves the new one in,
+  and deletes `.old` (or, if that copy is still running, it's deleted on
+  the installed copy's next start: `install_cleanup`). The shortcuts are
+  made through `IShellLinkW`/`IPersistFile`; then `SHChangeNotify`. It
+  runs on a worker thread (`install_start`), as shell calls can wait on
+  Explorer. Installing from the installed copy itself only remakes the
+  shortcuts and registration (the button reads **Make Shortcuts**).
+- After installing from a download, a message box offers **Start It Now**:
+  this copy quits (its settings and notes written first), then starts the
+  installed one.
+- **Uninstalling** from a downloaded copy deletes the installed exe first
+  (refused, with nothing changed, while that copy runs), then the
+  shortcuts, the registry key and the folder. From the installed copy
+  (the page's Uninstall, or Windows' Uninstall button, which runs
+  `--uninstall`), the shortcuts and key go at once, and a hidden `cmd`
+  (working folder `%TEMP%`) retries deleting the folder every second for
+  30 s once the app has quit.
+- Command line: `TokimekiPatcher.exe --install [--desktop-shortcut]
+  [--quiet]` and `--uninstall [--quiet]` (without `--quiet` they ask and
+  report in message boxes; with it, errors go to stdout and the exit code
+  is 1).
+- **Tests:** `TOKI_INSTALL_TEST=<folder>` puts the program and both
+  shortcuts under that folder and the registration under
+  `HKCU\Software\TokimekiPatcherTest\…`, which Windows doesn't read.
+
+Checked (2026-12-03, debug build, with `TOKI_INSTALL_TEST` in a scratch
+folder and the test key deleted after): a script ran `--install
+--desktop-shortcut` from a "downloaded" copy (exe identical, both
+shortcuts pointing at it with its folder as working folder, every
+registry value); `--install` from a different build while the installed
+copy ran (started suspended): replaced, the running one moved to `.old`,
+the desktop shortcut removed; `--uninstall` from a download while the
+installed copy ran: refused with nothing removed; the installed copy
+installing itself (exe untouched); `--uninstall` from a download
+(folder, shortcuts and key gone, the download kept); `--uninstall` from
+the installed copy (shortcuts and key gone at once, the folder 1.5 s
+after it quit). Screenshots (`--screen native-game --hover programs`,
+`programs:start` with the Start menu open) of the page not installed,
+another build installed (**Update**) and running installed (**Make
+Shortcuts**, no Start menu entry), at 96 and 144 DPI. **Not tried:** the
+real locations (the real Start menu, Windows' Settings ▸ Apps listing it
+and its Uninstall button), the page's buttons and message boxes in the
+live window (the worker, **Start It Now**), a OneDrive-redirected
+Desktop, a non-ASCII user folder.
+
 ## Command line
 
 ```
@@ -1107,13 +1177,14 @@ whole output data track and compares its CRC32 with the patched-track CRC
 in the bundle, i.e. with what the Python patcher writes.
 
 The GUI accepts a path too (`TokimekiPatcher.exe game.cue`, or a file
-dropped on the exe), plus developer flags:
+dropped on the exe), `--install [--desktop-shortcut] [--quiet]` and
+`--uninstall [--quiet]` ("Installing on this PC"), plus developer flags:
 - `--timing`: startup phases and frame times;
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
 - `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
   `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
-  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:signal` with the Connection drop-down open, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card, `tab:NAME:apart` with the preview pulled away (the link stretched), `tab:NAME:part` pulled past its reach 1.5 s in (`--time 1.6`: the link parting), `tab:NAME:far` far away (no link) and Game Properties moved 1.5 s in (the preview stays), `tab:NAME:move` docked and Game Properties moved 1.5 s in (the preview follows); `page:window`, `page:play`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:hotkeys`, `page:controls:pads` and `page:controls:mouse` for the Window, Play and Controls tabs):
+  `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:signal` with the Connection drop-down open, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card, `tab:NAME:apart` with the preview pulled away (the link stretched), `tab:NAME:part` pulled past its reach 1.5 s in (`--time 1.6`: the link parting), `tab:NAME:far` far away (no link) and Game Properties moved 1.5 s in (the preview stays), `tab:NAME:move` docked and Game Properties moved 1.5 s in (the preview follows); `page:window`, `page:play`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:hotkeys`, `page:controls:pads` and `page:controls:mouse` for the Window, Play and Controls tabs; `programs` for Add/Remove Programs instead, `programs:start` with the Start menu open):
   renders one frame offscreen with simulated time and saves it (the
   patcher's screens open its side, the `native-*` ones the PC side; it
   never writes `settings.ini`). `--screen run`
@@ -1126,10 +1197,10 @@ dropped on the exe), plus developer flags:
 | Path | What |
 |---|---|
 | `app/src/patch/` | The engine, portable, no UI: `crc32.jai` (slicing-by-8, `crc32_combine`), `sector.jai` (EDC/ECC, a port of `cd.py`), `bundle.jai`, `disc.jai` (cue parsing, identification, messages), `engine.jai` (copy + patch + verify), `patch.jai` (loads them and embeds the bundle) |
-| `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers) |
+| `app/src/platform/` | Windows: `files_windows.jai` (UTF-8 ↔ `\\?\` wide paths, positioned I/O, `CopyFileExW`, directory listing), `window_windows.jai` (window, chrome, input, `IDropTarget`, `IFileOpenDialog`, shell helpers), `install_windows.jai` (installing and uninstalling the app: copy, shortcuts, registration) |
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
 | `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens) |
-| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `companion.jai` (companion windows), `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `crt_preview` (the Live Preview), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper), `saves` (the Save Viewer); `sounds.jai` makes and plays the system sounds; `system.jai` the boot and shutdown screens, the screen savers, the clock's calendar, the tray's balloons and build icon, the Shut Down dialog and the windows reopened |
+| `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `companion.jai` (companion windows), `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `crt_preview` (the Live Preview), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper), `saves` (the Save Viewer), `install` (Add/Remove Programs); `sounds.jai` makes and plays the system sounds; `system.jai` the boot and shutdown screens, the screen savers, the clock's calendar, the tray's balloons and build icon, the Shut Down dialog and the windows reopened |
 | `app/src/saves/` | `tokisave.jai`: Tokimeki Memorial's saves on a card, read for the Save Viewer (game-internals §15) |
 | `app/src/music/` | The Music Player's library (`library.jai`, `titles.jai`), copy from the disc (`extract.jai`), playback thread (`player.jai`) and SEQ sequencer (`seq.jai`) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
