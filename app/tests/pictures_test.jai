@@ -13,10 +13,15 @@
 #import "File_Utilities";
 #import "Thread";
 #import "Atomics";
-#import "Windows";
-#import "Windows_Utf8";
 
-#load "../src/platform/files_windows.jai";
+#if OS == .WINDOWS {
+    #import "Windows";
+    #import "Windows_Utf8";
+    #load "../src/platform/files_windows.jai";
+} else {
+    #import "POSIX";
+    #load "../src/platform/files_posix.jai";
+}
 #load "../src/patch/patch.jai";
 #load "../src/render/png.jai";
 #load "../src/pictures/decode.jai";
@@ -114,7 +119,9 @@ test_png :: () {
     indexes := NewArray(W * H, u8);
     defer array_free(indexes);
     for * indexes  it.* = cast(u8) (it_index % 4);
-    path := tprint("%/pictures_test_%.png", get_working_directory(), GetCurrentProcessId());
+    #if OS == .WINDOWS  pid := GetCurrentProcessId();
+    else                pid := getpid();
+    path := tprint("%/pictures_test_%.png", get_working_directory(), pid);
     expect(write_png_indexed(path, W, H, indexes, palette), "an indexed PNG writes");
     data, ok := read_entire_file(path);
     file_delete(path);

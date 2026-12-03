@@ -6,12 +6,6 @@
 // device loss).
 
 #scope_file
-read_gen_file :: (name: string) -> string {
-    path := tprint("%/../../.build/gen/%", #filepath, name);
-    data, ok := read_entire_file(path);
-    assert(ok, "Missing % (built by native/build.jai)", path);
-    return data;
-}
 
 ok :: (hr: HRESULT, what: string) -> bool {
     if SUCCEEDED(hr)  return true;
@@ -38,16 +32,66 @@ make_texture :: (w: s64, h: s64, format: DXGI_FORMAT, bind: D3D11_BIND_FLAG, tex
 // The CRT display (crt.hlsl; docs/native-port.md "CRT display"): a chain of
 // full-target passes over the shown picture, then the screen pass into the
 // back buffer. It only reads the frame: Authentic stays pixel-exact.
-CRT_VS_BYTECODE :: #run read_gen_file("crt_vs.cso");
-CRT_PS_SOURCE   :: #run read_gen_file("crt_source_ps.cso");
-CRT_PS_SIGNAL   :: #run read_gen_file("crt_signal_ps.cso");
-CRT_PS_ENCODE   :: #run read_gen_file("crt_encode_ps.cso");
-CRT_PS_DECODE   :: #run read_gen_file("crt_decode_ps.cso");
-CRT_PS_PHOSPHOR :: #run read_gen_file("crt_phosphor_ps.cso");
-CRT_PS_BLUR_H   :: #run read_gen_file("crt_blur_h_ps.cso");
-CRT_PS_BLUR_V   :: #run read_gen_file("crt_blur_v_ps.cso");
-CRT_PS_HLINE    :: #run read_gen_file("crt_hline_ps.cso");
-CRT_PS_SCREEN   :: #run read_gen_file("crt_screen_ps.cso");
+CRT_VS_BYTECODE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_vs.cso", #filepath));
+    assert(ok, "Missing crt_vs.cso (built by native/build.jai)");
+    return data;
+};
+CRT_PS_SOURCE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_source_ps.cso", #filepath));
+    assert(ok, "Missing crt_source_ps.cso (built by native/build.jai)");
+    return data;
+};
+CRT_PS_SIGNAL :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_signal_ps.cso", #filepath));
+    assert(ok, "Missing crt_signal_ps.cso (built by native/build.jai)");
+    return data;
+};
+CRT_PS_ENCODE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_encode_ps.cso", #filepath));
+    assert(ok, "Missing crt_encode_ps.cso (built by native/build.jai)");
+    return data;
+};
+CRT_PS_DECODE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_decode_ps.cso", #filepath));
+    assert(ok, "Missing crt_decode_ps.cso (built by native/build.jai)");
+    return data;
+};
+CRT_PS_PHOSPHOR :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_phosphor_ps.cso", #filepath));
+    assert(ok, "Missing crt_phosphor_ps.cso (built by native/build.jai)");
+    return data;
+};
+CRT_PS_BLUR_H :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_blur_h_ps.cso", #filepath));
+    assert(ok, "Missing crt_blur_h_ps.cso (built by native/build.jai)");
+    return data;
+};
+CRT_PS_BLUR_V :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_blur_v_ps.cso", #filepath));
+    assert(ok, "Missing crt_blur_v_ps.cso (built by native/build.jai)");
+    return data;
+};
+CRT_PS_HLINE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_hline_ps.cso", #filepath));
+    assert(ok, "Missing crt_hline_ps.cso (built by native/build.jai)");
+    return data;
+};
+CRT_PS_SCREEN :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/crt_screen_ps.cso", #filepath));
+    assert(ok, "Missing crt_screen_ps.cso (built by native/build.jai)");
+    return data;
+};
 CRT_PS :: string.[CRT_PS_SOURCE, CRT_PS_SIGNAL, CRT_PS_ENCODE, CRT_PS_DECODE, CRT_PS_PHOSPHOR, CRT_PS_BLUR_H, CRT_PS_BLUR_V, CRT_PS_HLINE, CRT_PS_SCREEN];
 Crt_Pass :: enum s64 { SOURCE; SIGNAL; ENCODE; DECODE; PHOSPHOR; BLUR_H; BLUR_V; HLINE; SCREEN; }
 

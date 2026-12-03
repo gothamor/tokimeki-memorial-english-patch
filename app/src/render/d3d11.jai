@@ -10,15 +10,19 @@
 kernel32r :: #library,system "kernel32";
 WaitForSingleObjectEx :: (handle: HANDLE, ms: u32, alertable: BOOL) -> u32 #foreign kernel32r;
 
-VS_BYTECODE :: #run read_build_file("ui_vs.cso");
-PS_BYTECODE :: #run read_build_file("ui_ps.cso");
-
-read_build_file :: (name: string) -> string {
-    path := tprint("%/../../.build/gen/%", #filepath, name);
-    data, ok := read_entire_file(path);
-    assert(ok, "Missing % (built by app/build.jai)", path);
+VS_BYTECODE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/ui_vs.cso", #filepath));
+    assert(ok, "Missing ui_vs.cso (built by app/build.jai)");
     return data;
-}
+};
+PS_BYTECODE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/ui_ps.cso", #filepath));
+    assert(ok, "Missing ui_ps.cso (built by app/build.jai)");
+    return data;
+};
+
 
 Frame_Constants :: struct {
     screen_w, screen_h: float32;

@@ -104,12 +104,16 @@ beam: struct {
     frames:  s64;     // drawn since the size changed
 };
 
-BEAM_VS :: #run beam_read("beam_vs.cso");
-BEAM_PS :: #run beam_read("beam_ps.cso");
-
-beam_read :: (name: string) -> string {
-    path := tprint("%/../../.build/gen/%", #filepath, name);
-    data, ok := read_entire_file(path);
-    assert(ok, "Missing % (built by native/build.jai)", path);
+BEAM_VS :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/beam_vs.cso", #filepath));
+    assert(ok, "Missing beam_vs.cso (built by native/build.jai)");
     return data;
-}
+};
+BEAM_PS :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/beam_ps.cso", #filepath));
+    assert(ok, "Missing beam_ps.cso (built by native/build.jai)");
+    return data;
+};
+

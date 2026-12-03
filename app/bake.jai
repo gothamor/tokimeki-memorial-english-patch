@@ -5,8 +5,10 @@
 
 #import "freetype";
 #import "Math";
-#import "Windows";
-#import "d3d_compiler";
+#if OS == .WINDOWS {
+    #import "Windows";
+    #import "d3d_compiler";
+}
 
 FONT_BASE_SIZE :: 40;   // pixels at which glyphs are rasterized
 FONT_SPREAD    :: 8;    // FreeType's default SDF spread, in pixels
@@ -176,6 +178,7 @@ bake_font_atlas :: (fonts: [] Font_Spec, out_path: string) -> bool {
     return true;
 }
 
+#if OS == .WINDOWS {
 compile_shader :: (source_path: string, entry: string, target: string, out_path: string) -> bool {
     source, ok := read_entire_file(source_path);
     if !ok { log_error("Can't read %", source_path); return false; }
@@ -187,6 +190,7 @@ compile_shader :: (source_path: string, entry: string, target: string, out_path:
         return false;
     }
     return write_entire_file(out_path, bytecode);
+}
 }
 
 // --- The app icon: a pink rounded square with a cream heart, drawn here

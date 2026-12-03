@@ -208,7 +208,7 @@ VLC_END    :: 2;
 VLC_ESCAPE :: 3;
 
 // Every 16-bit prefix -> code length | run << 5 | level << 11 | kind << 24.
-VLC_LOOKUP :: #run build_vlc_lookup();
+VLC_LOOKUP :: #run,stallable build_vlc_lookup();
 
 build_vlc_lookup :: () -> [65536] u32 {
     // MPEG-1 table B.14 without its sign bit, in the order of RUNS (as ffmpeg's ff_mpeg1_vlc_table).

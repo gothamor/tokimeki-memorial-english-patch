@@ -6,15 +6,13 @@
 #load "engine.jai";
 
 // The bundle built into the executable (app/data/english.tkp at build time).
-EMBEDDED_BUNDLE :: #run -> string {
-    data, ok := read_entire_file(BUNDLE_SOURCE_PATH);
-    assert(ok, "Can't read the patch bundle %; run python -m tokipatch.bundle <game.cue>", BUNDLE_SOURCE_PATH);
+EMBEDDED_BUNDLE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    path := tprint("%/../../data/english.tkp", #filepath);
+    data, ok := read_entire_file(path);
+    assert(ok, "Can't read the patch bundle %; run python -m tokipatch.bundle <game.cue>", path);
     return data;
 };
-
-#scope_file
-BUNDLE_SOURCE_PATH :: #run tprint("%/../../data/english.tkp", #filepath);
-#scope_export
 
 // A newer english.tkp next to the executable wins over the built-in one, so
 // a translation update doesn't need a new build.

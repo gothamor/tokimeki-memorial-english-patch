@@ -1538,6 +1538,64 @@ What it showed about the game, for anyone who returns to it:
   be squeezed to the game's own line width (its slots up to the last
   inked column of the last glyph) to stay inside the box.
 
+## macOS (planned, 2026-12-03)
+
+Decisions with the user:
+- **Apple Silicon and Intel Macs**, macOS 13 or later, released as two
+  separate builds (never a universal binary). Each launcher builds the
+  player's game for its own CPU.
+- **The player's game is compiled with Xcode's command line tools only**
+  (`xcrun clang`, ld64). Missing tools: the launcher offers `xcode-select
+  --install`. No compiler download on macOS.
+- **Ad-hoc signed `.app` in a zip** for now, no notarization. A notarized
+  app would need the hardened runtime, whose library validation refuses
+  to `dlopen` a locally linked `game.dylib` without the
+  `com.apple.security.cs.disable-library-validation` entitlement.
+
+Phases and their state: NEXT_STEPS.md "Port the launcher and the PC
+version to macOS". The launcher side is in docs/native-app.md "On macOS".
+
+What the generated C needs on macOS, checked with Apple clang 21 on
+snippets (2026-12-03):
+- **`-fno-strict-aliasing`.** RAM and the scratchpad are `u8*` read
+  through `*(u32*)`/`*(u16*)` casts (`tk_runtime.h`). Clang turns strict
+  aliasing off by itself for `x86_64-pc-windows-msvc` (the driver passes
+  `-relaxed-aliasing`) but not for Darwin, where the IR carries TBAA: a
+  store of one width followed by an overlapping load of another could be
+  reordered. Silent miscompilation, so the flag is required there.
+- `__declspec(dllexport)` is an error ("'__declspec' attributes are not
+  enabled"): exports need `__attribute__((visibility("default")))`, with
+  `-fvisibility=hidden` for the rest.
+- `-mno-stack-arg-probe` is an error on Darwin; a 16 KB frame emitted no
+  `___chkstk_darwin`.
+- `musttail` (a `j` to another function) compiles to a plain branch on
+  arm64 at -O0 and -O2.
+- Nothing else is x86-specific: no SIMD, `#asm`, `setjmp`, `rdtsc` or
+  `cpu == .X64` test anywhere in `native/` or `app/src`. Integer types and
+  the `Tk`/`Tk_Api` layout are the same under LP64.
+
+What the runtime needs:
+- The game thread's 256 MB stack must be asked for with
+  `pthread_attr_setstacksize`: Jai's `Thread` gives 512 KB secondary
+  stacks. The save-state restart ends its thread with `pthread_exit`.
+- A loaded, signed Mach-O must never be overwritten in place (the process
+  can be killed for an invalid signature): link to a temporary name and
+  rename. `dlclose` may not unload, so the launcher should read the build's
+  code hash from a file beside the library, not by loading it.
+- The crash and stall reports read x64 `CONTEXT`s; on macOS they become a
+  signal handler on `sigaltstack` and Mach thread state, per CPU.
+- The CoreAudio render callback runs on a thread Jai didn't create: it
+  pushes its own context ("Shared contexts crash threads") and allocates
+  nothing. On arm64 the ring's read and write positions need acquire and
+  release ordering.
+- `crt.hlsl` relies on `Load` outside the texture returning 0; in Metal
+  that read is undefined, so the MSL clamps or samples with
+  `clamp_to_zero`.
+- On Intel Macs, Metal textures can't use shared storage: uploads and
+  read-backs go through a shared buffer and a blit (on both CPUs, one path).
+- `settings.ini` keeps Windows key codes; the macOS window layer
+  translates `kVK_*` to them, so the file and remapped keys are portable.
+
 ## Testing
 
 - `tools/native/survey.py` must keep running cleanly on the extracted disc.

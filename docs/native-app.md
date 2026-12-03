@@ -1108,6 +1108,73 @@ The OFL text is in `app/assets/fonts/OFL.txt`. To add a character to the
 UI, add it to the subset and to the matching set in `bake.jai`. Its `…`
 is the centered Japanese form, so English UI text uses `...`.
 
+### On macOS (in progress since 2026-12-03)
+
+The launcher and the PC version are being ported to macOS with Metal, for
+Apple Silicon and Intel Macs, released as **two separate builds** (never a
+universal binary). The phases are in NEXT_STEPS.md "Port the launcher and
+the PC version to macOS". So far only `tokipatch-cli` and the app's tests
+build there.
+
+Requirements: Jai for macOS (`jai-macos`, universal) and Xcode's command
+line tools (Jai links with Apple's `ld`). If macOS refuses to load a
+library from the Jai install ("library load disallowed by system policy",
+e.g. `freetype.dylib` while baking), the download still has its quarantine
+flag: clear it on the Jai folder.
+
+```
+jai app/build.jai - cli                             # Apple Silicon: app/build/macos-arm64/
+arch -x86_64 ~/bin/jai/bin/jai-macos app/build.jai - cli   # Intel: app/build/macos-x86_64/
+```
+
+**The CPU built for is the compiler's own.** The programs run code at
+compile time (`#run`), and a cross-compile runs the *target's* code: the
+arm64 compiler can't run x86-64 code (it refuses Basic's `#asm`), so Intel
+builds use the compiler's x86-64 half under Rosetta (`arch -x86_64`;
+`jai` is a shell alias, so give the full path). arm64 builds use the LLVM
+backend even in debug: Jai's own backend makes only x86-64 code.
+
+**Files** (`app/src/platform/files_posix.jai`, the same procedures as
+`files_windows.jai`):
+- positioned reads and writes are `pread`/`pwrite`; `os_move_replace` is
+  `rename`;
+- `os_copy_file` first tries an APFS clone (`clonefile`: instant, the
+  blocks are shared until written), else copies in 8 MB pieces with the
+  same progress and cancel. A whole patch takes about 0.12 s;
+- a `.cue`'s text is UTF-8 when it is valid UTF-8, else Shift-JIS (a cue
+  made on a Japanese Windows), as Windows reads it in its ANSI code page;
+- `sjis_to_utf8` uses CoreFoundation's `kCFStringEncodingDOSJapanese`
+  (0x0420, code page 932, Windows' own Shift-JIS). 0x0421 is *Chinese*
+  (GBK) and turns ときめき into 偲偒傔偒;
+- paths use `/`; `path_absolute` resolves `.`/`..` without touching the
+  disk, like `GetFullPathNameW`.
+
+**Checked (2026-12-03):** `tokipatch-cli` on macOS, arm64 natively and the
+x86_64 build under Rosetta, wrote output byte-identical to `python -m
+tokipatch` (all three files, `cmp`), and `--verify` matched the reference
+CRC. `engine_test`, `save_test`, `pictures_test` (with the disc: every BS
+still, sheet and set), `settings_test` and `crt_test` pass on macOS.
+
+**Checking the Windows side from a Mac.** `tools/check_windows.jai`
+type-checks the Windows launcher, CLI, `tkn` and every test without
+building them (Jai's `.NO_OUTPUT`, `os_target = .WINDOWS`):
+
+```
+arch -x86_64 ~/bin/jai/bin/jai-macos tools/check_windows.jai
+```
+
+It writes empty `.cso` placeholders for the D3D shaders (they can't be
+compiled off Windows; a Windows build compiles them again first) and bakes
+the font atlas if it's missing. It needs every compile-time file read to
+run on the compiling machine: **a `#run` that reads a file is
+`#run,host`**, with its own `#import "Basic"; #import "File";` inside
+(the host workspace sees none of the program's declarations) and an
+explicit return type. `pictures/decode.jai`'s VLC table is
+`#run,stallable` (it stalled only in the cross-compile of
+`pictures_test`). A deliberate type error in `files_windows.jai` was
+reported, so a clean check means the Windows code still compiles; it
+still has to be built and run on Windows.
+
 ## Installing on this PC (2026-12-03)
 
 `TokimekiPatcher.exe` ships as one file in GitHub releases and runs from

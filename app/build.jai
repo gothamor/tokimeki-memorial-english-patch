@@ -9,8 +9,14 @@
 //   jai app/build.jai - cli        only the command-line tool
 //   jai app/build.jai - out=DIR    write the executables to DIR instead (e.g.
 //                                  while the app in app/build is running)
+// On macOS the CPU built for is the compiler's own: Apple Silicon by default,
+// and Intel Macs with the compiler's x86_64 half (Rosetta on Apple Silicon):
+//   arch -x86_64 jai app/build.jai
+// (the programs run code at compile time, which must be the target's code).
+// Each CPU gets its own release, never a universal binary.
 //
-// Output goes to app/build/:
+// Output goes to app/build/ (on macOS app/build/macos-arm64/ or
+// app/build/macos-x86_64/):
 //   TokimekiPatcher.exe   the app (one self-contained file): the patcher, and
 //                         the launcher that builds and runs the native PC
 //                         version (native/, compiled in)
@@ -24,10 +30,16 @@
 #import "String";
 #import "File";
 #import "Sort";
-WR :: #import "Windows_Resources";
+#if OS == .WINDOWS {
+    WR :: #import "Windows_Resources";
+}
 
-#load "bake.jai";
-#load "../native/shaders.jai";
+// Baking (FreeType, shader compilers) is only needed for the launcher, so a
+// command-line-only build doesn't depend on those libraries.
+#if OS == .WINDOWS {
+    #load "bake.jai";
+    #load "../native/shaders.jai";
+}
 
 build :: () {
     set_build_options_dc(.{do_output = false});
@@ -36,15 +48,21 @@ build :: () {
     cli_only := array_find(args, "cli");
 
     root := #filepath;   // app/
+    cpu := CPU;   // the compiler's own: see the top of this file
     output_dir := tprint("%build", root);
+    #if OS == .MACOS  output_dir = tprint("%build/macos-%", root, ifx cpu == .ARM64 then "arm64" else "x86_64");
     for args  if begins_with(it, "out=")  output_dir = slice(it, 4, it.count - 4);
     gen_dir := tprint("%.build/gen", root);
     make_directory_if_it_does_not_exist(output_dir, recursive = true);
     make_directory_if_it_does_not_exist(gen_dir, recursive = true);
 
-    build_target("tokipatch-cli", tprint("%src/cli.jai", root), output_dir, release, gui = false);
+    build_target("tokipatch-cli", tprint("%src/cli.jai", root), output_dir, release, gui = false, cpu);
     if cli_only  return;
+    build_launcher(root, output_dir, gen_dir, release, cpu);
+}
 
+#if OS == .WINDOWS {
+build_launcher :: (root: string, output_dir: string, gen_dir: string, release: bool, cpu: type_of(CPU)) {
     fonts := Font_Spec.[
         .{tprint("%assets/fonts/MPLUSRounded1c-Regular.subset.ttf", root),   .["ascii", "latin1", "punct"]},
         .{tprint("%assets/fonts/MPLUSRounded1c-Bold.subset.ttf", root),      .["ascii", "latin1", "punct", "kana", "kanji"]},
@@ -57,7 +75,7 @@ build :: () {
     ok &&= compile_native_shaders(compile_shader);   // the launcher also runs the game (native/)
     if !ok { compiler_report("Baking the app's assets failed."); return; }
 
-    w := build_target("TokimekiPatcher", tprint("%src/gui.jai", root), output_dir, release, gui = true);
+    w := build_target("TokimekiPatcher", tprint("%src/gui.jai", root), output_dir, release, gui = true, cpu);
     if w {
         // Add the DPI manifest and the icon once the executable exists.
         exe := tprint("%/TokimekiPatcher.exe", output_dir);
@@ -75,14 +93,24 @@ build :: () {
         compiler_end_intercept(w);
     }
 }
+} else {
+build_launcher :: (root: string, output_dir: string, gen_dir: string, release: bool, cpu: type_of(CPU)) {
+    // The launcher's window, renderer and game runtime aren't ported yet
+    // (docs/native-app.md "macOS").
+    print("Only tokipatch-cli is built on this system so far.\n");
+}
+}
 
-build_target :: (name: string, main_file: string, output_dir: string, release: bool, gui: bool) -> Workspace {
+build_target :: (name: string, main_file: string, output_dir: string, release: bool, gui: bool, cpu: type_of(CPU)) -> Workspace {
     w := compiler_create_workspace(name);
     if !w { compiler_report("Couldn't create a workspace"); return 0; }
     options := get_build_options(w);
     copy_commonly_propagated_fields(get_build_options(), *options);
     options.output_executable_name = name;
     options.output_path = output_dir;
+    options.cpu_target = cpu;
+    // Jai's x64 backend makes only x86-64 code: arm64 builds use LLVM in debug too.
+    if cpu == .ARM64  options.backend = .LLVM;
     if release {
         set_optimization(*options, .VERY_OPTIMIZED);
         options.backend = .LLVM;
@@ -93,7 +121,7 @@ build_target :: (name: string, main_file: string, output_dir: string, release: b
         // printed (into last_play.log) instead of stopping the game.
         options.cast_bounds_check = .NONFATAL;
     }
-    if gui  options.additional_linker_arguments = .["/SUBSYSTEM:windows", "/ENTRY:mainCRTStartup"];
+    #if OS == .WINDOWS  if gui  options.additional_linker_arguments = .["/SUBSYSTEM:windows", "/ENTRY:mainCRTStartup"];
     set_build_options(options, w);
     if gui  compiler_begin_intercept(w);
     // The launcher tells a debug build's player that the game will be slow.

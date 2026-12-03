@@ -11,10 +11,11 @@
 #import "Compiler";
 #import "String";
 #import "File";
-#import "Windows";
-#import "d3d_compiler";
-
-#load "shaders.jai";
+#if OS == .WINDOWS {
+    #import "Windows";
+    #import "d3d_compiler";
+    #load "shaders.jai";
+}
 
 build :: () {
     set_build_options_dc(.{do_output = false});
@@ -26,8 +27,15 @@ build :: () {
     make_directory_if_it_does_not_exist(output_dir, recursive = true);
     make_directory_if_it_does_not_exist(gen_dir, recursive = true);
 
-    ok := compile_native_shaders(compile_shader);
-    if !ok { compiler_report("Compiling the presenter's shaders failed."); return; }
+    #if OS == .WINDOWS {
+        ok := compile_native_shaders(compile_shader);
+        if !ok { compiler_report("Compiling the presenter's shaders failed."); return; }
+    } else {
+        // The game's window, presenter, audio and input aren't ported yet
+        // (docs/native-port.md "macOS").
+        print("tkn isn't ported to this system yet.\n");
+        return;
+    }
 
     w := compiler_create_workspace("tkn");
     if !w { compiler_report("Couldn't create a workspace"); return; }
@@ -43,6 +51,7 @@ build :: () {
     add_build_file(tprint("%src/tkn.jai", root), w);
 }
 
+#if OS == .WINDOWS {
 compile_shader :: (source_path: string, entry: string, target: string, out_path: string) -> bool {
     source, ok := read_entire_file(source_path);
     if !ok { log_error("Can't read %", source_path); return false; }
@@ -51,6 +60,7 @@ compile_shader :: (source_path: string, entry: string, target: string, out_path:
     bytecode, errors, hr := D3DCompile(source, source_path, defines, null, entry, target, xx flags, 0);
     if FAILED(hr) { log_error("Shader % (%) failed:\n%", entry, target, errors); return false; }
     return write_entire_file(out_path, bytecode);
+}
 }
 
 #run build();

@@ -6,15 +6,19 @@
 // itself. A Vulkan or Metal backend implements the same procedures.
 
 #scope_file
-VS_BYTECODE    :: #run read_gen_file("present_vs.cso");
-PS_BYTECODE    :: #run read_gen_file("present_ps.cso");
-
-read_gen_file :: (name: string) -> string {
-    path := tprint("%/../../.build/gen/%", #filepath, name);
-    data, ok := read_entire_file(path);
-    assert(ok, "Missing % (built by native/build.jai)", path);
+VS_BYTECODE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/present_vs.cso", #filepath));
+    assert(ok, "Missing present_vs.cso (built by native/build.jai)");
     return data;
-}
+};
+PS_BYTECODE :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../.build/gen/present_ps.cso", #filepath));
+    assert(ok, "Missing present_ps.cso (built by native/build.jai)");
+    return data;
+};
+
 
 Present_Constants :: struct { uv_scale: [2] float32; pad: [2] float32; }
 

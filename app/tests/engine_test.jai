@@ -10,10 +10,15 @@
 #import "File";
 #import "Thread";
 #import "Atomics";
-#import "Windows";
-#import "Windows_Utf8";
 
-#load "../src/platform/files_windows.jai";
+#if OS == .WINDOWS {
+    #import "Windows";
+    #import "Windows_Utf8";
+    #load "../src/platform/files_windows.jai";
+} else {
+    #import "POSIX";
+    #load "../src/platform/files_posix.jai";
+}
 #load "../src/patch/patch.jai";
 
 failures := 0;

@@ -4,7 +4,8 @@
 Font_Id :: enum u8 { REGULAR :: 0; BOLD :: 1; HEAVY :: 2; }
 
 #scope_file
-ATLAS_DATA :: #run -> string {
+ATLAS_DATA :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
     path := tprint("%/../../.build/gen/fonts.tkfa", #filepath);
     data, ok := read_entire_file(path);
     assert(ok, "Missing % (built by app/build.jai)", path);

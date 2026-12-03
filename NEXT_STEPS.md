@@ -1,5 +1,34 @@
 # Next steps
 
+## Port the launcher and the PC version to macOS (started 2026-12-03)
+
+The launcher (`app/`) and the PC version (`native/`) have to run natively
+on macOS with Metal, on Apple Silicon and Intel Macs, as two separate
+releases (`TokimekiPatcher-macos-arm64.zip`, `-x86_64.zip`). Decisions and
+findings: docs/native-port.md "macOS", docs/native-app.md "On macOS".
+
+Same architecture with a second backend: every OS boundary splits with
+`#if OS == .WINDOWS / .MACOS`, macOS files (`*_macos.jai`, `*_posix.jai`)
+provide the same procedures as their Windows twins, and Windows files
+change only where a shared interface exposes D3D11 or Win32 types. Each
+HLSL file gets a hand-written `.metal` twin, embedded as source and
+compiled at startup (`newLibraryWithSource`). Every shared change is
+type-checked for Windows from the Mac (`tools/check_windows.jai`) and
+built and run on the Windows box before release.
+
+| Phase | What | State |
+|---|---|---|
+| M0 | Builds on macOS; `files_posix.jai`; `tokipatch-cli`; the app's tests; the Windows type-check | **Done** 2026-12-03: CLI output byte-identical to Python on arm64 and x86_64 (Rosetta); 5 app tests pass |
+| M1 | Launcher window (`window_macos.jai`, AppKit), Metal renderer (`metal.jai`, `shaders.metal`), the `--screen` harness | |
+| M2 | Shell calls, file pickers on the main thread, sounds, CoreAudio output (`coreaudio.jai`, shared `audio_out.jai`), `posix_spawn`/`waitpid`, Move to Applications, host-OS wording, the `.app` bundle | |
+| M3 | Building the game: Xcode CLT lookup, `TK_EXPORT`, `-fno-strict-aliasing`, `game.dylib` (temp name + rename), hash file, `dlopen`; `recomp_test` | |
+| M4 | The game plays: window, Metal presenter, pthread game thread (256 MB), mach timing, `CVDisplayLink` pacing, crash reports; frame dumps byte-identical to Windows | |
+| M5 | CRT and beam in Metal, neutral CRT/Esc-window interfaces, controllers (IOHID + GameController), GDB stub on POSIX sockets | |
+| M6 | Docs, AGENTS.md rows, README | |
+
+Not covered by this Mac: an Intel or AMD GPU's Metal driver (Rosetta runs
+Apple's GPU). One check on a real Intel Mac before the first Intel release.
+
 ## Done: rewrite the whole translation into natural English (2026-11-29 to 2026-11-30)
 
 Players found the English dry; most of it was written under limits that

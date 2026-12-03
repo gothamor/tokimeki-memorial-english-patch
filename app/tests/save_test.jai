@@ -9,10 +9,15 @@
 #import "String";
 #import "File";
 #import "File_Utilities";
-#import "Windows";
-#import "Windows_Utf8";
 
-#load "../src/platform/files_windows.jai";
+#if OS == .WINDOWS {
+    #import "Windows";
+    #import "Windows_Utf8";
+    #load "../src/platform/files_windows.jai";
+} else {
+    #import "POSIX";
+    #load "../src/platform/files_posix.jai";
+}
 #load "../../native/src/hle/card_image.jai";
 #load "../src/saves/tokisave.jai";
 

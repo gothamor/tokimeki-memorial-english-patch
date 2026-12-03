@@ -11,16 +11,23 @@
 #import "File";
 #import "Thread";
 #import "Atomics";
-#import "Windows";
-#import "Windows_Utf8";
+#if OS == .WINDOWS {
+    #import "Windows";
+    #import "Windows_Utf8";
+    #load "platform/files_windows.jai";
+} else {
+    #import "POSIX";
+    #load "platform/files_posix.jai";
+}
 
 #load "version.jai";
-#load "platform/files_windows.jai";
 #load "patch/patch.jai";
 
 #scope_file
-kernel32c :: #library,system "kernel32";
-SetConsoleOutputCP :: (code_page: u32) -> BOOL #foreign kernel32c;
+#if OS == .WINDOWS {
+    kernel32c :: #library,system "kernel32";
+    SetConsoleOutputCP :: (code_page: u32) -> BOOL #foreign kernel32c;
+}
 
 usage :: #string END
 Usage: tokipatch-cli <game.cue | Track 1 .bin | folder> [options]
@@ -35,7 +42,7 @@ END
 
 #scope_export
 main :: () {
-    SetConsoleOutputCP(65001);
+    #if OS == .WINDOWS  SetConsoleOutputCP(65001);
     exit_code := run(os_command_line_arguments());
     exit(cast(s32) exit_code);
 }
@@ -93,7 +100,7 @@ run :: (args: [] string) -> int {
     while !patch_job_finished(*job) {
         percent := cast(int) (patch_progress(*job) * 100);
         if percent != last_shown { print("\r  %1%2  ", percent, "%"); last_shown = percent; }
-        Sleep(20);
+        sleep_milliseconds(20);
     }
     print("\r              \r");
     if job.stage != .DONE { print("error: %\n", job.error); return 1; }

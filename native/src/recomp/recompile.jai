@@ -5,13 +5,15 @@
 
 NEVER_LOADED :: string.["CDROM/EXEDIR/EVENT.EXN", "CDROM/EXEDIR/GYOZI.EXN"];   // game-internals §3
 
-TK_RUNTIME_H :: #run -> string {
+TK_RUNTIME_H :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
     data, ok := read_entire_file(tprint("%/../../c/tk_runtime.h", #filepath));
     assert(ok, "native/c/tk_runtime.h is missing");
     return data;
 };
 
-HOOKS_TXT :: #run -> string {
+HOOKS_TXT :: #run,host -> string {
+    #import "Basic"; #import "File";
     data, ok := read_entire_file(tprint("%/../../data/hooks.txt", #filepath));
     assert(ok, "native/data/hooks.txt is missing");
     return data;

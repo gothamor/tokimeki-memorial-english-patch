@@ -239,20 +239,30 @@ overlay_draw :: (ctx: *ID3D11DeviceContext, rtv: *ID3D11RenderTargetView, width:
 
 #scope_file
 
-OV_VS :: #run ov_read("native/.build/gen/overlay_vs.cso");
-OV_PS :: #run ov_read("native/.build/gen/overlay_ps.cso");
-OV_FONT_FILES :: string.[
-    #run ov_read("app/assets/fonts/MPLUSRounded1c-Regular.subset.ttf"),
-    #run ov_read("app/assets/fonts/MPLUSRounded1c-Bold.subset.ttf"),
-    #run ov_read("app/assets/fonts/MPLUSRounded1c-ExtraBold.subset.ttf"),
-];
-
-ov_read :: (path_from_root: string) -> string {
-    path := tprint("%/../../../%", #filepath, path_from_root);
-    data, ok := read_entire_file(path);
-    assert(ok, "Missing % (the shaders are built by native/build.jai)", path);
+OV_VS :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../../native/.build/gen/overlay_vs.cso", #filepath));
+    assert(ok, "Missing overlay_vs.cso (built by native/build.jai)");
     return data;
-}
+};
+OV_PS :: #run,host -> string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    data, ok := read_entire_file(tprint("%/../../../native/.build/gen/overlay_ps.cso", #filepath));
+    assert(ok, "Missing overlay_ps.cso (built by native/build.jai)");
+    return data;
+};
+OV_FONT_FILES :: #run,host -> [3] string {   // on the compiling machine, so a cross-compile works
+    #import "Basic"; #import "File";
+    result: [3] string;
+    for string.["Regular", "Bold", "ExtraBold"] {
+        path := tprint("%/../../../app/assets/fonts/MPLUSRounded1c-%.subset.ttf", #filepath, it);
+        data, ok := read_entire_file(path);
+        assert(ok, "Missing %", path);
+        result[it_index] = data;
+    }
+    return result;
+};
+
 
 OV_ATLAS :: 1024;
 OV_TOAST_TIME :: 2.2;   // seconds a notification stays

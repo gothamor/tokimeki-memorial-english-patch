@@ -22,9 +22,16 @@ __pycache__/
 /app/tests/*.exe
 /app/tests/*.pdb
 /app/tests/.build/
+# macOS: test programs have no extension, and debug symbols are .dSYM folders
+/app/tests/*_test
+*.dSYM/
 
 # Native port build output (generated C, objects, game.dll: game code, never commit)
 /native/.build/
 /native/tests/*.exe
 /native/tests/*.pdb
+/native/tests/*_test
 /native/tests/.build/
+
+# Jai build folder of tools/check_windows.jai
+/tools/.build/
