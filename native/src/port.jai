@@ -56,6 +56,13 @@ else #if OS == .MACOS  #load "audio/coreaudio.jai";
 } else #if OS == .LINUX {
     #load "platform/win32_posix.jai";
     #load "runtime/crash_posix.jai";
+    #load "platform/linux/dynlib.jai";
+    #load "platform/linux/xlib.jai";
+    #load "platform/linux/wayland.jai";
+    #load "platform/linux/wayland_protocols.jai";
+    #load "platform/linux_keys.jai";
+    #load "../../app/src/platform/vulkan/vk_bindings.jai";
+    #load "../../app/src/platform/vulkan/vk_common.jai";
     #load "platform/game_linux_stub.jai";
     #load "toolchain/process_posix.jai";
 } else {

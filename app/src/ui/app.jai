@@ -472,6 +472,7 @@ intro: struct {
 }
 
 #if OS == .WINDOWS  SPLIT_DIALOGUE :: "Hi! There are two ways to play in English: make an English copy of your disc for an emulator, or build the game to run right on this PC. Pick a side!";
+else #if OS == .LINUX  SPLIT_DIALOGUE :: "Hi! There are two ways to play in English: make an English copy of your disc for an emulator, or build the game to run right on this PC. Pick a side!";
 else                SPLIT_DIALOGUE :: "Hi! There are two ways to play in English: make an English copy of your disc for an emulator, or build the game to run right on this Mac. Pick a side!";
 
 app_frame :: (dt: float) {

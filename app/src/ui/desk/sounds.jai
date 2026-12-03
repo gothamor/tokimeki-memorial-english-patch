@@ -23,6 +23,15 @@ sound_wavs: [5] [..] u8;   // made once; PlaySound reads them while they play
         if !wav.count  make_sound(wav, sound);
         PlaySoundW(wav.data, null, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
     }
+} else #if OS == .LINUX {
+    // Linux: through ALSA (native/src/audio/alsa.jai), on a short-lived
+    // stream of its own, so the Music Player's output is never touched.
+    play_system_sound :: (sound: System_Sound, force := false) {
+        if !force && (!files.display.sounds || nat.play)  return;
+        wav := *sound_wavs[cast(s64) sound];
+        if !wav.count  make_sound(wav, sound);
+        alsa_play_wav(wav.*);
+    }
 } else {
     // macOS: an NSSound made once from the WAV (AppKit plays it on its own).
     ns_sounds: [5] *void;

@@ -141,6 +141,8 @@ draw_crt_preview :: (w: *Desk_Win, body: Rect, active: bool) {
                     draw_image(shown, p.target, uv);   // one pixel for one: never filtered
                 } else message = "Starting...";
             }
+        } else #if OS == .LINUX {
+            message = "The CRT display comes to the preview with the game's (crt_vulkan.jai).";
         } else {
             // Metal: the passes in their own command buffer on the UI's
             // queue, so they run before the frame that shows the target.

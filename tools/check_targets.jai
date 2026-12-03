@@ -58,6 +58,7 @@ check_systems :: (systems: [] string) -> bool {
             os = .LINUX;
             for string.["ui_vs", "ui_ps"]  placeholder(tprint("%/%.spv", app_gen, it));
             for NATIVE_SHADERS  placeholder(tprint("%/%.spv", native_gen, it));
+            for size: s32.[16, 24, 32, 48, 64, 128, 256, 512]  placeholder(tprint("%/icon-%.png", app_gen, size));
           case "macos";
             os = .MACOS;   // (Metal shaders are embedded as source)
           case;

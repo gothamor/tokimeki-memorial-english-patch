@@ -69,3 +69,9 @@ audio_out_stop :: () {
 ov_raster_glyph :: (font: Ov_Font, size: s32, cp: u32) -> Ov_Raster {
     return .{advance = size / 2};
 }
+
+game_window_dpi :: () -> u32 { return 96; }
+game_window_mouse :: () -> x: float, y: float, inside: bool { return -10000, -10000, false; }
+
+// The launcher's system sounds (ui/desk/sounds.jai): silent until alsa.jai.
+alsa_play_wav :: (wav: [] u8) {}
