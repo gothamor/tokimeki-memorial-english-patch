@@ -275,10 +275,20 @@ os_message_box :: (title: string, text: string, kind: Message_Kind) -> yes: bool
 
 // Returns the chosen path, "" if cancelled. Called on a worker thread
 // (ui/tasks.jai): the dialog is another program's, so this just waits.
+// The desktop's own dialog through the portal (linux/portal.jai) first,
+// then zenity, then kdialog. TOKI_FILE_DIALOG=portal|zenity|kdialog: only that one.
 pick_file :: (title: string, start_folder: string, pick_folder := false, cards := false) -> string {
     start := start_folder;
     if !start.count || os_path_kind(start) != .DIRECTORY  start = known_folder(.DOWNLOADS);
-    if program_available("zenity") {
+    only := to_string(getenv("TOKI_FILE_DIALOG"));
+    if !only.count || only == "portal" {
+        parent := "";
+        if linux_window.backend == .X11  parent = tprint("x11:%", formatInt(linux_window.x_window, base = 16));
+        result, path := portal_pick_file(title, start, pick_folder, cards, parent);
+        if result == .CHOSEN     return path;
+        if result == .CANCELLED  return "";
+    }
+    if (!only.count || only == "zenity") && program_available("zenity") {
         args: [..] string;
         args.allocator = temp;
         array_add(*args, "zenity", "--file-selection", tprint("--title=%", title), tprint("--filename=%/", start));
@@ -294,7 +304,7 @@ pick_file :: (title: string, start_folder: string, pick_folder := false, cards :
         if !ok  return "";
         return copy_string(trim_right(output, "\r\n"));
     }
-    if program_available("kdialog") {
+    if (!only.count || only == "kdialog") && program_available("kdialog") {
         args: [..] string;
         args.allocator = temp;
         if pick_folder  array_add(*args, "kdialog", "--title", title, "--getexistingdirectory", start);

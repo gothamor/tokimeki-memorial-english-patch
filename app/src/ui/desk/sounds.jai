@@ -1,8 +1,9 @@
 // The system's sounds: a chime when ときめき OS starts, a ding for an
 // error or a notice, paper crumpling when the Trash is emptied, a falling
 // chime at Shut Down. They're made here (no files), as 16-bit WAVs in
-// memory, and played by Windows' PlaySound (winmm) or AppKit's NSSound, so the Music Player's
-// own audio output is never touched. Off in the Control Panel (Sounds),
+// memory, and played by Windows' PlaySound (winmm), AppKit's NSSound or a
+// short ALSA stream of their own, so the Music Player's own audio output is
+// never touched. Off in the Control Panel (Sounds),
 // and never while the game runs.
 
 System_Sound :: enum u8 { START; ERROR; NOTICE; EMPTY_TRASH; SHUT_DOWN; }

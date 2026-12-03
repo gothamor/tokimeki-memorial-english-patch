@@ -232,8 +232,8 @@ make_release_tarball :: (output_dir: string, gen_dir: string, cpu: type_of(CPU))
         run_command("chmod", "755", tprint("%/%", stage, it));
     }
     for LINUX_ICON_SIZES  if !copy_file(tprint("%/icon-%.png", gen_dir, it), tprint("%/icons/icon-%.png", stage, it))  return false;
-    desktop := replace(DESKTOP_FILE, "@VERSION@", APP_VERSION);
-    if !write_entire_file(tprint("%/tokimeki-patcher.desktop", stage), desktop)  return false;
+    readme := replace(README_FILE, "@VERSION@", APP_VERSION);
+    if !write_entire_file(tprint("%/README.txt", stage), readme)  return false;
     tarball := tprint("%.tar.gz", name);
     file_delete(tprint("%/%", output_dir, tarball));
     result := run_command("tar", "-czf", tarball, "--owner=0", "--group=0", name, working_directory = output_dir);
@@ -242,21 +242,25 @@ make_release_tarball :: (output_dir: string, gen_dir: string, cpu: type_of(CPU))
     return true;
 }
 
-// Exec is relative here: a player who unpacks the archive starts the app
-// from its folder; "Install on this PC" writes one with the full path.
-DESKTOP_FILE :: #string DESKTOP
-[Desktop Entry]
-Type=Application
-Version=1.5
-Name=Tokimeki Memorial English Patch
-Comment=English patch and native PC version of Tokimeki Memorial
-Exec=./TokimekiPatcher %F
-Icon=icons/icon-256.png
-Terminal=false
-Categories=Game;
-StartupWMClass=TokimekiPatcher
-X-AppVersion=@VERSION@
-DESKTOP
+// A desktop entry needs the program's full path, which isn't known until
+// the archive is unpacked: the app's own "Install on this PC" writes one
+// (with the icons) where the player keeps it.
+README_FILE :: #string README
+Tokimeki Memorial English Patch @VERSION@ for Linux (x86-64)
+
+Start it with:   ./TokimekiPatcher
+(or double-click TokimekiPatcher in your file manager)
+
+To keep it in your applications menu, open Start > "Install on this PC..."
+in the app. It installs for you only, in ~/.local/share/tokimeki-patcher;
+no password needed. Uninstall it from the same place.
+
+tokipatch-cli is the command-line patcher: ./tokipatch-cli --help
+
+Needs: a 64-bit Linux with glibc 2.34 or later, a Vulkan 1.2 driver
+(Mesa, NVIDIA or AMD), X11 or Wayland. Building the PC version needs
+clang; the app tells you how to install it.
+README
 
 }
 

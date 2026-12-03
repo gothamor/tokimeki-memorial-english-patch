@@ -41,6 +41,7 @@
 #load "audio/audio_out.jai";
 #if OS == .WINDOWS     #load "audio/wasapi.jai";
 else #if OS == .MACOS  #load "audio/coreaudio.jai";
+else #if OS == .LINUX  #load "audio/alsa.jai";
 #load "audio/spu.jai";
 #load "audio/cd.jai";
 #load "render/crt_looks.jai";

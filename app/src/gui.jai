@@ -45,6 +45,7 @@
     #load "platform/window_linux.jai";
     #load "platform/linux/x11_window.jai";
     #load "platform/linux/wayland_window.jai";
+    #load "platform/linux/portal.jai";
     #load "platform/install_linux.jai";
     #load "render/vulkan.jai";
     GRAPHICS_FAILED :: "Couldn't start Vulkan. Please make sure your graphics drivers are installed (Mesa's Vulkan drivers, or NVIDIA's).";

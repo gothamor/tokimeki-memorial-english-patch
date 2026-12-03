@@ -75,10 +75,11 @@ elif cmd == "key":
     for m in reversed(mods): Xt.XTestFakeKeyEvent(d, m, 0, 0)
 elif cmd == "type":
     shift = keysym("Shift_L")
-    names = {" ": "space", ".": "period", ",": "comma", "!": "exclam", "?": "question", "'": "apostrophe", "-": "minus"}
+    names = {" ": "space", ".": "period", ",": "comma", "'": "apostrophe", "-": "minus", "/": "slash", "=": "equal", ";": "semicolon"}
+    shifted = {"!": "1", "?": "slash", "_": "minus", ":": "semicolon", "(": "9", ")": "0", "~": "grave", "+": "equal"}   # US layout
     for ch in args[0]:
-        up = ch.isupper() or ch in "!?"
-        k = keysym(names.get(ch, ch.lower() if ch.isalpha() else ch))
+        up = ch.isupper() or ch in shifted
+        k = keysym(shifted[ch] if ch in shifted else names.get(ch, ch.lower() if ch.isalpha() else ch))
         if up: Xt.XTestFakeKeyEvent(d, shift, 1, 0)
         Xt.XTestFakeKeyEvent(d, k, 1, 0); Xt.XTestFakeKeyEvent(d, k, 0, 0)
         if up: Xt.XTestFakeKeyEvent(d, shift, 0, 0)
