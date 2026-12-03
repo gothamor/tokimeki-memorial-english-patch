@@ -1827,3 +1827,71 @@ build.
 - the Windows build of the shared changes (`overlay.jai` split,
   `crt_d3d11.jai` on `crt_looks.jai`'s helpers, `game_menu.jai`, the
   Live Preview, `input.jai`), which has only been type-checked.
+
+## Linux (2026-12-03)
+
+Decisions with the user: **X11 and Wayland from the start**, picked at run
+time (Wayland when `WAYLAND_DISPLAY` is set, `TOKI_VIDEO=x11` forces X11);
+**Vulkan** for drawing; **ALSA** for sound. Every system library (Vulkan,
+X11, Wayland, xkbcommon, libdecor, ALSA, D-Bus) is opened with `dlopen`,
+so one x86-64 binary runs on any distro with glibc 2.34 or later: `readelf
+-d` lists only `libc.so.6` for `tkn`, the launcher and the CLI (FreeType
+is linked in statically by Jai's module). Milestones L0–L6 are on the
+`linux-port` branch; the launcher side is in docs/native-app.md.
+
+### Building the game on Linux (L1)
+
+`game.so` is compiled with the system's C compiler: `$TOKI_CC`, then
+`clang` and the versioned `clang-NN` on `PATH` (newest first), then `gcc`
+and `cc`, each kept only if a test compile of `__attribute__((musttail))`
+passes (`recompile.jai` `find_toolchain`). clang has it; GCC only from 15
+(gcc 13 is refused). Without it every guest `j` to another function would
+grow the stack. Linked
+`-shared -nostdlib -lc -Wl,-z,defs`, written as `game.so.new` and renamed
+over `game.so`, with `game.hash` beside it. With no compiler, the launcher
+shows the distro's install command (from `/etc/os-release`); it never runs
+`sudo`. SteamOS and immutable distros, where a package can't be added,
+aren't supported yet (a pinned toolchain download is follow-up work).
+
+### Playing on Linux (L4)
+
+| File | What |
+|---|---|
+| `native/src/platform/game_window_linux.jai` | The window's shared part: picks the backend, sizes (logical pixels × scale), fullscreen (F11, saved), mouse mode, hotkeys, cursors, `TOKI_WINDOW_SHOT_FRAME`. Backends call its `gw_*` hooks with evdev key codes, which `linux_keys.jai` turns into Windows VKs by position (`settings.ini` stays portable). |
+| `native/src/platform/linux/game_x11.jai` | X11: the window manager's own frame, `_NET_WM_STATE_FULLSCREEN`, `_NET_WM_BYPASS_COMPOSITOR`, XIM text, detectable auto-repeat, `_NET_WM_PING`, `Xft.dpi`, the screensaver suspended (XScreenSaverSuspend), startup notification. |
+| `native/src/platform/linux/game_wayland.jai` | Wayland: xdg-shell; the compositor's frame through xdg-decoration when offered (KDE, sway, Hyprland), else libdecor's (GNOME, weston; `libdecor-0.so.0` with `dlopen`, `TOKI_LIBDECOR=0` turns it off), else none. Fractional scale with viewporter, else the integer buffer scale. xkbcommon keys with compose, **key repeat done here** (from `repeat_info`: Wayland doesn't repeat). wp_cursor_shape or the cursor theme. idle-inhibit while shown. `XDG_ACTIVATION_TOKEN`. |
+| `native/src/render/present_vulkan.jai` | The presenter: the 1024x512 BGRA frame texture filled through a per-frame staging buffer when the game made a new frame, `present.hlsl` as SPIR-V, letterboxed 4:3 with point sampling, then the overlay. FIFO swapchain, rebuilt on resize or out-of-date; two frames in flight. `save_window_picture` draws the same into an offscreen image. |
+| `native/src/render/overlay_vulkan.jai` | The overlay (notifications, badges, tkn's Paused card, and the launcher's Esc window through `game_menu_hooks`), `overlay.hlsl` as SPIR-V, glyphs by FreeType (`FT_LOAD_TARGET_LIGHT`, like CoreText's shapes) from the embedded fonts. |
+| `native/src/input/input.jai` (Linux branch) | Gamepads through **evdev**, not hidraw: the kernel's drivers already give buttons by position (`BTN_SOUTH` is the bottom face button on every pad), and the logged-in user can read joystick nodes (uaccess) with no udev rules. inotify on `/dev/input` for hotplug; Sony pads' motion-sensor nodes skipped (`INPUT_PROP_ACCELEROMETER`); `SDL_GAMECONTROLLER_IGNORE_DEVICES(_EXCEPT)` honoured, so Steam Input's virtual pad doesn't double the real one; hats, `BTN_DPAD_*`, the left stick, and analog triggers for pads without L2/R2 buttons (Xbox). |
+
+Things that matter:
+- **A FIFO present blocks while a Wayland window can't be seen**
+  (minimized, on another workspace): Mesa waits for the compositor. So
+  `present_frame` presents only after the last present's frame callback
+  came back (`gwl_can_present`), and `game_window_pump` waits up to 8 ms
+  for it, so the loop neither blocks nor spins.
+- **On Wayland, presenting maps the window.** `--hidden` (tests) never
+  presents at all; window pictures are drawn offscreen.
+- **The swapchain image's layout change from UNDEFINED** must wait at
+  `COLOR_ATTACHMENT_OUTPUT` (the stage the acquire semaphore is waited at),
+  not `TOP_OF_PIPE`, or the transition can run before the image is
+  acquired (`vk_common.jai`'s `vk_barrier`).
+- **The first pointer position after entering isn't a move**: the window
+  may appear under the pointer, and counting the jump from (0, 0) switched
+  the game to the PlayStation Mouse at once.
+- The launcher hands the game an activation token for the click on Play
+  (`XDG_ACTIVATION_TOKEN` from xdg-activation on Wayland, a
+  `DESKTOP_STARTUP_ID` with the click's time on X11), so focus-stealing
+  prevention lets the game's window come to the front.
+- Until L5 a TV shows the plain picture (no CRT passes on Vulkan yet) and
+  the game keeps the console's own clock (no `Display_Output`): the FIFO
+  present paces the window thread.
+
+**Testing without the disc:** `native/tests/window_test.jai` opens the
+real window, presenter and overlay with a synthetic frame (colour bars),
+reads the window's picture back and checks the bars 4:3 with point
+sampling, a notification's antialiased text, fullscreen and back; with
+`input` it waits 20 s for a driver's events (Down as the D-pad, F11 twice,
+Esc opening the Paused card and a click closing it, pointer moves); with
+`hidden` it checks nothing is shown or presented. It runs only in a
+private session (`tools/linux/session.sh`), never on the desktop in use.

@@ -8,6 +8,8 @@
 
 #scope_file
 
+last_input_time: Time_X;   // the last key or button press (DESKTOP_STARTUP_ID)
+
 display: *Display_X;
 screen: s32;
 root: Window_X;
@@ -155,6 +157,13 @@ x11_bring_to_front :: () {
     send_wm_message(atoms.NET_ACTIVE_WINDOW, 1 /* an application */, 0, 0, 0, 0);
     xlib.XRaiseWindow(display, window);
     xlib.XFlush(display);
+}
+
+// A startup id for a program this one starts (DESKTOP_STARTUP_ID): its
+// _TIME is the click that started it, so the window manager lets its
+// window come to the front (focus-stealing prevention compares times).
+x11_startup_id :: () -> string {
+    return tprint("tokimeki-patcher-%-%_TIME%", getpid(), cast(u64) (seconds_since_init() * 1000), last_input_time);
 }
 
 x11_window_destroy :: () {
@@ -410,11 +419,12 @@ set_modifiers :: (state: u32) {
 
 handle :: (event: *XEvent) {
     if event.type == {
-      case X_KeyPress;      key_press(cast(*XKeyEvent) event);
+      case X_KeyPress;      last_input_time = (cast(*XKeyEvent) event).time; key_press(cast(*XKeyEvent) event);
       case X_KeyRelease;    key_release(cast(*XKeyEvent) event);
 
       case X_ButtonPress;
         b := cast(*XButtonEvent) event;
+        last_input_time = b.time;
         set_modifiers(b.state);
         if b.keycode == 4 { input.wheel += 1; return; }
         if b.keycode == 5 { input.wheel -= 1; return; }

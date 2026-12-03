@@ -97,7 +97,15 @@ Hid_Pad :: struct {
     // macOS
     report:   [] u8;           // where IOKit writes the input reports
     button_elements: [12] *void;  // generic pads: buttons 1-12 (IOHIDElements)
+    // Linux (evdev)
+    fd:       s32 = -1;
+    path:     string;          // /dev/input/eventN
+    ev_keys:  u16;             // the buttons held (EV_KEY)
+    ev_axes:  [6] Ev_Axis;     // X, Y, the hat's X and Y, the two triggers
+    analog_triggers: bool;     // L2/R2 only as axes (Xbox pads)
 }
+
+Ev_Axis :: struct { code: u16; value, min, max: s32; present: bool; }
 
 Controllers :: struct {
     keyboard:  u16;                     // set by the window procedure, from the keys held
@@ -610,6 +618,274 @@ input_poll :: () {
     }
     controllers.gc_buttons = b;
 }
+} else #if OS == .LINUX {
+// Gamepads and joysticks through evdev (/dev/input/event*), read on the
+// window thread each pump (input_poll), without blocking. The kernel's
+// drivers (hid-playstation, hid-sony, hid-nintendo, xpad, hid-generic)
+// already give buttons by position (BTN_SOUTH is the bottom face button
+// on every pad), so one table serves them all. The logged-in user can
+// read joystick nodes (systemd's uaccess), no udev rules needed. Pads
+// come and go: inotify on /dev/input. The motion sensors and touchpads of
+// Sony pads are nodes of their own, skipped. SDL's
+// SDL_GAMECONTROLLER_IGNORE_DEVICES (and _EXCEPT), which Steam sets for
+// the games it starts while Steam Input stands in for the real pad, are
+// honoured, so a pad doesn't count twice.
+input_init :: (window: *void) {
+    init(*controllers.lock);
+    ev_inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    if ev_inotify >= 0  inotify_add_watch(ev_inotify, "/dev/input", IN_CREATE | IN_ATTRIB | IN_DELETE);
+    dir := opendir("/dev/input");
+    if dir {
+        while true {
+            entry := readdir(dir);
+            if !entry  break;
+            name := to_string(entry.d_name.data);
+            if begins_with(name, "event")  ev_open(tprint("/dev/input/%", name));
+        }
+        closedir(dir);
+    }
+    if !controllers.pads.count  print("No gamepad yet (the keyboard plays; a pad plugged in later is found)\n");
+}
+
+// The pads' events since the last pump; pads plugged in or out.
+input_poll :: () {
+    if ev_inotify >= 0 {
+        buffer: [4096] u8 #align 8;
+        while true {
+            n := read(ev_inotify, buffer.data, buffer.count);
+            if n <= 0  break;
+            at: s64 = 0;
+            while at + 16 <= n {
+                e := cast(*Inotify_Event) (buffer.data + at);
+                name := to_string(buffer.data + at + 16);
+                at += 16 + e.len;
+                if !begins_with(name, "event")  continue;
+                path := tprint("/dev/input/%", name);
+                if e.mask & (IN_CREATE | IN_ATTRIB)  ev_open(path);   // (the permissions come a moment after the node)
+            }
+        }
+    }
+    gone := -1;
+    for * pad, i: controllers.pads {
+        if pad.fd < 0  continue;
+        events: [64] Input_Event;
+        while true {
+            n := read(pad.fd, events.data, size_of(type_of(events)));
+            if n < 0 {
+                if errno() != EAGAIN  gone = i;   // ENODEV: unplugged
+                break;
+            }
+            if n == 0  break;
+            changed := false;
+            for k: 0..n / size_of(Input_Event) - 1 {
+                e := *events[k];
+                if e.type == EV_KEY {
+                    bit := ev_button(pad, e.code);
+                    if bit { if e.value  pad.ev_keys |= bit; else pad.ev_keys &= ~bit; changed = true; }
+                } else if e.type == EV_ABS {
+                    for * a: pad.ev_axes  if a.present && a.code == e.code { a.value = e.value; changed = true; }
+                } else if e.type == EV_SYN && e.code == SYN_DROPPED {
+                    ev_read_state(pad);   // the kernel's queue overflowed: read the state as it is
+                    changed = true;
+                }
+            }
+            if changed {
+                b := ev_buttons(pad);
+                lock(*controllers.lock);
+                pad.buttons = b;
+                unlock(*controllers.lock);
+            }
+            if n < size_of(type_of(events))  break;
+        }
+    }
+    if gone >= 0 {
+        pad := *controllers.pads[gone];
+        print("Controller removed: % (%)\n", pad.name, pad.kind);
+        close(pad.fd);
+        free(pad.path);
+        free(pad.name);
+        lock(*controllers.lock);
+        array_unordered_remove_by_index(*controllers.pads, gone);
+        unlock(*controllers.lock);
+    }
+}
+
+#scope_file
+
+ev_inotify: s32 = -1;
+
+Input_Event :: struct { sec, usec: s64; type, code: u16; value: s32; }   // struct input_event (64-bit)
+Inotify_Event :: struct { wd: s32; mask: u32; cookie: u32; len: u32; }
+Input_Id :: struct { bustype, vendor, product, version: u16; }
+Abs_Info :: struct { value, minimum, maximum, fuzz, flat, resolution: s32; }
+
+EV_SYN :: 0;
+EV_KEY :: 1;
+EV_ABS :: 3;
+SYN_DROPPED :: 3;
+ABS_X :: 0x00; ABS_Y :: 0x01; ABS_Z :: 0x02; ABS_RZ :: 0x05; ABS_HAT0X :: 0x10; ABS_HAT0Y :: 0x11;
+BTN_JOYSTICK :: 0x120;
+BTN_SOUTH :: 0x130;
+BTN_TL2 :: 0x138;
+BTN_DPAD_UP :: 0x220;
+INPUT_PROP_ACCELEROMETER :: 6;
+KEY_MAX :: 0x2FF;
+
+IN_NONBLOCK :: 0x800;
+IN_CLOEXEC  :: 0x80000;
+IN_ATTRIB   :: 0x4;
+IN_CREATE   :: 0x100;
+IN_DELETE   :: 0x200;
+O_RDONLY_EV :: 0;
+O_NONBLOCK_EV :: 0x800;
+O_CLOEXEC_EV :: 0x80000;
+EAGAIN :: 11;
+
+libc_input :: #library,system "libc";
+inotify_init1 :: (flags: s32) -> s32 #foreign libc_input;
+inotify_add_watch :: (fd: s32, path: *u8, mask: u32) -> s32 #foreign libc_input;
+
+ioc_read :: (nr: u64, size: u64) -> u64 { return (2 << 30) | (size << 16) | (cast(u64) #char "E" << 8) | nr; }
+
+bit_set :: (bits: [] u8, n: s64) -> bool { return n / 8 < bits.count && (bits[n / 8] & (1 << (n % 8))) != 0; }
+
+// The pads SDL_GAMECONTROLLER_IGNORE_DEVICES lists ("0xVVVV/0xPPPP,..."),
+// or all but those _EXCEPT lists.
+ev_ignored :: (vendor: u16, product: u16) -> bool {
+    listed :: (name: string) -> bool, bool #expand {
+        v := getenv(temp_c_string(name));
+        if !v || !v[0]  return false, false;
+        for item: split(to_string(v), ",",, temp) {
+            parts := split(trim(item), "/",, temp);
+            if parts.count != 2  continue;
+            hex :: (text: string) -> s64 {
+                t := trim(text);
+                if begins_with(t, "0x") || begins_with(t, "0X")  t = slice(t, 2, t.count - 2);
+                value, ok := string_to_int(t, base = 16);
+                return ifx ok then value else -1;
+            }
+            if hex(parts[0]) == vendor && hex(parts[1]) == product  return true, true;
+        }
+        return true, false;
+    }
+    set, found := listed("SDL_GAMECONTROLLER_IGNORE_DEVICES");
+    if set && found  return true;
+    set, found = listed("SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT");
+    if set && !found  return true;
+    return false;
+}
+
+ev_open :: (path: string) {
+    for controllers.pads  if it.path == path  return;
+    fd := open(temp_c_string(path), O_RDONLY_EV | O_NONBLOCK_EV | O_CLOEXEC_EV);
+    if fd < 0  return;   // not ours to read (a keyboard's, or the permissions aren't there yet)
+    keep := false;
+    defer if !keep  close(fd);
+
+    keys: [KEY_MAX / 8 + 1] u8;
+    if ioctl(fd, ioc_read(0x20 + EV_KEY, keys.count), keys.data) < 0  return;
+    gamepad := bit_set(keys, BTN_SOUTH);
+    joystick := bit_set(keys, BTN_JOYSTICK);
+    if !gamepad && !joystick  return;   // a keyboard, a mouse, a touchpad...
+    props: [8] u8;
+    ioctl(fd, ioc_read(0x09, props.count), props.data);
+    if bit_set(props, INPUT_PROP_ACCELEROMETER)  return;   // a Sony pad's motion sensors
+    id: Input_Id;
+    ioctl(fd, ioc_read(0x02, size_of(Input_Id)), *id);
+    if ev_ignored(id.vendor, id.product)  return;
+    name_buffer: [128] u8;
+    n := ioctl(fd, ioc_read(0x06, name_buffer.count - 1), name_buffer.data);
+    name := ifx n > 0 then to_string(name_buffer.data) else "a controller";
+
+    pad: Hid_Pad;
+    pad.fd = fd;
+    pad.path = copy_string(path);
+    pad.name = copy_string(name);
+    if id.vendor == 0x054C && array_find(u16.[0x05C4, 0x09CC, 0x0BA0], id.product)  pad.kind = .DUALSHOCK4;
+    else if id.vendor == 0x054C && array_find(u16.[0x0CE6, 0x0DF2], id.product)  pad.kind = .DUALSENSE;
+    else if id.vendor == 0x057E && id.product == 0x2009  pad.kind = .SWITCH_PRO;
+    else pad.kind = .GENERIC;
+    absbits: [8] u8;
+    ioctl(fd, ioc_read(0x20 + EV_ABS, absbits.count), absbits.data);
+    CODES :: u16.[ABS_X, ABS_Y, ABS_HAT0X, ABS_HAT0Y, ABS_Z, ABS_RZ];
+    for code, i: CODES {
+        if !bit_set(absbits, code)  continue;
+        // The triggers as axes only for a gamepad without L2/R2 buttons (an
+        // Xbox pad); a joystick's Z is its throttle.
+        if i >= 4 && (!gamepad || bit_set(keys, BTN_TL2))  continue;
+        pad.ev_axes[i] = .{code = code, present = true};
+    }
+    pad.analog_triggers = pad.ev_axes[4].present;
+    ev_read_state(*pad);
+    pad.buttons = ev_buttons(*pad);
+    lock(*controllers.lock);
+    array_add(*controllers.pads, pad);
+    unlock(*controllers.lock);
+    keep = true;
+    print("Controller: % (%, %:%)\n", pad.name, pad.kind, formatInt(id.vendor, base = 16, minimum_digits = 4), formatInt(id.product, base = 16, minimum_digits = 4));
+}
+
+// The buttons and axes as they are now (on opening, and after the kernel
+// dropped events).
+ev_read_state :: (pad: *Hid_Pad) {
+    keys: [KEY_MAX / 8 + 1] u8;
+    pad.ev_keys = 0;
+    if ioctl(pad.fd, ioc_read(0x18, keys.count), keys.data) >= 0 {
+        for code: 0x120..0x223  if bit_set(keys, code)  pad.ev_keys |= ev_button(pad, cast(u16) code);
+    }
+    for * a: pad.ev_axes {
+        if !a.present  continue;
+        info: Abs_Info;
+        if ioctl(pad.fd, ioc_read(0x40 + cast(u64) a.code, size_of(Abs_Info)), *info) < 0  continue;
+        a.value, a.min, a.max = info.value, info.minimum, info.maximum;
+    }
+}
+
+// A key code as a pad button, by position.
+ev_button :: (pad: *Hid_Pad, code: u16) -> u16 {
+    if code >= BTN_JOYSTICK && code < BTN_JOYSTICK + 12 && !(code >= BTN_SOUTH) {
+        return GENERIC_BUTTONS[code - BTN_JOYSTICK];   // a joystick's buttons 1-12, in the usual PC order
+    }
+    if code == {
+      case 0x130; return FACE_DOWN;     // BTN_SOUTH (Cross, A, Nintendo's B)
+      case 0x131; return FACE_RIGHT;    // BTN_EAST
+      case 0x133; return FACE_UP;       // BTN_NORTH
+      case 0x134; return FACE_LEFT;     // BTN_WEST
+      case 0x136; return PAD_L1;
+      case 0x137; return PAD_R1;
+      case 0x138; return PAD_L2;
+      case 0x139; return PAD_R2;
+      case 0x13A; return PAD_SELECT;    // Share / Create / View / -
+      case 0x13B; return PAD_START;     // Options / Menu / +
+      case 0x13D; return PAD_L3;        // the stick clicks (not the game's: fast-forward)
+      case 0x13E; return PAD_R3;
+      case 0x220; return PAD_UP;        // BTN_DPAD_* (pads whose D-pad isn't a hat)
+      case 0x221; return PAD_DOWN;
+      case 0x222; return PAD_LEFT;
+      case 0x223; return PAD_RIGHT;
+    }
+    return 0;
+}
+
+ev_buttons :: (pad: *Hid_Pad) -> u16 {
+    b := pad.ev_keys;
+    norm :: (a: Ev_Axis) -> float {
+        if !a.present || a.max <= a.min  return 0;
+        return (cast(float) (a.value - a.min) / (a.max - a.min)) * 2 - 1;
+    }
+    b |= stick_dpad(norm(pad.ev_axes[0]), norm(pad.ev_axes[1]));
+    hx := pad.ev_axes[2]; hy := pad.ev_axes[3];
+    if hx.present && hx.value < 0  b |= PAD_LEFT;
+    if hx.present && hx.value > 0  b |= PAD_RIGHT;
+    if hy.present && hy.value < 0  b |= PAD_UP;
+    if hy.present && hy.value > 0  b |= PAD_DOWN;
+    if pad.analog_triggers {
+        if norm(pad.ev_axes[4]) > 0  b |= PAD_L2;   // past half way
+        if norm(pad.ev_axes[5]) > 0  b |= PAD_R2;
+    }
+    return b;
+}
+#scope_export
 }
 
 // The window lost focus: nothing stays held.

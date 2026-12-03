@@ -415,6 +415,12 @@ start_play :: () {
         if tweaks.count  array_add(*t.args, copy_string("--crt-tweaks"), copy_string(tweaks));
     }
     t.log_path = default_play_log();
+    #if OS == .LINUX {
+        // The game's window may come to the front (the click on Play is the
+        // reason). Set for the child here, on the window thread.
+        name, value := child_activation();
+        if name.count  setenv(temp_c_string(name), temp_c_string(value), 1);
+    }
     work :: (task: *Task) {
         t := cast(*Play_Task) task;
         process, error := start_detached(t.args, t.log_path);
@@ -439,6 +445,7 @@ poll_play :: () {
     t := nat.play;
     if !t || !t.thread.data || !task_finished(t)  return;
     nat.play = null;
+    #if OS == .LINUX { unsetenv("XDG_ACTIVATION_TOKEN"); unsetenv("DESKTOP_STARTUP_ID"); }   // used
     window_restore();
     reload_game_settings();
     desk_reload_notes();   // notes written or renamed in the game's Esc window

@@ -13,6 +13,8 @@
 
 #scope_file
 
+child_token: string;   // wl_activation_token_for_child's answer (temporary)
+
 display: *void;
 registry: *void;
 compositor: *void;
@@ -80,7 +82,7 @@ drag_path: string;
 drag_serial: u32;
 
 Kind :: enum u8 { REGISTRY; WM_BASE; SURFACE; XDG_SURFACE; TOPLEVEL; DECORATION; FRACTIONAL; SEAT; POINTER; KEYBOARD;
-                  OUTPUT; CALLBACK; DATA_DEVICE; DATA_OFFER; DATA_SOURCE; ACTIVATION_TOKEN; }
+                  OUTPUT; CALLBACK; DATA_DEVICE; DATA_OFFER; DATA_SOURCE; ACTIVATION_TOKEN; CHILD_TOKEN; }
 kinds: [#run type_info(Kind).values.count] Kind;
 
 listen :: (proxy: *void, kind: Kind, data: *void = null) {
@@ -177,6 +179,22 @@ wl_bring_to_front :: () {
     xdg_activation_token_v1_set_surface(token, surface);
     xdg_activation_token_v1_commit(token);
     wl.wl_display_flush(display);
+}
+
+// A token for a program this one starts (XDG_ACTIVATION_TOKEN), tied to
+// the last input (the click on Play), so its window may come to the front.
+// Waits for the compositor (a round trip); "" without xdg-activation.
+wl_activation_token_for_child :: () -> string {
+    if !activation || !surface  return "";
+    child_token = "";
+    token := xdg_activation_v1_get_activation_token(activation);
+    listen(token, .CHILD_TOKEN);
+    if seat && last_serial  xdg_activation_token_v1_set_serial(token, last_serial, seat);
+    xdg_activation_token_v1_set_surface(token, surface);
+    xdg_activation_token_v1_set_app_id(token, "tokimeki-patcher");
+    xdg_activation_token_v1_commit(token);
+    wl.wl_display_roundtrip(display);
+    return child_token;
 }
 
 wl_window_destroy :: () {
@@ -378,6 +396,11 @@ dispatch :: (impl: *void, target: *void, opcode: u32, message: *wl_message, args
                 if offer  array_add(*offer.mimes, copy_string(c_string(args[0].s)));
             }
           case .DATA_SOURCE;      on_data_source(target, opcode, args);
+          case .CHILD_TOKEN;
+            if opcode == XDG_ACTIVATION_TOKEN_V1_EVENT_DONE {
+                child_token = tprint("%", c_string(args[0].s));
+                xdg_activation_token_v1_destroy(target);
+            }
           case .ACTIVATION_TOKEN;
             if opcode == XDG_ACTIVATION_TOKEN_V1_EVENT_DONE {
                 if surface  xdg_activation_v1_activate(activation, args[0].s, surface);

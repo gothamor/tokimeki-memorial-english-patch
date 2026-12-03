@@ -102,7 +102,12 @@ gm: struct {
 } else #if OS == .LINUX {
     gm_message :: (e: *Os_Event) -> bool { return input_handle_os_event(e); }
 
-    gm_cursor :: () -> *void { input_show_cursor(); return null; }
+    // The CSS name of the cursor the UI asked for (a literal: it ends in a
+    // zero), which the game's window shows (game_window_linux.jai).
+    gm_cursor :: () -> *void {
+        css := cursor_names(chrome_cursor);
+        return css.data;
+    }
 
     gm_dpi :: () -> u32 { return game_window_dpi(); }
 

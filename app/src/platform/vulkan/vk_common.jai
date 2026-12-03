@@ -461,7 +461,9 @@ vk_transition :: (cmd: VkCommandBuffer, img: *Vk_Image, to: VkImageLayout) {
 vk_barrier :: (cmd: VkCommandBuffer, image: VkImage, from: VkImageLayout, to: VkImageLayout) {
     stage_access :: (layout: VkImageLayout, is_source: bool) -> VkPipelineStageFlags2, VkAccessFlags2 {
         if layout == {
-          case VK_IMAGE_LAYOUT_UNDEFINED;                return VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0;
+          // (From UNDEFINED: a swapchain image's acquire semaphore waits at
+          // color output, so the transition must come after that stage.)
+          case VK_IMAGE_LAYOUT_UNDEFINED;                return VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0;
           case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL; return VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT;
           case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL; return VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
           case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;     return VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT;

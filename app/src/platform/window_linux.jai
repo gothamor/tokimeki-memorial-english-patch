@@ -144,6 +144,18 @@ bring_to_front :: () {
     }
 }
 
+// The environment variable that lets a program this one starts bring its
+// window to the front (name, value), or "" if there's none to give.
+child_activation :: () -> string, string {
+    if linux_window.backend == {
+      case .X11;     return "DESKTOP_STARTUP_ID", x11_startup_id();
+      case .WAYLAND;
+        token := wl_activation_token_for_child();
+        if token.count  return "XDG_ACTIVATION_TOKEN", token;
+    }
+    return "", "";
+}
+
 window_destroy :: () {
     if linux_window.backend == {
       case .X11;     x11_window_destroy();
