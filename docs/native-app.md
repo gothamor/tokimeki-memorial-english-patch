@@ -1376,6 +1376,18 @@ Found on the way:
   window.** `--screenshot` makes one offscreen, and the window may come
   later.
 - The window layer must pass every resize to the renderer.
+- **Show in Files (the patcher's "Open folder") never worked until
+  2026-12-04.** `file_uri` percent-encoded with `print_to_builder(*b,
+  "%%%", …)`, but Jai's print has no `%%` escape: that's three insertions
+  for one argument, so a space came out as `2020` and the file manager was
+  asked for a file that doesn't exist (every output folder has spaces and
+  `[English]`). The app's own metaprogram doesn't run the default print
+  check, which would have refused it. And `dbus-send` without
+  `--print-reply` exits 0 without waiting, so the `xdg-open` fallback
+  never ran when no file manager took the call either. Checked in the
+  private Xwayland with a private D-Bus session: a real patch into
+  `mygames [English]`, then "Open folder" opened Thunar there with the
+  `.cue` selected; with no FileManager1 service, `dbus-send` now exits 1.
 - **A FIFO present blocks while a Wayland window can't be seen.** Presents
   wait for the frame callback.
 - A swapchain image's change from UNDEFINED must wait at the colour-output

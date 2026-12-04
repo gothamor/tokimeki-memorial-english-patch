@@ -331,11 +331,14 @@ pick_file :: (title: string, start_folder: string, pick_folder := false, cards :
 }
 
 // Shows the file in the file manager, selected when it can
-// (org.freedesktop.FileManager1), else opens its folder.
+// (org.freedesktop.FileManager1), else opens its folder. --print-reply
+// makes dbus-send wait for the answer: without it, it exits 0 even when
+// no file manager takes the call, and the xdg-open fallback never runs.
 show_in_explorer :: (path: string) {
     if program_available("dbus-send") {
         uri := file_uri(path);
-        shell_start(.["dbus-send", "--session", "--dest=org.freedesktop.FileManager1", "--type=method_call",
+        shell_start(.["dbus-send", "--session", "--print-reply", "--reply-timeout=10000",
+                      "--dest=org.freedesktop.FileManager1", "--type=method_call",
                       "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
                       tprint("array:string:%", uri), "string:"],
                     fallback = .["xdg-open", path_strip_filename(path)]);
@@ -582,7 +585,14 @@ file_uri :: (path: string) -> string {
         c := path[i];
         if (c >= #char "a" && c <= #char "z") || (c >= #char "A" && c <= #char "Z") || (c >= #char "0" && c <= #char "9") || c == #char "/" || c == #char "-" || c == #char "_" || c == #char "." || c == #char "~"
             append(*b, c);
-        else print_to_builder(*b, "%%%", formatInt(c, base = 16, minimum_digits = 2));
+        else {
+            // (Jai's print has no "%%" escape: "%%%" was three insertions,
+            // and a space came out as "2020".)
+            HEX :: "0123456789ABCDEF";
+            append(*b, #char "%");
+            append(*b, HEX[c >> 4]);
+            append(*b, HEX[c & 0xF]);
+        }
     }
     return builder_to_string(*b,, temp);
 }
