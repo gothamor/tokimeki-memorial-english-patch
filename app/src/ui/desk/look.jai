@@ -751,22 +751,40 @@ draw_keycap :: (x: float, y: float, key: string, what: string) -> float {
 }
 
 // A step's mark, a status and not a control (a check box read as
-// clickable): done is a green disc with a white tick, like the disc line's
-// badge; to do, a small grey dot; while the step runs, Aqua's spinner.
+// clickable), each a gel bead like the buttons: done, green with a white
+// tick; running, a pearl bead with a blue spinner; to do, a small grey bead.
 Step_State :: enum u8 { TODO; RUNNING; DONE; }
 
 draw_step_mark :: (cx: float, cy: float, state: Step_State, on_dark := false) {
     S := ui_scale();
     if state == {
       case .RUNNING;
-        draw_spinner(cx, cy, 8 * S, ifx on_dark then rgb(0xFFFFFF) else Desk.ink);
+        r := 9 * S;
+        // A pearl bead, so it shows on the running row's blue highlight.
+        draw_gel_bead(cx, cy, r, rgb(0xC4DCF2), rgb(0xFFFFFF), rgb(0x5C8DBB), glow = 0.5);
+        draw_spinner(cx, cy + 0.5 * S, r * 0.74, rgb(0x0F5FAE));
       case .DONE;
-        r := 8.5 * S;
-        draw_circle(cx, cy, r, rgb(0x4CBF7A));
-        draw_shape(.CHECK, .{cx - r + 4 * S, cy - r + 4 * S, 2 * r - 8 * S, 2 * r - 8 * S}, .{fill = rgb(0xFFFFFF), p1 = 1.2 * S});
+        r := 9 * S;
+        draw_gel_bead(cx, cy, r, rgb(0x17853F), rgb(0x5CCB7C), rgb(0x116A32));
+        tick := r * 0.56;
+        tick_box := Rect.{cx - tick, cy - tick + 0.5 * S, 2 * tick, 2 * tick};
+        draw_shape(.CHECK, .{tick_box.x, tick_box.y + 0.8 * S, tick_box.w, tick_box.h}, .{fill = rgb(0x0A4420, 0.55), p1 = 1.4 * S});   // its shadow
+        draw_shape(.CHECK, tick_box, .{fill = rgb(0xFFFFFF), p1 = 1.4 * S});
       case .TODO;
-        draw_circle(cx, cy, 3.5 * S, ifx on_dark then rgb(0xFFFFFF, 0.7) else with_alpha(Desk.ink_dim, 0.6));
+        draw_gel_bead(cx, cy, 4.5 * S, rgb(0x7F8C99), rgb(0xC9D3DC), ifx on_dark then rgb(0xFFFFFF, 0.7) else rgb(0x6C7987), glow = 0.8);
     }
+}
+
+// A round gel bead on a soft shadow: deep at the top, bright below with a
+// glow low inside, and a small highlight cap (draw_gel's covers half a
+// button, too much for a mark this size: the tick on it lost its contrast).
+draw_gel_bead :: (cx: float, cy: float, r: float, top: Color, bottom: Color, edge: Color, glow := 1.0) {
+    S := ui_scale();
+    draw_shape(.ROUND_RECT, .{cx - r, cy - r + 1 * S, 2 * r, 2 * r}, .{fill = rgb(0x000000, 0.2), radius = r, softness = 1.5 * S});
+    draw_rect(.{cx - r, cy - r, 2 * r, 2 * r}, top, r, fill_bottom = bottom, border = 1 * S, border_color = edge);
+    draw_shape(.ELLIPSE, .{cx - r * 0.7, cy + r * 0.05, r * 1.4, r * 0.8}, .{fill = rgb(0xFFFFFF, 0.3 * glow), softness = r * 0.35});
+    cap := Rect.{cx - r * 0.6, cy - r + max(1.2 * S, r * 0.1), r * 1.2, r * 0.7};
+    draw_rect(cap, rgb(0xFFFFFF, 0.7 * glow), cap.h / 2, fill_bottom = rgb(0xFFFFFF, 0.05));
 }
 
 // Aqua's spinner: twelve spokes, the darkest one going round.
