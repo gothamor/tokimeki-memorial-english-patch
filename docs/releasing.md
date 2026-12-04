@@ -197,15 +197,55 @@ What the scripts check:
 Running it again for the same tag replaces the files of a draft; it refuses
 to touch a release that's already published (make a new version instead).
 
+## Plan for 1.0 (updated 2026-12-04)
+
+Where each package stands (details in the sections above, AGENTS.md's
+port rows and NEXT_STEPS.md):
+
+| Package | Built and tested by its release script | Patcher vs Python (disc) | The game | Still open |
+|---|---|---|---|---|
+| Windows `.exe` | Yes: fresh clone with the macOS and Linux ports merged | Byte-identical | Played many times before the ports; **not since they changed the shared runtime** | Play a little with the release build |
+| Linux AppImage | Yes: `build_posix.sh` on the Linux PC | Byte-identical (also from inside the AppImage) | Built from the AppImage and played to the album screen, in a private Wayland session | Sound heard, save states and fast-forward, a real desktop session, a gamepad; NVIDIA/AMD (can't here) |
+| macOS arm64 zip | **No:** `build_posix.sh` has never run on the Mac, and the Linux port's shared changes were never built there | Byte-identical (2026-12-03, before the Linux port) | Played by the user (2026-12-03) | Run the script; play a little; open a downloaded zip through Gatekeeper |
+| macOS x86_64 zip | **No**, as above (Rosetta) | Byte-identical under Rosetta (2026-12-03) | Under Rosetta only | The same; no real Intel Mac (said in the notes) |
+
+Fixed while testing Linux (2026-12-04): "Open folder" never worked on
+Linux (`file_uri`'s `%%`, and `dbus-send` not waiting for its answer;
+docs/native-app.md "On Linux").
+
+**Steps, in order:**
+
+1. **Mac:** pull `main`, then `sh tools/release/build_posix.sh dist` and
+   `JAI_ARCH=x86_64 sh tools/release/build_posix.sh dist`, with
+   `TOKI_CUE` set. Unzip `TokimekiPatcher-macos-arm64.zip` somewhere else,
+   open it the way a player would (Gatekeeper), patch, and play to the
+   album screen. This is the one blocker: the Mac code hasn't been built
+   since the Linux port changed shared files.
+2. **Windows:** play a little with `dist\TokimekiPatcher.exe` from the
+   release script (Play, the Esc window, a save state, Quit Game).
+3. **Linux, on your real desktop:** start the AppImage from the file
+   manager, play with sound for a minute, try a save state and
+   fast-forward, "Install on this PC" and start it from the menu.
+4. **Runners:** set up the three (above), start them, and run **Actions ▸
+   Release ▸ Run workflow** with no tag. All four packages should come out
+   as artifacts; download one and check it against `SHA256SUMS.txt`.
+5. **Release:** `git tag v1.0 && git push github v1.0`. Read the draft
+   (`.github/release-notes/v1.0.md` plus the checksums and GitHub's list),
+   then **Publish**.
+
+If the Mac can't be done in time, two ways to ship without it: tag anyway
+and let the run fail (no draft without all four), or take the macOS rows
+out of `release.yml`'s release job and the notes for 1.0 and add them in a
+1.0.1. Steps 2 and 3 are spot checks, not builds: skipping them doesn't
+change what's released.
+
 ## Not done yet
 
 - Code signing and notarization (SmartScreen and Gatekeeper warn; the
   release notes say how to get past them).
-- The workflows haven't run on GitHub yet. Checked locally:
+- The workflows haven't run on GitHub yet (step 4). Checked locally:
   `build_windows.ps1` on a fresh clone with the disc; `build_posix.sh` and
-  the AppImage on Linux with the disc, and `build_posix.sh` for both Mac
-  CPUs with the disc (above); the Python tests without the disc on 3.8 and 3.15; actionlint on
-  the workflows, `sh -n` and shellcheck on `build_posix.sh`.
-- NEXT_STEPS.md lists what's still open before the first macOS and Linux
-  releases (by hand in the live window, the game with the disc on Linux, a
-  real Intel Mac).
+  the AppImage on Linux with the disc; `build_posix.sh` for both Mac CPUs
+  with the disc; the Python tests without the disc on 3.8 and 3.15;
+  actionlint on the workflows; `sh -n` and shellcheck on the scripts.
+- AppImage update information (zsync), so AppImageUpdate can update it.
