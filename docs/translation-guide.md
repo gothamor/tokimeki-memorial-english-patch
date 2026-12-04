@@ -310,6 +310,16 @@ banners (game-internals §6k).
   pre-drawn glyph cells). If a translated string doesn't change the screen,
   dump RAM via the GDB stub and search for the Japanese. No hit means it's
   graphics (testing.md).
+- **Blank lines must not be empty.** A string the game draws as its own
+  line through `add_text` must keep at least one glyph: write `"  "` (the
+  font's blank, 0x8140) for a line left blank, never `""`. For an empty
+  string `add_text` only clears the entry's visible byte and counts it
+  (`0x8004E7BC`–`0x8004E808`, game-internals §6a); the entry keeps the
+  glyph count the previous screen left there, and the drawer still counts
+  those glyphs, so every later line on the page draws its letters from the
+  wrong glyph slots (found 2026-12-04 on the help screen: an answer read
+  "icons an / ywhere"). Empty pieces that the code appends to another
+  string (the album's 番/日 suffixes) are fine.
 - **Pointers into the middle of a string.** Possible in principle (code can
   point past a prefix), so if an on-screen label is a suffix of a string you
   translated, check it. (The suspected case on the Voice screen turned out to

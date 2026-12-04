@@ -140,10 +140,14 @@ The rules are [docs/style-guide.md](docs/style-guide.md).
   sounds are drawn as plain text (game-internals §6p).
 - `tools/text_coverage.py` doesn't attribute `bytes` patches (the stage
   shows show 0 even when drawn).
-- Not seen on screen after the rewrite: Yoshio's info card, the help
-  screen, the RPG battle, the Town News. (The school trip has been: the
-  native port's P6 comparison traced `trip_okinawa` on the rewritten
-  build in DuckStation and natively, docs/native-port.md.)
+- ~~Not seen on screen after the rewrite: Yoshio's info card, the help
+  screen, the RPG battle, the Town News.~~ All four seen 2026-12-04
+  (testing.md "The four screens left by the rewrite"); the help screen's
+  empty lines broke its answers and are fixed. Still unseen there: the
+  TwinBee/Stardust answers (locked), the other battles, later News issues.
+  (The school trip has been: the native port's P6 comparison traced
+  `trip_okinawa` on the rewritten build in DuckStation and natively,
+  docs/native-port.md.)
 - Ask the players who found the old English dry to read the new one.
 
 ## Earlier: translate the rest of the game (done 2026-10-11)

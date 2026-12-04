@@ -1,5 +1,5 @@
 {
- "description": "FUKUTEST/JOHO.NBN, the values on the girls' info card (Yoshio's phone menu): clubs, blood types, star signs (long ones shortened to fit), sizes and the notes. Promoted into the normal build on the user's request without an on-screen check (only the static checks: draft.py --check, packing, and a whole-set build). Not seen: the run to Yoshio's info card drifted (presses dropped while text types).",
+ "description": "FUKUTEST/JOHO.NBN, the values on the girls' info card (Yoshio's phone menu): clubs, blood types, star signs (long ones shortened to fit), sizes and the notes. Verified in DuckStation (2026-10-11, and after the rewrite on 2026-12-04, hidden emulator, docs/testing.md 'The four screens left by the rewrite'): Shiori's card through Yoshio's 'Ask girls' views' from a Saturday state: sign, blood type, B W H, club and both memo lines inside the card. Checked only statically: the other girls' values.",
  "strings": [
   {
    "file": "CDROM/FUKUTEST/JOHO.NBN",

@@ -1,5 +1,5 @@
 {
- "description": "OLH.EXN, the in-game help (Q&A corner): system setup, memory card, biorhythm, icons, sub-games, trivia and the file select screen. Each paragraph is word-wrapped into the original line slots. Verified in DuckStation, hidden emulator (docs/testing.md 'Overlay words and small files'): state 0x3A: the help menu, the System Setup list and the Icon Mode answer. Checked only statically: the other answers.",
+ "description": "OLH.EXN, the in-game help (Q&A corner): system setup, memory card, biorhythm, icons, sub-games, trivia and the file select screen. Each paragraph is word-wrapped into the original line slots. Blank lines are two spaces (the font's blank), never empty: add_text leaves an empty line's stale entry and the rest of the page draws from the wrong glyph slots (translation-guide 'Blank lines must not be empty'). Verified in DuckStation, hidden emulator, after the rewrite (docs/testing.md 'The four screens left by the rewrite', scene 'help'): the menu, every topic's list and every answer that can be picked (40); not reached: the TwinBee and Stardust Symphony answers (the cursor skips them, likely until those sub-games are unlocked).",
  "strings": [
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -41,7 +41,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x51E8",
    "original": "があります。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -125,7 +125,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x53D8",
    "original": "→『セーブ／ロード』→『強制』の順です。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -167,7 +167,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x54DC",
    "original": "と同じ動作をします。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -293,7 +293,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x594C",
    "original": "きるようになります。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -359,7 +359,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5AA4",
    "original": "セーブして下さい。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -437,7 +437,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x5E90",
    "original": "ます。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -593,7 +593,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x639C",
    "original": "さい。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -629,7 +629,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6460",
    "original": "にしてください。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -659,7 +659,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6514",
    "original": "始めてください。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -755,7 +755,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x68F8",
    "original": "使用されます。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -797,7 +797,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6C0C",
    "original": "ウェアリセットがかけられます。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -929,7 +929,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x6F20",
    "original": "ます。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -953,7 +953,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x7178",
    "original": "り直しが出来ます。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -977,7 +977,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x7204",
    "original": "い。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -1031,7 +1031,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x7324",
    "original": "されます。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",
@@ -1109,7 +1109,7 @@
    "file": "CDROM/EXEDIR/OLH.EXN",
    "offset": "0x74E8",
    "original": "ます。",
-   "text": ""
+   "text": "  "
   },
   {
    "file": "CDROM/EXEDIR/OLH.EXN",

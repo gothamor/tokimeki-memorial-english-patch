@@ -1870,6 +1870,51 @@ Yoshio's info card (the phone sequence of "Names as in Japanese" landed
 on another menu item from this state), the help screen, the RPG battle,
 the Town News.
 
+**The four screens left by the rewrite (2026-12-04).** Build `.emu/rv4/`
+(the current translation), a hidden, muted `-fastboot` boot with the
+"Names as in Japanese" key sequence, `F2` on the Sunday screen
+(`rv4_sunday_0423.sav`), one `C` and 40 s, `F2` again
+(`rv4_sat0429.sav`); the quick-save slot restored afterwards. Every run
+hidden and muted.
+- **Yoshio's info card** from the Saturday state, one press at a time
+  with a screenshot after each (the fixed sequence had landed on another
+  menu item): `Down` ×8 at 900 ms, `C` (phone book, cursor on Yoshio), `C`
+  ×6 through the ringing and greeting to his menu (the cursor starts on
+  "Ask about date spots"), `Up`, `C`, `C` ×3 (to the Girls' Ratings page),
+  `C` ×2 (the thought, the girl list), `C` on Fujisaki, `C` ×4 to the card.
+  Sign "Aquar.", blood type, B W H, club "Lit." and both memo lines inside
+  the card; the call ends and the next day comes. The game's hand stays
+  over the first letters of the lines after the girl list: the unpatched
+  game, driven the same way from `shiori_0423_unpatched.sav`, leaves it in
+  the same place.
+- **The help screen** (scene `help`, new: `force_state.py 0x3a`; in it
+  `C` opens an item and closes an answer once typed, `X` leaves a list):
+  the Icon Mode answer read "Free mode, where you can put icons an /
+  ywhere. Enjoy whatever l / ayout you like.": every line after the
+  answer's empty line drew its letters 8 glyph slots late. A RAM dump
+  showed a hidden stale entry ("『Menu Mode 2』", 8 glyphs) where the empty
+  line's entry should be: `add_text` doesn't write an entry for an empty
+  string (game-internals §6a). The 16 empty lines of `help_qa.json` are
+  now `"  "` (the font's blank); only OLH.EXN's sectors changed. Re-run:
+  the menu, every topic's list and every answer that can be picked (40)
+  inside the page, and "Back to Game" back to the week. Not reached: the
+  TwinBee and Stardust Symphony answers (the cursor skips them, likely
+  until those sub-games are unlocked).
+- **The RPG battle** (scene `battle_habu`, new: `trip_okinawa`'s trip
+  with `u1`'s key list, "leave this to me"): the habu battle traced and
+  seen in English: Habu Lord, the Fight/Guard menu, hits and damage
+  dealt/taken with the game's digits, Tail Punch, Astral Fang, healing,
+  "It's over! I'm done for!", the Mongoose's rescue and Steelcutter,
+  "Battle won!!", EXP, money, loot, then Yuina's after-fight lines; no
+  width or off-screen warnings. Not seen: the other battles.
+- **The Town News**: the first issue opens from the Saturday state with
+  the Info command (`Down` ×10 at 900 ms, `C`): "This section covers / the
+  newest spots.", Movie "Closed", Concert "KNM Symphony", the event box,
+  the News banner and the 5-line thought (its first lines scroll away, as
+  in Japanese); `C` returns to the week. The intro starts at the screen's
+  left edge in the unpatched issue too. Not seen: later issues (they come
+  in later months).
+
 **The rewrite as a whole** (`style_lint.py --all --summary`, 31,310
 dialogue strings), before (2026-11-29) → after (2026-11-30): `...` 20.8% →
 15.9%, stutters 5.4% → 3.9%, "huh" 3.7% → 0.7%, stock phrases 5.2% →
