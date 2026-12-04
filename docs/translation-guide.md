@@ -404,9 +404,10 @@ every pointer to a moved string is rewritten (game-internals §6e). Example:
     their options with a line break only;
   - the prologue (`NAME_ENT.EXN`: Rei's entrance waits for his 4th line;
     with a different count the game waits forever);
-  - the phone (`TEL.EXN`), the EXE's strings, and the ending and epilogue
-    (`ENDING.BIN`, `EPILOG.BIN`), until they are tested with other line
-    counts.
+  - the phone (`TEL.EXN`) and the EXE's strings, until they are tested
+    with other line counts. (The ending and epilogue, `ENDING.BIN` and
+    `EPILOG.BIN`, were freed on 2026-12-04 after that test: testing.md
+    "Free line counts in the ending".)
   The patcher's error says which rule applies.
 - **Line width.** Dialogue is drawn **proportionally** (game-internals
   §6f): a letter takes its own width plus 1 px (`i` 4 px, `m` 6 px), a space
@@ -423,8 +424,12 @@ every pointer to a moved string is rewritten (game-internals §6e). Example:
 - **One string fits one box's ceilings:** at most 20 lines, 220 glyphs (a
   glyph is 2 letters or one full-width character) and 440 bytes; 255 bytes
   in `TEL.EXN`, `ETC.EXN` and the EXE (their renderer copies 256 bytes);
-  the ending and epilogue 40 lines and 600 bytes (game-internals §6e,
-  "Overall ceilings"). In practice the file's string space runs out first.
+  the ending and epilogue 40 lines and 535 bytes (game-internals §6e,
+  "Overall ceilings", §6ac). The epilogue column is wrapped narrower
+  (`"max_cells": 22`) and as a whole must fit 384 glyph slots and 52 lines;
+  the player's strings in ENDING.BIN at most 4 lines (the tree has no box
+  to scroll them). `tests/test_ending_layout.py` checks both. In practice
+  the file's string space runs out first.
 - **The English must fit in the space of the strings it replaces.** It's
   about 1 byte per letter, the same as the Japanese bytes for a typical
   translation, so write tightly. The log line `dialogue: N string(s),

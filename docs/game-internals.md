@@ -631,11 +631,11 @@ normally.
 string copies: speak `0x8007EF48` `strcpy`s the string to `sp+0x7C` of its
 `0x290`-byte frame (532 bytes before it overwrites the arguments it saved
 at `sp+0x294` and reads back), the renderer `0x80081190` to `sp+0x8C` of a
-`0x2F8` frame (620 bytes; ENDING.EXN calls it directly, and the epilogue's
-longest English string is 560 bytes), and `0x80050E8C` `strncpy`s 256. The
-patcher's limits (`tokipatch/timing.py`) stay at what was tested: 20 lines,
-220 glyphs and 440 bytes per string, 255 bytes for the second renderer's
-files, 40 lines and 600 bytes for ENDING/EPILOG.
+`0x2F8` frame (536 bytes before its own line buffer at `sp+0x2A4`; ENDING.EXN
+calls it directly, §6ac "535 bytes a string"), and `0x80050E8C` `strncpy`s
+256. The patcher's limits (`tokipatch/timing.py`) stay at what was tested:
+20 lines, 220 glyphs and 440 bytes per string, 255 bytes for the second
+renderer's files, 40 lines and 535 bytes for ENDING/EPILOG.
 
 **Voiced lines advance by themselves** (`0x80144E34`–): once the XA clip
 reaches its end sector and the text is fully typed, a counter at
@@ -2787,6 +2787,49 @@ shows whole (§6a's three columns).
 **Epilogue** (EPILOG.BIN): a narrow column (about 22 cells) scrolling
 over the tree art, with the girl's name and ENDING.EXN's career words
 (`{M}`) inserted.
+
+**Line counts (2026-12-04, read from ENDING.EXN and traced).** Nothing in
+ENDING.EXN depends on how many lines a string has:
+- The renderer `0x80081190` ends by setting the y cursor `0x800CA2C0` to
+  the last line's y + 16 (`0x800826C8`). ENDING places each next epilogue
+  string at the cursor + 16 (`0x8013A810`–`0x8013A854`), so the column
+  stacks by the real line counts.
+- The epilogue scroller `0x8013B510` moves every entry up 1 px each 4th
+  frame (`0x800E7378 & 3`), shows an entry while −0x50 ≤ y ≤ 0x50,
+  lowers the cursor with it, and steps on (`0x8004284C`) once the cursor
+  is above −0x40: a longer column just scrolls longer. `0x8013B640` hides
+  entries 0 to the typed line after each string.
+- At the tree, `0x80132F18` (every frame, from `0x801373EC`) moves
+  entries up 16 once the typed one reaches y 0x68 (flag `0x800CA2BC`),
+  hiding the one leaving y 0x48: the girls' (hidden) lines scroll this way
+  for any count. The player's lines don't move: they're drawn from y 72
+  (0x48), 16 px a line, and a 4-line string's last line at y 120 is the
+  lowest on screen (seen 2026-12-04); a 5th would be below it.
+- No caller of the typed-line query (`0x8004ECF0`, §6e) is in
+  ENDING.EXN; the classroom part is the normal box (§6e's scrolling).
+
+The limits: 52 `add_text` entries a screen (§6e "Overall ceilings"), the
+glyph cache's 384 slots, 535 bytes a string (below), and 4 lines for the
+player's strings. The epilogue lays out all its strings at once (the normal
+Shiori column: 30 lines, slots up to about 249), so the whole column must
+fit; from slot 384 the third column's places would be reused and earlier
+letters overwritten. Ijuin's ending has the longest column (one long string
+plus the shared ones). `tests/test_ending_layout.py` checks every girl's
+worst case and the player's line counts. The girls' hidden confessions pass
+384 slots in Ijuin's long one (386 traced); nothing visible is on that
+screen. Played with more and fewer lines than the Japanese: testing.md
+"Free line counts in the ending".
+
+**535 bytes a string.** The renderer copies the string to `sp+0x8C` of its
+`0x2F8` frame and each display line, after names are inserted, to its line
+buffer at `sp+0x2A4` (`0x80081530`, `0x80081D68`, `0x8008269C`): 536 bytes
+later. A longer string's tail is overwritten by each copied line. ENDING.EXN
+calls the renderer directly (not through speak's 532-byte copy), so this is
+its cap. Found 2026-12-04: Ijuin's epilogue string (0xCA4), 594 bytes after
+the natural-English rewrite, drew "I'llI'llI'll…" on screen after its first
+536 bytes (its last line, "I'll go on believing…", copied over the tail
+again and again), and a 589-byte test version repeated its last line the same way.
+The rewrite of 2026-12-04 brought it to 481 bytes.
 
 ### 6ad. Club contests (MASTER.EXN, MASTER/*.BIN)
 

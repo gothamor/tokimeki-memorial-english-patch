@@ -130,9 +130,11 @@ The rules are [docs/style-guide.md](docs/style-guide.md).
 | 6 UI words | in-place `strings` where stiff, within rule 5 | Done 2026-11-30 (testing.md "Batch 6") |
 
 **Follow-ups left by the rewrite:**
-- Free the line counts of `ENDING.BIN`/`EPILOG.BIN` (and TEL) with an
-  on-screen test (`timing.FIXED_FILES`); they were rewritten within the
-  Japanese line counts.
+- ~~Free the line counts of `ENDING.BIN`/`EPILOG.BIN`~~ Done 2026-12-04
+  (testing.md "Free line counts in the ending"): both rewritten as flowing
+  sentences; on the way, Ijuin's epilogue string was found drawn garbled
+  in the normal build (a 535-byte renderer cap, game-internals §6ac), now
+  fixed. **TEL** remains (`timing.FIXED_FILES`).
 - `draft.py --check` passes in-place strings that the build then refuses
   to move to the bank (copied or unreachable): teach it CodeBank's rules.
 - Sound effects: the renderer recognises some sound lines by their

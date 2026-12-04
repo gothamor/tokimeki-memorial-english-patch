@@ -33,10 +33,13 @@ FIXED_FILES: Dict[str, str] = {
                       "unknown (menus may use lines as items); not tested with other line counts",
     "SLPM_86.053": "EXE strings: speaker codes unknown, both renderers; not tested "
                    "with other line counts",
-    "SERIFU/ENDING.BIN": "ending: ENDING.EXN's own page icon and layout; not tested "
-                         "with other line counts",
-    "SERIFU/EPILOG.BIN": "epilogue column: not tested with other line counts",
 }
+# Not here (2026-12-04): SERIFU/ENDING.BIN and SERIFU/EPILOG.BIN. ENDING.EXN
+# stacks the epilogue column by the renderer's y cursor, scrolls it until
+# the cursor is past the top and keeps a moving window for the player's
+# lines at the tree, whatever the line counts; nothing in it asks which line
+# is typing (game-internals §6ac). Played with more and fewer lines than the
+# Japanese in both files (testing.md "Free line counts in the ending").
 
 # Choices whose options are separated by a line break, not {q} (speaker code
 # 03 in their section tables): (file, offset).
@@ -58,10 +61,14 @@ MAX_BYTES = 440
 SECOND_RENDERER_FILES = frozenset({"EXEDIR/TEL.EXN", "EXEDIR/ETC.EXN", "SLPM_86.053"})
 MAX_BYTES_SECOND = 255
 # ENDING.EXN calls the renderer 0x80081190 itself, without speak: its copy
-# at sp+0x8C of a 0x2F8 frame has 620 bytes. The epilogue's longest string
-# (EPILOG.BIN 0xCA4) has 33 lines and 560 bytes in English, verified on screen.
+# at sp+0x8C runs into the renderer's line buffer at sp+0x2A4, so a string
+# has 536 bytes with its NUL. Past them each copied line overwrites the
+# string's tail: a 594-byte epilogue string (EPILOG.BIN 0xCA4) drew its last
+# line repeated from byte 536 (2026-12-04, game-internals §6ac). The epilogue
+# lays out all its strings at once, so its column as a whole must also fit
+# the 384 glyph slots (tests/test_ending_layout.py).
 ENDING_FILES = frozenset({"SERIFU/ENDING.BIN", "SERIFU/EPILOG.BIN"})
-ENDING_LIMITS = (40, 384, 600)
+ENDING_LIMITS = (40, 384, 535)
 # The renderer copies each display line to a 64-byte buffer after names
 # are inserted (0x80051010); a cell is one byte, so this is the hard line cap.
 MAX_LINE_BYTES = 63

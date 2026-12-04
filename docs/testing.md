@@ -790,6 +790,30 @@ released with `AUDCLNT_BUFFERFLAGS_SILENT`). `scene.py ... --hidden
 `TOKI_EMU_HIDDEN=1`/`TOKI_EMU_MUTED=1`. Never use headless `tkn run` for
 these tests; `tkn play --hidden` is the hidden form.
 
+### A second emulator (2026-12-04)
+
+Sessions share `.emu/duckstation`, and `launch_state.ps1` stops whatever
+runs there, so a second session testing at the same time would kill the
+first one's run. A second session uses its own isolated copy instead:
+1. Copy `.emu/duckstation` to `.emu/duckstation2` without `savestates`,
+   `screenshots`, `cache` and `videos` (`robocopy /E /XD ...`; 175 MB),
+   and create empty `savestates` and `screenshots`.
+2. In the copy's `settings.ini`: `[MemoryCards] Directory` to the copy's
+   own `memcards`, and `GDBServerPort = 2346`. Then grep it for absolute
+   paths as `setup_duckstation.py` says: only the BIOS folder may remain.
+3. Set `TOKI_EMU_DIR=<repo>\.emu\duckstation2` and `TOKI_GDB_PORT=2346`
+   for every harness command; `launch_state.ps1`, `drive.ps1` and
+   `scene.py` (its final stop too) then use the copy and stop only it, and
+   the forcers and tracer talk to its stub. Also set `TOKI_TRACE_DIR` and
+   `TOKI_SHOTS_DIR` to folders of your own, so traces and shots don't
+   overwrite the other session's (`drive.ps1` still prints `.emu\shots`
+   in its "saved" lines).
+4. A state for a build is made the usual way, with the copy: a hidden,
+   muted `-fastboot` boot, the "Names as in Japanese" key sequence, `F2`,
+   and the newest file of the copy's `savestates` copied to
+   `.emu/savestates_backup/`.
+First used for "Free line counts in the ending" below.
+
 **Settings, keys and the mouse, hidden (2026-12-02).** The native game's
 saved settings (docs/native-port.md "Saved settings, remapping,
 fullscreen and the mouse") are tested on a hidden, muted `tkn play` with
@@ -1421,6 +1445,61 @@ from the normal build. Seen on screen: a speaker's next string continues in
 the same box, scrolling on from the previous one's last line, without the
 label (as the guard's and Ijuin's multi-string speeches do in the normal
 build).
+
+### Free line counts in the ending (2026-12-04)
+
+ENDING.BIN and EPILOG.BIN were kept to the Japanese lines until this test
+(game-internals §6ac has what ENDING.EXN does with lines). Second emulator
+(above), hidden and muted throughout. Two builds, each with its own state
+made by a real boot: the normal build (`.emu/endfree`) and a scratch build
+(`.emu/endfree_t`, the two files taken out of `timing.FIXED_FILES` in a
+scratch script and built with `-t` for every translation file) where
+- the classroom's lines had more and fewer lines than the Japanese: 0xEC4
+  4 → 2, 0x700C 3 → 2, 0x7040 4 → 3, and 0x7088 as a 5-line paragraph where
+  the Japanese has 2;
+- at the tree, the player's 0x86C had 4 lines (Japanese 1) and 0x18A0 (to
+  Ijuin) 3 (1), others fewer (0xBD0, 0x1CE4, 0x1D90: 2 → 1; Shiori's 0x80C 4 → 3);
+- every shared epilogue string (the intro, "Looking back", "Anyway", the
+  closing) and Shiori's and Ijuin's own were one paragraph, wrapped
+  automatically.
+
+`scene.py run ending_shiori ending_ijuin --presses 300 --shots` on each
+(the tree scenes play by themselves; the catalog's `ending_ijuin` was added
+for this). Compared shot by shot and trace by trace:
+- **Classroom:** the 5-line string scrolled in the box like any dialogue,
+  the page icon at the end of each page, as in the normal build.
+- **Tree:** the 4-line string was typed at y 72–120 and all four lines
+  were on screen (a run with shots every ~2 s: `wait` 100, the presses
+  "Up"); the scene went on to her next line. A 5th line would be below the
+  screen, so the player's strings are kept to 4 (`tests/test_ending_layout.py`).
+  The girls' confessions are hidden as before.
+- **Epilogue:** the column stacked by the real line counts (the trace's y
+  follows each string's own lines), scrolled up and ended; the logo, the
+  staff roll and ETC.EXN's album screen followed, 2 shots earlier than
+  in the normal build for the shorter column. Nothing hung.
+- **Found on the way:** wrapped at the dialogue's 28 cells, the epilogue's
+  lines ran past the right edge of its panel (the text starts at x −72,
+  the panel ends at about x +100): `epilogue.json` now has
+  `"max_cells": 22`. And Ijuin's epilogue string in the **normal** build
+  (594 bytes after the rewrite) drew "I'llI'llI'll…" on screen (shot 100 of
+  the normal run), a renderer buffer overrun (game-internals §6ac "535
+  bytes a string"); the cap is now 535 bytes, and the scratch build's
+  589-byte version broke the same way.
+
+The rewrite itself (`ending.json`, `epilogue.json` as flowing sentences,
+Ijuin's string at 481 bytes, the epilogue at 22 cells) was then built
+normally (`.emu/endflow`, its own boot state) and both scenes played the
+same way: the classroom strings at their new counts (0xEC4 3 lines,
+Japanese 4; 0x7088 1, Japanese 2) with the page icon; every tree line
+drawn; Shiori's column of 22 lines and Ijuin's of 27 (slots up to 324), every line inside the
+panel and Ijuin's last line whole ("…will last forever too..."); the
+logo, staff roll and album screen after each. Apart from the two files,
+the build differs from the one before only in the string bank (its
+pointers in NAME_ENT, EVENT_AS, EVENT_HI and the EXE moved 0x70 down, with
+their checksums) and the extension segment. The Ijuin forcer once timed
+out on the stub before the scene began (nothing ran); the rerun was clean.
+Ijuin's hidden confession passes 384 glyph slots (371 + 19, 390 + 14 in
+the trace) in both builds; nothing is visible on that screen.
 
 ### Proportional text (2026-11-28)
 

@@ -4,6 +4,7 @@ Usage:
   python tools/emu/scene.py list
   python tools/emu/scene.py run NAME [NAME ...] [--all] [--state S] [--build B]
                                 [--hidden] [--mute] [--shots] [--keep] [--native]
+                                [--presses N]
   python tools/emu/scene.py report [NAME ...]
 
 One runner for the forcers (force_*.py) and their run scripts. Scenes are
@@ -17,13 +18,18 @@ start the scene and how many presses follow. For each scene `run`:
   4. prints the scene's coverage: strings seen per translation file, Japanese
      text drawn that matches no translation, and warnings (text_coverage.py).
 --shots also takes a screenshot per press (.emu/shots/NAME_NN.png).
+--presses N overrides the catalog's press count (e.g. to go on into the
+ending's credits).
 A scene marked "rides": true has a forcer whose rules act on every hit and
 so never let go of the stub: the forcer traces the text itself
 (text_trace.ride, TOKI_TRACE_OUT/TOKI_TRACE_STOP) and stops when told.
 --hidden never shows the game's window and --mute silences it (both the
 emulator and the native game; also TOKI_EMU_HIDDEN=1 / TOKI_EMU_MUTED=1).
 `report` prints the coverage of every scene trace so far (or the named ones).
-The emulator is closed after the last scene unless --keep.
+The emulator is closed after the last scene unless --keep. TOKI_EMU_DIR runs
+another isolated copy (with TOKI_GDB_PORT set to its stub's port) and
+TOKI_TRACE_DIR / TOKI_SHOTS_DIR move the traces and shots, so a second
+session can test beside the first (testing.md "A second emulator").
 
 Only on the harness's test cards and the isolated emulator (AGENTS.md): the
 forcers change game state in RAM.
@@ -55,9 +61,10 @@ import text_coverage  # noqa: E402
 import text_trace  # noqa: E402
 
 CATALOG = HERE / "scenes.json"
-TRACES = ROOT / ".emu" / "trace"
+TRACES = Path(os.environ.get("TOKI_TRACE_DIR") or ROOT / ".emu" / "trace").resolve()
 DEFAULT_STATE = ".emu/savestates_backup/grammar_sunday_0423.sav"
 DEFAULT_BUILD = "grammar"
+EMU_DIR = Path(os.environ.get("TOKI_EMU_DIR") or ROOT / ".emu" / "duckstation").resolve()
 PS = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
 
 # The native port (--native).
@@ -231,7 +238,7 @@ def run(scene: dict, state: str, build: str, hidden: bool, shots: bool, built, n
     finally:
         if native:
             native_report(name)
-    print(f"  traced {hits} string(s) -> {out.relative_to(ROOT)}", flush=True)
+    print(f"  traced {hits} string(s) -> {out}", flush=True)
     show(text_coverage.analyze([out], built), built, scene.get("covers", []))
 
 
@@ -266,7 +273,7 @@ def main() -> int:
         for s in scenes.values():
             print(f"{s['name']:18} {s['what']}  [{s.get('tool') or 'no forcer'}]")
         return 0
-    opts = {"--state": DEFAULT_STATE, "--build": DEFAULT_BUILD}
+    opts = {"--state": DEFAULT_STATE, "--build": DEFAULT_BUILD, "--presses": ""}
     for opt in list(opts):
         if opt in args:
             i = args.index(opt)
@@ -295,7 +302,8 @@ def main() -> int:
     try:
         for n in todo:
             try:
-                run(scenes[n], opts["--state"], opts["--build"], "--hidden" in flags, "--shots" in flags, built,
+                scene = dict(scenes[n], presses=int(opts["--presses"])) if opts["--presses"] else scenes[n]
+                run(scene, opts["--state"], opts["--build"], "--hidden" in flags, "--shots" in flags, built,
                     "--native" in flags, "--mute" in flags)
             except (OSError, RuntimeError) as e:   # the game crashed or never started: go on
                 if "--native" in flags:
@@ -307,7 +315,7 @@ def main() -> int:
         elif "--keep" not in flags:
             subprocess.run(["powershell.exe", "-NoProfile", "-Command",
                             "Get-Process duckstation* -ErrorAction SilentlyContinue | Where-Object "
-                            "{ $_.Path -like '*\\.emu\\duckstation\\*' } | Stop-Process -Force"],
+                            f"{{ $_.Path -like '{EMU_DIR}\\*' }} | Stop-Process -Force"],
                            capture_output=True)
     return 0
 

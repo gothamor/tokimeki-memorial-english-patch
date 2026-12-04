@@ -14,7 +14,8 @@
 #                 <screen> (e.g. "title"), failing after ms. Runs in-process, so
 #                 the next step follows within ~2 s (the title times out quickly).
 # -EmuDir: another isolated copy (default .emu\duckstation), e.g. the native
-# port's comparison emulator .emu\duckstation_native (docs/native-port.md).
+# port's comparison emulator .emu\duckstation_native (docs/native-port.md);
+# without it, TOKI_EMU_DIR if set. TOKI_SHOTS_DIR moves .emu\shots.
 param([string]$Seq, [string]$EmuDir = "", [switch]$Native)
 
 $ErrorActionPreference = 'Stop'
@@ -42,8 +43,9 @@ public class W {
 "@
 
 $Repo = Resolve-Path "$PSScriptRoot\..\.."
+if (-not $EmuDir) { $EmuDir = $env:TOKI_EMU_DIR }
 $Emu = if ($EmuDir) { (Resolve-Path $EmuDir).Path } else { "$Repo\.emu\duckstation" }
-$Shots = "$Repo\.emu\shots"
+$Shots = if ($env:TOKI_SHOTS_DIR) { $env:TOKI_SHOTS_DIR } else { "$Repo\.emu\shots" }
 New-Item -ItemType Directory -Force $Shots | Out-Null
 
 # -Native: the native port's game window (native/.build/bin/tkn.exe play ...

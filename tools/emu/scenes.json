@@ -90,6 +90,8 @@
    "presses": 70, "wait": 3000, "covers": ["stage_shows.json", "festival_player.json"]},
   {"name": "ending_shiori", "what": "the ending with Shiori and her epilogue", "tool": "force_ending.py 0",
    "presses": 160, "wait": 1500, "key": "Up", "keylist": "C;C;C;C;C;C", "covers": ["ending.json", "epilogue.json"]},
+  {"name": "ending_ijuin", "what": "the special ending: Ijuin is a girl (her epilogue column is the longest)", "tool": "force_ending.py 12",
+   "presses": 160, "wait": 1500, "key": "Up", "keylist": "C;C;C;C;C;C", "covers": ["ending.json", "epilogue.json"]},
   {"name": "help", "what": "the in-game help, Q&A Corner (state 0x3A, OLH.EXN): the menu, a list and an answer", "tool": "force_state.py 0x3a",
    "presses": 4, "wait": 3000, "covers": ["help_qa.json"]},
   {"name": "career", "what": "career counselling (ETC.EXN)", "tool": "force_event.py 0 0 --type 0x43", "presses": 30,

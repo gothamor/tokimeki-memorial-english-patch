@@ -55,10 +55,14 @@ class FixedLinesTest(unittest.TestCase):
             prepare("Walk home?", original="あ\nい", file="CDROM/SERIFU/GEKO.BIN", offset=0x68F0)
 
     def test_fixed_files(self):
-        for f in ("CDROM/EXEDIR/NAME_ENT.EXN", "CDROM/EXEDIR/TEL.EXN", "SLPM_86.053",
-                  "CDROM/SERIFU/ENDING.BIN"):
+        for f in ("CDROM/EXEDIR/NAME_ENT.EXN", "CDROM/EXEDIR/TEL.EXN", "SLPM_86.053"):
             with self.assertRaisesRegex(ValueError, "same line breaks", msg=f):
                 prepare("One line.", file=f)
+        # Freed after an on-screen test (testing.md "Free line counts in the ending").
+        for f in ("CDROM/SERIFU/ENDING.BIN", "CDROM/SERIFU/EPILOG.BIN"):
+            self.assertIsNone(timing.fixed_lines(f, 0x100, "あ\nい"), f)
+        # The renderer's string copy meets its line buffer after 536 bytes.
+        self.assertEqual(timing.limits("CDROM/SERIFU/EPILOG.BIN")[2], 535)
         self.assertIsNone(timing.fixed_lines(DATE, 0x100, "あ\nい"))
 
     def test_fixed_strings_are_not_wrapped(self):

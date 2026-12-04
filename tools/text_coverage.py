@@ -205,7 +205,11 @@ def analyze(logs, built) -> Result:
             if e.get("slots", 0) + codes > MAX_SLOTS:
                 warnings[(f"glyph slots {e['slots']}+{codes} > {MAX_SLOTS}", shown)] += 1
             if is_dialogue(ra):
-                px = vwf.extent(body if len(body) % 2 == 0 else body + b"\xa3")
+                try:
+                    px = vwf.extent(body if len(body) % 2 == 0 else body + b"\xa3")
+                except ValueError:      # bytes no font has: garbage drawn
+                    warnings[("unreadable bytes in a dialogue line", shown)] += 1
+                    continue
                 if px > BOX_PX:
                     warnings[(f"dialogue line {px} px > {BOX_PX}", shown)] += 1
             elif e["x"] > -SCREEN_RIGHT and e["x"] + 14 * codes > SCREEN_RIGHT:

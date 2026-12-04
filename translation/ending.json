@@ -1,5 +1,5 @@
 {
-  "description": "Graduation day and the confessions under the legendary tree: all of SERIFU/ENDING.BIN (404 strings, 17 sections; base 0x801F0000, ENDING.EXN table 0x8013C280). At the tree, only the player's lines are drawn (over the art, no box); the girls' confessions play as voice only, in the original as well, so their lines are checked statically (28 cells per line, like dialogue). Verified in DuckStation with tools/emu/force_ending.py (every value of the waiting girl 0-10, 12, 13; hidden emulator; docs/testing.md 'The ending'): the classroom lines with Yoshio, the letter, the run to the tree and the player's lines for every girl, Yoshio's 'nobody came' path. Checked only statically: the girls' own lines (voice only), Rei's and Miharu's special paths beyond their start.",
+  "description": "Graduation day and the confessions under the legendary tree: all of SERIFU/ENDING.BIN (404 strings, 17 sections; base 0x801F0000, ENDING.EXN table 0x8013C280). At the tree, only the player's lines are drawn (over the art, no box); the girls' confessions play as voice only, in the original as well, so their lines are checked statically (28 cells per line, like dialogue). Line counts are free (game-internals 6ac): since 2026-12-04 the lines are flowing sentences wrapped automatically, with a break kept only between sentences of a string too long for one line. Verified in DuckStation with tools/emu/force_ending.py (every value of the waiting girl 0-10, 12, 13; hidden emulator; docs/testing.md 'The ending'): the classroom lines with Yoshio, the letter, the run to the tree and the player's lines for every girl, Yoshio's 'nobody came' path. Checked only statically: the girls' own lines (voice only), Rei's and Miharu's special paths beyond their start.",
   "dialogue": [
     {
       "file": "CDROM/SERIFU/ENDING.BIN",
@@ -24,17 +24,17 @@
         {
           "offset": "0x50",
           "original": "あれ、好雄さえも\nいないのか。",
-          "text": "What, not even\nYoshio's around?"
+          "text": "What, not even Yoshio's around?"
         },
         {
           "offset": "0x70",
           "original": "好雄は、\n{G}と\n帰ったのか…。",
-          "text": "So Yoshio\nwent home with {G},\ndid he..."
+          "text": "So Yoshio went home with {G}, did he..."
         },
         {
           "offset": "0x8c",
           "original": "しょうがない、\n一人で帰るか。",
-          "text": "Oh well.\nGuess I'll go home alone."
+          "text": "Oh well. Guess I'll go home alone."
         },
         {
           "offset": "0x1ac",
@@ -44,12 +44,12 @@
         {
           "offset": "0x1b8",
           "original": "こんなとこに呼び出すの\n何だなと思ったけど。",
-          "text": "I know calling you out here\nis kinda weird, but..."
+          "text": "I know calling you out here is kinda weird, but..."
         },
         {
           "offset": "0x1e4",
           "original": "卒業する前に、どうしても\n言いたいことがあるっていうか、\n何て言うか…。",
-          "text": "Before we graduate,\nthere's something I just\ngotta tell you, like..."
+          "text": "Before we graduate, there's something I just gotta tell you, like..."
         },
         {
           "offset": "0x22c",
@@ -59,17 +59,17 @@
         {
           "offset": "0x244",
           "original": "いままで、流行のいろんな所に行って、\n遊ぶのが一番の楽しみだったけど…。",
-          "text": "Hitting all the trendy spots\nused to be my favorite thing."
+          "text": "Hitting all the trendy spots used to be my favorite thing."
         },
         {
           "offset": "0x28c",
           "original": "何て言うか、\n最近、それも飽きちゃったみたいな感じ。",
-          "text": "But, like,\nlately I'm kinda over it."
+          "text": "But, like, lately I'm kinda over it."
         },
         {
           "offset": "0x2c0",
           "original": "やっぱ、好きな人と一緒なら、\nどこにも行かなくても楽しいって思う。\nこうしてる今もそう思う。",
-          "text": "With someone you love,\nit's fun even if you go nowhere.\nI feel that right now, too."
+          "text": "With someone you love, it's fun even if you go nowhere.\nI feel that right now, too."
         },
         {
           "offset": "0x31c",
@@ -79,7 +79,7 @@
         {
           "offset": "0x338",
           "original": "もう、ウル馬鹿なんだから。\n私は、あなたといるのが\n楽しいって言ってるの。",
-          "text": "Ugh, you're sooo dense.\nI'm saying being with you\nis what's fun."
+          "text": "Ugh, you're sooo dense.\nI'm saying being with you is what's fun."
         },
         {
           "offset": "0x384",
@@ -89,12 +89,12 @@
         {
           "offset": "0x398",
           "original": "超恥ずかしいけど…、\n私、\nあなたのこと好きになっちゃったみたい。",
-          "text": "This is super embarrassing...\nbut I think\nI've totally fallen for you."
+          "text": "This is super embarrassing... but I think I've totally fallen for you."
         },
         {
           "offset": "0x3dc",
           "original": "もう、あなただけいてくれたら、\n何もいらない。\n流行なんて、どうでもいい。",
-          "text": "As long as I've got you,\nI don't need anything else.\nWho cares about trends?"
+          "text": "As long as I've got you, I don't need anything else.\nWho cares about trends?"
         },
         {
           "offset": "0x428",
@@ -109,7 +109,7 @@
         {
           "offset": "0x45c",
           "original": "超嬉しい。\nでも、やっぱり一緒にいるだけよりも、\nどこかに遊びに行ったほうが楽しいよね。",
-          "text": "Yay, I'm sooo happy!\nBut, like, going out somewhere\nbeats just hanging out, right?"
+          "text": "Yay, I'm sooo happy!\nBut, like, going out somewhere beats just hanging out, right?"
         },
         {
           "offset": "0x4b4",
@@ -129,12 +129,12 @@
         {
           "offset": "0x4f8",
           "original": "それじゃ、\nこれから旅行代理店に行こうよ。\nほら、早く早く。",
-          "text": "Then let's hit\nthe travel agency right now!\nC'mon, hurry, hurry!"
+          "text": "Then let's hit the travel agency right now!\nC'mon, hurry, hurry!"
         },
         {
           "offset": "0x534",
           "original": "全然変わらないけど、\nま、いいか。",
-          "text": "She hasn't changed a bit,\nbut oh well."
+          "text": "She hasn't changed a bit, but oh well."
         },
         {
           "offset": "0x7fc",
@@ -144,7 +144,7 @@
         {
           "offset": "0x80c",
           "original": "ごめんなさい。\nこんな所に呼び出したりして、\n今日、あなたにどうしても\n言いたいことがあって…。",
-          "text": "I'm sorry\nfor calling you out here like this.\nThere's something I just\nhave to tell you today."
+          "text": "I'm sorry for calling you out here like this.\nThere's something I just have to tell you today."
         },
         {
           "offset": "0x86c",
@@ -154,7 +154,7 @@
         {
           "offset": "0x884",
           "original": "私ね、今まで男の子と\n付き合ったことがないの…。",
-          "text": "You know, I've never\ngone out with a boy before."
+          "text": "You know, I've never gone out with a boy before."
         },
         {
           "offset": "0x8b4",
@@ -164,12 +164,12 @@
         {
           "offset": "0x8dc",
           "original": "私だって、\n男の子と付き合ってみたかったし、\nラブレターだって\n何通も貰ったこともあるわ。",
-          "text": "I wanted to try\ngoing out with a boy too,\nand I've even gotten\nquite a few love letters."
+          "text": "I wanted to try going out with a boy too, and I've even gotten quite a few love letters."
         },
         {
           "offset": "0x934",
           "original": "でも、どうしても\n付き合う気になれなかったの。",
-          "text": "But somehow I could never\nbring myself to date anyone."
+          "text": "But somehow I could never bring myself to date anyone."
         },
         {
           "offset": "0x964",
@@ -179,32 +179,32 @@
         {
           "offset": "0x974",
           "original": "あなたが…、\nあなたがそばにいてくれたから…。",
-          "text": "Because you...\nbecause you were always by my side..."
+          "text": "Because you... because you were always by my side..."
         },
         {
           "offset": "0x9a4",
           "original": "今まで、あなたの事を、\nただの幼馴染みだと思ってた…。",
-          "text": "All this time, I thought of you\nas just my childhood friend."
+          "text": "All this time, I thought of you as just my childhood friend."
         },
         {
           "offset": "0x9dc",
           "original": "ううん、きっとあなたに\n私の本心を悟られるのが怖くて、\nそう思い込んでいたのかもしれない。",
-          "text": "No... I think I was afraid\nyou'd see how I really felt,\nso I made myself believe that."
+          "text": "No... I think I was afraid you'd see how I really felt, so I made myself believe that."
         },
         {
           "offset": "0xa38",
           "original": "でも、卒業する今…、\n離れ離れになるかもしれない\n今になってやっと、\nこの気持ちに気付いたの…。",
-          "text": "But now, at graduation...\nnow that we might be torn apart,\nI've finally\nrealized how I feel."
+          "text": "But now, at graduation... now that we might be torn apart, I've finally realized how I feel."
         },
         {
           "offset": "0xa98",
           "original": "恥ずかしくて、逃げたい気分だけど\nもう、ただの幼馴染みじゃ嫌…。",
-          "text": "It's so embarrassing I want to run,\nbut I don't want to be just friends..."
+          "text": "It's so embarrassing I want to run, but I don't want to be just friends..."
         },
         {
           "offset": "0xad8",
           "original": "一人の女の子として、\n私だけを見つめてほしいから、\n勇気を出して言います。",
-          "text": "I want you to look at me\nas a girl, and only me,\nso I'll be brave and say it."
+          "text": "I want you to look at me as a girl, and only me, so I'll be brave and say it."
         },
         {
           "offset": "0xb24",
@@ -229,7 +229,7 @@
         {
           "offset": "0xbd0",
           "original": "もちろんだよ。\n好きだよ、詩織。",
-          "text": "Of course.\nI love you, Shiori."
+          "text": "Of course. I love you, Shiori."
         },
         {
           "offset": "0xbf0",
@@ -239,12 +239,12 @@
         {
           "offset": "0xec4",
           "original": "ふぅー、\n卒業式が終わったぜ。\n校長の話が、\n長過ぎるんだよなぁ。",
-          "text": "Phew,\ngraduation's over.\nThe principal's speech\nwent on forever."
+          "text": "Phew, graduation's over.\nThe principal's speech went on forever."
         },
         {
           "offset": "0xf08",
           "original": "如月さんは、\n貧血で倒れなかったかな？",
-          "text": "Hope Kisaragi-san\ndidn't faint from anemia."
+          "text": "Hope Kisaragi-san didn't faint from anemia."
         },
         {
           "offset": "0xf8c",
@@ -269,7 +269,7 @@
         {
           "offset": "0x1038",
           "original": "え？\n変わる？",
-          "text": "Huh?\nChange?"
+          "text": "Huh? Change?"
         },
         {
           "offset": "0x1048",
@@ -279,7 +279,7 @@
         {
           "offset": "0x105c",
           "original": "今までの私は、自分の才能に溺れて\n人を見下した態度を取って、",
-          "text": "I used to be drunk on my own talent,\nlooking down on everyone else."
+          "text": "I used to be drunk on my own talent, looking down on everyone else."
         },
         {
           "offset": "0x1098",
@@ -289,7 +289,7 @@
         {
           "offset": "0x10c0",
           "original": "普通の女の子が愛だの恋だのと\n騒いでいるのを、馬鹿にしてたわ。",
-          "text": "I scoffed at ordinary girls\nfor fussing over love and romance."
+          "text": "I scoffed at ordinary girls for fussing over love and romance."
         },
         {
           "offset": "0x1100",
@@ -304,12 +304,12 @@
         {
           "offset": "0x1168",
           "original": "でも、私は科学という悪魔に\n魂を売り渡した女。",
-          "text": "But I am a woman who sold\nher soul to the devil called science."
+          "text": "But I am a woman who sold her soul to the devil called science."
         },
         {
           "offset": "0x1198",
           "original": "そんな浮ついた感情を押さえるために、\n研究だけに没頭したの。",
-          "text": "To suppress such frivolous feelings,\nI buried myself in my research."
+          "text": "To suppress such frivolous feelings, I buried myself in my research."
         },
         {
           "offset": "0x11d4",
@@ -319,12 +319,12 @@
         {
           "offset": "0x11f4",
           "original": "その想いが強くなってきて、\n自分でも押さえきれなくなって…。",
-          "text": "the feeling only grew stronger,\nuntil even I couldn't contain it."
+          "text": "the feeling only grew stronger, until even I couldn't contain it."
         },
         {
           "offset": "0x1230",
           "original": "だから、\nその想いを完全に否定しようとして、\nあなたに戦いを挑んだの。",
-          "text": "So,\nto deny that feeling completely,\nI challenged you to a battle."
+          "text": "So, to deny that feeling completely, I challenged you to a battle."
         },
         {
           "offset": "0x1278",
@@ -334,12 +334,12 @@
         {
           "offset": "0x129c",
           "original": "全てにおいて、\n私はあなたに負けてしまったの。",
-          "text": "In every way,\nI lost to you."
+          "text": "In every way, I lost to you."
         },
         {
           "offset": "0x12cc",
           "original": "もう、あなたに嫌われるなんて、\n考えたくない。",
-          "text": "I can't bear the thought\nof you hating me now."
+          "text": "I can't bear the thought of you hating me now."
         },
         {
           "offset": "0x12fc",
@@ -369,7 +369,7 @@
         {
           "offset": "0x13c0",
           "original": "きっと、世界征服したとしても、\nこんなに幸せになれなかったと思うわ…。",
-          "text": "Even if I'd conquered the world,\nI don't think I'd be this happy."
+          "text": "Even if I'd conquered the world, I don't think I'd be this happy."
         },
         {
           "offset": "0x1408",
@@ -379,12 +379,12 @@
         {
           "offset": "0x1418",
           "original": "私、もっと、\nあなたに好かれる女の子になるために、\n努力するわ。",
-          "text": "I'll work hard\nto become a girl\nyou'll love even more."
+          "text": "I'll work hard to become a girl you'll love even more."
         },
         {
           "offset": "0x17e0",
           "original": "えっ？\n君だれ？",
-          "text": "Wait...\nWho are you?"
+          "text": "Wait... Who are you?"
         },
         {
           "offset": "0x17fc",
@@ -394,17 +394,17 @@
         {
           "offset": "0x1814",
           "original": "わ、私…。\n{G}です。",
-          "text": "I-I'm...\n{G}."
+          "text": "I-I'm... {G}."
         },
         {
           "offset": "0x1828",
           "original": "{G}に妹なんて\nいたっけ？",
-          "text": "Does {G}\nhave a sister?"
+          "text": "Does {G} have a sister?"
         },
         {
           "offset": "0x1840",
           "original": "いえ。\n伊集院レイ、本人です。",
-          "text": "No.\nIt's really me, Rei Ijuin."
+          "text": "No. It's really me, Rei Ijuin."
         },
         {
           "offset": "0x1860",
@@ -419,7 +419,7 @@
         {
           "offset": "0x18b0",
           "original": "伊集院家では、女の子は、\n高校を卒業するまで、\n家の外では、\n男の子として生活しなくてはいけないの。",
-          "text": "In the Ijuin family, girls\nmust live as boys\noutside the home\nuntil they finish high school."
+          "text": "In the Ijuin family, girls must live as boys outside the home until they finish high school."
         },
         {
           "offset": "0x1914",
@@ -429,17 +429,17 @@
         {
           "offset": "0x1924",
           "original": "でも私…。\nあと一日だったけど、\nどうしても我慢ができなくて…。",
-          "text": "But I...\nI had just one day left,\nbut I just couldn't hold out..."
+          "text": "But I...\nI had just one day left, but I just couldn't hold out..."
         },
         {
           "offset": "0x1964",
           "original": "こんな所に呼び出したりして、\nごめんなさい。",
-          "text": "I'm sorry for\ncalling you out here like this."
+          "text": "I'm sorry for calling you out here like this."
         },
         {
           "offset": "0x1990",
           "original": "い、いいよ。\n別に…。",
-          "text": "I-it's fine.\nReally..."
+          "text": "I-it's fine. Really..."
         },
         {
           "offset": "0x19a8",
@@ -449,47 +449,47 @@
         {
           "offset": "0x19d0",
           "original": "でも、今まで憎まれ口をたたいてたのは、\nあなたに嫌われようとしていたからなの。",
-          "text": "But the reason I was so spiteful\nwas that I wanted you to hate me."
+          "text": "But the reason I was so spiteful was that I wanted you to hate me."
         },
         {
           "offset": "0x1a20",
           "original": "嫌われてしまえば、あなたの事を、\n忘れられると思ったから…。",
-          "text": "I thought if you hated me,\nI'd be able to forget you."
+          "text": "I thought if you hated me, I'd be able to forget you."
         },
         {
           "offset": "0x1a5c",
           "original": "でも、いつもあなたは、\n私に電話をしてきてくれて、",
-          "text": "But you always\nkept calling me,"
+          "text": "But you always kept calling me,"
         },
         {
           "offset": "0x1a90",
           "original": "あんなにひどいことを言ったのに、\n何度も何度も…。",
-          "text": "even after I said such awful things,\nagain and again..."
+          "text": "even after I said such awful things, again and again..."
         },
         {
           "offset": "0x1ac4",
           "original": "私、嬉しくて、いつも電話の向こう側で、\n泣いてたのよ…。",
-          "text": "It made me so happy, I always cried\non the other end of the line..."
+          "text": "It made me so happy, I always cried on the other end of the line..."
         },
         {
           "offset": "0x1afc",
           "original": "後、私が誘拐されたとき、\n廃工場まで来てくれたでしょう。",
-          "text": "And when I was kidnapped,\nyou came to that old factory for me."
+          "text": "And when I was kidnapped, you came to that old factory for me."
         },
         {
           "offset": "0x1b34",
           "original": "こんな私を心配してくれるなんて、\nすごく嬉しかった。",
-          "text": "You worried about someone like me,\nit made me so happy."
+          "text": "It made me so happy that you'd worry about someone like me."
         },
         {
           "offset": "0x1b68",
           "original": "いつも気丈に生きてきたけど…\nでも、私だって普通の女の子よ。",
-          "text": "I've always acted tough...\nbut I'm an ordinary girl, too."
+          "text": "I've always acted tough... but I'm an ordinary girl, too."
         },
         {
           "offset": "0x1ba4",
           "original": "いつでもみんなと一緒にいて、\nおしゃべりしたり、\n遊びに行ったりしたかった。",
-          "text": "I wanted to be with everyone,\nto chat with them,\nand go out and have fun."
+          "text": "I wanted to be with everyone, to chat with them, and go out and have fun."
         },
         {
           "offset": "0x1bf0",
@@ -499,7 +499,7 @@
         {
           "offset": "0x1c18",
           "original": "明日からはそうなれるけど、\n卒業する前に、\n本当の私を見て欲しかったから…。",
-          "text": "From tomorrow I can live like that,\nbut before we graduate,\nI wanted you to see the real me."
+          "text": "From tomorrow I can live like that, but before we graduate, I wanted you to see the real me."
         },
         {
           "offset": "0x1c64",
@@ -514,17 +514,17 @@
         {
           "offset": "0x1ce4",
           "original": "{G}…。\nいや、伊集院さん…。",
-          "text": "{G}...\nNo... Ijuin-san..."
+          "text": "{G}... No... Ijuin-san..."
         },
         {
           "offset": "0x1d00",
           "original": "迷惑だと思うけど…。\nあなたの気持ちを聞かせて。\nそれで諦めがつくなら…。",
-          "text": "I know I'm being a bother...\nbut tell me how you feel.\nSo I can let go, if I must..."
+          "text": "I know I'm being a bother... but tell me how you feel.\nSo I can let go, if I must..."
         },
         {
           "offset": "0x1d4c",
           "original": "そこまで想ってくれて、\n断れる訳無いじゃないか。",
-          "text": "How could I say no\nwhen you feel that strongly?"
+          "text": "How could I say no when you feel that strongly?"
         },
         {
           "offset": "0x1d7c",
@@ -534,12 +534,12 @@
         {
           "offset": "0x1d90",
           "original": "もちろん。\nＯＫだよ。",
-          "text": "Of course.\nThe answer's yes."
+          "text": "Of course. The answer's yes."
         },
         {
           "offset": "0x1da8",
           "original": "私…私…。\n何て言ったらいいのか…。",
-          "text": "I... I...\nI don't know what to say..."
+          "text": "I... I... I don't know what to say..."
         },
         {
           "offset": "0x1dcc",
@@ -549,7 +549,7 @@
         {
           "offset": "0x1df4",
           "original": "一つだけ聞いても\nいいかな？",
-          "text": "Can I ask you\njust one thing?"
+          "text": "Can I ask you just one thing?"
         },
         {
           "offset": "0x1e10",
@@ -559,7 +559,7 @@
         {
           "offset": "0x1e1c",
           "original": "好雄が倒れたときの\n事だけど…。",
-          "text": "It's about the time\nYoshio collapsed..."
+          "text": "It's about the time Yoshio collapsed..."
         },
         {
           "offset": "0x1e3c",
@@ -569,12 +569,12 @@
         {
           "offset": "0x1e54",
           "original": "好雄君に、私が女の子だという事が\nばれてしまったので、\n記憶を操作したんです。",
-          "text": "Yoshio-kun found out\nthat I was a girl,\nso I tampered with his memory."
+          "text": "Yoshio-kun found out that I was a girl, so I tampered with his memory."
         },
         {
           "offset": "0x1ea4",
           "original": "やっぱり\nそうだったんだ…。",
-          "text": "I had a feeling\nthat was it..."
+          "text": "I had a feeling that was it..."
         },
         {
           "offset": "0x1ec0",
@@ -584,7 +584,7 @@
         {
           "offset": "0x1ed8",
           "original": "いや…。\nその気持ちわかるから…。",
-          "text": "No...\nI understand how you felt."
+          "text": "No... I understand how you felt."
         },
         {
           "offset": "0x1efc",
@@ -604,7 +604,7 @@
         {
           "offset": "0x255c",
           "original": "別に、いいよ。\n何の用？",
-          "text": "It's fine.\nWhat's up?"
+          "text": "It's fine. What's up?"
         },
         {
           "offset": "0x2574",
@@ -614,7 +614,7 @@
         {
           "offset": "0x25ac",
           "original": "いや、好きだけど…。\nそれだけ？",
-          "text": "No, I like them...\nIs that all?"
+          "text": "No, I like them... Is that all?"
         },
         {
           "offset": "0x25cc",
@@ -624,42 +624,42 @@
         {
           "offset": "0x2604",
           "original": "どうしても、\nあなたに言いたいことがあって…。",
-          "text": "There's something\nI really have to tell you."
+          "text": "There's something I really have to tell you."
         },
         {
           "offset": "0x2634",
           "original": "私ってね、\n誰とでもすぐ仲良く話をするから、\nそうは見えなかったかも\nしれないんだけど…。",
-          "text": "You know, I\nget chatty with everyone right away,\nso maybe it didn't\nlook that way, but..."
+          "text": "You know, I get chatty with everyone right away, so maybe it didn't look that way, but..."
         },
         {
           "offset": "0x268c",
           "original": "あなたと話をしてるときが、\n一番リラックスしていられたの。",
-          "text": "talking with you is when\nI felt the most relaxed."
+          "text": "talking with you was when I felt the most relaxed."
         },
         {
           "offset": "0x26c8",
           "original": "今になって、\nそれに、やっと気が付いて、",
-          "text": "Only now\ndid I finally realize it,"
+          "text": "Only now did I finally realize it,"
         },
         {
           "offset": "0x26f0",
           "original": "このまま卒業して、あなたに会えなく\nなるかもしれないと思ったら、",
-          "text": "and when I thought I might graduate\nand never see you again,"
+          "text": "and when I thought I might graduate and never see you again,"
         },
         {
           "offset": "0x2730",
           "original": "途端に悲しくなってきて、\n私、どうしたらいいのか、\nわからなくなって…。",
-          "text": "I suddenly got so sad,\nI didn't know\nwhat to do anymore..."
+          "text": "I suddenly got so sad, I didn't know what to do anymore..."
         },
         {
           "offset": "0x2778",
           "original": "私ねいい加減な性格だけど、\nこの事だけは真剣に考えたの。\nそれで決心したの。",
-          "text": "I know I'm a happy-go-lucky type,\nbut this I thought about seriously.\nAnd I made up my mind."
+          "text": "I know I'm a happy-go-lucky type, but this I thought about seriously.\nAnd I made up my mind."
         },
         {
           "offset": "0x27c4",
           "original": "女の子から言うのは、\nすごく、恥ずかしいんだけど。",
-          "text": "It's really embarrassing\nfor a girl to say it first, but..."
+          "text": "It's really embarrassing for a girl to say it first, but..."
         },
         {
           "offset": "0x27f8",
@@ -669,7 +669,7 @@
         {
           "offset": "0x2848",
           "original": "アイミスユー。\nあなたがいないと、寂しくて…。",
-          "text": "I miss you.\nWithout you, I'm so lonely..."
+          "text": "I miss you. Without you, I'm so lonely..."
         },
         {
           "offset": "0x2878",
@@ -679,7 +679,7 @@
         {
           "offset": "0x2894",
           "original": "さっき、好きだって\n言ったでしょう。\nそれって実は、\n{G}の事なんだ。",
-          "text": "Earlier I said\nI like them, right?\nWell, actually...\nI meant you, {G}."
+          "text": "Earlier I said I like them, right?\nWell, actually...\nI meant you, {G}."
         },
         {
           "offset": "0x28d8",
@@ -689,7 +689,7 @@
         {
           "offset": "0x28f0",
           "original": "こんな時に\n冗談なんて言えないよ。",
-          "text": "I wouldn't joke\nat a time like this."
+          "text": "I wouldn't joke at a time like this."
         },
         {
           "offset": "0x2914",
@@ -714,7 +714,7 @@
         {
           "offset": "0x2cdc",
           "original": "こんな所に呼び出したりして、\nごめんなさい。",
-          "text": "Forgive me for\ncalling you out here like this."
+          "text": "Forgive me for calling you out here like this."
         },
         {
           "offset": "0x2d08",
@@ -729,32 +729,32 @@
         {
           "offset": "0x2d70",
           "original": "私、\n中学の頃、この街に引っ越してきたの。",
-          "text": "I moved to this town\nback in junior high."
+          "text": "I moved to this town back in junior high."
         },
         {
           "offset": "0x2d9c",
           "original": "この前の街で、私…\n男の子に何度も振られて…。",
-          "text": "In the town before, I...\nwas dumped by boys again and again..."
+          "text": "In the town before, I... was dumped by boys again and again..."
         },
         {
           "offset": "0x2dcc",
           "original": "だから、この街に来る時に、\n生まれ変わろう。",
-          "text": "So when I came here,\nI swore I'd be reborn."
+          "text": "So when I came here, I swore I'd be reborn."
         },
         {
           "offset": "0x2df8",
           "original": "もっともてる女になって、\n男の子達を見返してやろうと思ったの。",
-          "text": "I'd become a woman men adore,\nand show all those boys."
+          "text": "I'd become a woman men adore, and show all those boys."
         },
         {
           "offset": "0x2e38",
           "original": "苦労の甲斐があって、\n男の子の目をひく女になったわ。",
-          "text": "My hard work paid off,\nand I became a woman who turns heads."
+          "text": "My hard work paid off, and I became a woman who turns heads."
         },
         {
           "offset": "0x2e6c",
           "original": "そして、わざと高慢な態度を取って、\n男の子達に復讐してきたの。",
-          "text": "Then I acted haughty on purpose\nand took my revenge on boys."
+          "text": "Then I acted haughty on purpose and took my revenge on boys."
         },
         {
           "offset": "0x2eac",
@@ -764,32 +764,32 @@
         {
           "offset": "0x2ec4",
           "original": "最初は楽しかった…。\n男の子にもてはやされることが、\n嬉しかった…。",
-          "text": "At first, it was fun.\nBeing fawned over by boys\nmade me happy."
+          "text": "At first, it was fun.\nBeing fawned over by boys made me happy."
         },
         {
           "offset": "0x2f08",
           "original": "でも、そんな事じゃ、\n私の心は満たされなかったわ。",
-          "text": "But none of that\ncould ever fill my heart."
+          "text": "But none of that could ever fill my heart."
         },
         {
           "offset": "0x2f3c",
           "original": "当たり前よね。\n自分に嘘をついて生きてきて、\n心が満たされるはずが無いもの。",
-          "text": "Of course it couldn't.\nLiving a lie to myself,\nhow could my heart ever be full?"
+          "text": "Of course it couldn't.\nLiving a lie to myself, how could my heart ever be full?"
         },
         {
           "offset": "0x2f88",
           "original": "貴方に会わなければ、\nこんな事は考えなかったのかもしれない…。",
-          "text": "If I hadn't met you,\nI might never have thought this way..."
+          "text": "If I hadn't met you, I might never have thought this way..."
         },
         {
           "offset": "0x2fc8",
           "original": "貴方と知り合って、\nこの人となら、\n今の自分を捨てられると思ったわ。",
-          "text": "When I got to know you,\nI thought with you,\nI could cast off who I'd become."
+          "text": "When I got to know you, I thought that with you, I could cast off who I'd become."
         },
         {
           "offset": "0x300c",
           "original": "だけど、私にはその時、\n自分を捨てる勇気が無かったの。",
-          "text": "But back then,\nI didn't have the courage to do it."
+          "text": "But back then, I didn't have the courage to do it."
         },
         {
           "offset": "0x3044",
@@ -804,17 +804,17 @@
         {
           "offset": "0x3094",
           "original": "貴方に、こんな女だと思われたまま\n卒業するなんて耐えられない。",
-          "text": "I couldn't bear to graduate\nwith you thinking that of me."
+          "text": "I couldn't bear to graduate with you thinking that of me."
         },
         {
           "offset": "0x30d4",
           "original": "何十人の男性よりも、\nただ、貴方だけそばにいて欲しい。",
-          "text": "Rather than dozens of men,\nI want only you by my side."
+          "text": "Rather than dozens of men, I want only you by my side."
         },
         {
           "offset": "0x310c",
           "original": "私の心の傷をいやしてくれるのは、\n貴方だけだから…。",
-          "text": "Because the only one who can heal\nthe wounds in my heart is you."
+          "text": "Because the only one who can heal the wounds in my heart is you."
         },
         {
           "offset": "0x3140",
@@ -844,7 +844,7 @@
         {
           "offset": "0x31f0",
           "original": "でも、他の男子から、\n怨まれそうだね。",
-          "text": "But the other guys\nare going to hate me for this."
+          "text": "But the other guys are going to hate me for this."
         },
         {
           "offset": "0x3218",
@@ -854,7 +854,7 @@
         {
           "offset": "0x3254",
           "original": "そうだといいんだけど。\nちょっと心配…。",
-          "text": "I hope so.\nI'm a little worried..."
+          "text": "I hope so. I'm a little worried..."
         },
         {
           "offset": "0x3688",
@@ -869,27 +869,27 @@
         {
           "offset": "0x36c0",
           "original": "どうしても、今日あなたに\n言わなければならないことがあって、\nこんな所に、呼びだしてしまいました。",
-          "text": "There's something I simply must\ntell you today, so I've\ncalled you out here like this."
+          "text": "There's something I simply must tell you today, so I've called you out here like this."
         },
         {
           "offset": "0x3724",
           "original": "別にいいよ。\n言いたいことって、何？",
-          "text": "It's fine.\nWhat did you want to say?"
+          "text": "It's fine. What did you want to say?"
         },
         {
           "offset": "0x3748",
           "original": "私は、身体が弱かったせいか、\n友達もあまりいなくて、",
-          "text": "Maybe because I was always frail,\nI never had many friends,"
+          "text": "Maybe because I was always frail, I never had many friends,"
         },
         {
           "offset": "0x377c",
           "original": "趣味は本を読むことぐらいしか\nありません。",
-          "text": "and reading is about\nmy only hobby."
+          "text": "and reading is about my only hobby."
         },
         {
           "offset": "0x37a8",
           "original": "そして、本を読むたび、\nその中の恋愛に憧れ、",
-          "text": "Every time I read,\nI longed for the romances in them,"
+          "text": "Every time I read, I longed for the romances in them,"
         },
         {
           "offset": "0x37d4",
@@ -899,12 +899,12 @@
         {
           "offset": "0x37fc",
           "original": "本当の気持ちを打ち明けられないでいる\n臆病な自分が、ずっと腹立たしくて…。",
-          "text": "and always angry at myself\nfor being too timid to confess..."
+          "text": "and I was always so angry at myself for being too timid to say how I really felt..."
         },
         {
           "offset": "0x3848",
           "original": "でも、今日という日を境に、\n今までの自分を変えようと思うんです。",
-          "text": "But starting today,\nI mean to change who I've been."
+          "text": "But starting today, I mean to change who I've been."
         },
         {
           "offset": "0x3888",
@@ -914,17 +914,17 @@
         {
           "offset": "0x3898",
           "original": "今まで、たくさんの本と出会って、\n私の思い出の中に残してきました。",
-          "text": "I've met so many books,\nand kept each one in my memories."
+          "text": "I've met so many books, and kept each one in my memories."
         },
         {
           "offset": "0x38dc",
           "original": "でも、あなたと知り合った、\n高校生活の全てを、\nただの思い出だけにしたくないから…、",
-          "text": "But my high school days,\nall of them, since I met you,\nI want them to be more than memories..."
+          "text": "But I don't want all of high school, since I met you, to become just a memory..."
         },
         {
           "offset": "0x3930",
           "original": "小説のような、\n空想だけの事にしたくないから…、",
-          "text": "More than a fantasy,\nlike something out of a novel..."
+          "text": "or only a fantasy, like something out of a novel..."
         },
         {
           "offset": "0x3960",
@@ -939,7 +939,7 @@
         {
           "offset": "0x3994",
           "original": "恋人じゃなく、お友達でもいいんです。\n卒業してからも、\nずっとあなたに会えるなら…。",
-          "text": "Not as lovers... just friends is fine,\nif, after we graduate,\nI can keep seeing you..."
+          "text": "We don't have to be sweethearts. Just friends is fine, if I can keep seeing you even after we graduate..."
         },
         {
           "offset": "0x39e8",
@@ -969,7 +969,7 @@
         {
           "offset": "0x3a70",
           "original": "あっ、危ない。\n{G}。",
-          "text": "Whoa, careful!\n{G}!"
+          "text": "Whoa, careful! {G}!"
         },
         {
           "offset": "0x3a84",
@@ -979,7 +979,7 @@
         {
           "offset": "0x3ab4",
           "original": "こうやって、あなたに抱き止めて\n貰えるんですから…。",
-          "text": "It means you'll catch me\nin your arms like this..."
+          "text": "It means you'll catch me in your arms like this..."
         },
         {
           "offset": "0x3ae8",
@@ -994,7 +994,7 @@
         {
           "offset": "0x3ba0",
           "original": "こっちの方が、\n好みにあうと思って、\n思い切ってコンタクトにしてしまいました。",
-          "text": "I thought\nyou might like this better,\nso I took the plunge on contacts."
+          "text": "I thought you might like this better, so I took the plunge on contacts."
         },
         {
           "offset": "0x3bf0",
@@ -1009,27 +1009,27 @@
         {
           "offset": "0x3c38",
           "original": "どうしても、今日あなたに\n言わなければならないことがあって、\nこんな所に、呼びだしてしまいました。",
-          "text": "There's something I simply must\ntell you today, so I've\ncalled you out here like this."
+          "text": "There's something I simply must tell you today, so I've called you out here like this."
         },
         {
           "offset": "0x3c9c",
           "original": "別にいいよ。\n言いたいことって、何？",
-          "text": "It's fine.\nWhat did you want to say?"
+          "text": "It's fine. What did you want to say?"
         },
         {
           "offset": "0x3cc0",
           "original": "私は、身体が弱かったせいか、\n友達もあまりいなくて、",
-          "text": "Maybe because I was always frail,\nI never had many friends,"
+          "text": "Maybe because I was always frail, I never had many friends,"
         },
         {
           "offset": "0x3cf4",
           "original": "趣味は本を読むことぐらいしか\nありません。",
-          "text": "and reading is about\nmy only hobby."
+          "text": "and reading is about my only hobby."
         },
         {
           "offset": "0x3d20",
           "original": "そして、本を読むたびに、\nその中の恋愛に憧れ、",
-          "text": "Every time I read,\nI longed for the romances in them,"
+          "text": "Every time I read, I longed for the romances in them,"
         },
         {
           "offset": "0x3d50",
@@ -1039,12 +1039,12 @@
         {
           "offset": "0x3d78",
           "original": "本当の気持ちを打ち明けられないでいる\n臆病な自分が、ずっと腹立たしくて…。",
-          "text": "and always angry at myself\nfor being too timid to confess..."
+          "text": "and I was always so angry at myself for being too timid to say how I really felt..."
         },
         {
           "offset": "0x3dc4",
           "original": "でも、今日という日を境に、\n今までの自分を変えようと思うんです。",
-          "text": "But starting today,\nI mean to change who I've been."
+          "text": "But starting today, I mean to change who I've been."
         },
         {
           "offset": "0x3e04",
@@ -1054,17 +1054,17 @@
         {
           "offset": "0x3e14",
           "original": "今まで、たくさんの本と出会って、\n私の思い出の中に残してきました。",
-          "text": "I've met so many books,\nand kept each one in my memories."
+          "text": "I've met so many books, and kept each one in my memories."
         },
         {
           "offset": "0x3e58",
           "original": "でも、あなたと知り合った、\n高校生活の全てを、\nただの思い出だけにしたくないから…、",
-          "text": "But my high school days,\nall of them, since I met you,\nI want them to be more than memories..."
+          "text": "But I don't want all of high school, since I met you, to become just a memory..."
         },
         {
           "offset": "0x3eac",
           "original": "小説のような、\n空想だけの事にしたくないから…、",
-          "text": "More than a fantasy,\nlike something out of a novel..."
+          "text": "or only a fantasy, like something out of a novel..."
         },
         {
           "offset": "0x3edc",
@@ -1079,7 +1079,7 @@
         {
           "offset": "0x3f10",
           "original": "恋人じゃなく、お友達でもいいんです。\n卒業してからも、\nずっとあなたに会えるなら…。",
-          "text": "Not as lovers... just friends is fine,\nif, after we graduate,\nI can keep seeing you..."
+          "text": "We don't have to be sweethearts. Just friends is fine, if I can keep seeing you even after we graduate..."
         },
         {
           "offset": "0x3f64",
@@ -1109,7 +1109,7 @@
         {
           "offset": "0x3fec",
           "original": "あっ、危ない。\n{G}。",
-          "text": "Whoa, careful!\n{G}!"
+          "text": "Whoa, careful! {G}!"
         },
         {
           "offset": "0x4000",
@@ -1119,7 +1119,7 @@
         {
           "offset": "0x4030",
           "original": "こうやって、あなたに抱き止めて\n貰えるんですから…。",
-          "text": "It means you'll catch me\nin your arms like this..."
+          "text": "It means you'll catch me in your arms like this..."
         },
         {
           "offset": "0x4064",
@@ -1134,12 +1134,12 @@
         {
           "offset": "0x4780",
           "original": "失礼な事と存じましたけれども、\nどうしても、\nお話したいことがございまして、\nお呼び出しいたしました。\n申し訳ございません。",
-          "text": "I know it is terribly rude of me,\nbut there is something\nI simply must tell you,\nso I asked you to come here.\nI do beg your pardon."
+          "text": "I know it is terribly rude of me, but there is something I simply must tell you, so I asked you to come here.\nI do beg your pardon."
         },
         {
           "offset": "0x47fc",
           "original": "そんなに\nあらたまらなくても…。",
-          "text": "You don't have to be\nso formal..."
+          "text": "You don't have to be so formal..."
         },
         {
           "offset": "0x481c",
@@ -1154,7 +1154,7 @@
         {
           "offset": "0x4874",
           "original": "いつも、私は何も考えないでいるのが\n好きなのですけれども、\n最近では、その時間よりも\n色々と考えてしまう事の方が多いのです。",
-          "text": "I usually like to sit\nand think about nothing at all,\nbut lately, I find myself\nthinking about all sorts of things."
+          "text": "I usually like to sit and think about nothing at all, but lately, I find myself thinking about all sorts of things."
         },
         {
           "offset": "0x48f0",
@@ -1164,12 +1164,12 @@
         {
           "offset": "0x4900",
           "original": "お恥ずかしいお話ですけれども、\nあなたの姿が、頭から離れなくて…。\n家にいても、あなたの事ばかり考えて、\n時間が経つのも忘れてしまいます。",
-          "text": "It is rather embarrassing, but\nI cannot get you out of my mind.\nEven at home, I think only of you,\nand I lose all track of time."
+          "text": "It is rather embarrassing, but I cannot get you out of my mind.\nEven at home, I think only of you, and I lose all track of time."
         },
         {
           "offset": "0x4988",
           "original": "いつもよりも、\nボーッとしていましたので、\nお母様に、理由を聞かれました。\nその事を正直に話しましたところ、\nそれならば、卒業式の日にこの木の下で\nあなたの本心を、\nその殿方に話しなさいと申されました。\nですから、私の本心を\n笑わないで聞いていただきたいのです。",
-          "text": "I was even dreamier\nthan usual, you see,\nso Mother asked me why.\nWhen I told her honestly,\nshe said that on graduation day,\nunder this tree, I should tell\nthat gentleman how I truly feel.\nSo please, I would like you\nto hear me without laughing."
+          "text": "I was even dreamier than usual, you see, so Mother asked me why.\nWhen I told her honestly, she said that on graduation day, under this tree, I should tell that gentleman how I truly feel.\nSo please, I would like you to hear me without laughing."
         },
         {
           "offset": "0x4a88",
@@ -1179,7 +1179,7 @@
         {
           "offset": "0x4a94",
           "original": "いつも、\nあなたの事だけを考えてしまいます。\n私が、落ち着いていられる場所は、\nあなたのそばだけです。\n私でよろしければ、これからずっと…、\n卒業してからも、\nお付き合いしていただきたいのです。",
-          "text": "I always find myself\nthinking of no one but you.\nThe only place I feel at peace\nis by your side.\nIf you would have me, from now on...\neven after we graduate,\nI would like you to court me."
+          "text": "I always find myself thinking of no one but you.\nThe only place I feel at peace is by your side.\nIf you would have me, from now on... even after we graduate, I would like you to court me."
         },
         {
           "offset": "0x4b54",
@@ -1189,32 +1189,32 @@
         {
           "offset": "0x4b6c",
           "original": "本当ですか？\n良かった。お母様の言うとおりにして…。\nそれでは、\n明日お父様に会っていただけますか？",
-          "text": "Truly?\nI am so glad I did as Mother said.\nThen,\nwould you meet Father tomorrow?"
+          "text": "Truly?\nI am so glad I did as Mother said.\nThen, would you meet Father tomorrow?"
         },
         {
           "offset": "0x4bd0",
           "original": "え、{G}の\nお父さんに？",
-          "text": "Wait, meet {G}'s\nfather?"
+          "text": "Wait, meet {G}'s father?"
         },
         {
           "offset": "0x4be8",
           "original": "はい。\nお父様に、私とお付き合いをする殿方は、\n家の方に連れてくるように\n言われておりますので。",
-          "text": "Yes.\nFather has said that any gentleman\nwho courts me must be brought\nhome to meet him."
+          "text": "Yes.\nFather has said that any gentleman who courts me must be brought home to meet him."
         },
         {
           "offset": "0x4c48",
           "original": "そ、そう。\nじゃあ、行くよ。",
-          "text": "O-okay.\nI'll be there, then."
+          "text": "O-okay. I'll be there, then."
         },
         {
           "offset": "0x4c64",
           "original": "そうですか。\nきっと、お父様にも\n気に入っていただけると思いますよ。",
-          "text": "Wonderful.\nI am sure Father\nwill like you too."
+          "text": "Wonderful.\nI am sure Father will like you too."
         },
         {
           "offset": "0x4ca8",
           "original": "そ、そう。\n（いきなり、お父さんか…。）",
-          "text": "R-right.\n(Her father, already...)"
+          "text": "R-right.\n(Meeting her father, already...)"
         },
         {
           "offset": "0x4f30",
@@ -1229,42 +1229,42 @@
         {
           "offset": "0x4f6c",
           "original": "別に、いいよ。\nどうしたの？",
-          "text": "It's fine.\nWhat's wrong?"
+          "text": "It's fine. What's wrong?"
         },
         {
           "offset": "0x4f88",
           "original": "今日で卒業だから、\nあなたに、どうしても\n話しておきたいことがあって…。\n聞くだけでもいいから…。",
-          "text": "Today's graduation, so\nthere's something\nI really want to tell you.\nEven if you just listen..."
+          "text": "Today's graduation, so there's something I really want to tell you.\nEven if you just listen..."
         },
         {
           "offset": "0x4fe8",
           "original": "うん…。\n聞くよ。",
-          "text": "Okay...\nI'm listening."
+          "text": "Okay... I'm listening."
         },
         {
           "offset": "0x4ffc",
           "original": "いままで水泳ばかりで、\n愛だの恋だの言ってる暇もなかったし、",
-          "text": "It's been nothing but swimming,\nno time for love or any of that,"
+          "text": "It's been nothing but swimming, no time for love or any of that,"
         },
         {
           "offset": "0x5038",
           "original": "貧弱な男の子ばっかりで、\n私の興味を引く男の子もいなかったから、\n今まで気にもしてなかったけど…。",
-          "text": "and the guys were all wimps,\nnone of them caught my eye,\nso I never even cared before."
+          "text": "and the guys were all wimps who never caught my eye, so I never even cared before."
         },
         {
           "offset": "0x509c",
           "original": "いつごろからかな、\nもう覚えてないけど…。\nあなたの存在が、気になってきて、",
-          "text": "I don't even remember\nwhen it started...\nbut I started noticing you,"
+          "text": "I don't even remember when it started... but I started noticing you,"
         },
         {
           "offset": "0x50e8",
           "original": "練習にも身が入らなくて…。\n最近では、夜も眠れないくらいに、\n胸がどきどきして…。",
-          "text": "I can't focus at practice.\nLately my heart pounds so hard\nI can't even sleep at night."
+          "text": "I can't focus at practice.\nLately my heart pounds so hard I can't even sleep at night."
         },
         {
           "offset": "0x513c",
           "original": "私、男っぽいって言われ続けてきても、\n気にもならなかったけど、",
-          "text": "People have always called me boyish,\nand it never bothered me,"
+          "text": "People have always called me boyish, and it never bothered me,"
         },
         {
           "offset": "0x517c",
@@ -1274,12 +1274,12 @@
         {
           "offset": "0x51a4",
           "original": "だから、あなたの前では、\n男言葉を話さないように\n注意してきたつもりだし、\n行動だって…。",
-          "text": "So around you,\nI've tried not to\ntalk like a guy,\nor act like one..."
+          "text": "So around you, I've tried not to talk like a guy, or act like one..."
         },
         {
           "offset": "0x51fc",
           "original": "これでも駄目なら、水泳も捨てるわ。\n髪の毛だって、\nあなたが望むなら、いくらだって伸ばすわ。",
-          "text": "If that won't do, I'll quit swimming.\nAnd my hair,\nI'll grow it as long as you want."
+          "text": "If that won't do, I'll quit swimming.\nAnd my hair, I'll grow it as long as you want."
         },
         {
           "offset": "0x5258",
@@ -1289,7 +1289,7 @@
         {
           "offset": "0x52a4",
           "original": "ただ、こんな気持ちで、\n卒業したくないから\nわたしの気持ちだけ、聞いて。",
-          "text": "I just don't want\nto graduate feeling like this,\nso just hear how I feel."
+          "text": "I just don't want to graduate feeling like this, so just hear how I feel."
         },
         {
           "offset": "0x52ec",
@@ -1314,22 +1314,22 @@
         {
           "offset": "0x5390",
           "original": "き、{G}。\n待って。",
-          "text": "K-{G}!\nWait."
+          "text": "K-{G}! Wait."
         },
         {
           "offset": "0x53a4",
           "original": "引き止めないで。\n引き止められたら、\n期待しちゃうじゃない。\n慰めの言葉なんてかけられたら、\n惨めじゃない。",
-          "text": "Don't stop me.\nIf you stop me,\nI'll get my hopes up.\nAnd if you try to comfort me,\nI'll just feel pathetic."
+          "text": "Don't stop me.\nIf you stop me, I'll get my hopes up.\nAnd if you try to comfort me, I'll just feel pathetic."
         },
         {
           "offset": "0x5410",
           "original": "{G}。\n俺も好きだよ。",
-          "text": "{G}.\nI love you too."
+          "text": "{G}. I love you too."
         },
         {
           "offset": "0x5424",
           "original": "えっ？\n今なんて…？",
-          "text": "Wait...\nWhat did you just say...?"
+          "text": "Wait... What did you just say...?"
         },
         {
           "offset": "0x5438",
@@ -1349,12 +1349,12 @@
         {
           "offset": "0x54a8",
           "original": "だ、駄目。\nもう、涙が止まらない…。",
-          "text": "I-I can't...\nThe tears won't stop..."
+          "text": "I-I can't... The tears won't stop..."
         },
         {
           "offset": "0x54cc",
           "original": "お願い。\nあなたの胸の中で泣かせて。",
-          "text": "Please.\nLet me cry in your arms."
+          "text": "Please. Let me cry in your arms."
         },
         {
           "offset": "0x54f0",
@@ -1379,47 +1379,47 @@
         {
           "offset": "0x55cc",
           "original": "別に、いいよ。\nどうしたの？",
-          "text": "It's fine.\nWhat's wrong?"
+          "text": "It's fine. What's wrong?"
         },
         {
           "offset": "0x55e8",
           "original": "今日で卒業だから、\nあなたに、\nどうしても話しておきたいことがあって…。\n聞くだけでもいいから…。",
-          "text": "Today's graduation, so\nthere's something\nI really want to tell you.\nEven if you just listen..."
+          "text": "Today's graduation, so there's something I really want to tell you.\nEven if you just listen..."
         },
         {
           "offset": "0x5648",
           "original": "うん…。\n聞くよ。",
-          "text": "Okay...\nI'm listening."
+          "text": "Okay... I'm listening."
         },
         {
           "offset": "0x565c",
           "original": "いままで水泳ばかりで、\n愛だの恋だの言ってる暇もなかったし、",
-          "text": "It's been nothing but swimming,\nno time for love or any of that,"
+          "text": "It's been nothing but swimming, no time for love or any of that,"
         },
         {
           "offset": "0x5698",
           "original": "貧弱な男の子ばっかりで、\n私の興味を引く男の子もいなかったから、\n今まで気にもしてなかったけど…。",
-          "text": "and the guys were all wimps,\nnone of them caught my eye,\nso I never even cared before."
+          "text": "and the guys were all wimps who never caught my eye, so I never even cared before."
         },
         {
           "offset": "0x56fc",
           "original": "いつごろからかな、もう覚えてないけど…。\nあなたの存在が、気になってきて、",
-          "text": "I don't remember when it started...\nbut I started noticing you,"
+          "text": "I don't remember when it started... but I started noticing you,"
         },
         {
           "offset": "0x5748",
           "original": "練習にも身が入らなくて…。\n最近では、夜も眠れないくらいに、\n胸がどきどきして…。",
-          "text": "I can't focus at practice.\nLately my heart pounds so hard\nI can't even sleep at night."
+          "text": "I can't focus at practice.\nLately my heart pounds so hard I can't even sleep at night."
         },
         {
           "offset": "0x579c",
           "original": "私、男っぽいって言われ続けてきても、\n気にもならなかったけど、\nあなたにだけは、そう思われたくない。",
-          "text": "People have always called me boyish,\nand it never bothered me,\nbut I don't want you to think that."
+          "text": "People have always called me boyish, and it never bothered me, but I don't want you to think that."
         },
         {
           "offset": "0x5800",
           "original": "だから、あなたの前では、\n男言葉を話さないように\n注意してきたつもりだし、\n行動だって…。",
-          "text": "So around you,\nI've tried not to\ntalk like a guy,\nor act like one..."
+          "text": "So around you, I've tried not to talk like a guy, or act like one..."
         },
         {
           "offset": "0x5858",
@@ -1434,7 +1434,7 @@
         {
           "offset": "0x58e8",
           "original": "ただ、こんな気持ちで、卒業したくないから\nわたしの気持ちだけ、聞いて。",
-          "text": "I don't want to graduate like this,\nso just hear how I feel."
+          "text": "I don't want to graduate like this, so just hear how I feel."
         },
         {
           "offset": "0x5930",
@@ -1459,7 +1459,7 @@
         {
           "offset": "0x59d4",
           "original": "き、{G}。\n待って。",
-          "text": "K-{G}!\nWait."
+          "text": "K-{G}! Wait."
         },
         {
           "offset": "0x59e8",
@@ -1469,17 +1469,17 @@
         {
           "offset": "0x5a24",
           "original": "慰めの言葉なんてかけられたら、\n惨めじゃない。",
-          "text": "And if you try to comfort me,\nI'll just feel pathetic."
+          "text": "And if you try to comfort me, I'll just feel pathetic."
         },
         {
           "offset": "0x5a54",
           "original": "{G}。\n俺も好きだよ。",
-          "text": "{G}.\nI love you too."
+          "text": "{G}. I love you too."
         },
         {
           "offset": "0x5a68",
           "original": "えっ？\n今なんて…？",
-          "text": "Wait...\nWhat did you just say...?"
+          "text": "Wait... What did you just say...?"
         },
         {
           "offset": "0x5a7c",
@@ -1499,12 +1499,12 @@
         {
           "offset": "0x5aec",
           "original": "だ、駄目。\nもう、涙が止まらない…。",
-          "text": "I-I can't...\nThe tears won't stop..."
+          "text": "I-I can't... The tears won't stop..."
         },
         {
           "offset": "0x5b10",
           "original": "お願い。\nあなたの胸の中で泣かせて。",
-          "text": "Please.\nLet me cry in your arms."
+          "text": "Please. Let me cry in your arms."
         },
         {
           "offset": "0x5b34",
@@ -1529,7 +1529,7 @@
         {
           "offset": "0x6340",
           "original": "別に、いいよ。\nところで、何？",
-          "text": "It's fine.\nSo, what is it?"
+          "text": "It's fine. So, what is it?"
         },
         {
           "offset": "0x6360",
@@ -1544,27 +1544,27 @@
         {
           "offset": "0x6384",
           "original": "だ、駄目…。\nやっぱり、恥ずかしくて…。",
-          "text": "I-I can't...\nIt's too embarrassing..."
+          "text": "I-I can't... It's too embarrassing..."
         },
         {
           "offset": "0x63ac",
           "original": "そんなに、\n恥ずかしいことなの？\n",
-          "text": "Is it really\nthat embarrassing?\n"
+          "text": "Is it really that embarrassing?"
         },
         {
           "offset": "0x63d0",
           "original": "は、はい…。\nで、でも、今日、勇気を出さないと、\n一生後悔するから…。",
-          "text": "Y-yes...\nB-but if I'm not brave today,\nI'll regret it for the rest of my life..."
+          "text": "Y-yes...\nB-but if I'm not brave today, I'll regret it for the rest of my life..."
         },
         {
           "offset": "0x6418",
           "original": "い、言いたいことは、\nたくさんあるけど…。\n今言うと、一番大事なことが、\n言えない気がします…。",
-          "text": "Th-there's so much\nI want to say...\nbut if I say it all now, I'm afraid\nI won't manage to say what matters..."
+          "text": "Th-there's so much I want to say... but if I say it all now, I'm afraid I won't manage to say what matters..."
         },
         {
           "offset": "0x6478",
           "original": "だから…、\n一番大事なことだけ、言います…。",
-          "text": "So...\nI'll say only what matters most..."
+          "text": "So... I'll say only what matters most..."
         },
         {
           "offset": "0x64a4",
@@ -1574,17 +1574,17 @@
         {
           "offset": "0x64e0",
           "original": "あっ、待って。\n{G}。",
-          "text": "Hey, wait!\n{G}!"
+          "text": "Hey, wait! {G}!"
         },
         {
           "offset": "0x64f4",
           "original": "駄目。\nここにいられない。",
-          "text": "I can't.\nI can't stay here."
+          "text": "I can't. I can't stay here."
         },
         {
           "offset": "0x6510",
           "original": "俺も、{G}の事\n好きだよ。",
-          "text": "{G}, I...\nI love you too."
+          "text": "{G}, I... I love you too."
         },
         {
           "offset": "0x6528",
@@ -1594,7 +1594,7 @@
         {
           "offset": "0x6564",
           "original": "{G}も、\n伝説知ってたんだ…。",
-          "text": "So {G},\nyou knew the legend too..."
+          "text": "So {G}, you knew the legend too..."
         },
         {
           "offset": "0x6580",
@@ -1604,7 +1604,7 @@
         {
           "offset": "0x65ac",
           "original": "この樹の伝説に頼れば、\nきっと、告白する勇気が出ると思って…。\n本当に良かった…。",
-          "text": "I thought, with the tree's legend,\nI'd find the courage to confess.\nI'm so glad..."
+          "text": "I thought, with the tree's legend, I'd find the courage to confess.\nI'm so glad..."
         },
         {
           "offset": "0x6600",
@@ -1624,22 +1624,22 @@
         {
           "offset": "0x6900",
           "original": "ご、ごめんなさい。\n忙しいのに、\nこんな所に呼び出したりして…。",
-          "text": "S-sorry.\nI know you're busy, and\nI called you out here anyway."
+          "text": "S-sorry.\nI know you're busy, and I called you out here anyway."
         },
         {
           "offset": "0x6940",
           "original": "いや、いいよ。\n別に忙しくないから。",
-          "text": "No, it's fine.\nI'm not busy."
+          "text": "No, it's fine. I'm not busy."
         },
         {
           "offset": "0x6964",
           "original": "あなたに、\nどうしても伝えたいことがあって、\nあんな手紙を出してしまったの。",
-          "text": "There was something\nI really had to tell you,\nso I sent you that letter."
+          "text": "There was something I really had to tell you, so I sent you that letter."
         },
         {
           "offset": "0x69b0",
           "original": "手紙で、全てを伝えてもよかったけど、\nこの想いだけは、直接言いたかったから…。",
-          "text": "I could have put it all in the letter,\nbut this I wanted to say in person."
+          "text": "I could have put it all in the letter, but this I wanted to say in person."
         },
         {
           "offset": "0x6a00",
@@ -1649,17 +1649,17 @@
         {
           "offset": "0x6a10",
           "original": "あなたは、知らないでしょうけど、\n私は、いつもあなたの事を見ていたわ。",
-          "text": "You probably didn't know,\nbut I was always watching you."
+          "text": "You probably didn't know, but I was always watching you."
         },
         {
           "offset": "0x6a58",
           "original": "そして、何事にも頑張って向かっていく\nその姿に、だんだん惹かれて…。",
-          "text": "How you put your all into everything\nslowly drew me to you..."
+          "text": "How you put your all into everything slowly drew me to you..."
         },
         {
           "offset": "0x6a9c",
           "original": "私は、悩んだり、苦しいときには、\nいつもあなたの、\nひたむきな頑張りにはげまされて、",
-          "text": "Whenever I was troubled or hurting,\nit was always your\nearnest effort that cheered me on,"
+          "text": "Whenever I was troubled or hurting, it was always your earnest effort that cheered me on,"
         },
         {
           "offset": "0x6af0",
@@ -1669,12 +1669,12 @@
         {
           "offset": "0x6b44",
           "original": "私、料理ぐらいしかとりえはなくて、\n他には、何もできないし…。",
-          "text": "Cooking is all I'm really good at,\nI can't do anything else..."
+          "text": "Cooking is all I'm really good at. I can't do anything else..."
         },
         {
           "offset": "0x6b84",
           "original": "あなたにとって、迷惑かもしれないけど、\nもう、\nこれ以上自分の心に嘘はつけないから",
-          "text": "This might be a bother to you, but\nI just\ncan't lie to my own heart anymore,"
+          "text": "This might be a bother to you, but I just can't lie to my own heart anymore,"
         },
         {
           "offset": "0x6bd8",
@@ -1689,7 +1689,7 @@
         {
           "offset": "0x6c34",
           "original": "実はね、\n俺も、虹野さんが…。",
-          "text": "Actually,\nI feel the same way, Nijino-san..."
+          "text": "Actually, I feel the same way, Nijino-san..."
         },
         {
           "offset": "0x6c54",
@@ -1699,7 +1699,7 @@
         {
           "offset": "0x6c90",
           "original": "そ、そうだ。\n明日…、二人きりで、\n卒業記念のパーティーを開きたいな…。",
-          "text": "Oh, th-that's right.\nTomorrow... just the two of us,\nI'd love to have a graduation party..."
+          "text": "Oh, th-that's right.\nTomorrow... just the two of us, I'd love to have a graduation party..."
         },
         {
           "offset": "0x6cd8",
@@ -1709,7 +1709,7 @@
         {
           "offset": "0x6ce8",
           "original": "もちろん。\n喜んで。",
-          "text": "Of course.\nI'd love to."
+          "text": "Of course. I'd love to."
         },
         {
           "offset": "0x6cfc",
@@ -1719,17 +1719,17 @@
         {
           "offset": "0x700c",
           "original": "あれっ、机の中に\n手紙が入ってるぞ。\n誰からだろう。",
-          "text": "Hey, there's a letter\nin my desk.\nWho could it be from?"
+          "text": "Hey, there's a letter in my desk.\nWho could it be from?"
         },
         {
           "offset": "0x7040",
           "original": "何々、\n「伝説の樹の下で、\n　待っています。」\n名前は、どこにも無いなぁ。",
-          "text": "Let's see...\n\"I'll be waiting\nunder the legendary tree.\"\nThere's no name on it anywhere."
+          "text": "Let's see...\n\"I'll be waiting under the legendary tree.\"\nThere's no name on it anywhere."
         },
         {
           "offset": "0x7088",
           "original": "それじゃ、\n急いで行かなくちゃ。",
-          "text": "In that case,\nI'd better hurry."
+          "text": "In that case, I'd better hurry."
         },
         {
           "offset": "0x7118",
@@ -1749,37 +1749,37 @@
         {
           "offset": "0x7170",
           "original": "あのね。\n優美ね。\nずっと先輩と同じ学年に\nなりたかったんです。",
-          "text": "You know,\nYumi...\nalways wanted to be in\nyour year, senpai."
+          "text": "You know, Yumi... always wanted to be in your year, senpai."
         },
         {
           "offset": "0x71b0",
           "original": "同じ学年だったら、\n高校も３年間一緒にいられたし、\n修学旅行だって一緒に行けたのに…。",
-          "text": "If we were in the same year,\nwe'd have had three years together,\nand gone on the school trip, too..."
+          "text": "If we were in the same year, we'd have had three years together, and gone on the school trip, too..."
         },
         {
           "offset": "0x7208",
           "original": "どうして、お兄ちゃんの生まれるときに\n優美が生まれなかったのかなって…。\n何度も、泣いちゃった。",
-          "text": "Why couldn't Yumi have been born\nwhen big bro was...?\nI cried about it so many times."
+          "text": "Why couldn't Yumi have been born when big bro was...?\nI cried about it so many times."
         },
         {
           "offset": "0x7268",
           "original": "優美ね。\n先輩の学年の女の人と比べたら、\n子供っぽくて、わがままだと思う。",
-          "text": "Yumi thinks...\nnext to the girls in your year,\nshe's childish and selfish."
+          "text": "Yumi thinks... next to the girls in your year, she's childish and selfish."
         },
         {
           "offset": "0x72b4",
           "original": "でも、子供っぽいのが嫌なら、\nもっと大人っぽくなるよう努力します。\nわがままも治します。",
-          "text": "But if you don't like childish,\nI'll try hard to be more grown-up.\nAnd I'll stop being selfish, too."
+          "text": "But if you don't like childish, I'll try hard to be more grown-up.\nAnd I'll stop being selfish, too."
         },
         {
           "offset": "0x730c",
           "original": "だから、\nお兄ちゃんの妹としてじゃなくて、\n一人の女の子として付き合って下さい。",
-          "text": "So please,\nnot as big bro's little sister,\ngo out with me as a girl."
+          "text": "So please, not as big bro's little sister, go out with me as a girl."
         },
         {
           "offset": "0x735c",
           "original": "だって、先輩が世界中の誰より大好きで、\n大好きでしかたがないから…。",
-          "text": "'Cause I love you more than anyone,\nsenpai, so much I can't help it..."
+          "text": "'Cause I love you more than anyone, senpai, so much I can't help it..."
         },
         {
           "offset": "0x73a0",
@@ -1789,7 +1789,7 @@
         {
           "offset": "0x73b8",
           "original": "ホントですか？\n年下でもいいんですか？",
-          "text": "Really?\nEven though I'm younger?"
+          "text": "Really? Even though I'm younger?"
         },
         {
           "offset": "0x73e0",
@@ -1804,37 +1804,37 @@
         {
           "offset": "0x7424",
           "original": "いいよ。\nはい。",
-          "text": "Sure.\nHere."
+          "text": "Sure. Here."
         },
         {
           "offset": "0x7434",
           "original": "ワーイ。\nこれをお守りにして、\nあと一年頑張ります。",
-          "text": "Yaaay!\nWith this as my good-luck charm,\nI'll hang in there one more year."
+          "text": "Yaaay!\nWith this as my good-luck charm, I'll hang in there one more year."
         },
         {
           "offset": "0x7468",
           "original": "卒業してからも、お兄ちゃんにでなく、\n優美に会うために\n家に遊びに来て下さいね。",
-          "text": "After you graduate, not for big bro,\nbut to see Yumi,\ncome over and visit, okay?"
+          "text": "After you graduate, not for big bro, but to see Yumi, come over and visit, okay?"
         },
         {
           "offset": "0x74b8",
           "original": "そうじゃないと、優美寂しくて\n泣いちゃうから。",
-          "text": "Otherwise Yumi will get lonely\nand cry."
+          "text": "Otherwise Yumi will get lonely and cry."
         },
         {
           "offset": "0x74e8",
           "original": "うん。\n必ず行くよ。",
-          "text": "Okay.\nI'll be there, I promise."
+          "text": "Okay. I'll be there, I promise."
         },
         {
           "offset": "0x74fc",
           "original": "嬉しい。\n大好きです。\n先輩。",
-          "text": "Yay!\nI love you,\nsenpai."
+          "text": "Yay! I love you, senpai."
         },
         {
           "offset": "0x751c",
           "original": "でも、結婚したら、\n好雄の弟になるのか…。",
-          "text": "But if we get married,\nI'll be Yoshio's little brother..."
+          "text": "But if we get married, I'll be Yoshio's little brother..."
         },
         {
           "offset": "0x780c",
@@ -1844,12 +1844,12 @@
         {
           "offset": "0x7824",
           "original": "あれ？\n伊集院家の、えっと…。",
-          "text": "Oh?\nYou're from the Ijuins'... um..."
+          "text": "Oh? You're from the Ijuins'... um..."
         },
         {
           "offset": "0x7844",
           "original": "外井雪之丞で、\nございます。",
-          "text": "Yukinojo Sotoi,\nat your service."
+          "text": "Yukinojo Sotoi, at your service."
         },
         {
           "offset": "0x7860",
@@ -1859,17 +1859,17 @@
         {
           "offset": "0x7878",
           "original": "い、いえ…。\n実は貴方様に\n用がございまして…。",
-          "text": "N-no...\nIn truth, it is you, sir,\nwith whom I have business..."
+          "text": "N-no...\nIn truth, it is you, sir, with whom I have business..."
         },
         {
           "offset": "0x78a8",
           "original": "えっ？\n俺に？",
-          "text": "What?\nWith me?"
+          "text": "What? With me?"
         },
         {
           "offset": "0x78b8",
           "original": "実は…。\n貴方様の事が…。",
-          "text": "The truth is...\nmy feelings for you, sir..."
+          "text": "The truth is... my feelings for you, sir..."
         },
         {
           "offset": "0x78d4",
@@ -1884,7 +1884,7 @@
         {
           "offset": "0x7920",
           "original": "所詮それは、報われね恋だ…。\nお前の気持ちはわかるが、\n諦めろ…。",
-          "text": "Such a love can never be returned...\nI understand how you feel, but\ngive it up..."
+          "text": "Such a love can never be returned...\nI understand how you feel, but give it up..."
         },
         {
           "offset": "0x7964",
@@ -1894,7 +1894,7 @@
         {
           "offset": "0x7974",
           "original": "うちの外井が失礼した。\n今日の事は忘れて\nくれたまえ。",
-          "text": "My apologies for Sotoi.\nKindly forget\nwhat happened today."
+          "text": "My apologies for Sotoi.\nKindly forget what happened today."
         },
         {
           "offset": "0x79ac",
@@ -1904,12 +1904,12 @@
         {
           "offset": "0x79c0",
           "original": "さ、外井。\nもう帰るんだ。",
-          "text": "Come, Sotoi.\nWe're going home."
+          "text": "Come, Sotoi. We're going home."
         },
         {
           "offset": "0x79f0",
           "original": "は、はい…。\nそ、それでは\n失礼いたします。",
-          "text": "Y-yes...\nW-with that,\nI shall take my leave."
+          "text": "Y-yes...\nW-with that, I shall take my leave."
         },
         {
           "offset": "0x7a20",
@@ -1919,7 +1919,7 @@
         {
           "offset": "0x7a38",
           "original": "びっくりしたー。\nしっかし、\n外井っていったい…。",
-          "text": "Whoa, that was a shock.\nBut seriously,\nwhat's the deal with Sotoi..."
+          "text": "Whoa, that was a shock.\nBut seriously, what's the deal with Sotoi..."
         },
         {
           "offset": "0x7cb8",
@@ -1934,7 +1934,7 @@
         {
           "offset": "0x7cfc",
           "original": "こんな所に呼びだしたのは、\nあなたに、どうしても、\n言いたいことがあったから…。",
-          "text": "I called you out here\nbecause there's something\nI really needed to tell you."
+          "text": "I called you out here because there's something I really needed to tell you."
         },
         {
           "offset": "0x7d4c",
@@ -1944,12 +1944,12 @@
         {
           "offset": "0x7d64",
           "original": "私、今まであなたにぶつかっていたのは、\n偶然じゃないの。",
-          "text": "All those times I bumped into you,\nthey weren't accidents."
+          "text": "All those times I bumped into you, they weren't accidents."
         },
         {
           "offset": "0x7d9c",
           "original": "そんなの、\n誰だってわかるよ。",
-          "text": "Anyone could\ntell that much."
+          "text": "Anyone could tell that much."
         },
         {
           "offset": "0x7dbc",
@@ -1959,17 +1959,17 @@
         {
           "offset": "0x7dc8",
           "original": "私、あなたに一目ぼれしちゃって、\nいつでも、あなたの事見てたの。",
-          "text": "It was love at first sight,\nand I was always watching you."
+          "text": "It was love at first sight, and I was always watching you."
         },
         {
           "offset": "0x7e08",
           "original": "それで、せめて顔だけでも\n覚えてもらいたくて、\nあんな事を…。\nごめんなさい。",
-          "text": "I wanted you to at least\nremember my face,\nso I did all that...\nI'm sorry."
+          "text": "I wanted you to at least remember my face, so I did all that...\nI'm sorry."
         },
         {
           "offset": "0x7e54",
           "original": "そ、そう。\nそうだったのか…。",
-          "text": "O-oh.\nSo that's why..."
+          "text": "O-oh. So that's why..."
         },
         {
           "offset": "0x7e74",
@@ -1984,17 +1984,17 @@
         {
           "offset": "0x7ed8",
           "original": "実は俺も{G}が、\n気になってたんだ。",
-          "text": "Actually, {G},\nI've had my eye on you too."
+          "text": "Actually, {G}, I've had my eye on you too."
         },
         {
           "offset": "0x7efc",
           "original": "それじゃ、ＯＫなのね。\n嬉しいわ。",
-          "text": "Then it's a yes?\nI'm so happy."
+          "text": "Then it's a yes? I'm so happy."
         },
         {
           "offset": "0x7f20",
           "original": "お互いの事は、\nこれから知っていきましょう。",
-          "text": "Let's get to know\neach other from now on."
+          "text": "Let's get to know each other from now on."
         },
         {
           "offset": "0x7f4c",

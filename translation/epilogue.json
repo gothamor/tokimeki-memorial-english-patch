@@ -1,600 +1,601 @@
 {
-  "description": "The epilogue narration after the confession: all of SERIFU/EPILOG.BIN (118 strings, 15 sections; base 0x80180000, ENDING.EXN table 0x8013CAC0), in a narrow scrolling column (about 22 cells per line). Verified in DuckStation with tools/emu/force_ending.py (every value of the waiting girl 0-10, 12, 13; hidden emulator; docs/testing.md 'The ending'): every girl's epilogue with the inserted name and career word, and the bad ending over the player's room. Checked only statically: the other career words.",
+  "description": "The epilogue narration after the confession: all of SERIFU/EPILOG.BIN (118 strings, 15 sections; base 0x80180000, ENDING.EXN table 0x8013CAC0), in a narrow scrolling column (\"max_cells\": 22: lines are wrapped automatically; line counts are free, game-internals 6ac). Since 2026-12-04 each string is one flowing paragraph. Verified in DuckStation with tools/emu/force_ending.py (every value of the waiting girl 0-10, 12, 13; hidden emulator; docs/testing.md 'The ending'): every girl's epilogue with the inserted name and career word, and the bad ending over the player's room. Checked only statically: the other career words.",
   "dialogue": [
     {
       "file": "CDROM/SERIFU/EPILOG.BIN",
       "base": "0x80180000",
       "share_identical": true,
+      "max_cells": 22,
       "lines": [
         {
           "offset": "0x0",
           "original": "そういえば、夕子も\nフリーターとして、\n気ままに生きるらしい\nお互いに\n時間はあるから、\nこれからのことは\nそのうち考えよう。",
-          "text": "Oh, and I hear Yuko\nwill work part-time too,\nliving carefree.\nWe've both got time,\nso we'll figure out\nthe future\nsomeday."
+          "text": "Oh, and I hear Yuko will work part-time too, living carefree. We've both got time, so we'll figure out the future someday."
         },
         {
           "offset": "0x7c",
           "original": "そういえば、夕子は\nフリーターとして、\n気ままに生きるらしい\n自由な時間が多くて\nちょっと\nうらやましいな。",
-          "text": "Oh, and I hear Yuko\nwill work part-time,\nliving carefree.\nShe'll have lots of\nfree time. I'm kind of\njealous."
+          "text": "Oh, and I hear Yuko will work part-time, living carefree. She'll have lots of free time. I'm a little jealous."
         },
         {
           "offset": "0xe4",
           "original": "そういえば、夕子は\nフリーターとして、\n気ままに生きるらしい\n日本に帰って来るまで\n夕子には会えなくて、\n寂しいけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and I hear Yuko\nwill work part-time,\nliving carefree.\nI can't see her until\nI'm back in Japan,\nand I'll miss her, but\nI know\nshe'll wait for me."
+          "text": "Oh, and I hear Yuko will work part-time, living carefree. I can't see her until I'm back in Japan, and I'll miss her, but I know she'll wait for me."
         },
         {
           "offset": "0x174",
           "original": "そういえば、夕子は\nフリーターとして、\n気ままに生きるらしい\n俺は学生だから\n会える機会も\nわりと多いと思う。",
-          "text": "Oh, and I hear Yuko\nwill work part-time,\nliving carefree.\nI'm a student,\nso we should get to\nmeet fairly often."
+          "text": "Oh, and I hear Yuko will work part-time, living carefree. I'm a student, so we should get to meet fairly often."
         },
         {
           "offset": "0x1e0",
           "original": "そういえば、夕子は\nフリーターとして、\n気ままに生きるらしい。",
-          "text": "Oh, and I hear Yuko\nwill work part-time,\nliving carefree."
+          "text": "Oh, and I hear Yuko will work part-time, living carefree."
         },
         {
           "offset": "0x220",
           "original": "そういえば、夕子は\nフリーターとして、\n気ままに生きるらしい\n俺の追っかけを\nするとか言ってたな。",
-          "text": "Oh, and I hear Yuko\nwill work part-time,\nliving carefree.\nShe said she'd be\nmy groupie or something."
+          "text": "Oh, and I hear Yuko will work part-time, living carefree. She said she'd be my groupie or something."
         },
         {
           "offset": "0x280",
           "original": "彼女は、明るくて\nかわいいけど、\n飽きっぽいから、\nちょっと心配だ。\nだけど、\nいつまでも二人で\n歩んでいける。",
-          "text": "She's bright and cute,\nbut she gets bored\nso fast that\nI worry a little.\nStill,\nwe can walk through life\ntogether, always."
+          "text": "She's bright and cute, but she gets bored so fast that I worry a little. Still, we can walk through life together, always."
         },
         {
           "offset": "0x3e0",
           "original": "そういえば、詩織も\n同じ一流大学に\n通うことになった。\nさっそく一緒に\n大学生活について\n相談している。",
-          "text": "Oh, and Shiori\nis going to the same\ntop college.\nWe're already talking\nover our college\nlife together."
+          "text": "Oh, and Shiori is going to the same top college. We're already talking over our college life together."
         },
         {
           "offset": "0x444",
           "original": "そういえば、詩織は\n一流大学に\n通うことになった。\n選んだ道が違うから\n会える機会も\n少ないかもしれない。\nしかし、\n心配はしていない。",
-          "text": "Oh, and Shiori\nis going to\na top college.\nWe chose different paths,\nso we may not\nmeet often.\nStill,\nthat doesn't worry me."
+          "text": "Oh, and Shiori is going to a top college. We chose different paths, so we may not meet often. Still, that doesn't worry me."
         },
         {
           "offset": "0x4c8",
           "original": "そういえば、詩織は\n一流大学に\n通うことになった。\n日本に帰って来るまで\n詩織には会えなくて、\n寂しいけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and Shiori\nis going to\na top college.\nI can't see her until\nI'm back in Japan,\nand I'll miss her, but\nI know\nshe'll wait for me."
+          "text": "Oh, and Shiori is going to a top college. I can't see her until I'm back in Japan, and I'll miss her, but I know she'll wait for me."
         },
         {
           "offset": "0x54c",
           "original": "そういえば、詩織は\n一流大学に\n通うことになった。\n学校は違うけれど\n学生どうしだ、\n会える時間は\n多いと思う。",
-          "text": "Oh, and Shiori\nis going to\na top college.\nDifferent schools, but\nwe're both students,\nso we should\nmeet a lot."
+          "text": "Oh, and Shiori is going to a top college. Different schools, but we're both students, so we should meet a lot."
         },
         {
           "offset": "0x5b8",
           "original": "そういえば、詩織は\n一流大学に\n通うことになった。\n来年は一緒の大学に\n行けるように、\n頑張らなきゃ…。",
-          "text": "Oh, and Shiori\nis going to\na top college.\nI'd better study hard\nso I can join her at\ncollege next year."
+          "text": "Oh, and Shiori is going to a top college. I'd better study hard so I can join her at college next year."
         },
         {
           "offset": "0x61c",
           "original": "時間はありあまる程\nあるから、詩織には\nいつでも会えるけど、\nかなり心配を\nかけているみたいだ。\nそうそう、詩織は\n一流大学に\n通うことになった。",
-          "text": "I've got time to burn,\nso I can see Shiori\nany time, but\nI seem to be worrying\nher quite a lot.\nOh, and Shiori\nis going to\na top college."
+          "text": "I've got time to burn, so I can see Shiori any time, but I seem to be worrying her quite a lot. Oh, and Shiori is going to a top college."
         },
         {
           "offset": "0x6a8",
           "original": "詩織は、かわいくて、\n誰からも人気が\nあるから、\nちょっと心配だけど、\nいつまでも二人で\n歩んでいける。",
-          "text": "Shiori's cute and\npopular with everyone,\nso I worry\na little, but\nwe can walk through life\ntogether, always."
+          "text": "Shiori's cute and popular with everyone, so I worry a little, but we can walk through life together, always."
         },
         {
           "offset": "0x800",
           "original": "そういえば、結奈も\n同じ一流企業に\n勤めることになった。\n一緒の部署に\nなれるといいね。\nなんて話している。",
-          "text": "Oh, and Yuina\nis joining the same\ntop company.\nWe keep saying it'd\nbe nice to land in\nthe same department."
+          "text": "Oh, and Yuina is joining the same top company. We keep saying it'd be nice to land in the same department."
         },
         {
           "offset": "0x868",
           "original": "そういえば、結奈は\n一流企業に\n勤めることになった。\n選んだ道が違うから\n会える機会も\n少ないかもしれない。\nしかし、\n心配はしていない。",
-          "text": "Oh, and Yuina\nis joining\na top company.\nWe chose different paths,\nso we may not\nmeet often.\nStill,\nthat doesn't worry me."
+          "text": "Oh, and Yuina is joining a top company. We chose different paths, so we may not meet often. Still, that doesn't worry me."
         },
         {
           "offset": "0x8ec",
           "original": "そういえば、結奈は\n一流企業に\n勤めることになった。\n大学よりも設備が\nいいかららしい。\n日本に帰って来るまで\n結奈には会えなくて、\n寂しいけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and Yuina\nis joining\na top company.\nShe says the labs beat\nany college's.\nI can't see her until\nI'm back in Japan,\nand I'll miss her, but\nI know\nshe'll wait for me."
+          "text": "Oh, and Yuina is joining a top company. She says the labs beat any college's. I can't see her until I'm back in Japan, and I'll miss her, but I know she'll wait for me."
         },
         {
           "offset": "0x994",
           "original": "そういえば、結奈は\n一流企業に\n勤めることになった。\n大学よりも設備が\nいいかららしい。\nお互いに忙しく\nなったら、\n会える機会も\n少ないかもしれない。\nしかし、\n心配はしていない。",
-          "text": "Oh, and Yuina\nis joining\na top company.\nShe says the labs beat\nany college's.\nOnce we're both busy,\nwe may not\nget to meet\nvery often.\nStill,\nthat doesn't worry me."
+          "text": "Oh, and Yuina is joining a top company. She says the labs beat any college's. Once we're both busy, we may not get to meet very often. Still, that doesn't worry me."
         },
         {
           "offset": "0xa44",
           "original": "そういえば、結奈は\n一流企業に\n勤めることになった。\n来年は大学に\n行けるように、\n頑張らなきゃ…。",
-          "text": "Oh, and Yuina\nis joining\na top company.\nI'd better study hard\nso I can get into\na college next year."
+          "text": "Oh, and Yuina is joining a top company. I'd better study hard so I can get into a college next year."
         },
         {
           "offset": "0xaa4",
           "original": "時間はありあまる程\nあるから、結奈には\nいつでも会えるけど、\n早く、定職を\n探さないとなぁ…。\nそうそう、結奈は\n一流企業に\n勤めることになった。\n大学よりも設備が\nいいかららしい。",
-          "text": "I've got time to burn,\nso I can see Yuina\nany time, but\nI really should find\na steady job soon.\nOh, and Yuina\nis joining\na top company.\nShe says the labs beat\nany college's."
+          "text": "I've got time to burn, so I can see Yuina any time, but I really should find a steady job soon. Oh, and Yuina is joining a top company. She says the labs beat any college's."
         },
         {
           "offset": "0xb54",
           "original": "彼女は、いまだに\n怪しい研究を\nしているけど、\nこの娘となら、\nいつまでも二人で\n歩んでいける。",
-          "text": "She still does\nher shady research,\nbut with\nthis girl,\nwe can walk through life\ntogether, always."
+          "text": "She still does her shady research, but with this girl, we can walk through life together, always."
         },
         {
           "offset": "0xca4",
           "original": "それにしても、\nあの伊集院が\n女だったとは…。\nしかも俺のことを\n想っていたなんて。\n彼女は伊集院家の\n家訓を破って\nしまったのだが、\n理事長である祖父も\nつねづね、おかしいと\n思っていたらしく\nこの機会に\nそんな馬鹿げた家訓を\nなくしたらしい。\nレイは、伊集院家の\n一人娘として\n伊集院グループを\n継がなければ\nならないので、\n帝王学を学びに\nアメリカに留学する\nことになった。\nこんな彼女を\n持ってしまって\nこれから先、\n俺は一体どうすれば\nいいんだろう…。\nこの学校の伝説が\n永遠に\n語り継がれるように、\n俺達二人の愛も、\n永遠だと信じて\n生きていこう…。",
-          "text": "Still, to think\nthat Ijuin\nwas a girl all along...\nAnd that she\nhad feelings for me!\nShe broke the\nIjuin family rule,\nbut apparently\nher grandfather,\nthe chairman, had\nalways thought it odd,\nso he took the chance\nto do away with\nthat silly rule.\nAs the Ijuins'\nonly daughter,\nRei must one day\ntake over\nthe Ijuin Group,\nso she's off to America\nto study the art\nof leadership.\nWith a girlfriend\nlike her,\nwhat on earth\nam I supposed to do\nfrom here on...?\nJust as this school's legend\nwill be passed down\nfor all time,\nI'll go on believing\nthat our love, too,\nwill last forever..."
+          "text": "Who'd have thought Ijuin was a girl all along... and in love with me! She broke the family rule, but it seems her grandfather, the chairman, always thought it odd, and he used the chance to scrap that silly rule. As the only daughter, Rei must take over the Ijuin Group, so she's off to America to learn how to lead. With a girlfriend like her, what on earth do I do now...? Just as this school's legend lives on forever, I'll live believing our love will last forever too..."
         },
         {
           "offset": "0xfac",
           "original": "そういえば、彩子も\n絵を本格的に\n勉強するため、\nパリに留学\nすることになった。\nさっそく、向こうで\n遊ぶことばかり\n話している。",
-          "text": "Oh, and Ayako\nis off to Paris too,\nto study\npainting\nin earnest.\nAll we talk about now\nis having fun\nover there."
+          "text": "Oh, and Ayako is off to Paris too, to study painting in earnest. All we talk about now is having fun over there."
         },
         {
           "offset": "0x1028",
           "original": "そういえば、彩子は\n絵を本格的に\n勉強するため、\nパリに留学\nすることになった。\nしばらく会えなくて\n寂しいが、\n彼女の夢のためだ、\nいつまでも、\n待っていられる。",
-          "text": "Oh, and Ayako\nis off to Paris\nto study\npainting\nin earnest.\nI'll miss her for\na while, but it's\nfor her dream,\nso I can wait\nas long as it takes."
+          "text": "Oh, and Ayako is off to Paris to study painting in earnest. I'll miss her for a while, but it's for her dream, so I can wait as long as it takes."
         },
         {
           "offset": "0x10c4",
           "original": "そういえば、彩子は\n絵を本格的に\n勉強するため、\nパリに留学\nすることになった。\nお互いに、\n違う国で頑張って、\n日本に帰ってきたら、\nこの木の下で再会する\n約束をした。",
-          "text": "Oh, and Ayako\nis off to Paris\nto study\npainting\nin earnest.\nWe promised to do\nour best in different\ncountries, then meet\nagain under this tree\nback in Japan."
+          "text": "Oh, and Ayako is off to Paris to study painting in earnest. We promised to do our best in different countries, then meet again under this tree back in Japan."
         },
         {
           "offset": "0x1168",
           "original": "そういえば、彩子は\n絵を本格的に\n勉強するため、\nパリに留学\nすることになった。\n今度、会えるときには\n大学生として、\nむかえられるように\n頑張らなきゃ…。",
-          "text": "Oh, and Ayako\nis off to Paris\nto study\npainting\nin earnest.\nNext time we meet,\nI want to greet her\nas a college student,\nso I'd better work hard."
+          "text": "Oh, and Ayako is off to Paris to study painting in earnest. Next time we meet, I want to greet her as a college student, so I'd better work hard."
         },
         {
           "offset": "0x1200",
           "original": "そういえば、彩子は\n絵を本格的に\n勉強するため、\nパリに留学\nすることになった。\n今度、会えるときまで\nちゃんと、職に\n就いてないとなぁ…。",
-          "text": "Oh, and Ayako\nis off to Paris\nto study\npainting\nin earnest.\nBefore we meet again,\nI really should have\na proper job."
+          "text": "Oh, and Ayako is off to Paris to study painting in earnest. Before we meet again, I really should have a proper job."
         },
         {
           "offset": "0x1288",
           "original": "フランス人は\n魅力的だから\n少し心配だけど、\nきっと、大丈夫だ。",
-          "text": "Frenchmen are\ncharming, so\nI worry a little, but\nI know it'll be fine."
+          "text": "Frenchmen are charming, so I worry a little, but I know it'll be fine."
         },
         {
           "offset": "0x13bc",
           "original": "そういえば、魅羅は\nモデルの道に進んだ。\nお互いに\nスキャンダルを\n気にして、あまり\n会えないかな…。\nでも、うまくやって\nいけると思う。",
-          "text": "Oh, and Mira\nbecame a model.\nWe'll both have to\nwatch out for scandal,\nso we may not\nmeet much...\nBut I think we'll\nmake it work."
+          "text": "Oh, and Mira became a model. We'll both have to watch out for scandal, so we may not meet much... But I think we'll make it work."
         },
         {
           "offset": "0x1440",
           "original": "そういえば、魅羅は\nモデルの道に\n進むことになった。",
-          "text": "Oh, and Mira is\ngoing into\nmodeling."
+          "text": "Oh, and Mira is going into modeling."
         },
         {
           "offset": "0x1474",
           "original": "そういえば、魅羅は\nモデルの道に\n進むことになった。\n日本に帰って来るまで\n魅羅には会えなくて、\n寂しいけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and Mira is\ngoing into\nmodeling.\nI can't see her until\nI'm back in Japan,\nand I'll miss her, but\nI know\nshe'll wait for me."
+          "text": "Oh, and Mira is going into modeling. I can't see her until I'm back in Japan, and I'll miss her, but I know she'll wait for me."
         },
         {
           "offset": "0x14fc",
           "original": "そういえば、魅羅は\nモデルの道に\n進むことになった。\n活躍を雑誌で見ながら、\n勉強するとしよう。",
-          "text": "Oh, and Mira is\ngoing into\nmodeling.\nI'll keep up with her\nin magazines as I study."
+          "text": "Oh, and Mira is going into modeling. I'll keep up with her in magazines as I study."
         },
         {
           "offset": "0x155c",
           "original": "そういえば、魅羅は\nモデルの道に\n進むことになった。\n時間はありあまる程\nあるから、魅羅の\n追っかけでも\nしようかな…。",
-          "text": "Oh, and Mira is\ngoing into\nmodeling.\nI've got time to burn,\nso maybe I'll\nfollow her around\nas her groupie..."
+          "text": "Oh, and Mira is going into modeling. I've got time to burn, so maybe I'll follow her around as her groupie..."
         },
         {
           "offset": "0x15d0",
           "original": "彼女は、きっと\n人気が出ると思うから\nちょっと心配だけど、\nいつまでも二人で\n歩んでいける。",
-          "text": "I'm sure she'll\nbecome popular, so\nI worry a little, but\nwe can walk through life\ntogether, always."
+          "text": "I'm sure she'll become popular, so I worry a little, but we can walk through life together, always."
         },
         {
           "offset": "0x1720",
           "original": "そういえば、未緒も\n同じ一流大学に\n通うことになった。\nさっそく一緒に\n大学生活について\n相談している。",
-          "text": "Oh, and Mio\nis going to the same\ntop college.\nWe're already talking\nover our college\nlife together."
+          "text": "Oh, and Mio is going to the same top college. We're already talking over our college life together."
         },
         {
           "offset": "0x1784",
           "original": "そういえば、未緒は\n一流大学に\n通うことになった。\n選んだ道が違うから\n会える機会も\n少ないかもしれない。\nしかし、\n心配はしていない。",
-          "text": "Oh, and Mio\nis going to\na top college.\nWe chose different paths,\nso we may not\nmeet often.\nStill,\nthat doesn't worry me."
+          "text": "Oh, and Mio is going to a top college. We chose different paths, so we may not meet often. Still, that doesn't worry me."
         },
         {
           "offset": "0x1808",
           "original": "そういえば、未緒は\n一流大学に\n通うことになった。\n日本に帰って来るまで\n未緒には会えなくて、\n寂しいけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and Mio\nis going to\na top college.\nI can't see her until\nI'm back in Japan,\nand I'll miss her, but\nI know\nshe'll wait for me."
+          "text": "Oh, and Mio is going to a top college. I can't see her until I'm back in Japan, and I'll miss her, but I know she'll wait for me."
         },
         {
           "offset": "0x188c",
           "original": "そういえば、未緒は\n一流大学に\n通うことになった。\n学校は違うけれど\n学生どうしだ、\n会える時間は\n多いと思う。",
-          "text": "Oh, and Mio\nis going to\na top college.\nDifferent schools, but\nwe're both students,\nso we should\nmeet a lot."
+          "text": "Oh, and Mio is going to a top college. Different schools, but we're both students, so we should meet a lot."
         },
         {
           "offset": "0x18f8",
           "original": "そういえば、未緒は\n一流大学に\n通うことになった。\n来年は一緒の大学に\n行けるように、\n頑張らなきゃ…。",
-          "text": "Oh, and Mio\nis going to\na top college.\nI'd better study hard\nso I can join her at\ncollege next year."
+          "text": "Oh, and Mio is going to a top college. I'd better study hard so I can join her at college next year."
         },
         {
           "offset": "0x195c",
           "original": "時間はありあまる程\nあるから、未緒には\nいつでも会えるけど、\nかなり心配を\nかけているみたいだ。\n身体を悪くしなきゃ\nいいけど…。\nそうそう、未緒は\n一流大学に\n通うことになった。",
-          "text": "I've got time to burn,\nso I can see Mio\nany time, but\nI seem to be worrying\nher quite a lot.\nI hope it doesn't\nmake her ill...\nOh, and Mio\nis going to\na top college."
+          "text": "I've got time to burn, so I can see Mio any time, but I seem to be worrying her quite a lot. I hope it doesn't make her ill... Oh, and Mio is going to a top college."
         },
         {
           "offset": "0x1a08",
           "original": "身体が心配だから、\nあまり外には\n出れないけれど、\nこの娘となら、\nいつまでも二人で\n歩んでいける。",
-          "text": "Her health is a worry,\nso we can't go out\nvery much, but\nwith this girl,\nwe can walk through life\ntogether, always."
+          "text": "Her health is a worry, so we can't go out very much, but with this girl, we can walk through life together, always."
         },
         {
           "offset": "0x1b5c",
           "original": "そういえば、ゆかりも\n同じ二流大学に\n通うことになった。\nこれなら、大学生活も\n楽しく過ごすことが\nできそうだ。",
-          "text": "Oh, and Yukari\nis going to the same\nmid-tier college.\nWith her there,\ncollege life should be\na lot of fun."
+          "text": "Oh, and Yukari is going to the same mid-tier college. With her there, college life should be a lot of fun."
         },
         {
           "offset": "0x1bc8",
           "original": "そういえば、ゆかりは\n二流大学に\n通うことになった。\n選んだ道が違うから\n会える機会も\n少ないかもしれない。\nしかし、\n心配はしていない。",
-          "text": "Oh, and Yukari\nis going to\na mid-tier college.\nWe chose different paths,\nso we may not\nmeet often.\nStill,\nthat doesn't worry me."
+          "text": "Oh, and Yukari is going to a mid-tier college. We chose different paths, so we may not meet often. Still, that doesn't worry me."
         },
         {
           "offset": "0x1c4c",
           "original": "そういえば、ゆかりは\n二流大学に\n通うことになった。\n日本に帰って来るまで\nゆかりには会えなくて\n寂しいけど、\nきっと、気ながに\n待っていてくれる。",
-          "text": "Oh, and Yukari\nis going to\na mid-tier college.\nI can't see her until\nI'm back in Japan,\nand I'll miss her, but\nI know she'll wait\npatiently for me."
+          "text": "Oh, and Yukari is going to a mid-tier college. I can't see her until I'm back in Japan, and I'll miss her, but I know she'll wait patiently for me."
         },
         {
           "offset": "0x1cdc",
           "original": "そういえば、ゆかりは\n二流大学に\n通うことになった。\n学校は違うけれど\n学生どうしだ。\n会える時間は\n多いと思う。",
-          "text": "Oh, and Yukari\nis going to\na mid-tier college.\nDifferent schools, but\nwe're both students,\nso we should\nmeet a lot."
+          "text": "Oh, and Yukari is going to a mid-tier college. Different schools, but we're both students, so we should meet a lot."
         },
         {
           "offset": "0x1d4c",
           "original": "そういえば、ゆかりは\n二流大学に\n通うことになった。\n来年は、俺も大学生に\nなれるように\n頑張らなきゃな…。",
-          "text": "Oh, and Yukari\nis going to\na mid-tier college.\nI'd better work hard\nso I can be a college\nstudent next year, too."
+          "text": "Oh, and Yukari is going to a mid-tier college. I'd better work hard so I can be a college student next year, too."
         },
         {
           "offset": "0x1db4",
           "original": "時間はありあまる程\nあるから、ゆかりには\nいつでも会えるし、\n彼女もあまり気にして\nないみたいだから\nま、いっか。\nそうそう、彼女は\n二流大学に\n通うことになった。",
-          "text": "I've got time to burn,\nso I can see Yukari\nany time, and\nshe doesn't seem to mind\nmuch either, so\noh well.\nOh, and she's\ngoing to\na mid-tier college."
+          "text": "I've got time to burn, so I can see Yukari any time, and she doesn't seem to mind much either, so I guess it's fine. Oh, and she's going to a mid-tier college."
         },
         {
           "offset": "0x1e54",
           "original": "ゆかりは、今でも\nボーッとしてて、\nお父さんが\nちょっと恐いけど、\nいつまでも二人で\n歩んでいける。",
-          "text": "Yukari is still\nas dreamy as ever,\nand her father\nis a little scary, but\nwe can walk through life\ntogether, always."
+          "text": "Yukari is still as dreamy as ever, and her father is a little scary, but we can walk through life together, always."
         },
         {
           "offset": "0x1fa8",
           "original": "そういえば、望も\n同じく水泳の道に\nすすんだ。\nこれからお互いに\n鍛えあうことに\nなるのかな。",
-          "text": "Oh, and Nozomi\nhas gone into swimming\nas well.\nI guess from now on\nwe'll keep pushing\neach other to improve."
+          "text": "Oh, and Nozomi has gone into swimming as well. I guess from now on we'll keep pushing each other to improve."
         },
         {
           "offset": "0x2004",
           "original": "そういえば、望は\n実業団で水泳を\nすることになった。\n練習で忙しそうだから\n会える機会も\n少ないかもしれない。\nしかし、\n心配はしていない。",
-          "text": "Oh, and Nozomi\nis going to swim\nfor a company team.\nShe'll be busy training,\nso we may not\nmeet often.\nStill,\nthat doesn't worry me."
+          "text": "Oh, and Nozomi is going to swim for a company team. She'll be busy training, so we may not meet often. Still, that doesn't worry me."
         },
         {
           "offset": "0x208c",
           "original": "そういえば、望は\n実業団で水泳を\nすることになった。\n日本に帰って来るまで\n望には会えなくて、\n寂しいけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and Nozomi\nis going to swim\nfor a company team.\nI can't see her until\nI'm back in Japan,\nand I'll miss her, but\nI know\nshe'll wait for me."
+          "text": "Oh, and Nozomi is going to swim for a company team. I can't see her until I'm back in Japan, and I'll miss her, but I know she'll wait for me."
         },
         {
           "offset": "0x2110",
           "original": "そういえば、望は\n実業団で水泳を\nすることになった。",
-          "text": "Oh, and Nozomi\nis going to swim\nfor a company team."
+          "text": "Oh, and Nozomi is going to swim for a company team."
         },
         {
           "offset": "0x2144",
           "original": "時間はありあまる程\nあるけど、望に\nいつも、はっぱを\nかけられている。\nそうそう、彼女は\n実業団で水泳を\nすることになった。",
-          "text": "I've got time to burn,\nbut Nozomi is\nalways on my case\nto get moving.\nOh, and she's going\nto swim for\na company team."
+          "text": "I've got time to burn, but Nozomi is always on my case to get moving. Oh, and she's going to swim for a company team."
         },
         {
           "offset": "0x21bc",
           "original": "最近、彼女は\nかなり女の子らしく\nなってきて\nけっこう、人の目を\nひくから、\nちょっと心配だけど。\nいつまでも二人で\n歩んでいける。",
-          "text": "Lately she's gotten\na lot more girly,\nand she turns\na lot of heads,\nso I worry\na little, but\nwe can walk through life\ntogether, always."
+          "text": "Lately she's gotten a lot more girly, and she turns a lot of heads, so I worry a little, but we can walk through life together, always."
         },
         {
           "offset": "0x2330",
           "original": "そういえば、愛も\n同じ二流企業に\n勤めることになった。\n一緒の部署に\nなれるといいね。\nなんて話している。",
-          "text": "Oh, and Megumi\nis joining the same\nmid-tier company.\nWe keep saying it'd\nbe nice to land in\nthe same department."
+          "text": "Oh, and Megumi is joining the same mid-tier company. We keep saying it'd be nice to land in the same department."
         },
         {
           "offset": "0x2398",
           "original": "そういえば、愛は\n二流企業に\n勤めることになった。\n選んだ道が違うから\n会える機会も\n少ないかもしれない。\nしかし、\n心配はしていない。",
-          "text": "Oh, and Megumi\nis joining\na mid-tier company.\nWe chose different paths,\nso we may not\nmeet often.\nStill,\nthat doesn't worry me."
+          "text": "Oh, and Megumi is joining a mid-tier company. We chose different paths, so we may not meet often. Still, that doesn't worry me."
         },
         {
           "offset": "0x241c",
           "original": "そういえば、愛は\n二流企業に\n勤めることになった。\n日本に帰って来るまで\n愛には会えなくて、\n寂しいけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and Megumi\nis joining\na mid-tier company.\nI can't see her until\nI'm back in Japan,\nand I'll miss her, but\nI know\nshe'll wait for me."
+          "text": "Oh, and Megumi is joining a mid-tier company. I can't see her until I'm back in Japan, and I'll miss her, but I know she'll wait for me."
         },
         {
           "offset": "0x24a0",
           "original": "そういえば、愛は\n二流企業に\n勤めることになった。\nお互いに忙しく\nなったら、\n会える機会も\n少ないかもしれない。\nしかし、\n心配はしていない。",
-          "text": "Oh, and Megumi\nis joining\na mid-tier company.\nOnce we're both busy,\nwe may not\nget to meet\nvery often.\nStill,\nthat doesn't worry me."
+          "text": "Oh, and Megumi is joining a mid-tier company. Once we're both busy, we may not get to meet very often. Still, that doesn't worry me."
         },
         {
           "offset": "0x252c",
           "original": "そういえば、愛は\n二流企業に\n勤めることになった。",
-          "text": "Oh, and Megumi\nis joining\na mid-tier company."
+          "text": "Oh, and Megumi is joining a mid-tier company."
         },
         {
           "offset": "0x2560",
           "original": "時間はありあまる程\nあるから、愛には\nいつでも会えるけど、\n早く、定職を\n探さないとなぁ…。\nそうそう、愛は\n二流企業に\n勤めることになった。",
-          "text": "I've got time to burn,\nso I can see Megumi\nany time, but\nI really should find\na steady job soon.\nOh, and Megumi\nis joining\na mid-tier company."
+          "text": "I've got time to burn, so I can see Megumi any time, but I really should find a steady job soon. Oh, and Megumi is joining a mid-tier company."
         },
         {
           "offset": "0x25e8",
           "original": "彼女は、\nいまだに内気で、\n俺以外の男の前だと、\n緊張するみたいだ。\nだから、いつまでも\n俺のことだけを\n見つづけて\nくれるだろう。",
-          "text": "She's still\nas shy as ever,\nand other guys seem\nto make her nervous.\nSo she'll probably\nalways have eyes\nfor no one\nbut me."
+          "text": "She's still as shy as ever, and other guys seem to make her nervous. So she'll probably always have eyes for no one but me."
         },
         {
           "offset": "0x275c",
           "original": "そういえば、沙希も\n料理の専門学校に\n通うことになった。\n学校が近くだから\nお昼には、お弁当を\n作ってきてくれるって\n言ってたな。",
-          "text": "Oh, and Saki's going to\na trade school too:\ncooking school.\nIt's near mine, so\nshe said she'll\nbring me\na homemade lunch."
+          "text": "Oh, and Saki's going to a trade school too: cooking school. It's near mine, so she said she'll bring me a homemade lunch."
         },
         {
           "offset": "0x27dc",
           "original": "そういえば、沙希は\n料理の専門学校に\n通うことになった。\n選んだ道が違うから\n会える機会も\n少ないかもしれない。\nしかし、\n心配はしていない。",
-          "text": "Oh, and Saki\nis going to\ncooking school.\nWe chose different paths,\nso we may not\nmeet often.\nStill,\nthat doesn't worry me."
+          "text": "Oh, and Saki is going to cooking school. We chose different paths, so we may not meet often. Still, that doesn't worry me."
         },
         {
           "offset": "0x2864",
           "original": "そういえば、沙希は\n料理の専門学校に\n通うことになった。\n日本に帰って来るまで\n沙希には会えなくて、\n寂しいけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and Saki\nis going to\ncooking school.\nI can't see her until\nI'm back in Japan,\nand I'll miss her, but\nI know\nshe'll wait for me."
+          "text": "Oh, and Saki is going to cooking school. I can't see her until I'm back in Japan, and I'll miss her, but I know she'll wait for me."
         },
         {
           "offset": "0x28f0",
           "original": "そういえば、沙希は\n料理の専門学校に\n通うことになった。\n学校は違うけれど\n学生どうしだ。\n会える時間は\n多いと思う。",
-          "text": "Oh, and Saki\nis going to\ncooking school.\nDifferent schools, but\nwe're both students,\nso we should\nmeet a lot."
+          "text": "Oh, and Saki is going to cooking school. Different schools, but we're both students, so we should meet a lot."
         },
         {
           "offset": "0x2964",
           "original": "そういえば、沙希は\n料理の専門学校に\n通うことになった。",
-          "text": "Oh, and Saki\nis going to\ncooking school."
+          "text": "Oh, and Saki is going to cooking school."
         },
         {
           "offset": "0x299c",
           "original": "時間はありあまる程\nあるから、沙希には\nいつでも会えるけど、\nものすごく心配を\nかけているみたいだ。\nそうそう、彼女は\n料理の専門学校に\n通うことになった。",
-          "text": "I've got time to burn,\nso I can see Saki\nany time, but\nI seem to be worrying\nher terribly.\nOh, and she's\ngoing to\ncooking school."
+          "text": "I've got time to burn, so I can see Saki any time, but I seem to be worrying her terribly. Oh, and she's going to cooking school."
         },
         {
           "offset": "0x2a34",
           "original": "沙希は、\n誰にでも優しくて\n好かれやすいから、\nちょっと心配だけど。\nいつまでも二人で\n歩んでいける。",
-          "text": "Saki is kind\nto everyone and\neasy to like, so\nI worry a little, but\nwe can walk through life\ntogether, always."
+          "text": "Saki is kind to everyone and easy to like, so I worry a little, but we can walk through life together, always."
         },
         {
           "offset": "0x2b8c",
           "original": "でも、俺の高校生活\n本当に、これで\nよかったのかな…。\nこの学校の伝説も\n俺にとっては\n無用の長物だった\nみたいだ。\nなにが永遠の愛だよ。\nくそっ、\n馬鹿にしやがって！\nはぁ…。\nもう一度、\nやり直したいなぁ…。\n",
-          "text": "But was my high school\nlife really\nokay like this...?\nThis school's legend\nwas never any\nuse to me,\nI guess.\nEternal love, my foot.\nDamn it,\nit played me!\nSigh...\nI wish I could\ndo it all over...\n"
+          "text": "But was my high school life really okay like this...? This school's legend was never any use to me, I guess. Eternal love, my foot. Damn it, it played me! Sigh... I wish I could do it all over..."
         },
         {
           "offset": "0x2d4c",
           "original": "こうして、\n俺の高校生活三年間は\n幕を閉じた。",
-          "text": "And so, my three years\nof high school\ncame to an end."
+          "text": "And so, my three years of high school came to an end."
         },
         {
           "offset": "0x2d7c",
           "original": "思えば、\n本ばかり読んでいた\nような気がするなぁ。",
-          "text": "Looking back,\nit feels like all I did\nwas read books."
+          "text": "Looking back, it feels like all I did was read books."
         },
         {
           "offset": "0x2db0",
           "original": "思えば、\n実験ばかりしていた\nような気がするなぁ。",
-          "text": "Looking back,\nit feels like all I did\nwas run experiments."
+          "text": "Looking back, it feels like all I did was run experiments."
         },
         {
           "offset": "0x2de4",
           "original": "思えば、\n絵ばかり描いていた\nような気がするなぁ。",
-          "text": "Looking back,\nit feels like all I did\nwas paint."
+          "text": "Looking back, it feels like all I did was paint."
         },
         {
           "offset": "0x2e18",
           "original": "思えば、\n運動ばかりしてた\nような気がするなぁ。",
-          "text": "Looking back,\nit feels like all I did\nwas play sports."
+          "text": "Looking back, it feels like all I did was play sports."
         },
         {
           "offset": "0x2e48",
           "original": "思えば、\nクラブにばかり\n出ていたような\n気がするなぁ。",
-          "text": "Looking back,\nit feels like\nall I ever did\nwas go to my club."
+          "text": "Looking back, it feels like all I ever did was go to my club."
         },
         {
           "offset": "0x2e80",
           "original": "思えば、\n遊んでばかりいた\nような気がするな。",
-          "text": "Looking back,\nit feels like all I did\nwas goof around."
+          "text": "Looking back, it feels like all I did was goof around."
         },
         {
           "offset": "0x2eb0",
           "original": "思えば、\n身だしなみばかり、\n気にしてたような\n気がするなぁ。",
-          "text": "Looking back,\nit feels like\nall I cared about\nwas my looks."
+          "text": "Looking back, it feels like all I cared about was my looks."
         },
         {
           "offset": "0x2eec",
           "original": "思えば、\n寝てばかりいたような\n気がするなぁ。",
-          "text": "Looking back,\nit feels like all I did\nwas sleep."
+          "text": "Looking back, it feels like all I did was sleep."
         },
         {
           "offset": "0x2f1c",
           "original": "なにはともあれ、\n無事卒業できて\n本当に良かった。",
-          "text": "Anyway,\nI'm so glad I made it\nto graduation."
+          "text": "Anyway, I'm so glad I made it to graduation."
         },
         {
           "offset": "0x2f50",
           "original": "俺はこれから、\n小説家として、\n頑張っていこうと\n思う。",
-          "text": "From here on,\nI'm going to\ngive it my all\nas a novelist."
+          "text": "From here on, I'm going to give it my all as a novelist."
         },
         {
           "offset": "0x2f88",
           "original": "俺はこれから、\n劇団で有名俳優めざし\n頑張っていこうと\n思う。",
-          "text": "From here on,\nI'll work hard in a troupe\nto become\na famous actor."
+          "text": "From here on, I'll work hard in a troupe to become a famous actor."
         },
         {
           "offset": "0x2fc4",
           "original": "俺はこれから、\n製薬会社の\n秘密研究所で、\n頑張っていこうと\n思う。",
-          "text": "From here on,\nI'm going to\ngive it my all at\na drug company's\nsecret lab."
+          "text": "From here on, I'm going to give it my all at a drug company's secret lab."
         },
         {
           "offset": "0x3008",
           "original": "俺はこれから、\n有名ゲーム会社で、\n子供達の夢を創造して\nいきたいと思う。",
-          "text": "From here on,\nI want to create\ndreams for kids\nat a famous game company."
+          "text": "From here on, I want to create dreams for kids at a famous game company."
         },
         {
           "offset": "0x3050",
           "original": "俺はこれから\nパリに留学して、\n絵の勉強を\nしようと思う。",
-          "text": "From here on,\nI'm going to study\npainting\nin Paris."
+          "text": "From here on, I'm going to study painting in Paris."
         },
         {
           "offset": "0x3088",
           "original": "俺はこれから\nウィーンに留学して、\n音楽の勉強を\nしようと思う。",
-          "text": "From here on,\nI'm going to study\nmusic\nin Vienna."
+          "text": "From here on, I'm going to study music in Vienna."
         },
         {
           "offset": "0x30c8",
           "original": "俺はこれから、\nプロ野球選手として、\n厳しい世界で\n頑張っていこうと\n思う。",
-          "text": "From here on,\nI'm going to be\na pro ballplayer\nand give it my all\nin a tough world."
+          "text": "From here on, I'm going to be a pro ballplayer and give it my all in a tough world."
         },
         {
           "offset": "0x3114",
           "original": "俺はこれから、\nプロサッカー\n選手として、\n厳しい世界で\n頑張っていこうと\n思う。",
-          "text": "From here on,\nI'm going to be\na pro\nsoccer player\nand give it my all\nin a tough world."
+          "text": "From here on, I'm going to be a pro soccer player and give it my all in a tough world."
         },
         {
           "offset": "0x3164",
           "original": "俺はこれから、\nプロテニス選手として\n厳しい世界で\n頑張っていこうと\n思う。",
-          "text": "From here on,\nI'm going to be\na tennis pro\nand give it my all\nin a tough world."
+          "text": "From here on, I'm going to be a tennis pro and give it my all in a tough world."
         },
         {
           "offset": "0x31b0",
           "original": "俺はこれから、\n実業団で水泳を、\n頑張っていこうと\n思う。",
-          "text": "From here on,\nI'll swim for\na company team\nand give it my all."
+          "text": "From here on, I'll swim for a company team and give it my all."
         },
         {
           "offset": "0x31e8",
           "original": "俺は、バスケの本場\nアメリカで、技術を\n身につけようと思う。",
-          "text": "I'm going to America,\nthe home of basketball,\nto sharpen my skills."
+          "text": "I'm going to America, the home of basketball, to sharpen my skills."
         },
         {
           "offset": "0x3224",
           "original": "一流大学に\n合格もできたし、\n何も言うことはないな。",
-          "text": "I got into\na top college, so\nI've got no complaints."
+          "text": "I got into a top college, so I've got no complaints."
         },
         {
           "offset": "0x3258",
           "original": "とりあえず二流大学に\n合格もできたし、\n何も言うことはないな。",
-          "text": "At least I got into\na mid-tier college,\nso I've got no complaints."
+          "text": "At least I got into a mid-tier college, so I've got no complaints."
         },
         {
           "offset": "0x3298",
           "original": "とりあえず三流大学に\n合格はできた。",
-          "text": "At least I got into\na low-tier college."
+          "text": "At least I got into a low-tier college."
         },
         {
           "offset": "0x32bc",
           "original": "一流企業に入社\nすることも決まったし、\n何も言うことはないな。",
-          "text": "I'm joining\na top company, so\nI've got no complaints."
+          "text": "I'm joining a top company, so I've got no complaints."
         },
         {
           "offset": "0x32fc",
           "original": "とりあえず二流企業に\n入社も決まったし、\n何も言うことはないな。",
-          "text": "At least I'm joining\na mid-tier company,\nso I've got no complaints."
+          "text": "At least I'm joining a mid-tier company, so I've got no complaints."
         },
         {
           "offset": "0x333c",
           "original": "とりあえず三流企業に\n入社も決まった。",
-          "text": "At least I'm joining\na low-tier company."
+          "text": "At least I'm joining a low-tier company."
         },
         {
           "offset": "0x3364",
           "original": "{M}は残念ながら\n不合格だったが、",
-          "text": "{M} sadly\ndidn't pan out, but"
+          "text": "Sadly, {M} didn't pan out."
         },
         {
           "offset": "0x3384",
           "original": "自分の才能を\n伸ばすために\n専門学校に\n進むことにした。",
-          "text": "To develop my talents,\nI've decided\nto go to\na trade school."
+          "text": "To develop my talents, I've decided to go to a trade school."
         },
         {
           "offset": "0x33bc",
           "original": "俺の余分な知識を\n利用して、\n知り会いのつてで\nマスコミ関係の\n仕事につこうと思う。",
-          "text": "I'll put all my\nuseless trivia to use\nand, through a contact,\nget a job\nin the media."
+          "text": "I plan to put my useless trivia to use and get a media job through someone I know."
         },
         {
           "offset": "0x3410",
           "original": "街でスカウトされて\n芸能界の道に\n進むことになった。",
-          "text": "A scout spotted me\nin town, so I'm going\ninto show business."
+          "text": "A scout spotted me in town, so I'm going into show business."
         },
         {
           "offset": "0x3444",
           "original": "俺の根性が\n認められたのか\n防衛隊に勧誘され、\n行くことに決めた。",
-          "text": "Perhaps for my guts,\nI was recruited by\nthe Defense Force,\nand I've decided to go."
+          "text": "Maybe they saw I had guts: the Defense Force recruited me, and I've decided to go."
         },
         {
           "offset": "0x3484",
           "original": "とりあえず、\nあと一年頑張って\n来年また\n受験しようと思う。",
-          "text": "For now, I'll study hard\nfor one more year\nand retake the exams\nnext year."
+          "text": "For now, I'll study hard for one more year and retake the exams next year."
         },
         {
           "offset": "0x34c0",
           "original": "とりあえず、\nやることが決まるまで\nフリーターでも\nしていこうと思う。",
-          "text": "For now, until I know\nwhat I want to do,\nI'll just\nwork part-time."
+          "text": "For now, until I know what I want to do, I'll just work part-time."
         },
         {
           "offset": "0x3504",
           "original": "この学校の伝説が\n永遠に\n語り継がれるように、\n俺達二人の愛も、\n永遠なのだから…。",
-          "text": "Just as this school's legend\nwill be passed down\nfor all time,\nour love, too,\nwill last forever..."
+          "text": "Just as this school's legend will be passed down for all time, our love, too, will last forever..."
         },
         {
           "offset": "0x39e8",
           "original": "そういえば、優美は\n同じ学校に通うため\n勉強を頑張っている。",
-          "text": "Oh, and Yumi is\nstudying hard to get\ninto my school."
+          "text": "Oh, and Yumi is studying hard to get into my school."
         },
         {
           "offset": "0x3a24",
           "original": "そういえば、優美は\n同じ会社に通うため\n頑張っている。",
-          "text": "Oh, and Yumi is\nworking hard to join\nmy company."
+          "text": "Oh, and Yumi is working hard to join my company."
         },
         {
           "offset": "0x3a5c",
           "original": "そういえば、優美は\n会えなくて寂しいって\n泣いてたな…。\n俺も、ちょっと\n寂しいけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and Yumi cried\nthat she'd be lonely\nwithout me...\nI'll be a little\nlonely too, but\nI know\nshe'll wait for me."
+          "text": "Oh, and Yumi cried that she'd be lonely without me... I'll be a little lonely too, but I know she'll wait for me."
         },
         {
           "offset": "0x3acc",
           "original": "そういえば、優美は\n俺が有名になったら\n会えなくなるかも\nしれないって、\n悲しそうにしてた。\nでも、心配は\nいらないと思う。",
-          "text": "Oh, and Yumi looked sad,\nsaying that if I\ngot famous, we\nmight not get to see\neach other anymore.\nBut I don't think\nshe needs to worry."
+          "text": "Oh, and Yumi looked sad, saying that if I got famous, we might not get to see each other anymore. But I don't think she needs to worry."
         },
         {
           "offset": "0x3b44",
           "original": "そういえば、優美は\n一緒に受験が\nできるって\nよろこんでたな。\n少しぐらい、\nなぐめてくれても\nいいのに…。",
-          "text": "Oh, and Yumi was\nthrilled we'd get to\ntake the exams\ntogether.\nShe could at least\ntry to cheer\nme up a little..."
+          "text": "Oh, and Yumi was thrilled we'd get to take the exams together. She could at least try to cheer me up a little..."
         },
         {
           "offset": "0x3bac",
           "original": "そういえば、優美は\n気楽な生活を\nうらやましがっている\nみたいだった。",
-          "text": "Oh, and Yumi\nseemed jealous\nof my free and easy\nlife."
+          "text": "Oh, and Yumi seemed jealous of my free and easy life."
         },
         {
           "offset": "0x3bf0",
           "original": "まだ子供っぽくて\n家に遊びに行くと、\n好雄がうるさいけど、\nいつまでも二人で\n歩んでいける。",
-          "text": "She's still childish,\nand Yoshio's a pain\nwhen I visit, but\nwe can walk through life\ntogether, always."
+          "text": "She's still childish, and Yoshio's a pain when I visit, but we can walk through life together, always."
         },
         {
           "offset": "0x3c4c",
           "original": "優美はまだ高校生\nだから、\n彼女の進路のために、\nできるかぎりの\n応援を\nしていこうと思う。",
-          "text": "Yumi's still in\nhigh school, so\nI'm going to back her\nall I can\nas she chooses\nher path."
+          "text": "Yumi's still in high school, so I'm going to back her all I can as she chooses her path."
         },
         {
           "offset": "0x3dbc",
           "original": "そういえば、見晴は\n俺と同じ進路だった。\nいつのまに、\n調べてたんだろう…。",
-          "text": "Oh, and Miharu\nchose the same path as me.\nWhen did she\nfind that out...?"
+          "text": "Oh, and Miharu chose the same path as me. When did she find that out...?"
         },
         {
           "offset": "0x3e08",
           "original": "そういえば、見晴は\n一流大学に\n通うことになった。\n本当は、同じ進路に\n進みたかった\nみたいだけど、\nさすがに\n駄目だったみたいだ。",
-          "text": "Oh, and Miharu\nis going to\na top college.\nApparently she wanted\nto follow my path,\nbut of course,\nthat didn't\nwork out."
+          "text": "Oh, and Miharu is going to a top college. Apparently she wanted to follow my path, but of course, that didn't work out."
         },
         {
           "offset": "0x3e88",
           "original": "そういえば、見晴は\n一流大学に\n通うことになった。\n本当は、一緒に\nついてきたかった\nみたいだけど、\nきっと、\n待っていてくれる。",
-          "text": "Oh, and Miharu\nis going to\na top college.\nApparently she wanted\nto come along\nwith me, but\nI know\nshe'll wait for me."
+          "text": "Oh, and Miharu is going to a top college. Apparently she wanted to come along with me, but I know she'll wait for me."
         },
         {
           "offset": "0x3f04",
           "original": "そういえば、見晴も\n同じ予備校だった。\nでも、彼女って\n頭いいんだよなぁ…。",
-          "text": "Oh, and Miharu\nis at my cram school too.\nThing is,\nshe's really smart..."
+          "text": "Oh, and Miharu is at my cram school too. Thing is, she's really smart..."
         },
         {
           "offset": "0x3f50",
           "original": "そういえば、見晴も\n同じくフリーターで、\n一緒に、アルバイトを\n探している。",
-          "text": "Oh, and Miharu's\nworking part-time too,\nand we're looking\nfor jobs together."
+          "text": "Oh, and Miharu's working part-time too, and we're looking for jobs together."
         },
         {
           "offset": "0x3f9c",
           "original": "彼女とは\nお互いに、まだ\n理解しあえてないけど\nいつまでも二人で\n歩んでいける。",
-          "text": "She and I\nstill don't quite\nunderstand each other, but\nwe can walk through life\ntogether, always."
+          "text": "She and I still don't quite understand each other, but we can walk through life together, always."
         }
       ]
     }
