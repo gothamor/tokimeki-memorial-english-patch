@@ -750,19 +750,23 @@ draw_keycap :: (x: float, y: float, key: string, what: string) -> float {
     return kw + 7 * S + ww;
 }
 
-// A step's mark: a Windows 95 check box, ticked when done, and while the
-// step runs Aqua's spinner instead.
+// A step's mark, a status and not a control (a check box read as
+// clickable): done is a green disc with a white tick, like the disc line's
+// badge; to do, a small grey dot; while the step runs, Aqua's spinner.
 Step_State :: enum u8 { TODO; RUNNING; DONE; }
 
 draw_step_mark :: (cx: float, cy: float, state: Step_State, on_dark := false) {
     S := ui_scale();
-    if state == .RUNNING {
+    if state == {
+      case .RUNNING;
         draw_spinner(cx, cy, 8 * S, ifx on_dark then rgb(0xFFFFFF) else Desk.ink);
-        return;
+      case .DONE;
+        r := 8.5 * S;
+        draw_circle(cx, cy, r, rgb(0x4CBF7A));
+        draw_shape(.CHECK, .{cx - r + 4 * S, cy - r + 4 * S, 2 * r - 8 * S, 2 * r - 8 * S}, .{fill = rgb(0xFFFFFF), p1 = 1.2 * S});
+      case .TODO;
+        draw_circle(cx, cy, 3.5 * S, ifx on_dark then rgb(0xFFFFFF, 0.7) else with_alpha(Desk.ink_dim, 0.6));
     }
-    box := Rect.{cx - 7.5 * S, cy - 7.5 * S, 15 * S, 15 * S};
-    draw_field(box, rgb(0xFFFFFF));
-    if state == .DONE  draw_shape(.CHECK, inset(box, 2.5 * S), .{fill = Desk.ink, p1 = 1.2 * S});
 }
 
 // Aqua's spinner: twelve spokes, the darkest one going round.

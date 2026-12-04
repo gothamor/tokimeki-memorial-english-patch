@@ -628,7 +628,7 @@ disc_line :: () -> string {
     return tprint("% (%)", name, kind);
 }
 
-// A step of the build checklist: its check box, a title and a note.
+// A step of the build checklist: its status mark, a title and a note.
 checklist_row :: (c: Rect, y: float, state: Step_State, title: string, note: string) -> float {
     S := ui_scale();
     draw_step_mark(c.x + 10 * S, y + 10 * S, state);

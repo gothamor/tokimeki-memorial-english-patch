@@ -351,7 +351,7 @@ it's dropped on.
 | Screen | |
 |---|---|
 | Choose your game | The patcher's drop zone and found list; an English copy is usable too (the port reads both) |
-| Build for your PC / Time for an update | The disc; a checklist: build tools (installed, or "52 MB, fetched once") and the game (not built, or out of date because the English patch changed); *Build the PC version* |
+| Build for your PC / Time for an update | The disc; a checklist with status marks, not check boxes (a box looked clickable; `draw_step_mark` in `look.jai`: green tick done, grey dot to do, spinner running, the same on the Building list): build tools (installed, or "52 MB, fetched once") and the game (not built, or out of date because the English patch changed); *Build the PC version* |
 | Building | Stage, percent and bar: downloading the tools (bytes), reading, finding functions, writing C, compiling *n of m pieces*, linking; cores and time; Cancel |
 | Ready to play | Display (a drop-down of every CRT preset of the PC version, `CRT_PRESET_TITLES` in `present_d3d11.jai`, with the chosen one's description under it; passed as `--crt`), the controls, *Play*, *Import memory card...* (a .mcd/.mcr/.gme into card 1, the old one kept as `.bak`), *Saves folder*, *Rebuild* (deletes the objects first) |
 | Playing | While the game's process runs; the launcher minimizes itself and comes back when the game ends |
