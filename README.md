@@ -372,6 +372,7 @@ keep the patched game bootable are in [AGENTS.md](AGENTS.md).
 | [docs/testing.md](docs/testing.md) | Verifying in an isolated, scriptable DuckStation, with GDB tracing and VRAM dumps |
 | [docs/native-app.md](docs/native-app.md) | The native app for Windows, macOS and Linux (`app/`): patch bundle, build, engine, renderer and design |
 | [docs/native-port.md](docs/native-port.md) | The native PC version (`native/`): the game recompiled to C from your disc, no emulator |
+| [docs/releasing.md](docs/releasing.md) | CI, and how a GitHub release is built (self-hosted runner for the Jai build) and drafted |
 
 | Path | Purpose |
 |---|---|

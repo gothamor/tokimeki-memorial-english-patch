@@ -11,6 +11,7 @@ the patcher or the translation. The detailed knowledge lives in `docs/`:
 | [docs/testing.md](docs/testing.md) | How to verify a patch in an emulator: isolated DuckStation, input driver, GDB tracing, VRAM dumps |
 | [docs/native-app.md](docs/native-app.md) | The native app for Windows, macOS and Linux (`app/`, Jai; D3D11, Metal or Vulkan): the `.tkp` patch bundle, build, engine, renderer, design, the `.app` |
 | [docs/native-port.md](docs/native-port.md) | The native PC port in progress (`native/`, Jai runtime + game code recompiled to C on the player's PC, no emulation): decisions, architecture, phases, status |
+| [docs/releasing.md](docs/releasing.md) | CI (`.github/workflows/ci.yml`) and releases (`release.yml`, `tools/release/build_windows.ps1`): the Jai build on a self-hosted runner, draft releases |
 
 **When you learn something new about the game, write it into `docs/` in the same
 change.** Record addresses, offsets, and how you found them. That's the only

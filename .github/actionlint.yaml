@@ -1,0 +1,4 @@
+# For actionlint: the self-hosted runner that has the Jai compiler (docs/releasing.md).
+self-hosted-runner:
+  labels:
+    - jai

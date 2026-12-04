@@ -1,0 +1,43 @@
+# The Python patcher's tests on GitHub's own machines, on every push and pull
+# request. No disc there: the tests that need it skip themselves, and
+# test_bundle.py still fails if app/data/english.tkp is stale.
+#
+# The Windows app needs the Jai compiler, which GitHub's machines don't have:
+# it's built by release.yml on the self-hosted runner (docs/releasing.md).
+
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04,   python: '3.8' }   # the oldest the README promises
+          - { os: ubuntu-latest,  python: '3.x' }
+          - { os: windows-latest, python: '3.x' }
+          - { os: macos-latest,   python: '3.x' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -m unittest discover tests
+      - name: The patcher starts
+        run: python -m tokipatch --help

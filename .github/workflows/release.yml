@@ -1,0 +1,132 @@
+# Builds the Windows app and drafts a GitHub release (docs/releasing.md).
+#
+#   - Push a tag vX.Y.Z (matching APP_VERSION in app/src/version.jai): build,
+#     test, and a DRAFT release with TokimekiPatcher.exe, tokipatch-cli.exe
+#     and SHA256SUMS.txt. Nothing is public until someone presses Publish on
+#     the draft.
+#   - Run it by hand (Actions > Release > Run workflow) with no tag: only
+#     build and test; the executables are kept as the run's artifact. With an
+#     existing tag: the same as pushing it.
+#
+# The Jai compiler is in a private beta and isn't redistributable, so the
+# build runs on a self-hosted runner (the developer's PC, labelled "jai");
+# everything else runs on GitHub's machines. A run waits in the queue until
+# that runner is started.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to draft a release for (e.g. v0.1.0). Leave empty to only build and test.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Version and Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref || inputs.tag || github.sha }}
+      - id: tag
+        name: The tag matches APP_VERSION
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+        run: |
+          version=$(sed -n 's/^APP_VERSION :: "\(.*\)";.*/\1/p' app/src/version.jai)
+          [ -n "$version" ] || { echo "::error::APP_VERSION not found in app/src/version.jai"; exit 1; }
+          echo "APP_VERSION $version, tag '${TAG}'"
+          if [ -n "$TAG" ] && [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG doesn't match APP_VERSION $version (expected v$version)"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Python unit tests
+        run: python -m unittest discover tests
+
+  build:
+    name: Build the Windows app (self-hosted, Jai)
+    needs: prepare
+    runs-on: [self-hosted, Windows, X64, jai]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag || github.sha }}
+          clean: true
+      - name: Build and test
+        shell: cmd
+        # TOKI_CUE, if the runner sets it (its .env file), adds the byte-for-
+        # byte check against the Python patcher; the patched game stays in a
+        # temp folder on the runner and is deleted.
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\release\build_windows.ps1 -Out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-windows-x64
+          path: |
+            dist/TokimekiPatcher.exe
+            dist/tokipatch-cli.exe
+            dist/SHA256SUMS.txt
+            dist/*.pdb
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Draft the GitHub release
+    needs: [prepare, build]
+    if: needs.prepare.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-windows-x64
+          path: dist
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          sed "s/{{VERSION}}/${VERSION}/g" .github/release-notes.md > notes.md
+          { echo; echo '### SHA-256'; echo; echo '```'; tr -d '\r' < dist/SHA256SUMS.txt; echo '```'; } >> notes.md
+          files=(dist/TokimekiPatcher.exe dist/tokipatch-cli.exe dist/SHA256SUMS.txt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" != "true" ]; then
+              echo "::error::Release $TAG is already published; not changing it."
+              exit 1
+            fi
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" "${files[@]}" --draft --verify-tag \
+              --title "Tokimeki Memorial English Patch ${TAG}" \
+              --notes-file notes.md --generate-notes
+          fi
+          echo "Draft ready: $(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
