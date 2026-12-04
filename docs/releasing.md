@@ -5,7 +5,7 @@ How a GitHub release is made (prepared 2026-12-04; nothing released yet).
 | File | What it does |
 |---|---|
 | `.github/workflows/ci.yml` | Every push and pull request, on GitHub's machines: `python -m unittest discover tests` on Python 3.8 (Ubuntu 22.04) and the latest 3.x on Ubuntu, Windows and macOS, then `python -m tokipatch --help`. There's no disc there: the 12 disc tests skip, and `test_bundle.py` still fails if `app/data/english.tkp` is stale. |
-| `.github/workflows/release.yml` | A pushed `v*` tag, or run by hand: checks the tag against `APP_VERSION`, runs the Python tests, builds and tests the Windows app on the self-hosted runner, then makes a **draft** release with `TokimekiPatcher.exe`, `tokipatch-cli.exe` and `SHA256SUMS.txt`. |
+| `.github/workflows/release.yml` | A pushed `v*` tag, or run by hand: checks the tag against `APP_VERSION`, runs the Python tests, builds and tests the Windows app on the self-hosted runner, then makes a **draft** release with `TokimekiPatcher.exe` and `SHA256SUMS.txt`. `tokipatch-cli.exe` is built too, for the checks below, but isn't released (the user's call, 2026-12-04). |
 | `.github/release-notes/vX.Y.md` | A version's release notes, when written (`v1.0.md`); otherwise `.github/release-notes.md`, the general ones. `{{VERSION}}` is filled in; the checksums and GitHub's list of changes are added after it. |
 | `tools/release/build_windows.ps1` | The Windows build the workflow runs, and the same by hand: build, the Jai tests, the version check, the comparison with the Python patcher when the disc is there, the checksums. |
 
@@ -71,9 +71,9 @@ code off the PC.
 
 Start the runner, then **Actions ▸ Release ▸ Run workflow**, leaving *tag*
 empty. It runs everything except the release: the version check, the
-Python tests, the build and the Jai tests. The executables are kept for 14
+Python tests, the build and the Jai tests. The app is kept for 14
 days as the run's artifact (`TokimekiPatcher-<version>-windows-x64`, with
-the `.pdb`s).
+its `.pdb`).
 
 The same without GitHub:
 
@@ -83,7 +83,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/build_windows.
 
 What the script checks:
 
-- the release build of both executables, into `dist/` (not `app/build/`,
+- the release build of the app (and of the CLI, for the checks), into `dist/` (not `app/build/`,
   so it works while the launcher there is open);
 - `engine_test`, `crt_test`, `settings_test`, `save_test` and
   `pictures_test`;

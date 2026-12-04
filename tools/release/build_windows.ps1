@@ -7,7 +7,8 @@
 # self-hosted runner, the one machine with the Jai compiler; it works the same
 # by hand (docs/releasing.md). What it does:
 #
-#   1. jai app/build.jai - out=<Out>: TokimekiPatcher.exe and tokipatch-cli.exe
+#   1. jai app/build.jai - out=<Out>: TokimekiPatcher.exe, the one file
+#      released, and tokipatch-cli.exe, built only for the checks in 3 and 4
 #      (release build, the bundle app/data/english.tkp embedded).
 #   2. The Jai tests: app/tests/*_test.jai, and native/tests/recomp_test.jai
 #      when clang is found (PATH, TKN_CLANG_DIR, or the launcher's download in
@@ -17,7 +18,7 @@
 #      tokipatch-cli.exe patch it into a temp folder and the outputs must be
 #      byte-identical. The patched game is deleted afterwards and never
 #      leaves the machine; only the hashes are printed.
-#   5. <Out>\SHA256SUMS.txt for the two executables.
+#   5. <Out>\SHA256SUMS.txt for TokimekiPatcher.exe.
 
 param(
     [string]$Out = "dist",
@@ -127,7 +128,7 @@ if ($Cue) {
 }
 
 # --- 5. Checksums
-$sums = foreach ($f in 'TokimekiPatcher.exe', 'tokipatch-cli.exe') {
+$sums = foreach ($f in @('TokimekiPatcher.exe')) {
     "{0}  {1}" -f (Get-Sha256 (Join-Path $outDir $f)), $f
 }
 Set-Content -Path (Join-Path $outDir 'SHA256SUMS.txt') -Value $sums -Encoding ascii

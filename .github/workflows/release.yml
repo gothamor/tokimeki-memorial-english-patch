@@ -1,8 +1,8 @@
 # Builds the Windows app and drafts a GitHub release (docs/releasing.md).
 #
 #   - Push a tag vX.Y.Z (matching APP_VERSION in app/src/version.jai): build,
-#     test, and a DRAFT release with TokimekiPatcher.exe, tokipatch-cli.exe
-#     and SHA256SUMS.txt. Nothing is public until someone presses Publish on
+#     test, and a DRAFT release with TokimekiPatcher.exe and SHA256SUMS.txt
+#     (the CLI is built only for the build's own checks, not released). Nothing is public until someone presses Publish on
 #     the draft.
 #   - Run it by hand (Actions > Release > Run workflow) with no tag: only
 #     build and test; the executables are kept as the run's artifact. With an
@@ -85,9 +85,8 @@ jobs:
           name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-windows-x64
           path: |
             dist/TokimekiPatcher.exe
-            dist/tokipatch-cli.exe
+            dist/TokimekiPatcher.pdb
             dist/SHA256SUMS.txt
-            dist/*.pdb
           if-no-files-found: error
           retention-days: 14
 
@@ -120,7 +119,7 @@ jobs:
           echo "Release notes from $src"
           sed "s/{{VERSION}}/${VERSION}/g" "$src" > notes.md
           { echo; echo '### SHA-256'; echo; echo '```'; tr -d '\r' < dist/SHA256SUMS.txt; echo '```'; } >> notes.md
-          files=(dist/TokimekiPatcher.exe dist/tokipatch-cli.exe dist/SHA256SUMS.txt)
+          files=(dist/TokimekiPatcher.exe dist/SHA256SUMS.txt)
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" != "true" ]; then
               echo "::error::Release $TAG is already published; not changing it."
