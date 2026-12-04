@@ -5,11 +5,27 @@ How a GitHub release is made (prepared 2026-12-04; nothing released yet).
 | File | What it does |
 |---|---|
 | `.github/workflows/ci.yml` | Every push and pull request, on GitHub's machines: `python -m unittest discover tests` on Python 3.8 (Ubuntu 22.04) and the latest 3.x on Ubuntu, Windows and macOS, then `python -m tokipatch --help`. There's no disc there: the 12 disc tests skip, and `test_bundle.py` still fails if `app/data/english.tkp` is stale. |
-| `.github/workflows/release.yml` | A pushed `v*` tag, or run by hand: checks the tag against `APP_VERSION`, runs the Python tests, builds and tests the Windows app on the self-hosted runner, then makes a **draft** release with `TokimekiPatcher.exe` and `SHA256SUMS.txt`. `tokipatch-cli.exe` is built too, for the checks below, but isn't released (the user's call, 2026-12-04). |
+| `.github/workflows/release.yml` | A pushed `v*` tag, or run by hand: checks the tag against `APP_VERSION`, runs the Python tests, builds and tests the app on the self-hosted runners (Windows x64; macOS arm64 and x86_64 on one Mac; Linux x86-64), then makes a **draft** release with the four packages and one `SHA256SUMS.txt`. |
 | `.github/release-notes/vX.Y.md` | A version's release notes, when written (`v1.0.md`); otherwise `.github/release-notes.md`, the general ones. `{{VERSION}}` is filled in; the checksums and GitHub's list of changes are added after it. |
-| `tools/release/build_windows.ps1` | The Windows build the workflow runs, and the same by hand: build, the Jai tests, the version check, the comparison with the Python patcher when the disc is there, the checksums. |
+| `tools/release/build_windows.ps1` | The Windows build the workflow runs, and the same by hand. |
+| `tools/release/build_posix.sh` | The macOS and Linux build the workflow runs, and the same by hand. |
+| `.github/actionlint.yaml` | Tells actionlint about the runners' `jai` label. |
 
-## Why a self-hosted runner
+What a release holds:
+
+| Package | Made by |
+|---|---|
+| `TokimekiPatcher.exe` | `jai app/build.jai` on Windows |
+| `TokimekiPatcher-macos-arm64.zip` | `jai app/build.jai` on the Mac: the `.app`, ad-hoc signed, zipped with `ditto` (docs/native-app.md "The `.app` and the release zips") |
+| `TokimekiPatcher-macos-x86_64.zip` | The same with the compiler's x86-64 half under Rosetta (`arch -x86_64 jai-macos`) |
+| `TokimekiPatcher-linux-x86_64.tar.gz` | `jai app/build.jai` on Linux: the app, its icons and a README (`make_release_tarball`) |
+| `SHA256SUMS.txt` | Each build's checksum, joined and checked again by the release job |
+
+`tokipatch-cli` is built on every system for the scripts' checks, but isn't
+released (the user's call, 2026-12-04). The Linux tarball left it out from
+then on; `install_linux.jai` copies the CLI only when it's beside the app.
+
+## Why self-hosted runners
 
 The app is written in Jai, which is in a closed beta: the compiler's
 `Copyright.txt` says it's "for private distribution only" and "not to be
@@ -22,77 +38,102 @@ permission.)
 What runs where:
 
 - **GitHub's machines:** the Python tests (CI and the release's first job)
-  and drafting the release (uploading the files the runner built).
-- **The self-hosted runner** (the PC that has Jai, labelled `jai`): only the
-  `build` job. A release run waits in the queue until the runner is
-  started; a queued job is cancelled by GitHub after 24 hours.
+  and drafting the release (uploading the files the runners built).
+- **Self-hosted runners** (the developer's own machines that have Jai,
+  each labelled `jai`): the builds. A job waits in the queue until its
+  runner is started; GitHub fails a job still queued after 24 hours.
 
-The build needs, on that machine: Jai on `PATH` (or `JAI` set to
-`jai.exe`), the MSVC build tools and a Windows 10 SDK (Jai's linker step
-and `d3d_compiler`), and PowerShell 5.1 (`powershell.exe`, always there).
-Python is needed only for the comparison with the Python patcher. Checked
-2026-12-04 from a fresh clone of the repository (no untracked files): the
-release build takes about 52 s (Jai beta 0.2.032, VS 2019 Build Tools
-14.29, SDK 10.0.19041).
+| Runner | Labels | Needs |
+|---|---|---|
+| Windows PC | `self-hosted, Windows, X64, jai` | Jai on `PATH` (or `JAI`), the MSVC build tools and a Windows 10 SDK, PowerShell 5.1 (always there) |
+| Mac (Apple Silicon) | `self-hosted, macOS, ARM64, jai` | Jai for macOS at `~/bin/jai/bin/jai-macos` (or `JAI`), Xcode's command line tools, Rosetta (for the Intel build). Runs both macOS jobs, one after the other |
+| Linux PC | `self-hosted, Linux, X64, jai` | Jai for Linux at `~/jai/bin/jai-linux` (or `JAI`), `glslc`, clang (for `recomp_test`), binutils (`readelf`, `objdump`) |
 
-## Setting up the runner (once)
+Python 3 is needed only for the comparison with the Python patcher.
+
+The Windows build was checked from a fresh clone on 2026-12-04, after the
+macOS and Linux ports were merged: about 70 s for the build and every test
+(Jai beta 0.2.032, VS 2019 Build Tools 14.29, SDK 10.0.19041). That run
+found `engine_test`'s Shift-JIS cue check failing on Windows: it had been
+added with the Linux port, and it holds only where `os_ansi_to_utf8` falls
+back to Shift-JIS (macOS, Linux), not on a Windows whose ANSI code page
+isn't 932. It's now checked off Windows only. **`build_posix.sh` hasn't
+run yet** (no Mac or Linux machine here): its first run is on those
+runners.
+
+## Setting up the runners (once per machine)
 
 1. GitHub ▸ the repository ▸ **Settings ▸ Actions ▸ Runners ▸ New
-   self-hosted runner** ▸ Windows, x64. Follow its download steps into a
-   folder **outside** this repository (e.g. `C:\actions-runner`).
-2. Configure it with the extra label `jai`:
+   self-hosted runner** ▸ the machine's system and CPU. Follow its download
+   steps into a folder **outside** this repository (e.g.
+   `C:\actions-runner`, `~/actions-runner`).
+2. Configure it with the extra label `jai` (the system and CPU labels are
+   added by GitHub):
 
    ```
-   .\config.cmd --url https://github.com/gothamor/tokimeki-memorial-english-patch --token <token from that page> --labels jai --name toki-pc --unattended
+   ./config.sh --url https://github.com/gothamor/tokimeki-memorial-english-patch --token <token from that page> --labels jai --name toki-mac --unattended
    ```
 
-   Answer **no** to running it as a service.
-3. Optional: the byte-for-byte check against the Python patcher. Add a line
-   to the runner folder's `.env` file:
+   (`.\config.cmd` on Windows; `--name` is anything: `toki-pc`, `toki-mac`,
+   `toki-linux`.) Don't install it as a service.
+3. The compiler: the runner doesn't read shell aliases or your shell's
+   startup files, so if Jai isn't where the table above says, add its path
+   to the runner folder's `.env` file: `JAI=/path/to/jai-linux`.
+4. Optional, and worth it on the Mac and Linux: the byte-for-byte check
+   against the Python patcher. Add to the runner folder's `.env`:
 
    ```
-   TOKI_CUE=D:\path\to\Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue
+   TOKI_CUE=/path/to/Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue
    ```
 
    The patched copies are written to the runner's temp folder and deleted;
-   only their hashes are printed in the log.
-4. **Settings ▸ Actions ▸ General ▸ Fork pull request workflows**: choose
-   **Require approval for all external contributors**. The repository is
-   public, and a pull request can change a workflow to run on the
-   self-hosted runner, which is a real PC. Neither workflow here runs on it
-   for pull requests (only tags and runs started by hand), and the approval
-   keeps it that way.
+   only their names (and on Windows their hashes) are printed in the log.
+5. Once for the repository: **Settings ▸ Actions ▸ General ▸ Fork pull
+   request workflows**: choose **Require approval for all external
+   contributors**. The repository is public, and a pull request can change
+   a workflow to run on a self-hosted runner, which is a real computer.
+   Neither workflow here runs on one for pull requests (only tags and runs
+   started by hand), and the approval keeps it that way.
 
-Start the runner only while releasing (`.\run.cmd` in its folder, Ctrl+C
-to stop). Not leaving it on is the simplest way to keep other people's
-code off the PC.
+Start the runners only while releasing (`./run.sh` or `.\run.cmd` in the
+runner's folder, Ctrl+C to stop). Not leaving them on is the simplest way
+to keep other people's code off those machines.
 
-## Testing the build on GitHub without releasing
+## Testing the builds on GitHub without releasing
 
-Start the runner, then **Actions ▸ Release ▸ Run workflow**, leaving *tag*
-empty. It runs everything except the release: the version check, the
-Python tests, the build and the Jai tests. The app is kept for 14
-days as the run's artifact (`TokimekiPatcher-<version>-windows-x64`, with
-its `.pdb`).
+Start the runners, then **Actions ▸ Release ▸ Run workflow**, leaving *tag*
+empty and ticking the systems to build (all three by default). It runs
+everything except the release: the version check, the Python tests, the
+builds and their tests. Each package is kept for 14 days as the run's
+artifact (`TokimekiPatcher-<version>-windows-x64`, `-macos-arm64`,
+`-macos-x86_64`, `-linux-x86_64`; Windows with its `.pdb`).
 
 The same without GitHub:
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/build_windows.ps1 [-Out dist] [-Cue <game.cue>]
+sh tools/release/build_posix.sh [dist]                 # macOS (Apple Silicon) or Linux
+JAI_ARCH=x86_64 sh tools/release/build_posix.sh dist   # the Intel Mac build, on an Apple Silicon Mac
 ```
 
-What the script checks:
+What the scripts check:
 
-- the release build of the app (and of the CLI, for the checks), into `dist/` (not `app/build/`,
-  so it works while the launcher there is open);
+- the release build of the app and its package (and of the CLI, for the
+  checks), into `dist/` (not `app/build/`, so it works while the copy
+  there is open);
 - `engine_test`, `crt_test`, `settings_test`, `save_test` and
   `pictures_test`;
-- `recomp_test`, when clang is found: on `PATH`, in `TKN_CLANG_DIR`, or in
-  the launcher's download in `%LOCALAPPDATA%\TokimekiNative\toolchain`;
+- `recomp_test`, when a compiler is found: on Windows clang on `PATH`, in
+  `TKN_CLANG_DIR`, or the launcher's download in
+  `%LOCALAPPDATA%\TokimekiNative\toolchain`; on Linux clang; on a Mac,
+  Xcode's;
 - that `tokipatch-cli --version` prints `APP_VERSION`;
-- with `-Cue` or `TOKI_CUE`: that `python -m tokipatch` and
-  `tokipatch-cli --verify` write byte-identical copies;
-- the checksums, in `dist/SHA256SUMS.txt`.
+- macOS: the bundle's executable has only the build's CPU (`lipo -archs`)
+  and its signature verifies; Linux: the programs need only `libc.so.6`
+  and no glibc newer than 2.34 (what the release notes promise);
+- with `-Cue` / `TOKI_CUE`: `python -m tokipatch` and `tokipatch-cli
+  --verify` write byte-identical copies;
+- the checksum, in `dist/SHA256SUMS.txt`.
 
 ## Making a release
 
@@ -101,9 +142,10 @@ What the script checks:
    general notes, and commit.
    If `translation/` or `tokipatch/` changed, regenerate the bundle first
    (`python -m tokipatch.bundle <cue>`); CI fails while it's stale.
-2. Start the runner.
+2. Start the three runners.
 3. Tag and push: `git tag v1.1 && git push github v1.1`. A tag that
-   doesn't match `APP_VERSION` stops the run before the build.
+   doesn't match `APP_VERSION` stops the run before the builds. A release
+   needs all four packages: if one build fails, nothing is drafted.
 4. When the run is green, open the draft (**Releases**, or the link in the
    run's summary), read the notes, and press **Publish**. Until then
    nothing is public.
@@ -113,8 +155,12 @@ to touch a release that's already published (make a new version instead).
 
 ## Not done yet
 
-- Code signing (SmartScreen warns on the unsigned exe; the release notes
-  say how to get past it).
-- The workflows haven't run on GitHub yet. Checked locally only: the
-  script on a fresh clone; the Python tests without the disc on 3.8 and
-  3.15.
+- Code signing and notarization (SmartScreen and Gatekeeper warn; the
+  release notes say how to get past them).
+- The workflows haven't run on GitHub yet, and `build_posix.sh` hasn't run
+  anywhere. Checked locally: `build_windows.ps1` on a fresh clone with the
+  disc; the Python tests without the disc on 3.8 and 3.15; actionlint on
+  the workflows, `sh -n` and shellcheck on `build_posix.sh`.
+- NEXT_STEPS.md lists what's still open before the first macOS and Linux
+  releases (by hand in the live window, the game with the disc on Linux, a
+  real Intel Mac).

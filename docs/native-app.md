@@ -1313,7 +1313,7 @@ building the game (docs/native-port.md "Building the game on Linux").
 
 ```
 jai app/build.jai          # app/build/linux-x86_64/: TokimekiPatcher, tokipatch-cli,
-                           # and TokimekiPatcher-linux-x86_64.tar.gz (both programs, icons, a README)
+                           # and TokimekiPatcher-linux-x86_64.tar.gz (the app, icons, a README; not the CLI)
 jai app/build.jai - cli    # only the command-line tool
 ```
 
@@ -1338,7 +1338,7 @@ Folders (`app_folder`):
   saves.
 - Logs go under `$XDG_STATE_HOME` (`~/.local/state`).
 
-**Installing** copies the program (and the CLI beside it) to
+**Installing** copies the program (and the CLI, when it's beside it: not in a release) to
 `~/.local/share/tokimeki-patcher/`. It then writes:
 - the menu entry `~/.local/share/applications/tokimeki-patcher.desktop`;
 - the icon in eight sizes into the hicolor theme;

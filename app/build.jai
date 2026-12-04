@@ -25,8 +25,9 @@
 // a bundle (Info.plist, the icon, ad-hoc signed), and in release builds
 // TokimekiPatcher-macos-arm64.zip (or -x86_64.zip) with it, for a release.
 // On Linux (no .exe) the release build also writes
-// TokimekiPatcher-linux-x86_64.tar.gz: both programs, the icons and a
-// .desktop file. Building on Linux needs glslc (shaderc) for the shaders.
+// TokimekiPatcher-linux-x86_64.tar.gz: the app, the icons and a README
+// (not the CLI: releases ship only the app). Building on Linux needs glslc
+// (shaderc) for the shaders.
 // The patch bundle app/data/english.tkp is embedded in both; make it with:
 //   python -m tokipatch.bundle <original game.cue>
 // Fonts and shaders are baked into app/.build/gen first (bake.jai).
@@ -218,8 +219,9 @@ build_launcher :: (root: string, output_dir: string, gen_dir: string, release: b
     if written && release && !make_release_tarball(output_dir, gen_dir, cpu)  compiler_report("Making the release archive failed.");
 }
 
-// TokimekiPatcher-linux-x86_64.tar.gz: a folder with both programs, the
-// icons and a README. No .desktop file: one needs the program's absolute
+// TokimekiPatcher-linux-x86_64.tar.gz: a folder with the app, the icons
+// and a README (no CLI: releases ship only the app; install_linux.jai copies
+// the CLI only when it's beside the app). No .desktop file: one needs the program's absolute
 // path, so the app's "Install on this PC" writes it (install_linux.jai).
 make_release_tarball :: (output_dir: string, gen_dir: string, cpu: type_of(CPU)) -> bool {
     arch := ifx cpu == .ARM64 then "arm64" else "x86_64";
@@ -227,7 +229,7 @@ make_release_tarball :: (output_dir: string, gen_dir: string, cpu: type_of(CPU))
     stage := tprint("%/%", output_dir, name);
     run_command("rm", "-rf", stage);
     make_directory_if_it_does_not_exist(tprint("%/icons", stage), recursive = true);
-    for string.["TokimekiPatcher", "tokipatch-cli"] {
+    for string.["TokimekiPatcher"] {
         if !copy_file(tprint("%/%", output_dir, it), tprint("%/%", stage, it))  return false;
         run_command("chmod", "755", tprint("%/%", stage, it));
     }
@@ -254,8 +256,6 @@ Start it with:   ./TokimekiPatcher
 To keep it in your applications menu, open Start > "Install on this PC..."
 in the app. It installs for you only, in ~/.local/share/tokimeki-patcher;
 no password needed. Uninstall it from the same place.
-
-tokipatch-cli is the command-line patcher: ./tokipatch-cli --help
 
 Needs: a 64-bit Linux with glibc 2.34 or later, a Vulkan 1.2 driver
 (Mesa, NVIDIA or AMD), X11 or Wayland. Building the PC version needs

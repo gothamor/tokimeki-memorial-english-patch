@@ -24,8 +24,12 @@ and macOS with `tools/check_os.jai`.
 - everything with the disc: the CLI's output against Python (`cmp`), `tkn
   build` and `run` (the frame against Windows or the Mac), `tkn play` and
   the launcher's `--play` (Esc window, save states, fast-forward, sound);
-- a Windows build and a Mac build of the shared changes (only
-  type-checked);
+- a Mac build of the shared changes (only type-checked). The Windows
+  build was done on 2026-12-04 (docs/releasing.md): the release build and
+  every Jai test pass, the CLI's output is byte-identical to Python's, and
+  the launcher's screens draw; `engine_test`'s Shift-JIS cue check was
+  Linux/macOS-only and is now skipped on Windows. The game itself hasn't
+  been played on Windows since the merge;
 - on a real desktop, by hand: the launcher's window under a real X window
   manager and a Wayland desktop (GNOME, KDE), dropping a `.cue`, an input
   method, the Music Player heard on speakers, a real install into the
@@ -70,8 +74,10 @@ Not covered by this Mac: an Intel or AMD GPU's Metal driver (Rosetta runs
 Apple's GPU). One check on a real Intel Mac before the first Intel release.
 
 **Before the first Mac release**, still open:
-- a Windows build and run of every shared change (M1–M5 were only
-  type-checked with `tools/check_windows.jai`);
+- a Windows run of every shared change (M1–M5 were only type-checked
+  with `tools/check_windows.jai`). Built and tested on Windows 2026-12-04
+  (above, and docs/releasing.md); the game itself not yet played there
+  since the merge;
 - the frame-by-frame comparison with Windows (`tkn run --frames N
   --screenshot`, same frame on both systems);
 - by hand in the live window: the file picker, dropping a `.cue`, Show in

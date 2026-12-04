@@ -1,17 +1,25 @@
-# Builds the Windows app and drafts a GitHub release (docs/releasing.md).
+# Builds the app for Windows, macOS (Apple Silicon and Intel) and Linux, and
+# drafts a GitHub release (docs/releasing.md).
 #
-#   - Push a tag vX.Y.Z (matching APP_VERSION in app/src/version.jai): build,
-#     test, and a DRAFT release with TokimekiPatcher.exe and SHA256SUMS.txt
-#     (the CLI is built only for the build's own checks, not released). Nothing is public until someone presses Publish on
-#     the draft.
+#   - Push a tag vX.Y (matching APP_VERSION in app/src/version.jai): build and
+#     test on every system, then a DRAFT release with
+#       TokimekiPatcher.exe                        Windows x64
+#       TokimekiPatcher-macos-arm64.zip            the .app, Apple Silicon
+#       TokimekiPatcher-macos-x86_64.zip           the .app, Intel
+#       TokimekiPatcher-linux-x86_64.tar.gz        Linux x86-64
+#       SHA256SUMS.txt
+#     The CLI is built only for the builds' own checks, not released.
+#     Nothing is public until someone presses Publish on the draft.
 #   - Run it by hand (Actions > Release > Run workflow) with no tag: only
-#     build and test; the executables are kept as the run's artifact. With an
-#     existing tag: the same as pushing it.
+#     build and test, on the systems ticked; the packages are kept as the
+#     run's artifacts. With an existing tag: the same as pushing it (every
+#     system).
 #
 # The Jai compiler is in a private beta and isn't redistributable, so the
-# build runs on a self-hosted runner (the developer's PC, labelled "jai");
-# everything else runs on GitHub's machines. A run waits in the queue until
-# that runner is started.
+# builds run on self-hosted runners labelled "jai" (the developer's Windows
+# PC, Mac and Linux PC); everything else runs on GitHub's machines. A job
+# waits in the queue until its runner is started. Both macOS builds run on
+# the Mac (Intel under Rosetta).
 
 name: Release
 
@@ -21,9 +29,21 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag to draft a release for (e.g. v1.0). Leave empty to only build and test.'
+        description: 'Existing tag to draft a release for (e.g. v1.0; builds every system). Leave empty to only build and test.'
         required: false
         default: ''
+      windows:
+        description: 'Without a tag: build for Windows'
+        type: boolean
+        default: true
+      macos:
+        description: 'Without a tag: build for macOS (Apple Silicon and Intel)'
+        type: boolean
+        default: true
+      linux:
+        description: 'Without a tag: build for Linux'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -40,6 +60,9 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       version: ${{ steps.tag.outputs.version }}
+      windows: ${{ steps.tag.outputs.windows }}
+      macos: ${{ steps.tag.outputs.macos }}
+      linux: ${{ steps.tag.outputs.linux }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,6 +71,9 @@ jobs:
         name: The tag matches APP_VERSION
         env:
           TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          WANT_WINDOWS: ${{ github.event_name == 'push' || inputs.windows }}
+          WANT_MACOS: ${{ github.event_name == 'push' || inputs.macos }}
+          WANT_LINUX: ${{ github.event_name == 'push' || inputs.linux }}
         run: |
           version=$(sed -n 's/^APP_VERSION :: "\(.*\)";.*/\1/p' app/src/version.jai)
           [ -n "$version" ] || { echo "::error::APP_VERSION not found in app/src/version.jai"; exit 1; }
@@ -56,17 +82,25 @@ jobs:
             echo "::error::Tag $TAG doesn't match APP_VERSION $version (expected v$version)"
             exit 1
           fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # A release needs every system.
+          if [ -n "$TAG" ]; then WANT_WINDOWS=true; WANT_MACOS=true; WANT_LINUX=true; fi
+          {
+            echo "tag=$TAG"
+            echo "version=$version"
+            echo "windows=$WANT_WINDOWS"
+            echo "macos=$WANT_MACOS"
+            echo "linux=$WANT_LINUX"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
       - name: Python unit tests
         run: python -m unittest discover tests
 
-  build:
-    name: Build the Windows app (self-hosted, Jai)
+  windows:
+    name: Windows x64 (self-hosted, Jai)
     needs: prepare
+    if: needs.prepare.outputs.windows == 'true'
     runs-on: [self-hosted, Windows, X64, jai]
     timeout-minutes: 45
     steps:
@@ -90,9 +124,60 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  macos:
+    name: macOS ${{ matrix.arch }} (self-hosted, Jai)
+    needs: prepare
+    if: needs.prepare.outputs.macos == 'true'
+    runs-on: [self-hosted, macOS, ARM64, jai]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # one Mac
+      matrix:
+        arch: [arm64, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag || github.sha }}
+          clean: true
+      - name: Build and test
+        env:
+          JAI_ARCH: ${{ matrix.arch }}
+        run: sh tools/release/build_posix.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-macos-${{ matrix.arch }}
+          path: |
+            dist/TokimekiPatcher-macos-${{ matrix.arch }}.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  linux:
+    name: Linux x86-64 (self-hosted, Jai)
+    needs: prepare
+    if: needs.prepare.outputs.linux == 'true'
+    runs-on: [self-hosted, Linux, X64, jai]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag || github.sha }}
+          clean: true
+      - name: Build and test
+        run: sh tools/release/build_posix.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-linux-x86_64
+          path: |
+            dist/TokimekiPatcher-linux-x86_64.tar.gz
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     name: Draft the GitHub release
-    needs: [prepare, build]
+    needs: [prepare, windows, macos, linux]
     if: needs.prepare.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -104,8 +189,8 @@ jobs:
           ref: ${{ needs.prepare.outputs.tag }}
       - uses: actions/download-artifact@v4
         with:
-          name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-windows-x64
-          path: dist
+          pattern: TokimekiPatcher-${{ needs.prepare.outputs.version }}-*
+          path: artifacts   # one folder per artifact
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,13 +198,24 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
+          mkdir -p dist
+          files=(
+            "artifacts/TokimekiPatcher-${VERSION}-windows-x64/TokimekiPatcher.exe"
+            "artifacts/TokimekiPatcher-${VERSION}-macos-arm64/TokimekiPatcher-macos-arm64.zip"
+            "artifacts/TokimekiPatcher-${VERSION}-macos-x86_64/TokimekiPatcher-macos-x86_64.zip"
+            "artifacts/TokimekiPatcher-${VERSION}-linux-x86_64/TokimekiPatcher-linux-x86_64.tar.gz"
+          )
+          for f in "${files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
+          # One SHA256SUMS.txt for every package, checked against the files.
+          cat artifacts/*/SHA256SUMS.txt | tr -d '\r' | sort -k2 > dist/SHA256SUMS.txt
+          (cd dist && for f in "${files[@]}"; do ln -s "../$f" "$(basename "$f")"; done && sha256sum -c SHA256SUMS.txt)
           # This version's own notes if there are any, else the general ones.
           src=.github/release-notes/v${VERSION}.md
           [ -f "$src" ] || src=.github/release-notes.md
           echo "Release notes from $src"
           sed "s/{{VERSION}}/${VERSION}/g" "$src" > notes.md
-          { echo; echo '### SHA-256'; echo; echo '```'; tr -d '\r' < dist/SHA256SUMS.txt; echo '```'; } >> notes.md
-          files=(dist/TokimekiPatcher.exe dist/SHA256SUMS.txt)
+          { echo; echo '### SHA-256'; echo; echo '```'; cat dist/SHA256SUMS.txt; echo '```'; } >> notes.md
+          files+=(dist/SHA256SUMS.txt)
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" != "true" ]; then
               echo "::error::Release $TAG is already published; not changing it."
