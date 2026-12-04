@@ -1366,6 +1366,11 @@ AppImage `/proc/self/exe` is in the AppImage's read-only mount, so:
 Players need FUSE (`fusermount3`/`fusermount`), not libfuse; without it,
 `--appimage-extract-and-run`.
 
+Checked on 2026-12-04 with the disc (docs/releasing.md "The Linux build
+was checked"): each point above, the patch from inside the mount
+byte-identical to Python's, and a build and a short play from the
+AppImage on Wayland.
+
 Found on the way:
 - **The swapchain extension must be enabled on a device made before the
   window.** `--screenshot` makes one offscreen, and the window may come

@@ -58,9 +58,34 @@ macOS and Linux ports were merged: about 70 s for the build and every test
 found `engine_test`'s Shift-JIS cue check failing on Windows: it had been
 added with the Linux port, and it holds only where `os_ansi_to_utf8` falls
 back to Shift-JIS (macOS, Linux), not on a Windows whose ANSI code page
-isn't 932. It's now checked off Windows only. **`build_posix.sh` hasn't
-run yet** (no Mac or Linux machine here): its first run is on those
-runners.
+isn't 932. It's now checked off Windows only.
+
+The Linux build was checked on 2026-12-04 on the Linux PC (Ubuntu, Intel
+HD 520, clang-20, Jai beta 0.2.032), from `main` at 48208a9 with
+`TOKI_CUE` set: `build_posix.sh` passed every step (the AppImage, 5.6 MB,
+its program identical to the build; the six Jai tests; only `libc.so.6`,
+glibc 2.34 at most; the CLI's output byte-identical to Python's; the
+pinned `appimagetool` and runtime downloaded and their SHA-256 matched).
+The AppImage itself, copied elsewhere and run (an isolated `HOME`):
+- through FUSE and with `--appimage-extract-and-run`: launcher screens
+  drawn offscreen; the mount is released when it quits;
+- `--screen run` from inside the mount: the patched copy byte-identical to
+  `python -m tokipatch`;
+- the disc scan finds a disc in a folder beside the AppImage (`$APPIMAGE`),
+  and not when there's none;
+- `--install --desktop-shortcut` (with `TOKI_INSTALL_TEST`): the program
+  copied out is the build, runs without the AppImage, both desktop entries
+  pass `desktop-file-validate`; reinstall, uninstall, uninstall again
+  (error);
+- live in the private sway (Wayland) of `tools/linux/session.sh`: "Set it
+  up", the found disc, "Build the PC version" (game.so in 219 s on 4
+  cores, the music and pictures extracted), Play (the game started from
+  the mount with `--play`): the attract sequence, the album screen in
+  English, Esc's Game Properties, Quit Game back to the launcher
+  ("Welcome back!"), the launcher closed; in X11 (Xwayland in weston) the
+  launcher's window, remembering the build.
+
+**`build_posix.sh` hasn't run on a Mac yet.**
 
 ## Setting up the runners (once per machine)
 
@@ -158,9 +183,9 @@ to touch a release that's already published (make a new version instead).
 
 - Code signing and notarization (SmartScreen and Gatekeeper warn; the
   release notes say how to get past them).
-- The workflows haven't run on GitHub yet, and `build_posix.sh` and
-  `make_appimage.sh` haven't run anywhere. Checked locally: `build_windows.ps1` on a fresh clone with the
-  disc; the Python tests without the disc on 3.8 and 3.15; actionlint on
+- The workflows haven't run on GitHub yet, and `build_posix.sh` hasn't
+  run on a Mac. Checked locally: `build_windows.ps1` on a fresh clone with the
+  disc; `build_posix.sh` and the AppImage on Linux with the disc (above); the Python tests without the disc on 3.8 and 3.15; actionlint on
   the workflows, `sh -n` and shellcheck on `build_posix.sh`.
 - NEXT_STEPS.md lists what's still open before the first macOS and Linux
   releases (by hand in the live window, the game with the disc on Linux, a

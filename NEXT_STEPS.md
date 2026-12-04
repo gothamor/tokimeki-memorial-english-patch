@@ -12,18 +12,20 @@ and macOS with `tools/check_os.jai`.
 
 | Phase | What | State |
 |---|---|---|
-| L0 | Builds on Linux: `files_posix.jai`'s Linux branches, `process_posix`, `win32_posix`, `crash_posix`; explicit macOS branches; SPIR-V; `tools/check_os.jai` | **Done** 2026-12-03: CLI, `tkn` and 5 app tests build and pass; only libc linked. **Left:** the CLI against Python on the real disc |
+| L0 | Builds on Linux: `files_posix.jai`'s Linux branches, `process_posix`, `win32_posix`, `crash_posix`; explicit macOS branches; SPIR-V; `tools/check_os.jai` | **Done** 2026-12-03: CLI, `tkn` and 5 app tests build and pass; only libc linked. The CLI against Python on the real disc: byte-identical (2026-12-04, `build_posix.sh` with `TOKI_CUE`) |
 | L1 | The game builds as `game.so` with the system's clang (`musttail` test; gcc only from 15) | **Done** 2026-12-03: `recomp_test` passes with clang-20; gcc-13 refused; crash and stall reports. **Left:** `tkn build`/`run` from the disc, the frame against Windows/Mac |
 | L2 | Vulkan renderer, the launcher window on X11 and Wayland | **Done** 2026-12-03: screenshots at 96/192 DPI on Intel and llvmpipe, validation clean; live window in private sway and weston/Xwayland sessions |
 | L3 | ALSA sound, the portal file picker, installing, the tarball | **Done** 2026-12-03: `alsa_test`, the portal and zenity pickers in a private session, install/uninstall in a test folder |
-| L4 | The game's window, Vulkan presenter, overlay, evdev pads, activation tokens | **Done without the disc** 2026-12-03: `window_test` (synthetic frame) on both servers, input and hidden modes. **Left:** `tkn play` and the launcher's `--play` with the game |
+| L4 | The game's window, Vulkan presenter, overlay, evdev pads, activation tokens | **Done** 2026-12-03 without the disc: `window_test` (synthetic frame) on both servers, input and hidden modes. 2026-12-04 with the disc, from the release AppImage in the private sway: the launcher built `game.so` (219 s) and `--play` ran the attract sequence, the album screen, the Esc window and Quit Game. **Left:** `tkn play`, save states, fast-forward, sound heard |
 | L5 | CRT and beam on Vulkan, display-clock pacing, Live Preview | **Done without the disc** 2026-12-03: every TV, the beam's bands and pacing in `window_test`; the Live Preview in screenshots |
 | L6 | Docs, README, AGENTS.md rows | **Done** 2026-12-03 |
 
 **Before the first Linux release**, still open:
-- everything with the disc: the CLI's output against Python (`cmp`), `tkn
-  build` and `run` (the frame against Windows or the Mac), `tkn play` and
-  the launcher's `--play` (Esc window, save states, fast-forward, sound);
+- the rest with the disc: `tkn build` and `run` (the frame against
+  Windows or the Mac), `tkn play`, and in the launcher's `--play` save
+  states, fast-forward and sound (the CLI against Python, a build from the
+  launcher and playing to the album screen were done on 2026-12-04 from
+  the AppImage, docs/releasing.md);
 - a Mac build of the shared changes (only type-checked). The Windows
   build was done on 2026-12-04 (docs/releasing.md): the release build and
   every Jai test pass, the CLI's output is byte-identical to Python's, and
