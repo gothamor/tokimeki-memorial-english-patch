@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag to draft a release for (e.g. v0.1.0). Leave empty to only build and test.'
+        description: 'Existing tag to draft a release for (e.g. v1.0). Leave empty to only build and test.'
         required: false
         default: ''
 
@@ -114,7 +114,11 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          sed "s/{{VERSION}}/${VERSION}/g" .github/release-notes.md > notes.md
+          # This version's own notes if there are any, else the general ones.
+          src=.github/release-notes/v${VERSION}.md
+          [ -f "$src" ] || src=.github/release-notes.md
+          echo "Release notes from $src"
+          sed "s/{{VERSION}}/${VERSION}/g" "$src" > notes.md
           { echo; echo '### SHA-256'; echo; echo '```'; tr -d '\r' < dist/SHA256SUMS.txt; echo '```'; } >> notes.md
           files=(dist/TokimekiPatcher.exe dist/tokipatch-cli.exe dist/SHA256SUMS.txt)
           if gh release view "$TAG" >/dev/null 2>&1; then

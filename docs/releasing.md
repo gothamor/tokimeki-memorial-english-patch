@@ -6,7 +6,7 @@ How a GitHub release is made (prepared 2026-12-04; nothing released yet).
 |---|---|
 | `.github/workflows/ci.yml` | Every push and pull request, on GitHub's machines: `python -m unittest discover tests` on Python 3.8 (Ubuntu 22.04) and the latest 3.x on Ubuntu, Windows and macOS, then `python -m tokipatch --help`. There's no disc there: the 12 disc tests skip, and `test_bundle.py` still fails if `app/data/english.tkp` is stale. |
 | `.github/workflows/release.yml` | A pushed `v*` tag, or run by hand: checks the tag against `APP_VERSION`, runs the Python tests, builds and tests the Windows app on the self-hosted runner, then makes a **draft** release with `TokimekiPatcher.exe`, `tokipatch-cli.exe` and `SHA256SUMS.txt`. |
-| `.github/release-notes.md` | The top of the release notes (`{{VERSION}}` filled in; GitHub's list of changes and the checksums are added after it). |
+| `.github/release-notes/vX.Y.md` | A version's release notes, when written (`v1.0.md`); otherwise `.github/release-notes.md`, the general ones. `{{VERSION}}` is filled in; the checksums and GitHub's list of changes are added after it. |
 | `tools/release/build_windows.ps1` | The Windows build the workflow runs, and the same by hand: build, the Jai tests, the version check, the comparison with the Python patcher when the disc is there, the checksums. |
 
 ## Why a self-hosted runner
@@ -96,11 +96,13 @@ What the script checks:
 
 ## Making a release
 
-1. Update `APP_VERSION` in `app/src/version.jai` (e.g. `0.1.0`) and commit.
+1. Update `APP_VERSION` in `app/src/version.jai` (e.g. `1.1`), write
+   `.github/release-notes/v1.1.md` if the release needs more than the
+   general notes, and commit.
    If `translation/` or `tokipatch/` changed, regenerate the bundle first
    (`python -m tokipatch.bundle <cue>`); CI fails while it's stale.
 2. Start the runner.
-3. Tag and push: `git tag v0.1.0 && git push github v0.1.0`. A tag that
+3. Tag and push: `git tag v1.1 && git push github v1.1`. A tag that
    doesn't match `APP_VERSION` stops the run before the build.
 4. When the run is green, open the draft (**Releases**, or the link in the
    run's summary), read the notes, and press **Publish**. Until then

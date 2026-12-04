@@ -1477,7 +1477,7 @@ dropped on the exe), `--install [--desktop-shortcut] [--quiet]` and
 | `app/src/saves/` | `tokisave.jai`: Tokimeki Memorial's saves on a card, read for the Save Viewer (game-internals §15) |
 | `app/src/music/` | The Music Player's library (`library.jai`, `titles.jai`), copy from the disc (`extract.jai`), playback thread (`player.jai`) and SEQ sequencer (`seq.jai`) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
-| `app/src/version.jai` | `APP_VERSION`, the launcher's version (0.0.1); bump it for each release |
+| `app/src/version.jai` | `APP_VERSION`, the launcher's version (1.0); bump it for each release (docs/releasing.md) |
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |
 | `app/tests/save_test.jai` | The save parser on a card built in the test, and on `.emu/memcard_backup/` when present |
 | `app/tests/crt_test.jai` | The TVs' knobs (every field found, every TV's value in range, keys unique) and the `crt.TV.KEY=VALUE` / `--crt-tweaks` text: one TV's change stays on it, snapping, clamping, skipped input, round trips |
@@ -1675,7 +1675,7 @@ above, in our own words and font:
 | Pastel pink title/options backdrop with blue and pink lettering, scrolling diagonally | Rows of "ときめき" (blue) and "English Patch ♥" (pink) with white outlines, scrolling from the top-right corner to the bottom-left forever at 45°, 16 px/s per axis (`BACKDROP_SPEED`). Offsets wrap at the pattern's repeat (one column across, two rows down), so the loop has no seam. Plus 32 falling cherry blossom petals (`draw_petal`, `sd_petal` in the shader). Each is a rounded teardrop with the sakura's V cleft at the tip: pale at the tip, deeper pink at the base, with a centre vein, a light rim and a thin rose edge line. They rock like pendulums, tumble edge-on and over (showing the paler back), and drift down-left on a gusting breeze. Far ones are smaller, paler and slightly soft; they enter from the top and right edges |
 | Wooden frames around green panels | `draw_wood_frame` (card, dialogue box, version tag): a dark outer edge, an orange band with a light outer and dark inner bevel, carved grooves with three notches down each side post and a line along the rails, and a bright inner lip around a green panel shaded at its edges (`draw_green_panel`) |
 | Gold pill headers ("Menu Mode") | The title tab and primary buttons |
-| The main screen's vertical calendar strip with its teal checker border | The version tag: the launcher's version (`APP_VERSION` in `app/src/version.jai`, now 0.0.1) stacked like the date, "(Ver)" in the weekday slot. Hidden when the window is too narrow |
+| The main screen's vertical calendar strip with its teal checker border | The version tag: the launcher's version (`APP_VERSION` in `app/src/version.jai`, now 1.0) stacked like the date, "(Ver)" in the weekday slot. Hidden when the window is too narrow |
 | The green dialogue box with a speaker label and 「 」 text | "Patcher" talks you through each step, typing at about the game's speed, with a bobbing ▼ |
 | The white pointing-hand cursor | Points at the keyboard-focused item and the main action, bobbing |
 
