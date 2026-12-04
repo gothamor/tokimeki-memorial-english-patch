@@ -91,15 +91,18 @@ needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, Fedora 35 and newer) and
 a Vulkan driver (Mesa 22 or later, or NVIDIA 515 or later). Nothing else is
 linked: the display, sound and desktop libraries are loaded when present.
 
-1. Unpack `TokimekiPatcher-linux-x86_64.tar.gz` and run `TokimekiPatcher`
-   from its folder.
+1. Download `TokimekiPatcher-linux-x86_64.AppImage`, make it executable
+   (`chmod +x`, or Properties → Allow executing as program) and run it. If
+   it says FUSE is missing, install your distribution's `fuse3` package,
+   or start it with `--appimage-extract-and-run`.
 2. Patch your disc on the left side, as on Windows. To play on Linux
    itself, use the right side. It builds the game once with **clang**; if
    it's missing, the app shows your distribution's install command (e.g.
    `sudo apt install clang`). SteamOS and immutable systems (Silverblue,
    Bazzite) aren't supported for playing yet.
-3. Optional: Start → **Install on this PC...** adds it to your desktop's
-   menu (`~/.local/share/tokimeki-patcher/`).
+3. Optional: Start → **Install on this PC...** copies the app out of the
+   AppImage to `~/.local/share/tokimeki-patcher/` and adds it to your
+   desktop's menu.
 
 Saves, settings and the build are kept in `~/.local/share/`
 (`TokimekiPatcher`, `TokimekiNative`). Build it from source with `jai

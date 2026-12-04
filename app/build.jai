@@ -24,10 +24,9 @@
 // On macOS (no .exe) also "Tokimeki Memorial English Patch.app", the app as
 // a bundle (Info.plist, the icon, ad-hoc signed), and in release builds
 // TokimekiPatcher-macos-arm64.zip (or -x86_64.zip) with it, for a release.
-// On Linux (no .exe) the release build also writes
-// TokimekiPatcher-linux-x86_64.tar.gz: the app, the icons and a README
-// (not the CLI: releases ship only the app). Building on Linux needs glslc
-// (shaderc) for the shaders.
+// On Linux (no .exe) the release package, TokimekiPatcher-linux-x86_64.AppImage,
+// is made afterwards by tools/release/make_appimage.sh. Building on Linux
+// needs glslc (shaderc) for the shaders.
 // The patch bundle app/data/english.tkp is embedded in both; make it with:
 //   python -m tokipatch.bundle <original game.cue>
 // Fonts and shaders are baked into app/.build/gen first (bake.jai).
@@ -216,51 +215,11 @@ build_launcher :: (root: string, output_dir: string, gen_dir: string, release: b
         if message.kind == .COMPLETE  break;
     }
     compiler_end_intercept(w);
-    if written && release && !make_release_tarball(output_dir, gen_dir, cpu)  compiler_report("Making the release archive failed.");
+    // The release package, TokimekiPatcher-linux-x86_64.AppImage, is made by
+    // tools/release/make_appimage.sh from this program and gen_dir's icons
+    // (tools/release/build_posix.sh runs both; docs/releasing.md).
+    if written && release  print("For the AppImage: tools/release/make_appimage.sh %\n", output_dir);
 }
-
-// TokimekiPatcher-linux-x86_64.tar.gz: a folder with the app, the icons
-// and a README (no CLI: releases ship only the app; install_linux.jai copies
-// the CLI only when it's beside the app). No .desktop file: one needs the program's absolute
-// path, so the app's "Install on this PC" writes it (install_linux.jai).
-make_release_tarball :: (output_dir: string, gen_dir: string, cpu: type_of(CPU)) -> bool {
-    arch := ifx cpu == .ARM64 then "arm64" else "x86_64";
-    name := tprint("TokimekiPatcher-linux-%", arch);
-    stage := tprint("%/%", output_dir, name);
-    run_command("rm", "-rf", stage);
-    make_directory_if_it_does_not_exist(tprint("%/icons", stage), recursive = true);
-    for string.["TokimekiPatcher"] {
-        if !copy_file(tprint("%/%", output_dir, it), tprint("%/%", stage, it))  return false;
-        run_command("chmod", "755", tprint("%/%", stage, it));
-    }
-    for LINUX_ICON_SIZES  if !copy_file(tprint("%/icon-%.png", gen_dir, it), tprint("%/icons/icon-%.png", stage, it))  return false;
-    readme := replace(README_FILE, "@VERSION@", APP_VERSION);
-    if !write_entire_file(tprint("%/README.txt", stage), readme)  return false;
-    tarball := tprint("%.tar.gz", name);
-    file_delete(tprint("%/%", output_dir, tarball));
-    result := run_command("tar", "-czf", tarball, "--owner=0", "--group=0", name, working_directory = output_dir);
-    run_command("rm", "-rf", stage);
-    if result.exit_code != 0 { print("tar failed\n"); return false; }
-    return true;
-}
-
-// A desktop entry needs the program's full path, which isn't known until
-// the archive is unpacked: the app's own "Install on this PC" writes one
-// (with the icons) where the player keeps it.
-README_FILE :: #string README
-Tokimeki Memorial English Patch @VERSION@ for Linux (x86-64)
-
-Start it with:   ./TokimekiPatcher
-(or double-click TokimekiPatcher in your file manager)
-
-To keep it in your applications menu, open Start > "Install on this PC..."
-in the app. It installs for you only, in ~/.local/share/tokimeki-patcher;
-no password needed. Uninstall it from the same place.
-
-Needs: a 64-bit Linux with glibc 2.34 or later, a Vulkan 1.2 driver
-(Mesa, NVIDIA or AMD), X11 or Wayland. Building the PC version needs
-clang; the app tells you how to install it.
-README
 
 }
 

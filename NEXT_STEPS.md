@@ -39,7 +39,8 @@ and macOS with `tools/check_os.jai`.
 
 **L7, follow-up:**
 - a pinned toolchain download for SteamOS and immutable distros;
-- AppImage packaging;
+- AppImage update information (zsync); the AppImage itself is made since
+  2026-12-04 (`tools/release/make_appimage.sh`);
 - gamescope (Steam Deck);
 - Wayland's text-input-v3;
 - Linux on ARM.

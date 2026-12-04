@@ -16,9 +16,10 @@
 #
 # What it does (release.yml runs it on the self-hosted Mac and Linux runners):
 #   1. jai app/build.jai - out=OUT: the app and its release package,
-#      TokimekiPatcher-macos-<cpu>.zip (the .app, ad-hoc signed) or
-#      TokimekiPatcher-linux-x86_64.tar.gz. The CLI is built too, for the
-#      checks below only.
+#      TokimekiPatcher-macos-<cpu>.zip (the .app, ad-hoc signed; made by the
+#      build) or TokimekiPatcher-linux-x86_64.AppImage (made after it by
+#      make_appimage.sh, which also checks the program inside is the one
+#      built). The CLI is built too, for the checks below only.
 #   2. The Jai tests: app/tests/*_test.jai, and native/tests/recomp_test.jai
 #      when a C compiler is there.
 #   3. The CLI's --version is APP_VERSION.
@@ -49,7 +50,7 @@ Linux)
     arch=$(uname -m)
     [ "$arch" = "aarch64" ] && arch=arm64
     default_jai="$HOME/jai/bin/jai-linux"; path_jai=jai-linux
-    package="TokimekiPatcher-linux-$arch.tar.gz"
+    package="TokimekiPatcher-linux-$arch.AppImage"
     ;;
 *) fail "unsupported system $os (Windows: build_windows.ps1)" ;;
 esac
@@ -85,6 +86,7 @@ mkdir -p "$out"
 rm -rf "${out:?}/$package" "$out/SHA256SUMS.txt" "$out/TokimekiPatcher" "$out/tokipatch-cli" \
        "$out/Tokimeki Memorial English Patch.app"
 jai app/build.jai - "out=$out"
+[ "$os" = Linux ] && sh "$root/tools/release/make_appimage.sh" "$out"
 [ -f "$out/$package" ] || fail "the build didn't write $package"
 
 # --- 2. Tests
@@ -128,7 +130,6 @@ else
         [ "$newer" = "2.34" ] || fail "$p needs glibc $newest (the release promises 2.34)"
         echo "$p: only libc.so.6, glibc $newest at most"
     done
-    tar -tzf "$out/$package" | sed 's/^/  /'
 fi
 
 # --- 5. Same output as the Python patcher (only where the disc is)

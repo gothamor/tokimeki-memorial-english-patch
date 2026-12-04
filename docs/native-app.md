@@ -1312,9 +1312,10 @@ synchronization2 (Mesa 22 and later, NVIDIA 515 and later), and clang for
 building the game (docs/native-port.md "Building the game on Linux").
 
 ```
-jai app/build.jai          # app/build/linux-x86_64/: TokimekiPatcher, tokipatch-cli,
-                           # and TokimekiPatcher-linux-x86_64.tar.gz (the app, icons, a README; not the CLI)
+jai app/build.jai          # app/build/linux-x86_64/: TokimekiPatcher, tokipatch-cli
 jai app/build.jai - cli    # only the command-line tool
+sh tools/release/make_appimage.sh app/build/linux-x86_64
+                           # after a release build: TokimekiPatcher-linux-x86_64.AppImage
 ```
 
 | File | What it does |
@@ -1344,9 +1345,26 @@ Folders (`app_folder`):
 - the icon in eight sizes into the hicolor theme;
 - if asked, a desktop shortcut.
 
-Uninstalling removes them, also from the installed copy itself. The
-release tarball has no `.desktop` file: one needs the program's absolute
-path.
+Uninstalling removes them, also from the installed copy itself.
+
+**The AppImage (2026-12-04).** Linux releases are one
+`TokimekiPatcher-linux-x86_64.AppImage` (the tarball before it was
+dropped, the user's call). `tools/release/make_appimage.sh` makes it after
+a release build: an AppDir with `AppRun` → `usr/bin/TokimekiPatcher`, the
+desktop entry, the icons, then a pinned `appimagetool` (1.9.1) with a
+pinned static type-2 runtime (20251108), both checked by SHA-256; it then
+extracts the program back out and compares it with the build. Inside an
+AppImage `/proc/self/exe` is in the AppImage's read-only mount, so:
+- `os_executable_folder` returns the folder of `$APPIMAGE` (the disc scan
+  looks next to the AppImage, not in the mount);
+- **Installing copies the program out of the mount**, so the installed
+  copy is the plain binary and runs without FUSE; "same build" compares
+  that binary as before;
+- Play starts the game with the program in the mount (`--play`), which
+  stays mounted while the launcher waits for the game.
+
+Players need FUSE (`fusermount3`/`fusermount`), not libfuse; without it,
+`--appimage-extract-and-run`.
 
 Found on the way:
 - **The swapchain extension must be enabled on a device made before the
@@ -1363,7 +1381,7 @@ Found on the way:
 - SteamOS and immutable distros (Silverblue, Bazzite), where clang can't
   be installed as a package: they need a pinned toolchain download like
   Windows';
-- AppImage packaging;
+- AppImage update information (zsync), so AppImageUpdate can update it;
 - gamescope;
 - Wayland's text-input-v3 (an input method on Wayland, for Notepad's
   Japanese);

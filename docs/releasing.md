@@ -9,6 +9,7 @@ How a GitHub release is made (prepared 2026-12-04; nothing released yet).
 | `.github/release-notes/vX.Y.md` | A version's release notes, when written (`v1.0.md`); otherwise `.github/release-notes.md`, the general ones. `{{VERSION}}` is filled in; the checksums and GitHub's list of changes are added after it. |
 | `tools/release/build_windows.ps1` | The Windows build the workflow runs, and the same by hand. |
 | `tools/release/build_posix.sh` | The macOS and Linux build the workflow runs, and the same by hand. |
+| `tools/release/make_appimage.sh` | The Linux AppImage, from a release build (`build_posix.sh` runs it). |
 | `.github/actionlint.yaml` | Tells actionlint about the runners' `jai` label. |
 
 What a release holds:
@@ -18,12 +19,12 @@ What a release holds:
 | `TokimekiPatcher.exe` | `jai app/build.jai` on Windows |
 | `TokimekiPatcher-macos-arm64.zip` | `jai app/build.jai` on the Mac: the `.app`, ad-hoc signed, zipped with `ditto` (docs/native-app.md "The `.app` and the release zips") |
 | `TokimekiPatcher-macos-x86_64.zip` | The same with the compiler's x86-64 half under Rosetta (`arch -x86_64 jai-macos`) |
-| `TokimekiPatcher-linux-x86_64.tar.gz` | `jai app/build.jai` on Linux: the app, its icons and a README (`make_release_tarball`) |
+| `TokimekiPatcher-linux-x86_64.AppImage` | `jai app/build.jai` on Linux, then `make_appimage.sh`: the app, its desktop entry and icons in an AppImage, made with a pinned `appimagetool` 1.9.1 and static type-2 runtime 20251108 (SHA-256 checked, cached in `~/.cache/tokimeki-release/`); the program is extracted back out and compared with the build (docs/native-app.md "The AppImage") |
 | `SHA256SUMS.txt` | Each build's checksum, joined and checked again by the release job |
 
 `tokipatch-cli` is built on every system for the scripts' checks, but isn't
-released (the user's call, 2026-12-04). The Linux tarball left it out from
-then on; `install_linux.jai` copies the CLI only when it's beside the app.
+released (the user's call, 2026-12-04). Linux releases are an AppImage,
+not a tarball (also the user's call, 2026-12-04).
 
 ## Why self-hosted runners
 
@@ -47,7 +48,7 @@ What runs where:
 |---|---|---|
 | Windows PC | `self-hosted, Windows, X64, jai` | Jai on `PATH` (or `JAI`), the MSVC build tools and a Windows 10 SDK, PowerShell 5.1 (always there) |
 | Mac (Apple Silicon) | `self-hosted, macOS, ARM64, jai` | Jai for macOS at `~/bin/jai/bin/jai-macos` (or `JAI`), Xcode's command line tools, Rosetta (for the Intel build). Runs both macOS jobs, one after the other |
-| Linux PC | `self-hosted, Linux, X64, jai` | Jai for Linux at `~/jai/bin/jai-linux` (or `JAI`), `glslc`, clang (for `recomp_test`), binutils (`readelf`, `objdump`) |
+| Linux PC | `self-hosted, Linux, X64, jai` | Jai for Linux at `~/jai/bin/jai-linux` (or `JAI`), `glslc`, clang (for `recomp_test`), binutils (`readelf`, `objdump`), `curl` and `sha256sum` (the AppImage tools are downloaded once) |
 
 Python 3 is needed only for the comparison with the Python patcher.
 
@@ -119,7 +120,7 @@ JAI_ARCH=x86_64 sh tools/release/build_posix.sh dist   # the Intel Mac build, on
 What the scripts check:
 
 - the release build of the app and its package (and of the CLI, for the
-  checks), into `dist/` (not `app/build/`, so it works while the copy
+  checks; on Linux the AppImage, whose program must be the one built), into `dist/` (not `app/build/`, so it works while the copy
   there is open);
 - `engine_test`, `crt_test`, `settings_test`, `save_test` and
   `pictures_test`;
@@ -157,8 +158,8 @@ to touch a release that's already published (make a new version instead).
 
 - Code signing and notarization (SmartScreen and Gatekeeper warn; the
   release notes say how to get past them).
-- The workflows haven't run on GitHub yet, and `build_posix.sh` hasn't run
-  anywhere. Checked locally: `build_windows.ps1` on a fresh clone with the
+- The workflows haven't run on GitHub yet, and `build_posix.sh` and
+  `make_appimage.sh` haven't run anywhere. Checked locally: `build_windows.ps1` on a fresh clone with the
   disc; the Python tests without the disc on 3.8 and 3.15; actionlint on
   the workflows, `sh -n` and shellcheck on `build_posix.sh`.
 - NEXT_STEPS.md lists what's still open before the first macOS and Linux

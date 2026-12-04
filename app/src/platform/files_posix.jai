@@ -335,8 +335,15 @@ os_executable_path :: () -> string {
     return copy_temporary_string(to_string(buffer.data));
 }
 
-// The folder holding this executable.
+// The folder holding this executable. From an AppImage, the folder holding
+// the .AppImage file (the runtime sets APPIMAGE to its path): the executable
+// itself is inside the AppImage's read-only mount, which is no place to look
+// for the player's disc (scan.jai) or a bundle beside it (patch.jai).
 os_executable_folder :: () -> string {
+    #if OS == .LINUX {
+        appimage := getenv("APPIMAGE");
+        if appimage && appimage[0] == #char "/"  return path_parent(copy_temporary_string(to_string(appimage)));
+    }
     path := os_executable_path();
     if !path.count  return ".";
     return path_parent(path);

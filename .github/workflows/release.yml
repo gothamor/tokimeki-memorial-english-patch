@@ -6,7 +6,7 @@
 #       TokimekiPatcher.exe                        Windows x64
 #       TokimekiPatcher-macos-arm64.zip            the .app, Apple Silicon
 #       TokimekiPatcher-macos-x86_64.zip           the .app, Intel
-#       TokimekiPatcher-linux-x86_64.tar.gz        Linux x86-64
+#       TokimekiPatcher-linux-x86_64.AppImage      Linux x86-64
 #       SHA256SUMS.txt
 #     The CLI is built only for the builds' own checks, not released.
 #     Nothing is public until someone presses Publish on the draft.
@@ -170,7 +170,7 @@ jobs:
         with:
           name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-linux-x86_64
           path: |
-            dist/TokimekiPatcher-linux-x86_64.tar.gz
+            dist/TokimekiPatcher-linux-x86_64.AppImage
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
@@ -203,7 +203,7 @@ jobs:
             "artifacts/TokimekiPatcher-${VERSION}-windows-x64/TokimekiPatcher.exe"
             "artifacts/TokimekiPatcher-${VERSION}-macos-arm64/TokimekiPatcher-macos-arm64.zip"
             "artifacts/TokimekiPatcher-${VERSION}-macos-x86_64/TokimekiPatcher-macos-x86_64.zip"
-            "artifacts/TokimekiPatcher-${VERSION}-linux-x86_64/TokimekiPatcher-linux-x86_64.tar.gz"
+            "artifacts/TokimekiPatcher-${VERSION}-linux-x86_64/TokimekiPatcher-linux-x86_64.AppImage"
           )
           for f in "${files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
           # One SHA256SUMS.txt for every package, checked against the files.
