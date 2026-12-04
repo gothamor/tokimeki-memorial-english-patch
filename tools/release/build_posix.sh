@@ -94,7 +94,12 @@ if [ "${SKIP_TESTS:-0}" != 1 ]; then
     step "Tests"
     for t in engine_test crt_test settings_test save_test pictures_test; do
         jai "app/tests/$t.jai"
-        "./app/tests/$t"
+        # pictures_test decodes every BS still when it's given the disc.
+        if [ "$t" = pictures_test ] && [ -n "${TOKI_CUE:-}" ]; then
+            "./app/tests/$t" --disc "$TOKI_CUE"
+        else
+            "./app/tests/$t"
+        fi
     done
     if [ "$os" = Darwin ] || command -v clang >/dev/null 2>&1 || ls /usr/bin/clang-[0-9]* >/dev/null 2>&1; then
         jai native/tests/recomp_test.jai

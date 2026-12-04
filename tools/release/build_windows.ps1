@@ -80,7 +80,10 @@ foreach ($f in 'TokimekiPatcher.exe', 'tokipatch-cli.exe') {
 if (-not $SkipTests) {
     foreach ($t in 'engine_test', 'crt_test', 'settings_test', 'save_test', 'pictures_test') {
         Invoke-Checked $Jai @("app/tests/$t.jai")
-        Invoke-Checked (Join-Path $root "app/tests/$t.exe") @()
+        # pictures_test decodes every BS still when it's given the disc.
+        $testArgs = @()
+        if ($t -eq 'pictures_test' -and $Cue) { $testArgs = @('--disc', $Cue) }
+        Invoke-Checked (Join-Path $root "app/tests/$t.exe") $testArgs
     }
     if (-not $env:TKN_CLANG_DIR) {
         $dl = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'TokimekiNative\toolchain') -Directory -ErrorAction SilentlyContinue |

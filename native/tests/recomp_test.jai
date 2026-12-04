@@ -233,7 +233,11 @@ main :: () {
     _, entry := table_find(*a.labels, "branch");
     p.entry = entry;
 
-    dir := copy_string(tprint("%/../.build/test", #filepath));
+    // One folder per CPU: on a Mac the arm64 and x86_64 builds run one after
+    // the other (build_posix.sh), and the objects are only rebuilt when older
+    // than their C, so a shared folder links the other CPU's objects.
+    #if CPU == .ARM64  dir := copy_string(tprint("%/../.build/test/arm64", #filepath));
+    else               dir := copy_string(tprint("%/../.build/test/x86_64", #filepath));
     r := recompile_program(p, .{build_dir = dir, toolchain = tc, jobs = 2});
     if !r.ok { print("FAIL: build: %\n", r.error); exit(1); }
     expect(r.stats.load_delay_fixed == 1, tprint("one load delay emitted exactly (got %)", r.stats.load_delay_fixed));

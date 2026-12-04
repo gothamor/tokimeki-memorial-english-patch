@@ -85,7 +85,25 @@ The AppImage itself, copied elsewhere and run (an isolated `HOME`):
   ("Welcome back!"), the launcher closed; in X11 (Xwayland in weston) the
   launcher's window, remembering the build.
 
-**`build_posix.sh` hasn't run on a Mac yet.**
+The macOS builds were checked on 2026-12-04 on the Mac (Apple Silicon,
+Jai beta 0.2.032, macOS SDK 27.0), from `main` at c6d8ac7 with `TOKI_CUE`
+set: `build_posix.sh` for arm64 (about 2.5 min) and `JAI_ARCH=x86_64`
+(about 3.5 min under Rosetta) passed every step: the six Jai tests,
+`pictures_test` decoding all 313 BS stills, each bundle's executable only
+its own CPU with a verifying signature, `CFBundleShortVersionString` 1.0,
+the CLI byte-identical to Python (CRC32 `45cc2f1e`). Each zip unpacked
+with `ditto` like a download: the signature verifies (`--deep`), the
+screens draw, and `--screen run` (the GUI's patch path) wrote copies
+byte-identical to `python -m tokipatch` (the Intel app under Rosetta).
+That run found two problems in the scripts, fixed:
+- `recomp_test` built its objects in one `native/.build/test` for both
+  CPUs, rebuilding only what was older than its C, so the x86_64 run right
+  after the arm64 one linked arm64 objects and failed. It now has a folder
+  per CPU. (The game's own build was already per CPU: `build/arm64`,
+  `build/x86_64`, `native/src/launch.jai`.)
+- Neither script gave `pictures_test` the disc, so its BS check always
+  skipped (it looked in a relative default path). Both now pass `--disc`
+  with `TOKI_CUE`/`-Cue`. The `.ps1` change hasn't run on Windows yet.
 
 ## Setting up the runners (once per machine)
 
@@ -183,9 +201,10 @@ to touch a release that's already published (make a new version instead).
 
 - Code signing and notarization (SmartScreen and Gatekeeper warn; the
   release notes say how to get past them).
-- The workflows haven't run on GitHub yet, and `build_posix.sh` hasn't
-  run on a Mac. Checked locally: `build_windows.ps1` on a fresh clone with the
-  disc; `build_posix.sh` and the AppImage on Linux with the disc (above); the Python tests without the disc on 3.8 and 3.15; actionlint on
+- The workflows haven't run on GitHub yet. Checked locally:
+  `build_windows.ps1` on a fresh clone with the disc; `build_posix.sh` and
+  the AppImage on Linux with the disc, and `build_posix.sh` for both Mac
+  CPUs with the disc (above); the Python tests without the disc on 3.8 and 3.15; actionlint on
   the workflows, `sh -n` and shellcheck on `build_posix.sh`.
 - NEXT_STEPS.md lists what's still open before the first macOS and Linux
   releases (by hand in the live window, the game with the disc on Linux, a
