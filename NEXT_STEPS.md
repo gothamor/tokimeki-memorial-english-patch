@@ -26,12 +26,14 @@ and macOS with `tools/check_os.jai`.
   states, fast-forward and sound (the CLI against Python, a build from the
   launcher and playing to the album screen were done on 2026-12-04 from
   the AppImage, docs/releasing.md);
-- a Mac build of the shared changes (only type-checked). The Windows
+- ~~a Windows and a Mac build of the shared changes~~ done. The Windows
   build was done on 2026-12-04 (docs/releasing.md): the release build and
   every Jai test pass, the CLI's output is byte-identical to Python's, and
   the launcher's screens draw; `engine_test`'s Shift-JIS cue check was
-  Linux/macOS-only and is now skipped on Windows. The game itself hasn't
-  been played on Windows since the merge;
+  Linux/macOS-only and is now skipped on Windows. The game ran on
+  Windows again on 2026-12-04 (`tkn play`, hidden and muted, to the
+  English title menu). The Mac build was done the same day
+  (`build_posix.sh` for both CPUs with the disc, docs/releasing.md);
 - on a real desktop, by hand: the launcher's window under a real X window
   manager and a Wayland desktop (GNOME, KDE), dropping a `.cue`, an input
   method, the Music Player heard on speakers, a real install into the
@@ -79,8 +81,8 @@ Apple's GPU). One check on a real Intel Mac before the first Intel release.
 **Before the first Mac release**, still open:
 - a Windows run of every shared change (M1–M5 were only type-checked
   with `tools/check_windows.jai`). Built and tested on Windows 2026-12-04
-  (above, and docs/releasing.md); the game itself not yet played there
-  since the merge;
+  (above, and docs/releasing.md), and the game ran there to the title
+  menu (`tkn play`, hidden and muted);
 - the frame-by-frame comparison with Windows (`tkn run --frames N
   --screenshot`, same frame on both systems);
 - by hand in the live window: the file picker, dropping a `.cue`, Show in

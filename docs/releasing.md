@@ -103,7 +103,23 @@ That run found two problems in the scripts, fixed:
   `build/x86_64`, `native/src/launch.jai`.)
 - Neither script gave `pictures_test` the disc, so its BS check always
   skipped (it looked in a relative default path). Both now pass `--disc`
-  with `TOKI_CUE`/`-Cue`. The `.ps1` change hasn't run on Windows yet.
+  with `TOKI_CUE`/`-Cue`.
+
+Then on Windows (2026-12-04, fresh clone of `main` at cfab1cf with the
+disc): `build_windows.ps1` passed every step with both fixes in
+(`pictures_test` given the disc decoded all 313 BS stills, the portraits,
+event pictures, cut-ins and ending pictures; `recomp_test` in its x86_64
+folder; the CLI byte-identical to Python). And the game itself, which
+hadn't run on Windows since the ports changed the shared runtime: `tkn
+build` from the same clone (game.dll, 80 s with the launcher's
+llvm-mingw) and a hidden, muted `tkn play --frames 2400` to the title
+screen with GAME START / OPTIONS in English, 0 errors in its log.
+
+The macOS minimum: the Mac builds used macOS SDK 27.0, but Jai links with
+its own `minimum_os_version` (11.0 for arm64, 10.13 for x86_64, not the
+SDK's), the game is compiled for `macos13` (`recompile.jai`), and the
+`Info.plist` says 13.0: the release runs on macOS 13 and later, as the
+notes say.
 
 ## Setting up the runners (once per machine)
 
@@ -204,40 +220,33 @@ port rows and NEXT_STEPS.md):
 
 | Package | Built and tested by its release script | Patcher vs Python (disc) | The game | Still open |
 |---|---|---|---|---|
-| Windows `.exe` | Yes: fresh clone with the macOS and Linux ports merged | Byte-identical | Played many times before the ports; **not since they changed the shared runtime** | Play a little with the release build |
+| Windows `.exe` | Yes: fresh clone of `main` at cfab1cf | Byte-identical | Played many times before the ports; since them, `tkn play` hidden and muted to the title screen | The launcher's Play and Esc window by hand (optional) |
 | Linux AppImage | Yes: `build_posix.sh` on the Linux PC | Byte-identical (also from inside the AppImage) | Built from the AppImage and played to the album screen, in a private Wayland session | Sound heard, save states and fast-forward, a real desktop session, a gamepad; NVIDIA/AMD (can't here) |
-| macOS arm64 zip | **No:** `build_posix.sh` has never run on the Mac, and the Linux port's shared changes were never built there | Byte-identical (2026-12-03, before the Linux port) | Played by the user (2026-12-03) | Run the script; play a little; open a downloaded zip through Gatekeeper |
-| macOS x86_64 zip | **No**, as above (Rosetta) | Byte-identical under Rosetta (2026-12-03) | Under Rosetta only | The same; no real Intel Mac (said in the notes) |
+| macOS arm64 zip | Yes: `build_posix.sh` on the Mac (`main` at c6d8ac7) | Byte-identical, also through the unzipped app's GUI path | Played by the user on 2026-12-03, before the Linux port | Play a little from the zip; a real download through Gatekeeper (a quarantined zip) |
+| macOS x86_64 zip | Yes, as above under Rosetta | Byte-identical, as above | Under Rosetta only | No real Intel Mac (said in the notes) |
 
 Fixed while testing Linux (2026-12-04): "Open folder" never worked on
 Linux (`file_uri`'s `%%`, and `dbus-send` not waiting for its answer;
 docs/native-app.md "On Linux").
 
+Every package has now been built and checked by its release script with
+the disc (2026-12-04): nothing blocks 1.0.
+
 **Steps, in order:**
 
-1. **Mac:** pull `main`, then `sh tools/release/build_posix.sh dist` and
-   `JAI_ARCH=x86_64 sh tools/release/build_posix.sh dist`, with
-   `TOKI_CUE` set. Unzip `TokimekiPatcher-macos-arm64.zip` somewhere else,
-   open it the way a player would (Gatekeeper), patch, and play to the
-   album screen. This is the one blocker: the Mac code hasn't been built
-   since the Linux port changed shared files.
-2. **Windows:** play a little with `dist\TokimekiPatcher.exe` from the
-   release script (Play, the Esc window, a save state, Quit Game).
-3. **Linux, on your real desktop:** start the AppImage from the file
-   manager, play with sound for a minute, try a save state and
-   fast-forward, "Install on this PC" and start it from the menu.
-4. **Runners:** set up the three (above), start them, and run **Actions ▸
+1. **Runners:** set up the three (above), start them, and run **Actions ▸
    Release ▸ Run workflow** with no tag. All four packages should come out
-   as artifacts; download one and check it against `SHA256SUMS.txt`.
-5. **Release:** `git tag v1.0 && git push github v1.0`. Read the draft
+   as artifacts; download one and check it against `SHA256SUMS.txt`. This
+   is the first time the workflows run on GitHub.
+2. **Spot checks** (optional; they don't change what's released): on the
+   Mac, download the arm64 artifact through the browser (so it's
+   quarantined), open it as a player would and play to the album screen;
+   on Linux, start the AppImage from the file manager on your real desktop
+   and play a minute with sound; on Windows, Play and the Esc window in the
+   launcher.
+3. **Release:** `git tag v1.0 && git push github v1.0`. Read the draft
    (`.github/release-notes/v1.0.md` plus the checksums and GitHub's list),
    then **Publish**.
-
-If the Mac can't be done in time, two ways to ship without it: tag anyway
-and let the run fail (no draft without all four), or take the macOS rows
-out of `release.yml`'s release job and the notes for 1.0 and add them in a
-1.0.1. Steps 2 and 3 are spot checks, not builds: skipping them doesn't
-change what's released.
 
 ## Not done yet
 
