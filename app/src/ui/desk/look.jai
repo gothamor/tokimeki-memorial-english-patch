@@ -706,32 +706,6 @@ draw_desk_chat :: (w: *Desk_Win, r: Rect, speaker_name: string, dialogue: string
     return pressed;
 }
 
-// The version, on a sticky note stuck to the desktop beside the window.
-// Returns the note's rect.
-draw_desk_version_tag :: (card: Rect) -> Rect {
-    S := ui_scale();
-    size := 68 * S;
-    r := Rect.{card.x + card.w + 18 * S, card.y + 30 * S, size, size};
-    angle := 0.07;
-    cx, cy := rect_center(r);
-    draw_shape(.ROUND_RECT, .{r.x + 2 * S, r.y + 5 * S, r.w, r.h}, .{fill = rgb(0x05303D, 0.28), radius = 2 * S, softness = 7 * S, rotation = angle});
-    draw_shape(.ROUND_RECT, r, .{fill = rgb(0xFFF6A6), fill_bottom = rgb(0xFFE871), radius = 1.5 * S, rotation = angle});
-    draw_shape(.ROUND_RECT, .{cx - 19 * S, r.y - 6 * S, 38 * S, 13 * S}, .{fill = rgb(0xFFB3D1, 0.8), radius = 1 * S, rotation = angle - 0.12});
-    pen := rgb(0x2F3A86);
-    at :: (dy: float) -> float, float #expand {
-        return cx - sin(angle) * dy, cy + cos(angle) * dy;
-    }
-    x1, y1 := at(-13 * S);
-    draw_text_rotated("ver.", x1, y1, Text_Style.{font = .HEAVY, size = 13 * S, color = pen}, angle);
-    big := Text_Style.{font = .HEAVY, size = 17 * S, color = pen};
-    if text_width(APP_VERSION, big) > size - 10 * S  big.size = 14 * S;
-    x2, y2 := at(9 * S);
-    draw_text_rotated(APP_VERSION, x2, y2, big, angle);
-    hx, hy := at(24 * S);
-    draw_heart_small(hx + 20 * S, hy, 4 * S, Desk.pink);
-    return inset(r, -4 * S);
-}
-
 // --- Pieces of the PC side's screens ---
 
 // A keyboard key (a beige 90s one) with its label, and what it does after

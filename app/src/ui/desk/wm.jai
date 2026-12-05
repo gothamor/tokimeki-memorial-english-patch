@@ -137,7 +137,6 @@ desk: struct {
     typed:         [32] u8;        // typing an icon's name
     type_len:      s64;
     type_time:     float;
-    note_rect, last_note: Rect;
     cascade_launcher: bool;        // Cascade Windows: put the launcher and the chat in the cascade too
 
     clip:          [..] s64;       // files cut or copied (uids)
@@ -529,8 +528,6 @@ desk_begin_frame :: () {
     }
     for desk.wins { it.last = it.rect; it.rect = .{}; }
     desk_track_places();
-    desk.last_note = desk.note_rect;
-    desk.note_rect = .{};
     desk.tip = "";
     for desk.wins  if it.kind == .NOTEPAD && !it.closed  notepad_poll(it);
     system_frame();
@@ -568,7 +565,7 @@ desk_begin_frame :: () {
 desk_covered :: (x: float, y: float) -> bool {
     S := ui_scale();
     if y >= window_h - TASKBAR_H * S  return true;
-    return desk_window_under(x, y) != null || contains(desk.last_note, x, y);
+    return desk_window_under(x, y) != null;
 }
 
 // Who gets the keyboard next frame. As on a real desktop it goes to what

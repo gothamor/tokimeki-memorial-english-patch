@@ -17,8 +17,8 @@ draw_native_windows :: (area: Rect, alpha: float, since: float) {
     footer_h := (TASKBAR_H + 6) * S;
     gap := 18 * S;
     card_w := min(area.w - 2 * 40 * S, CARD_MAX_WIDTH * S);
-    show_note := area.w - card_w >= 2 * 100 * S;
-    if show_note  card_w = min(card_w, area.w - 2 * 104 * S);
+    // Room on both sides when there's room for it (the icons beside it stay clear).
+    if area.w - card_w >= 2 * 100 * S  card_w = min(card_w, area.w - 2 * 104 * S);
 
     morph_e, morphing := morph_progress(.NATIVE);
     grew := app.morph_side == .NATIVE && app.morph_open && app.morph_start == app.open_time[Mode.NATIVE];   // this opening was a morph
@@ -26,7 +26,6 @@ draw_native_windows :: (area: Rect, alpha: float, since: float) {
     card_sa := fade_in(since, 0.02);
     inner_sa := fade_in(since, 0.12);
     dlg_sa := fade_in(since, 0.09 + after);
-    tag_sa := fade_in(since, 0.18 + after);
     others_sa := fade_in(since, 0.04 + after);
 
     dialogue_h := dialogue_height(card_w, nat.dialogue);
@@ -53,13 +52,6 @@ draw_native_windows :: (area: Rect, alpha: float, since: float) {
     desk.chat.home = chat;
     for desk.wins  if it.kind != .LAUNCHER && !is_companion(it) && !it.closed  it.home = desk_app_rect(it);
     for desk.wins  if is_companion(it) && it.kind != .CHAT && !it.closed  it.home = companion_home(it);   // after their owners
-
-    // The note is on the desktop: it stays when the windows move or minimize.
-    if show_note {
-        global_alpha = intro.tag_a * alpha * tag_sa;
-        note_card := base;
-        desk.note_rect = draw_desk_version_tag(note_card);
-    }
 
     // The windows, back to front. The mouse belongs to the topmost one under
     // it (desk.owner): the others' widgets don't see it.

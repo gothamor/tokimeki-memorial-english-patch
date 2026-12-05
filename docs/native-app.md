@@ -41,8 +41,9 @@ functional", 2026-12-01):
   and grey when not; white pinstriped paper; a pink gel default button
   that throbs (`GEL`) and clear gel buttons (`GEL_SMALL`); the segmented
   control; the striped progress bar; the spinner). The dialogue box is a
-  chat window ("Chat - Launcher") with a text cursor; the version is on a
-  sticky note stuck to the desktop; the controls are beige keycaps; the
+  chat window ("Chat - Launcher") with a text cursor (the version is in
+  Start ▸ About; the sticky note that showed it on the desktop was removed
+  on 2026-12-05); the controls are beige keycaps; the
   heartbeat runs on a little dark monitor while the game plays.
   The title bar is drawn in two inks, cut at the divider: brown over the
   pink, navy over the desktop. Since 2026-12-05 it carries the
