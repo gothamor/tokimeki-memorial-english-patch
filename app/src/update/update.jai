@@ -5,13 +5,13 @@
 //
 //   1. The manifest: UPDATE_MANIFEST_URL is GitHub's address for the newest
 //      *published* release's update.ini (drafts and pre-releases are never
-//      "latest"). It names the version, the tag and, per system, the
-//      package's file name, size and SHA-256, and ends in an Ed25519
-//      signature over everything before it (tools/release/sign_update.py).
-//      A manifest whose signature doesn't verify with UPDATE_PUBLIC_KEY_HEX
-//      is ignored: only the holder of the private key can offer an update.
+//      "latest"), written by the release workflow
+//      (tools/release/make_update_ini.py). It names the version, the tag
+//      and, per system, the package's file name, size and SHA-256.
 //   2. The package comes from the same release (UPDATE_DOWNLOAD_BASE + the
-//      signed tag and file name); its size and SHA-256 must match.
+//      tag and file name); its size and SHA-256 must match. Both addresses
+//      are fixed: updates come only from the project's GitHub releases,
+//      over https.
 //   3. It replaces this copy at once (update_apply: Windows renames the
 //      running exe aside, macOS swaps the .app, Linux the AppImage), so the
 //      next start is the new version even without "Restart".
@@ -20,9 +20,9 @@
 // Automatic checks are on by default, at most once a day, and turned off
 // in Control Panel ▸ Updates (settings.ini's update_check=0).
 //
-// Tests: TOKI_UPDATE_URL=<manifest URL> reads the manifest from there
-// instead, and the packages from beside it (http://127.0.0.1:PORT/... is
-// allowed for that); the signature must still verify with the real key.
+// Tests: TOKI_UPDATE_URL=http://127.0.0.1:PORT/update.ini (or localhost)
+// reads the manifest from there instead, and the packages from beside it.
+// Only this computer itself: any other address is ignored.
 // `TokimekiPatcher --update [--check-only]` runs it without the window.
 
 UPDATE_MANIFEST_URL  :: "https://github.com/gothamor/tokimeki-memorial-english-patch/releases/latest/download/update.ini";
@@ -41,12 +41,19 @@ else                   UPDATE_PLATFORM :: "macos-x86_64";
 UPDATE_SHOWS_PROGRESS :: OS == .WINDOWS;
 
 update_manifest_url :: () -> string {
-    test := update_env("TOKI_UPDATE_URL");
+    test := update_test_url();
     return ifx test.count then test else UPDATE_MANIFEST_URL;
 }
 
-update_package_url :: (m: Update_Manifest) -> string {
+// TOKI_UPDATE_URL, only when it's this computer (tests); "" otherwise.
+update_test_url :: () -> string {
     test := update_env("TOKI_UPDATE_URL");
+    if begins_with(test, "http://127.0.0.1:") || begins_with(test, "http://localhost:")  return test;
+    return "";
+}
+
+update_package_url :: (m: Update_Manifest) -> string {
+    test := update_test_url();
     if test.count {
         slash := find_index_from_right(test, #char "/");
         return tprint("%/%", slice(test, 0, slash), m.file);
@@ -150,7 +157,7 @@ update_check_now :: () -> latest: Update_Manifest, newer: bool, problem: string,
     text, fetch_error := update_fetch_text(update_manifest_url());
     if fetch_error.count  return m, false, "", fetch_error;
     error: string;
-    m, error = update_read_manifest(text, UPDATE_PUBLIC_KEY_HEX, UPDATE_PLATFORM);
+    m, error = update_read_manifest(text, UPDATE_PLATFORM);
     if error.count  return m, false, "", error;
     newer := update_version_newer(m.version, APP_VERSION);
     if !newer  return m, false, "", "";

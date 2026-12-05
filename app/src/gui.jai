@@ -63,8 +63,6 @@
 }
 
 #load "version.jai";
-#load "update/ed25519.jai";
-#load "update/update_key.jai";
 #load "update/update.jai";
 #load "patch/patch.jai";
 #load "render/draw.jai";

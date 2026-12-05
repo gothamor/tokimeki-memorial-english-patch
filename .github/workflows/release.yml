@@ -209,13 +209,17 @@ jobs:
           # One SHA256SUMS.txt for every package, checked against the files.
           cat artifacts/*/SHA256SUMS.txt | tr -d '\r' | sort -k2 > dist/SHA256SUMS.txt
           (cd dist && for f in "${files[@]}"; do ln -s "../$f" "$(basename "$f")"; done && sha256sum -c SHA256SUMS.txt)
+          # The launcher's updater reads the newest published release's update.ini
+          # (docs/releasing.md "Updates"): every package's size and SHA-256.
+          python3 tools/release/make_update_ini.py dist --version "$VERSION" --tag "$TAG"
+          for f in "${files[@]}"; do grep -q " $(sha256sum "$f" | cut -d' ' -f1)$" dist/update.ini || { echo "::error::update.ini doesn't match $f"; exit 1; }; done
           # This version's own notes if there are any, else the general ones.
           src=.github/release-notes/v${VERSION}.md
           [ -f "$src" ] || src=.github/release-notes.md
           echo "Release notes from $src"
           sed "s/{{VERSION}}/${VERSION}/g" "$src" > notes.md
           { echo; echo '### SHA-256'; echo; echo '```'; cat dist/SHA256SUMS.txt; echo '```'; } >> notes.md
-          files+=(dist/SHA256SUMS.txt)
+          files+=(dist/SHA256SUMS.txt dist/update.ini)
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" != "true" ]; then
               echo "::error::Release $TAG is already published; not changing it."
@@ -229,6 +233,3 @@ jobs:
               --notes-file notes.md --generate-notes
           fi
           echo "Draft ready: $(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
-          # The launcher's updater offers only a release with a signed update.ini,
-          # signed where the private key lives (never here): docs/releasing.md "Updates".
-          echo "Before Publish, sign it for the updater: \`python tools/release/sign_update.py ${TAG}\`" >> "$GITHUB_STEP_SUMMARY"

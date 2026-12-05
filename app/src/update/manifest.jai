@@ -1,6 +1,9 @@
-// The update manifest (update.jai): reading and checking it, and comparing
-// versions. No UI and no system calls, so app/tests/update_test.jai loads
-// it with ed25519.jai alone.
+// The update manifest (update.jai): reading it and comparing versions. No
+// UI and no system calls, so app/tests/update_test.jai loads it alone.
+//
+// It isn't signed: it's trusted because it comes from the project's own
+// GitHub releases over https (update.jai), and the package it names must
+// have its size and SHA-256.
 
 Update_Manifest :: struct {
     version: string;
@@ -10,26 +13,12 @@ Update_Manifest :: struct {
     sha256:  string;   // lower-case hex
 }
 
-// Checks a manifest's signature and reads it. The strings are in temporary
-// storage; error is "" when it's good.
-update_read_manifest :: (text: string, public_key_hex: string, platform: string) -> Update_Manifest, error: string {
+// Reads a manifest. The strings are in temporary storage; error is "" when
+// it's good.
+update_read_manifest :: (text: string, platform: string) -> Update_Manifest, error: string {
     m: Update_Manifest;
-    MARKER :: "\nsignature=";
-    i := find_index_from_right(text, MARKER);
-    if i < 0  return m, "the update information isn't signed";
-    body := slice(text, 0, i + 1);
-    signature: [64] u8;
-    key: [32] u8;
-    if !hex_to_bytes(trim(slice(text, i + MARKER.count, text.count - i - MARKER.count)), signature)
-        return m, "the update information's signature is damaged";
-    if !hex_to_bytes(public_key_hex, key)  return m, "the app's update key is damaged";
-    message: [] u8;
-    message.data = body.data;
-    message.count = body.count;
-    if !ed25519_verify(key, message, signature)  return m, "the update information's signature doesn't match";
-
     format, package: string;
-    for line: split(body, "\n",, temp) {
+    for line: split(text, "\n",, temp) {
         l := trim(line);
         if !l.count || l[0] == #char "#"  continue;
         eq := find_index_from_left(l, #char "=");

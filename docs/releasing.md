@@ -10,7 +10,7 @@ How a GitHub release is made (prepared 2026-12-04; nothing released yet).
 | `tools/release/build_windows.ps1` | The Windows build the workflow runs, and the same by hand. |
 | `tools/release/build_posix.sh` | The macOS and Linux build the workflow runs, and the same by hand. |
 | `tools/release/make_appimage.sh` | The Linux AppImage, from a release build (`build_posix.sh` runs it). |
-| `tools/release/sign_update.py` | Writes and signs a draft's `update.ini` for the launcher's updater, and uploads it ("Updates" below). Run by hand, where the signing key is. |
+| `tools/release/make_update_ini.py` | Writes `update.ini`, the launcher's updater's manifest, from the packages ("Updates" below). The release job runs it. |
 | `.github/actionlint.yaml` | Tells actionlint about the runners' `jai` label. |
 
 What a release holds:
@@ -22,7 +22,7 @@ What a release holds:
 | `TokimekiPatcher-macos-x86_64.zip` | The same with the compiler's x86-64 half under Rosetta (`arch -x86_64 jai-macos`) |
 | `TokimekiPatcher-linux-x86_64.AppImage` | `jai app/build.jai` on Linux, then `make_appimage.sh`: the app, its desktop entry and icons in an AppImage, made with a pinned `appimagetool` 1.9.1 and static type-2 runtime 20251108 (SHA-256 checked, cached in `~/.cache/tokimeki-release/`); the program is extracted back out and compared with the build (docs/native-app.md "The AppImage") |
 | `SHA256SUMS.txt` | Each build's checksum, joined and checked again by the release job |
-| `update.ini` | The updater's signed manifest: added by `sign_update.py` before Publish, not by the workflow |
+| `update.ini` | The launcher's updater's manifest: each package's size and SHA-256 ("Updates" below) |
 
 `tokipatch-cli` is built on every system for the scripts' checks, but isn't
 released (the user's call, 2026-12-04). Linux releases are an AppImage,
@@ -208,14 +208,10 @@ What the scripts check:
 3. Tag and push: `git tag v1.1 && git push github v1.1`. A tag that
    doesn't match `APP_VERSION` stops the run before the builds. A release
    needs all four packages: if one build fails, nothing is drafted.
-4. When the run is green, sign it for the updater, on the machine with
-   the signing key: `python tools/release/sign_update.py v1.1`. It reads
-   the draft's `SHA256SUMS.txt` and file sizes with `gh`, refuses unless
-   all four packages are there, and uploads the signed `update.ini`.
-5. Open the draft (**Releases**, or the link in the run's summary), read
-   the notes, and press **Publish**. Until then nothing is public. Copies
-   of the launcher see the new version within a day (or at once with
-   Control Panel ▸ Updates ▸ Check Now).
+4. When the run is green, open the draft (**Releases**, or the link in the
+   run's summary), read the notes, and press **Publish**. Until then
+   nothing is public. Copies of the launcher see the new version within a
+   day (or at once with Control Panel ▸ Updates ▸ Check Now).
 
 Running it again for the same tag replaces the files of a draft; it refuses
 to touch a release that's already published (make a new version instead).
@@ -225,17 +221,18 @@ to touch a release that's already published (make a new version instead).
 The launcher updates itself (docs/native-app.md "Updates"): it reads the
 newest published release's `update.ini` from
 `https://github.com/gothamor/tokimeki-memorial-english-patch/releases/latest/download/update.ini`
-and installs this system's package from that release. It trusts only a
-manifest signed with the release key, so a release is offered as an
-update only after `sign_update.py` has signed it, and nobody who gets into
-the GitHub account without the key can push an update to players.
+and installs this system's package from that release. The release job
+writes `update.ini` with `tools/release/make_update_ini.py` from the four
+packages, checks each package's SHA-256 is in it, and uploads it with
+them; there's nothing to do by hand. Copies of the launcher see a new
+version once it's **published**, within a day (or at once with Control
+Panel ▸ Updates ▸ Check Now). A draft is never offered.
 
 The manifest (`format=1`; the app refuses other formats and says to
 download by hand):
 
 ```
 # Tokimeki Memorial English Patch: what the app's updater installs.
-# Signed: changing any byte above the signature makes the app ignore it.
 format=1
 version=1.1
 tag=v1.1
@@ -243,31 +240,20 @@ windows-x64=TokimekiPatcher.exe <size> <sha256>
 macos-arm64=TokimekiPatcher-macos-arm64.zip <size> <sha256>
 macos-x86_64=TokimekiPatcher-macos-x86_64.zip <size> <sha256>
 linux-x86_64=TokimekiPatcher-linux-x86_64.AppImage <size> <sha256>
-signature=<Ed25519 over every byte above this line, 128 hex digits>
 ```
 
-**The signing key.** Made on 2026-12-05 on the Windows PC with
-`sign_update.py --new-key`: the private half is
-`~/.tokimeki-release/update-signing-key` there (32 bytes as hex, outside
-the repository), the public half is `app/src/update/update_key.jai`.
-- Keep a backup of the key file somewhere safe and offline. If it's lost,
-  installed copies can't be updated any more: a new key needs a release
-  with the new public key that every player downloads by hand once.
-- Never commit it, put it in a GitHub secret or on a runner: then anyone
-  who could change a workflow could sign an update. Signing is a manual
-  step for that reason.
-- To sign from another machine, copy the file there (or set
-  `TOKI_UPDATE_KEY` to its path). `sign_update.py` checks the key matches
-  `update_key.jai` before signing.
-- If it leaks: make a new key, put the new public half in
-  `update_key.jai`, release, and tell players to download that release by
-  hand (copies with the old key would accept the leaked key's updates).
+It isn't signed: the app trusts it because it comes from this
+repository's releases over https (a signed manifest with an offline key
+was built and dropped the same day as too much for releasing). So anyone
+who can publish a release here can update every player's app: keep the
+GitHub account safe (two-factor authentication), and keep "Require
+approval for all external contributors" on (above).
 
-`sign_update.py` is pure standard-library Python (Ed25519 from RFC 8032's
-reference code; checked against the `cryptography` package and RFC
-8032's vectors, 2026-12-05). `--check FILE` verifies a manifest; `--local
-DIR --version X.Y` signs packages in a folder (the updater's tests,
-docs/native-app.md "Updates").
+Renaming a package means the updater can't find it: `PACKAGES` in
+`make_update_ini.py` and `UPDATE_PLATFORM` in `app/src/update/update.jai`
+name them. A new `format` makes older copies refuse to update (they say
+to download by hand), so add fields instead where possible: unknown
+lines are ignored.
 
 The first real update will be 1.0 → 1.1: 1.0 is the first version with
 the updater, and nothing has been released yet.

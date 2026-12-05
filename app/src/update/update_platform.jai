@@ -14,7 +14,7 @@
 //            own --install, which copies its program over this one.
 //   macOS and Linux download with curl (wget if there's no curl).
 //
-// A download that isn't the signed size and SHA-256 is deleted unused.
+// A download that isn't the manifest's size and SHA-256 is deleted unused.
 
 update_http_error :: (error: string) -> string {
     if contains(error, "404")  return "There's no update information on GitHub yet.";

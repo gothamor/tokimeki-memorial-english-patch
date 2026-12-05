@@ -10,7 +10,7 @@
 UPDATES_PANEL_TIP :: "Checks for a new version of this app and installs it.";
 
 // The Updates page's sentence about privacy and safety.
-UPDATES_ABOUT :: "Once a day the app asks GitHub for the newest version. Nothing about you or your game is sent. Updates are signed, so only the project's own releases are installed. Your saves, settings, notes and the PC build stay as they are.";
+UPDATES_ABOUT :: "Once a day the app asks GitHub for the newest version. Nothing about you or your game is sent. Updates come only from the project's own releases on GitHub, and your saves, settings, notes and the PC build stay as they are.";
 
 update_open_panel :: () {
     if app.mode != .NATIVE  set_mode(.NATIVE);

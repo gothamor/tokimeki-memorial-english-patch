@@ -1500,19 +1500,18 @@ in `settings.ini`.
 1. The manifest: `https://github.com/gothamor/tokimeki-memorial-english-patch/releases/latest/download/update.ini`.
    GitHub redirects that to the newest *published* release's file (drafts
    and pre-releases are never "latest"), so no API, rate limits or JSON.
-   It names the version, the tag and, per system (`windows-x64`,
-   `macos-arm64`, `macos-x86_64`, `linux-x86_64`), the package's file name,
-   size and SHA-256 (format in docs/releasing.md "Updates").
-2. Its last line is an Ed25519 signature over everything before it. The
-   app holds only the public key (`update_key.jai`) and ignores a manifest
-   that doesn't verify (`ed25519.jai`: TweetNaCl's arithmetic with
-   SHA-512, refusing S ≥ L). A release without a signed `update.ini` is
-   never offered; a newer version is required, so an old signed manifest
-   can't downgrade anyone.
-3. The package comes from the same release (`.../releases/download/<tag>/<file>`,
-   both from the signed text and limited to `[A-Za-z0-9._-]`), and must
-   have the signed size and SHA-256, or it's deleted unused.
-4. It replaces this copy at once (`update_platform.jai`):
+   The release workflow writes it (`tools/release/make_update_ini.py`):
+   the version, the tag and, per system (`windows-x64`, `macos-arm64`,
+   `macos-x86_64`, `linux-x86_64`), the package's file name, size and
+   SHA-256 (format in docs/releasing.md "Updates"). It isn't signed (a
+   signed manifest was tried and dropped on 2026-12-05 as too much for
+   releasing): it's trusted because both addresses are fixed to the
+   project's GitHub releases over https. A newer version is required, so
+   nothing is ever downgraded.
+2. The package comes from the same release (`.../releases/download/<tag>/<file>`,
+   both limited to `[A-Za-z0-9._-]`), and must have the manifest's size
+   and SHA-256, or it's deleted unused (a cut-off or damaged download).
+3. It replaces this copy at once (`update_platform.jai`):
    - **Windows:** the running `.exe`, wherever it is: the download is written
      beside it as `.download`, the running exe renamed to `.old` (Windows
      allows renaming a running program), the new one renamed in. The next
@@ -1533,49 +1532,50 @@ in `settings.ini`.
      --quiet`. A bare build can't update itself (the page says so).
    - macOS and Linux download with `curl` (`wget` if there's no curl), so
      they show "Updating..." without a percentage.
-5. Nothing is sent but the requests themselves: no identifiers, no system
+4. Nothing is sent but the requests themselves: no identifiers, no system
    details (WinHTTP's user agent is the generic `TokimekiNative/0.1`).
 
 **Tests and tools.**
-- `app/tests/update_test.jai`: SHA-512, RFC 8032's Ed25519 vectors and a
-  long message signed by `sign_update.py`, refusing a changed message,
-  flipped signature and key bits and S + L, reading a manifest signed
-  with a test key (and refusing CRLF, changed lines, text after the
-  signature, the wrong key, no signature), version comparison, safe names.
+- `app/tests/update_test.jai`: reading a manifest as `make_update_ini.py`
+  writes it (and with CRLF line ends), refusing a newer format, none, a
+  web page, paths in names, bad sizes and checksums; version comparison;
+  safe names. `tests/test_make_update_ini.py` checks the generator.
 - `TokimekiPatcher --update [--check-only]` does the same as the GUI,
   printing what happens (exit 0 newest or updated, 1 failed, 3 an update
   exists with `--check-only` or can't be installed here).
-- `TOKI_UPDATE_URL=<manifest URL>` reads the manifest there and the
-  packages beside it; `http://127.0.0.1:PORT/` and `http://localhost:PORT/`
-  are allowed for this (WinHTTP otherwise only does https). The
-  signature must still verify with the real key, so a local test release
-  is signed with `sign_update.py --local DIR --version X.Y`.
+- `TOKI_UPDATE_URL=http://127.0.0.1:PORT/update.ini` (or `localhost`)
+  reads the manifest there and the packages beside it; any other address
+  is ignored, so updates still only come from GitHub. WinHTTP does plain
+  http only to this computer. A local test release: the packages in a
+  folder and `make_update_ini.py DIR --version X.Y`.
 - `--screenshot ... --update-state available|problem|downloading|ready|failed|current`
   draws the updater as if so (no network), with `--screen native-updates`
   for the Updates page.
 
 **Checked (2026-12-05, Windows, debug builds of 1.0 and a 1.0.1 made for
-the test, a local test release signed with the release key, the app's
-folders redirected to scratch ones):** from the command line, the update
-replacing the running exe (hash of the new build), the new copy then
-"the newest" and its cleanup removing `.old`; a manifest with one changed
-line ("signature doesn't match"), a package with one changed byte
-("doesn't match the release's checksum", the copy untouched), no manifest
-(404), nothing listening. In the live window with posted clicks: the
-automatic check 4 s after start, **Update to 1.0.1** replacing the
-running exe, **Restart to update** quitting and starting the new exe
-with `--updated`, the `.old` gone 15 s later, `update_check=1` and
-`update_last` in `settings.ini`; with `update_check=0`, no request at all.
-An installed copy (`TOKI_INSTALL_TEST`, test registry key removed after)
-updated in place, its `DisplayVersion` 1.0 → 1.0.1 on its next start.
-Screenshots of the title bar button (available, downloading, ready,
-failed) and the Updates page in every state, at 96 and 144 DPI.
-Linux's code type-checked (`check_os.jai - linux`, with a planted error
-caught). **Not checked:** macOS's code at all (the launcher can only be
-type-checked on a Mac), Linux and macOS for real, a real GitHub release
-(none is published yet: the first real update will be 1.0 → 1.1), the
-tray balloons and Start menu items in the live window, a proxy, a
-download cut off half-way.
+the test, a local test release, the app's folders redirected to scratch
+ones):** from the command line, the update replacing the running exe
+(the new build's bytes), the new copy then "the newest" and its cleanup
+removing `.old`; a package with one changed byte ("doesn't match the
+release's checksum", the copy untouched), a damaged manifest, no
+manifest (404), nothing listening, a non-local `TOKI_UPDATE_URL` ignored.
+In the live window with posted clicks: the automatic check 4 s after
+start, **Update to 1.0.1** replacing the running exe, **Restart to
+update** quitting and starting the new exe with `--updated`, the `.old`
+gone 15 s later, `update_check=1` and `update_last` in `settings.ini`;
+with `update_check=0`, no request at all. An installed copy
+(`TOKI_INSTALL_TEST`, test registry key removed after) updated in place,
+its `DisplayVersion` 1.0 → 1.0.1 on its next start. (These ran with the
+signed manifest first, then the live and command-line runs again
+without it.) Screenshots of the title bar button (available,
+downloading, ready, failed) and the Updates page in every state, at 96
+and 144 DPI. The optimized build against the real address: "no update
+information on GitHub yet" (nothing released). Linux's code type-checked
+(`check_os.jai - linux`, with a planted error caught). **Not checked:**
+macOS's code at all (the launcher can only be type-checked on a Mac),
+Linux and macOS for real, a real GitHub release (the first real update
+will be 1.0 → 1.1), the workflow's new step on GitHub, the tray balloons
+and Start menu items in the live window, a proxy.
 
 ## Command line
 
@@ -1613,13 +1613,13 @@ dropped on the exe), `--install [--desktop-shortcut] [--quiet]` and
 | `app/src/render/` | `draw.jai` (instance list, shapes), `text.jai` (SDF atlas, measure, wrap, ellipsize), `d3d11.jai` (the backend), `shaders.hlsl`, `png.jai` (screenshots) |
 | `app/src/ui/` | `anim.jai` (springs, easing), `theme.jai` (palette), `widgets.jai` (buttons, focus, the pointing hand), `scan.jai` (finding the game on the PC), `tasks.jai` (background work), `app.jai` (the split screen and the patcher's screens), `native_side.jai` (the PC side's flow and screens) |
 | `app/src/ui/desk/` | The PC side's desktop: `look.jai`, `wm.jai`, `companion.jai` (companion windows), `classes.jai`, `actions.jai`, `icons.jai`, `taskbar.jai`, `menu.jai`, `fs.jai`, `launcher.jai`, `text_edit.jai`; `apps/` has each window's contents: `letter`, `photo`, `notepad`, `properties`, `trash`, `display`, `message`, `music`, `explorer` (folder windows, drag and drop, the file clipboard), `file_dialog` (Open, Save As), `find_text` (Notepad's Find and Replace), `control` (Control Panel and its sheets), `crt_preview` (the Live Preview), `help`, `run` (Run and Find: All Files), `calc`, `mines` (Heart Sweeper), `saves` (the Save Viewer), `install` (Add/Remove Programs); `sounds.jai` makes and plays the system sounds; `system.jai` the boot and shutdown screens, the screen savers, the clock's calendar, the tray's balloons and build icon, the Shut Down dialog and the windows reopened |
-| `app/src/update/` | The updater ("Updates"): `update.jai` (state, checking, installing, settings, `--update`), `update_platform.jai` (per system: what's replaced, downloading, swapping, restarting), `manifest.jai` (reading and checking `update.ini`, versions), `ed25519.jai` (signature checking, SHA-512), `update_key.jai` (the release key's public half); the page and title bar button are `ui/desk/apps/updates.jai` |
+| `app/src/update/` | The updater ("Updates"): `update.jai` (state, checking, installing, settings, `--update`), `update_platform.jai` (per system: what's replaced, downloading, swapping, restarting), `manifest.jai` (reading and checking `update.ini`, versions); the page and title bar button are `ui/desk/apps/updates.jai` |
 | `app/src/saves/` | `tokisave.jai`: Tokimeki Memorial's saves on a card, read for the Save Viewer (game-internals §15) |
 | `app/src/music/` | The Music Player's library (`library.jai`, `titles.jai`), copy from the disc (`extract.jai`), playback thread (`player.jai`) and SEQ sequencer (`seq.jai`) |
 | `app/src/gui.jai`, `app/src/cli.jai` | Entry points; `gui.jai` also loads the native port (`native/src/port.jai`) and has the `--play` mode |
 | `app/src/version.jai` | `APP_VERSION`, the launcher's version (1.0); bump it for each release (docs/releasing.md) |
 | `app/tests/engine_test.jai` | CRC, `crc32_combine`, EDC/ECC against values from `cd.py`, cue parsing, bundle validation |
-| `app/tests/update_test.jai` | The updater's checks: SHA-512, Ed25519 (RFC 8032 and `sign_update.py`), tampering, the manifest, versions |
+| `app/tests/update_test.jai` | The updater's manifest: reading it, refusing damaged ones, versions |
 | `app/tests/save_test.jai` | The save parser on a card built in the test, and on `.emu/memcard_backup/` when present |
 | `app/tests/crt_test.jai` | The TVs' knobs (every field found, every TV's value in range, keys unique) and the `crt.TV.KEY=VALUE` / `--crt-tweaks` text: one TV's change stays on it, snapping, clamping, skipped input, round trips |
 | `app/tests/settings_test.jai` | The game's settings lines (`native/src/settings.jai`): defaults, a round trip, refused keys and nonsense, the game's write-back keeping the other lines once each, two keys on one button, the pad remap, key names |
