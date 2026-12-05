@@ -258,14 +258,14 @@ lines are ignored.
 The first real update will be 1.0 → 1.1: 1.0 is the first version with
 the updater, and nothing has been released yet.
 
-## Plan for 1.0 (updated 2026-12-04)
+## Plan for 1.0 (updated 2026-12-05)
 
 Where each package stands (details in the sections above, AGENTS.md's
 port rows and NEXT_STEPS.md):
 
 | Package | Built and tested by its release script | Patcher vs Python (disc) | The game | Still open |
 |---|---|---|---|---|
-| Windows `.exe` | Yes: fresh clone of `main` at cfab1cf | Byte-identical | Played many times before the ports; since them, `tkn play` hidden and muted to the title screen | The launcher's Play and Esc window by hand (optional) |
+| Windows `.exe` | Yes: fresh clone of `main` at 46c79b1 (2026-12-05, with the updater and `update_test`) | Byte-identical | Played many times before the ports; since them, `tkn play` hidden and muted to the title screen | The launcher's Play and Esc window by hand (optional) |
 | Linux AppImage | Yes: `build_posix.sh` on the Linux PC | Byte-identical (also from inside the AppImage) | Built from the AppImage and played to the album screen, in a private Wayland session | Sound heard, save states and fast-forward, a real desktop session, a gamepad; NVIDIA/AMD (can't here) |
 | macOS arm64 zip | Yes: `build_posix.sh` on the Mac (`main` at c6d8ac7) | Byte-identical, also through the unzipped app's GUI path | Played by the user on 2026-12-03, before the Linux port | Play a little from the zip; a real download through Gatekeeper (a quarantined zip) |
 | macOS x86_64 zip | Yes, as above under Rosetta | Byte-identical, as above | Under Rosetta only | No real Intel Mac (said in the notes) |
@@ -274,22 +274,44 @@ Fixed while testing Linux (2026-12-04): "Open folder" never worked on
 Linux (`file_uri`'s `%%`, and `dbus-send` not waiting for its answer;
 docs/native-app.md "On Linux").
 
-Every package has now been built and checked by its release script with
-the disc (2026-12-04): nothing blocks 1.0.
+Every package was built and checked by its release script with the disc
+on 2026-12-04. **Since then (2026-12-05) the launcher has an updater**
+("Updates" above), the ending was reflowed and the install offer and
+start chime were added. Windows was built and checked again with all of
+it (`build_windows.ps1` on a fresh clone at 46c79b1: every test with
+`update_test`, 313 stills, the CLI byte-identical to Python). The Mac and
+Linux packages weren't: **the macOS updater code has never been compiled**
+(`check_os.jai` skips the launcher off a Mac), and Linux's is only
+type-checked. The updater in 1.0 is what fetches 1.1, so a bug there
+leaves 1.0 players updating by hand.
+
+Before tagging:
+
+- **Mac and Linux:** `build_posix.sh` with the disc again (both Mac
+  CPUs), so the updater builds and `update_test` runs there. The workflow
+  run of step 1 does the same, without the disc.
+- **Recommended:** one local update on the Mac and on Linux, as was done
+  on Windows (docs/native-app.md "Updates", "Tests and tools"): a 1.0
+  build, a 1.0.1 build in a folder with `make_update_ini.py DIR --version
+  1.0.1`, served on `127.0.0.1`, then `TOKI_UPDATE_URL=... TokimekiPatcher
+  --update` (the Mac's from `/Applications` or another writable folder,
+  Linux's as the AppImage and as the installed copy).
 
 **Steps, in order:**
 
-1. **Runners:** set up the three (above), start them, and run **Actions ▸
+1. **Push** `main` (the newest commits are only local), then the
+   checks above.
+2. **Runners:** set up the three (above), start them, and run **Actions ▸
    Release ▸ Run workflow** with no tag. All four packages should come out
    as artifacts; download one and check it against `SHA256SUMS.txt`. This
    is the first time the workflows run on GitHub.
-2. **Spot checks** (optional; they don't change what's released): on the
+3. **Spot checks** (optional; they don't change what's released): on the
    Mac, download the arm64 artifact through the browser (so it's
    quarantined), open it as a player would and play to the album screen;
    on Linux, start the AppImage from the file manager on your real desktop
    and play a minute with sound; on Windows, Play and the Esc window in the
    launcher.
-3. **Release:** `git tag v1.0 && git push github v1.0`. Read the draft
+4. **Release:** `git tag v1.0 && git push github v1.0`. Read the draft
    (`.github/release-notes/v1.0.md` plus the checksums and GitHub's list),
    then **Publish**.
 
@@ -297,7 +319,7 @@ the disc (2026-12-04): nothing blocks 1.0.
 
 - Code signing and notarization (SmartScreen and Gatekeeper warn; the
   release notes say how to get past them).
-- The workflows haven't run on GitHub yet (step 4). Checked locally:
+- The workflows haven't run on GitHub yet (step 2 of the plan). Checked locally:
   `build_windows.ps1` on a fresh clone with the disc; `build_posix.sh` and
   the AppImage on Linux with the disc; `build_posix.sh` for both Mac CPUs
   with the disc; the Python tests without the disc on 3.8 and 3.15;
