@@ -306,10 +306,13 @@ Before tagging:
    AppImage built, every Jai test with `update_test` and `recomp_test`,
    313 stills, the bundle checks (one CPU, signature, version) and
    Linux's libc/glibc check, and with the runners' `TOKI_CUE` the CLI
-   byte-identical to Python on all three. **Left: the Windows runner** on
-   this PC (labels `self-hosted, Windows, X64, jai`); without it a tag's
-   Windows job waits in the queue and nothing is drafted. Then one run
-   with every system.
+   byte-identical to Python on all three. The Windows runner (`toki-windows`, this PC,
+   `C:ctions-runner`, runner 2.338.2 with its published SHA-256
+   checked, not a service; `.env` with `JAI` and `TOKI_CUE`) was added the
+   same day and passed a Windows-only run (47522145266, 2.5 min): every
+   Jai test, 313 stills, `recomp_test`, the CLI byte-identical to Python.
+   **Left:** one run with every system, or the tag itself; the drafting
+   job hasn't run yet.
 3. **Spot checks** (optional; they don't change what's released): on the
    Mac, download the arm64 artifact through the browser (so it's
    quarantined), open it as a player would and play to the album screen;
