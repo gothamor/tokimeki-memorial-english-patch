@@ -10,7 +10,7 @@
 //   TokimekiPatcher.exe --update [--check-only]
 //                       check for a newer version and install it, without
 //                       the window (Control Panel ▸ Updates; update/update.jai)
-//   TokimekiPatcher.exe --play <game.cue> [--settings FILE] [--hidden] [--mute] [--screenshots DIR] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
+//   TokimekiPatcher.exe --play <game.cue> [--settings FILE] [--hidden] [--mute] [--screenshots DIR] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s|author] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|

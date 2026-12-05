@@ -45,7 +45,7 @@ nat: struct {
     built_seconds: float64;
     note:          string;      // heap: a line under Play (an imported card)
 
-    crt:           s32;         // index into CRT_PRESET_NAMES
+    crt:           s32 = cast(s32) CRT_DEFAULT_PRESET;   // index into CRT_PRESET_NAMES
     initial_check: bool;        // checking the remembered disc at start: no messages
 }
 

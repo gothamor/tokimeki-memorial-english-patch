@@ -82,15 +82,23 @@ CRT_LOOKS :: Crt_Look.[
     .{signal = .SVIDEO, luma_us = 0.045, chroma_us = 0.16, spot = 0.50, beam_dark = 0.24, beam_bright = 0.42, energy = 1.2,
       glow_px = 1.8, halation = 0.06, bloom = 0.10, persistence = 0.04, mask = .DOT, mask_strength = 0.40, mask_comp = 1,
       coarse_mask = true, curvature = .[0.02, 0.03], overscan = 0.03, corner = 0.02, vignette = 0.08, white_k = 7000},
+    // The patch author's own setting (2026-12-05), the launcher's default:
+    // the 1084S as the author adjusted it in Control Panel ▸ Game ▸ TV:
+    // flat, the whole picture with square corners, a narrower beam, thick
+    // dark lines and thin bright ones, brighter.
+    .{signal = .SVIDEO, luma_us = 0.045, chroma_us = 0.16, spot = 0.43, beam_dark = 0.5, beam_bright = 0.33, energy = 1.45,
+      glow_px = 1.8, halation = 0.06, bloom = 0.10, persistence = 0.04, mask = .DOT, mask_strength = 0.40, mask_comp = 1,
+      coarse_mask = true, curvature = .[0.02, 0.03], flat = true, overscan = 0, corner = 0, vignette = 0.10, white_k = 7000},
 ];
 
 // The TV settings (the settings page, Esc; F4 cycles the TV, Shift+F4 the
 // curvature, F5 the colour temperature; tkn play --crt NAME).
-Crt_Preset :: enum s32 { OFF; TRINITRON; TV; PVM; PAL; PORTABLE; RF; AGED; C1084; }
-CRT_PRESET_NAMES :: string.["off", "trinitron", "tv", "pvm", "pal", "portable", "rf", "aged", "1084s"];
+Crt_Preset :: enum s32 { OFF; TRINITRON; TV; PVM; PAL; PORTABLE; RF; AGED; C1084; AUTHOR; }
+CRT_PRESET_NAMES :: string.["off", "trinitron", "tv", "pvm", "pal", "portable", "rf", "aged", "1084s", "author"];
 CRT_PRESET_TITLES :: string.["Off", "Trinitron, S-Video", "Japanese TV, composite", "Sony PVM, RGB",
                              "European TV, RGB SCART", "Bedroom portable, composite", "Bedroom portable, RF",
-                             "Old family TV, composite", "Commodore 1084S, S-Video"];
+                             "Old family TV, composite", "Commodore 1084S, S-Video",
+                             "Author's pick: 1084S, S-Video"];
 CRT_PRESET_ABOUT :: string.[
     "The game's picture as it is, pixel for pixel.",
     "A Sony Trinitron on S-Video: aperture grille, sharp and bright.",
@@ -101,7 +109,11 @@ CRT_PRESET_ABOUT :: string.[
     "The portable through the aerial socket: the softest, a faint ghost and snow.",
     "A mid-80s family set: worn phosphors, warm and soft, colour fringes.",
     "A Commodore 1084S monitor: between a TV and a PVM, a coarse dot mask.",
+    "The patch author's own setting: the 1084S flat and whole, with bold scanlines.",
 ];
+// The launcher's TV until the player picks one (tkn play has none unless
+// given --crt).
+CRT_DEFAULT_PRESET :: Crt_Preset.AUTHOR;
 crt_preset: Crt_Preset;
 crt_curvature := true;     // Shift+F4
 

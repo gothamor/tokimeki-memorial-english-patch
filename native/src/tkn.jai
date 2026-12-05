@@ -7,7 +7,7 @@
 //             (also takes --press, --shots, --screenshot, --frames, and
 //             --fast-until FRAME: no pacing before that frame, and
 //             --crt NAME: the TV the CRT display shows (off, trinitron, tv,
-//             pvm, pal, portable, rf, aged, 1084s; F4 or the settings page,
+//             pvm, pal, portable, rf, aged, 1084s, author; F4 or the settings page,
 //             Esc, in the window), --crt-white tv|9300|7500|6500: its
 //             colour temperature (F5), --settings FILE: the player's
 //             settings (settings.jai: the launcher's settings.ini; read

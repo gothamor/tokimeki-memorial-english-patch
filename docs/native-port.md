@@ -382,6 +382,11 @@ no code is taken from them). Passes, each a full-target triangle:
 | `rf` (the portable through the aerial socket, the PlayStation's RF adapter) | RF: composite, lower bandwidth still, a ghost 2.5 px later at 10%, snow | coarse dot | rounder | 6% | 6500K |
 | `aged` (a mid-80s family set still in use) | composite | coarse slot; worn wide beams, more glow and afterglow | both axes | 6% | 6500K, blue phosphor at 80%, green 95%; red/blue misconverged |
 | `1084s` (Commodore 1084S monitor, S-Video) | S-Video | coarse dot, mild scanlines | slight | 3% | 7000K |
+| `author` ("Author's pick", 2026-12-05: the user's own adjustments of `1084s` made a preset; **the launcher's default TV**, `CRT_DEFAULT_PRESET`) | S-Video | coarse dot; beam 0.43, dark lines 0.5, bright 0.33, brightness 1.45 | flat | none, square corners | 7000K, edges 10% darker |
+
+The launcher starts on `author` until the player picks a TV (`nat.crt`'s
+default; a `crt=` line in settings.ini wins). `tkn play` still shows no
+CRT unless given `--crt`, so the harness's pictures are unchanged.
 
 **Colour temperature** (Esc's and the launcher's TV page, F5, `--crt-white`): the TV's
 own white (the table), or 9300K, 7500K or 6500K for every TV (Japanese
