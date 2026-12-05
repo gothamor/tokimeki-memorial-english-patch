@@ -307,7 +307,7 @@ Before tagging:
    313 stills, the bundle checks (one CPU, signature, version) and
    Linux's libc/glibc check, and with the runners' `TOKI_CUE` the CLI
    byte-identical to Python on all three. The Windows runner (`toki-windows`, this PC,
-   `C:ctions-runner`, runner 2.338.2 with its published SHA-256
+   `C:\actions-runner`, runner 2.338.2 with its published SHA-256
    checked, not a service; `.env` with `JAI` and `TOKI_CUE`) was added the
    same day and passed a Windows-only run (47522145266, 2.5 min): every
    Jai test, 313 stills, `recomp_test`, the CLI byte-identical to Python.
