@@ -56,6 +56,7 @@ Display_Settings :: struct {
     saver:        s32 = 1;        // the screen saver (0: none)
     saver_minutes: s32 = 5;
     sounds:       bool = true;
+    start_sound:  bool;           // the chime when ときめき OS starts (off by default)
     clock_24h:    bool = true;
     show_clock:   bool = true;
     skip_boot:    bool = true;    // no ときめき OS boot screen (Display Properties)
@@ -305,6 +306,7 @@ files_load :: () {
               case "saver";        d.saver = cast(s32) clamp(number(), 0, 3);
               case "saver_minutes"; d.saver_minutes = cast(s32) clamp(number(), 1, 60);
               case "sounds";       d.sounds = number() != 0;
+              case "start_sound";  d.start_sound = number() != 0;
               case "clock_24h";    d.clock_24h = number() != 0;
               case "show_clock";   d.show_clock = number() != 0;
               case "skip_boot";    d.skip_boot = number() != 0;
@@ -433,6 +435,7 @@ files_ini_text :: () -> string {
     print_to_builder(*b, "mines_best=%,%,%\n", d.mines_best[0], d.mines_best[1], d.mines_best[2]);
     print_to_builder(*b, "word_wrap=%\n", cast(s32) !files.note_no_wrap);
     print_to_builder(*b, "skip_boot=%\n", cast(s32) d.skip_boot);
+    print_to_builder(*b, "start_sound=%\n", cast(s32) d.start_sound);
     append(*b, music_view_line());
     window_memory_lines(*b);
     open_window_lines(*b);

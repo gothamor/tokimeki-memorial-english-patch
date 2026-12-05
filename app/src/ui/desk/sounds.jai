@@ -4,7 +4,8 @@
 // memory, and played by Windows' PlaySound (winmm), AppKit's NSSound or a
 // short ALSA stream of their own, so the Music Player's own audio output is
 // never touched. Off in the Control Panel (Sounds),
-// and never while the game runs.
+// and never while the game runs. The start chime has its own switch there,
+// off by default.
 
 System_Sound :: enum u8 { START; ERROR; NOTICE; EMPTY_TRASH; SHUT_DOWN; }
 SOUND_NAMES :: string.["Start", "Error", "Notice", "Empty Trash", "Shut Down"];

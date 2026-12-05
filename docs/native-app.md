@@ -230,7 +230,9 @@ text), and `apps/` (one file per kind of window).
   sounds (`sounds.jai`): a start chime, error and notice dings, the Trash
   emptying, Shut Down; made in memory as WAVs and played with winmm's
   `PlaySound`, so the Music Player's WASAPI output is never involved; off
-  in Control Panel ▸ Sounds, and never while the game runs. Shared
+  in Control Panel ▸ Sounds, and never while the game runs. The start
+  chime has its own checkbox there, "Play a sound when ときめき OS starts"
+  (`start_sound=` in `desktop.ini`), **off by default** since 2026-12-05. Shared
   controls are in `look.jai` (checkbox, radio button, trackbar, property
   sheet, text field, scrollbar, and a drop-down list drawn as Aqua's
   pop-up button, `desk_dropdown`, whose choices open as a menu of the
@@ -240,7 +242,7 @@ text), and `apps/` (one file per kind of window).
 - *The system around it* (2026-12-02, the plan's fourth phase and
   optional items C and D; `system.jai`). The first time the PC side opens
   in a session, "Starting ときめき OS..." shows for 2.4 s under the app's
-  title bar (a click or key skips it), then the start chime, and the
+  title bar (a click or key skips it), then the start chime (if it's on), and the
   windows that were open last time come back (`open=` lines in
   `desktop.ini`: Notepads by their note's path, folder windows by their
   place, the Control Panel's sheets, the apps; the launcher stays in

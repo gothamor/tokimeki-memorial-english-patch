@@ -542,6 +542,11 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         native_fake(.CURRENT);
         native_go(.PLAY);
         open_panel(.UPDATES);
+      case "native-sounds";
+        // Control Panel > Sounds.
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        open_panel(.SOUNDS);
       case "native-display";
         native_fake(.CURRENT);
         native_go(.PLAY);
@@ -697,12 +702,12 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             settle += dt;
         }
     }
-    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" {
+    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds" {
         // In front of the launcher's window, which the desktop puts up first.
         kind := Win_Kind.DISPLAY;
         if screen_name == "native-music"  kind = .MUSIC;
         if screen_name == "native-saves"  kind = .SAVES_VIEWER;
-        if screen_name == "native-game" || screen_name == "native-updates"  kind = .PANEL;
+        if screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds"  kind = .PANEL;
         if screen_name == "native-pictures" {
             kind = .IMAGE_VIEWER;
             // The picture's load (a worker) finished before the shot.

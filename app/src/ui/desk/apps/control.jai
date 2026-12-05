@@ -299,11 +299,13 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
         draw_text("for an error, and when the Trash is emptied.", x + 48 * S, y + 20 * S, soft);
         y += 56 * S;
         desk_checkbox(x, y, inner_w, "Play system sounds", *d.sounds, salt);
+        y += 30 * S;
+        desk_checkbox(x + 22 * S, y, inner_w - 22 * S, "Play a sound when ときめき OS starts", *d.start_sound, salt, enabled = d.sounds);
         y += 34 * S;
         for name, i: SOUND_NAMES {
             if button(tprint("▶ %", name), .{x + (i % 2) * 180 * S, y + (i / 2) * 36 * S, 170 * S, 28 * S}, .GEL_SMALL, tprint("snd%", w.id))  play_system_sound(cast(System_Sound) i, force = true);
         }
-        changed = d.sounds != files.display.sounds;
+        changed = d.sounds != files.display.sounds || d.start_sound != files.display.start_sound;
     }
 
     apply :: () #expand {
