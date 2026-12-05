@@ -35,10 +35,12 @@ file on the disc; and execution breakpoints never fired while playing;
 game-internals §6f):
   0x8004443C (708 bytes):  hooks, the sprite writer's main loop
   0x8004B778 (948 bytes):  letter reader, monospaced path, end of a slice, the
-                           extension segment's loader (segment.py), variables,
-                           glyph rows
+                           extension segment's loader (segment.py), the strcat
+                           wrapper (grammar.py), the speaker label's x
+                           (labels.py), variables, glyph rows
   0x80054C74 (504 bytes):  ink measuring, split choice, Japanese glyph reader, drawing
-The 5x12 font (96 x 8 bytes) is in the extension segment (segment.py).
+The 5x12 font (96 x 8 bytes) and the label advance table (labels.py, 96
+bytes) are in the extension segment (segment.py).
 """
 
 from __future__ import annotations
@@ -47,7 +49,7 @@ import struct
 import zlib
 from typing import List
 
-from . import grammar, mips, pairfont, segment, vwf
+from . import grammar, labels, mips, pairfont, segment, vwf
 
 EXE_RAM_BASE = 0x80040800
 FONT_ADDR = 0x800B6D50              # the game font (font.FONT_ADDR)
@@ -559,27 +561,29 @@ def _size(source: str) -> int:
     return 4 * sum(1 for x in mips._lines(source) if not x.endswith(":"))
 
 
-def build(font_addr: int, seg_sectors: int):
+def build(font_addr: int, seg_sectors: int, widths_addr: int = 0):
     """Return (sites, {region address: bytes}, summary) of everything the hook writes.
 
     Region A holds MAIN_SOURCE; region B HELPER_SOURCE, the segment loader,
-    the strcat wrapper (grammar.py),
+    the strcat wrapper (grammar.py), label_x (labels.py),
     the variables and the glyph rows; region C EXTRA_SOURCE. `font_addr` is
-    the narrow font's address in the extension segment, `seg_sectors` the
-    segment's size on disc.
+    the narrow font's address in the extension segment, `widths_addr` the
+    label advance table's, `seg_sectors` the segment's size on disc.
     """
-    region_b = HELPER_SOURCE + segment.LOADER_SOURCE + grammar.STRCAT_SOURCE
+    region_b = (HELPER_SOURCE + segment.LOADER_SOURCE + grammar.STRCAT_SOURCE
+                + labels.LABEL_SOURCE)
     parts = [(MAIN_SOURCE, CODE_ADDR), (region_b, NARROW_ADDR), (EXTRA_SOURCE, EXTRA_ADDR)]
     vars_addr = NARROW_ADDR + _size(region_b)
     rows_addr = vars_addr + VARS_BYTES
     sym = _symbols(vars_addr, rows_addr)
     sym["NARROW"] = font_addr
     sym.update(segment.symbols(seg_sectors))
-    labels = [_labels(src, at) for src, at in parts]
-    for la in labels:
+    sym.update(labels.symbols(widths_addr))
+    names = [_labels(src, at) for src, at in parts]
+    for la in names:
         sym.update(la)
     code = [mips.assemble(src, at, {k: v for k, v in sym.items() if k not in la})
-            for (src, at), la in zip(parts, labels)]
+            for (src, at), la in zip(parts, names)]
     regions = {
         CODE_ADDR: (code[0], CODE_SIZE),
         NARROW_ADDR: (code[1] + bytes(VARS_BYTES + ROWS_BYTES), NARROW_SIZE),
@@ -618,12 +622,14 @@ def install(exe: bytearray, seg: "segment.Segment") -> List[str]:
         if not ok:
             raise ValueError(f"SLPM_86.053: {name} doesn't hold the expected original code; "
                              "is this the PlayStation the Best (SLPM-86053) executable?")
+    widths_addr = seg.add(labels.widths())
     font_addr = seg.add(narrow_font())
-    sites, regions, info = build(font_addr, seg.sectors())
+    sites, regions, info = build(font_addr, seg.sectors(), widths_addr)
     for addr, code in list(sites.items()) + list(regions.items()):
         exe[_region(exe, addr, len(code))] = code
     log = segment.patch_exe(exe, EXE_RAM_BASE, info["symbols"]["seg_check"])
     log += grammar.patch_exe(exe, EXE_RAM_BASE, info["symbols"]["strcat_hook"])
+    log += labels.patch_exe(exe, EXE_RAM_BASE, info["symbols"]["label_x"])
     free = ", ".join(f"{a:#010x}: {n}" for a, n in info["free"].items())
     return log + [f"renderer hook: layout_string {ENTRY_SITE:#010x}/{HOOK_SITE:#010x} and "
             f"render_glyph {EXPAND_SITE:#010x}; code {sum(info['code'])} bytes in 3 unused "

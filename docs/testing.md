@@ -1834,6 +1834,30 @@ Not seen: RPG_BAT's "covered" message and partner name, the grid at
 `0x80051C74`, the screen `0x800602C4` draws, Yumi-chan as `{G}`,
 Miharu's `{G}` on screen, TEL's Miharu label (2 sites).
 
+### Right-aligned speaker labels (2026-12-06)
+
+The user saw "Fujisaki" start over the dialogue box's left frame (walking
+home). speak's label sites now call `label_x` (`tokipatch/labels.py`,
+game-internals §6e "The label's x"). The EXE changed, so a fresh state:
+1. `python -m tokipatch <cue> -o .emu/labels --force`; against the same
+   build without the change only sectors 31, 45, 46, 64 (the hook's three
+   regions, the variables moved), 150-153 (speak) and 298350 (segment)
+   differ.
+2. A real boot, hidden and muted (`-fastboot`, the "Names as in Japanese"
+   key sequence), `F2` on the Sunday screen:
+   `.emu/savestates_backup/labels_sunday_0423.sav` (the quick-save slot
+   restored afterwards). The player's own label ま is unchanged.
+3. `scene.py run walk_shiori walk_nozomi miharu_4 group_date --state` that
+   state `--build labels --hidden --mute --shots`: the traced x match
+   `labels.label_x` exactly: Fujisaki −126 (two sites), Kiyokawa −130,
+   Kisaragi −127, Tatebayashi −148, and the literal paths of the group date,
+   Fujisaki −126 (`0x80080864`) and Yoshio −118 (`0x80080B38`).
+   Screenshots: "Fujisaki 「Oh, ま-kun." and "Kiyokawa 「Oh, ま-kun." both
+   inside the green, a few px before 「. Every scene played to its end.
+   **Not seen:** "Tatebayashi" still starts on the frame (63 px, no room);
+   the player's name in SHUGAKU's label (ま, x −98 by `label_x`, checked in
+   the interpreter only).
+
 ### Pilot of the natural-English rewrite (2026-11-29)
 
 The first rewritten scenes (style-guide.md): in `shiori_dates.json`

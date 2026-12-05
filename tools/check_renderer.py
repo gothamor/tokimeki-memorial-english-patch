@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from tokipatch import font, grammar, pairfont, renderer, segment, vwf  # noqa: E402
+from tokipatch import font, grammar, labels, pairfont, renderer, segment, vwf  # noqa: E402
 
 EXE_BASE = 0x80040800
 LAYOUT_STRING = 0x8004F268
@@ -357,10 +357,48 @@ def check_grammar(m: Machine, cases: int) -> int:
     return cases
 
 
+LABELS = ["Fujisaki", "Kisaragi", "Himoo", "Katagiri", "Nijino", "Koshiki", "Kiyokawa",
+          "Kagami", "Asahina", "Mikihara", "Saotome", "Tatebayashi", "Ijuin", "Yoshio",
+          "Sotoi", "Yumi", "Girl", "Guard", "Mom", "Mio", "Yuina", "???", "Capt", "Tchr"]
+
+
+def check_labels(m: Machine, cases: int) -> int:
+    """label_x (labels.LABEL_SOURCE) against labels.label_x, on the family
+    names and other labels (each must end its ink at labels.RIGHT), the
+    player's Japanese name and random mixes; and the ten sites in speak
+    call it."""
+    helper = renderer.build(0, 1)[2]["symbols"]["label_x"]
+    rnd = random.Random(3)
+    tests = [labels.encode(n) + b" " for n in LABELS]
+    tests += [bytes.fromhex("82dc20"), bytes.fromhex("82dc82dc82dc20"), b"", b" "]
+    letters = [bytes([b]) for b in range(0xA0, 0x100)]
+    for _ in range(cases):
+        tests.append(b"".join(rnd.choice(letters + [bytes.fromhex("82a0"), bytes.fromhex("8140")])
+                              for _ in range(rnd.randint(0, 12))) + b" ")
+    for data in tests:
+        o = m.mem._o(STRING_AT)
+        m.mem.ram[o:o + len(data) + 1] = data + b"\0"
+        cpu = Cpu(m.mem)
+        cpu.r[29], cpu.r[31], cpu.r[4] = STACK_TOP, RETURN_STOP, STRING_AT
+        cpu.run(helper, {}, RETURN_STOP)
+        got, want = s32(cpu.r[2]), labels.label_x(data)
+        assert got == want, f"label_x({data.hex()}) = {got}, expected {want}"
+        assert cpu.r[29] == STACK_TOP, "label_x moved sp"
+    for name in LABELS:
+        end = labels.label_x(labels.encode(name)) + vwf.text_width(name)
+        assert end == labels.RIGHT, f"label {name!r} ends at {end}, not {labels.RIGHT}"
+    jal = 0x0C000000 | (helper & 0x3FFFFFF) >> 2
+    for kind, call, formula in labels.SITES:
+        at = call if kind == "literal" else formula[0][0]
+        assert m.mem.read(at, 4) == jal, f"{at:#010x} doesn't call label_x"
+    return len(tests)
+
+
 def main() -> int:
     quick = "--quick" in sys.argv
     m = Machine()
     check_loader(m)
+    print(f"ok: speaker label x, {check_labels(m, 30 if quick else 300)} labels")
     print(f"ok: strcat reorder, {check_grammar(m, 60 if quick else 600)} cases")
     chars = [pairfont.char(c) for c in range(0x20, 0x7F) if pairfont.supported(pairfont.char(c))]
     rnd = random.Random(1)

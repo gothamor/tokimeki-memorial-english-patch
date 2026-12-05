@@ -485,6 +485,31 @@ cache and 14 px advance as the UI, and **letter-pair English works unchanged**.
   Tatebayashi (it starts at x −152, over the box's left frame: 63 px in the
   46 px between the frame and 「; accepted for now), `{G}` "Kiyokawa-san",
   "Himoo-san", "Shiori", and "Tatebayashi-san" in RAM after GEKO's strcpy.
+- **The label's x, right-aligned (2026-12-06, `tokipatch/labels.py`).**
+  speak's formula x = −0x68 − 4·strlen suits Japanese (7 px a byte) but
+  not English (about 5 px a letter; strlen counts the `#` pad of an odd
+  name): every 8-byte name ("Fujisaki", "Kiyokawa", "Asahina#") started at
+  −136, its first letter on the box's left frame (the green starts at about
+  −131; the user's screenshot, 2026-12-06), with 9–15 px before 「.
+  No linear formula fits both: SHUGAKU copies the player's Japanese name
+  (ま) into the same buffer (trace `trip_okinawa`, return address
+  `0x800801B8`). Ten sites draw a girl's label this way (found with
+  capstone: every `addiu rX, zero, -0x68` in speak whose strlen reads
+  `0x800CA188` or a special literal): six read the strlen saved at
+  `sp+0x286` after sprintf'ing the label to `sp+0x68` (`0x8007FBA8`,
+  `0x8007FC68`, `0x8007FE6C`, `0x800800C4`, `0x80080184`, `0x8008105C`),
+  four call strlen on a literal (Shiori `0x800807C0`, `0x80080864`; Yoshio
+  `0x80080A94`, `0x80080B38`). Each now calls `label_x` (region B, §6f):
+  it adds up each letter's advance (ink + 1, a space 3, `#` 0, from a
+  table in the segment) and 14 px for a Japanese code, and returns the x
+  that ends the ink at −85, 5 px before 「's ink (columns 6–9 of its cell
+  at −0x56). "Fujisaki" now starts at −126, "Kiyokawa" at −130, "Ijuin"
+  at −108, ま at −98; "Tatebayashi" (63 px) still starts at −148, on the
+  frame. Nothing branches into the replaced instructions, and no register
+  label_x writes is read before it's written again up to the add_text
+  call. The player's own label (`0x800CA16C`, formats `0x800B20E0`–`0x2100`,
+  `0x21F0`) keeps the old formula. `tools/check_renderer.py` runs label_x
+  against `labels.label_x` and checks every family name ends at −85.
 - **Other readers of the short-name table** (`lw` from `0x800B35F4`
   indexed, or a fixed entry): TEL (~120 sites, almost all `label_c`
   `0x80050DFC`, the second renderer's speaker label; Yoshio's lookup
@@ -934,9 +959,9 @@ pointer, letter of the pair, pen slice and column), so a run costs one pass.
 | Address | Size | Was | Now holds |
 |---|---|---|---|
 | `0x8004443C` | 708 | a leaf-ish routine reading 0x800B3D10– (GPU state?) | hooks and the sprite writer's main loop (692 bytes) |
-| `0x8004B778` | 948 | a leaf routine masking bytes at stride 0x40 | the letter reader, the monospaced path, the end-of-slice code, the segment loader (§10), the strcat wrapper (§11), variables, glyph rows (268 bytes free) |
+| `0x8004B778` | 948 | a leaf routine masking bytes at stride 0x40 | the letter reader, the monospaced path, the end-of-slice code, the segment loader (§10), the strcat wrapper (§11), `label_x` (the speaker label's x, §6e, 2026-12-06), variables, glyph rows (188 bytes free) |
 | `0x80054C74` | 504 | a file-loading routine by name (BIOS file calls), unreferenced | ink measuring, split choice, Japanese glyph reader, drawing (504 bytes) |
-| extension segment | 768 | (§10) | the 5×12 font, all 96 entries 0x20–0x7F |
+| extension segment | 864 | (§10) | the 5×12 font, all 96 entries 0x20–0x7F; before it, `label_x`'s 96-byte advance table |
 
 Until 2026-11-28 the font (91 entries) sat at the start of `0x8004B778`, with
 the end-of-slice code in the entries of `[ \ ] ^ _ \``. Font entry format:
