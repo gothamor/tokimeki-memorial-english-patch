@@ -750,9 +750,9 @@ native_screen_play :: (c: Rect) -> float {
     y := native_disc_header(c, c.y, tprint("Built for this %  ·  %", HOST_MACHINE, path_name(nat.disc_path)));
     label_w := 96 * S;
 
-    // Display: the TV the game is shown on (every CRT preset of the PC
+    // CRT filter: the TV the game is shown on (every CRT preset of the PC
     // version, present_d3d11.jai), as a drop-down, and what it looks like.
-    desk_heading("DISPLAY", c.x, y + 9 * S);
+    desk_heading("CRT FILTER", c.x, y + 9 * S);
     box := Rect.{c.x + label_w, y + 3 * S, min(c.w - label_w, 300 * S), 28 * S};
     pick := desk_dropdown(box, CRT_PRESET_TITLES, nat.crt, hash_id("crt", hash_id("native")));
     if pick >= 0 && pick != nat.crt { nat.crt = cast(s32) pick; save_settings(); }
@@ -767,7 +767,7 @@ native_screen_play :: (c: Rect) -> float {
     desk_heading("CONTROLS", c.x, y + 7 * S);
     KEYS :: struct { key: string; what: string; }.[
         .{"Arrows", "Move"}, .{"C", "Confirm"}, .{"X", "Back"}, .{"Enter", "Start"},
-        .{"F11", "Fullscreen"}, .{"F4", "Display"}, .{"Esc", "Settings"},
+        .{"F11", "Fullscreen"}, .{"F4", "CRT filter"}, .{"Esc", "Settings"},
     ];
     x := c.x + label_w;
     right := c.x + c.w;

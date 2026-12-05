@@ -47,13 +47,13 @@ functional", 2026-12-01):
   heartbeat runs on a little dark monitor while the game plays.
   The title bar is drawn in two inks, cut at the divider: brown over the
   pink, navy over the desktop. Since 2026-12-05 it carries the
-  translation's ID after the name ("Translation 8994acfc318e"); the footer
+  translation's revision ID after the name ("Revision 8994acfc318e"); the footer
   line (patch ID, disclaimer, "Project page") is gone, and its contents
   are in the About window (Start ▸ About, or Run ▸ `about`/`winver`;
-  `apps/about.jai`): name, version and translation ID, what the app is, links
+  `apps/about.jai`): name, version and revision ID, what the app is, links
   (the GitHub project, its releases and issues, the author's X account and
   email, opened with a click), the not-affiliated-with-Konami disclaimer,
-  the no-game-data note, the system, and Copy Info (version, translation, system
+  the no-game-data note, the system, and Copy Info (version, revision, system
   and project URL to the clipboard, for a bug report). `--screen
   native-about` draws it. Its buttons are Minimize,
   Maximize (two overlapping windows, Restore, while maximized) and Close;
@@ -424,7 +424,7 @@ row at a time (wheel, arrows, thumb), so no row is ever half hidden under
 another control. Changes are kept per TV in `game_panel.looks` until OK
 or Apply (`crt_looks`, `save_settings`); Cancel drops them. The game
 reads them at Play from settings.ini (`--settings`; before 2026-12-02,
-`--crt-tweaks`). The PC side's Display row says
+`--crt-tweaks`). The PC side's CRT filter row (named Display before 2026-12-05) says
 "Adjusted in Control Panel." before the description of an adjusted TV.
 A "Live preview" box on the TV heading's line shows or hides the Live
 Preview beside the panel (below); it opens by itself the first time the

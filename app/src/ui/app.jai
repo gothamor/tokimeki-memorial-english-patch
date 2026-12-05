@@ -1256,7 +1256,7 @@ draw_title_bar :: (divider_x: float) {
         x += draw_text("  English Patch", x, y, sub);
         // The translation's ID (the About window has it too).
         id := Text_Style.{font = .BOLD, size = 12 * S, color = ifx dark then Desk.ink_soft else rgb(0x7A3B12, 0.62)};
-        draw_text(tprint("   Translation %", about_patch_id()), x, h / 2 - text_line_height(id) / 2 + 1 * S, id);
+        draw_text(tprint("   Revision %", about_patch_id()), x, h / 2 - text_line_height(id) / 2 + 1 * S, id);
     }
 
     bw := 40 * S;
