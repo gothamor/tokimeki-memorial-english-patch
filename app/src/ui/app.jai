@@ -1067,7 +1067,7 @@ draw_seam :: (x: float, split: float) {
     S := ui_scale();
     caption := CAPTION_HEIGHT * S;
     draw_shape(.ROUND_RECT, .{x - 3 * S, caption, 6 * S, window_h - caption}, .{fill = rgb(0x7A3B12, 0.16), softness = 6 * S});
-    draw_rect(.{x - 1.2 * S, caption * 0.6, 2.4 * S, window_h - caption * 0.6}, rgb(0xFFFFFF, 0.85));
+    draw_rect(.{x - 1.2 * S, 0, 2.4 * S, xx window_h}, rgb(0xFFFFFF, 0.85));   // up through the title bar
     if split > 0.01 {
         global_alpha = split * intro.card_a;
         r := 19 * S;
@@ -1237,21 +1237,24 @@ wrap_value :: (x: float, m: float) -> float {
 // --- Title bar ---
 
 // The title in brown over the patcher's pink and navy over the PC side's
-// desktop, cut at the divider (`divider_x`).
+// desktop, cut at the divider (`divider_x`). It starts past a closed side's
+// strip in every mode, so the divider never runs through it when the PC
+// side is open (its strip is on the left then).
 draw_title_bar :: (divider_x: float) {
     S := ui_scale();
     h := CAPTION_HEIGHT * S;
     chrome_caption_height = h;
     chrome_button_count = 0;
 
-    heart := Rect.{16 * S, h / 2 - 8 * S, 18 * S, 16 * S};
+    left := (STRIP_WIDTH + 16) * S;
+    heart := Rect.{left, h / 2 - 8 * S, 18 * S, 16 * S};
     beat := 1 + 0.06 * max(0.0, sin(ui.time * 4.0)) * (ifx reduced_motion then 0.0 else 1.0);
     draw_shape(.HEART, scale_rect(heart, beat), .{fill = rgb(0xFF6A8B), fill_bottom = Theme.heart_red});
     for dark: 0..1 {
         push_clip(ifx dark then Rect.{divider_x, 0, window_w - divider_x, h} else Rect.{0, 0, divider_x, h});
         title := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx dark then Desk.ink else Theme.brown_text};
         sub := Text_Style.{font = .HEAVY, size = 15 * S, color = ifx dark then Desk.pink else Theme.pink_text};
-        x := 42 * S;
+        x := left + 26 * S;
         y := h / 2 - text_line_height(title) / 2;
         x += draw_text("Tokimeki Memorial", x, y, title);
         draw_text("  English Patch", x, y, sub);
