@@ -4,14 +4,25 @@
 // --- Icons ---
 
 icon_position :: (it: *Desk_Item) -> cx: float, top: float {
+    cx, top := place_position(it.place);
+    return cx, top;
+}
+
+// Where a place is on screen (kept inside the desktop).
+place_position :: (p: Icon_Place) -> cx: float, top: float {
     S := ui_scale();
-    p := it.place;
     a := desk_area();
     cx := ifx p.right then window_w - p.x * S else a.x + (p.x - STRIP_WIDTH) * S;
     top := ifx p.bottom then a.y + a.h - p.y * S else p.y * S;
-    cx = clamp(cx, a.x + ICON_CELL_W * S / 2, a.x + a.w - ICON_CELL_W * S / 2);
-    top = clamp(top, a.y + 4 * S, a.y + a.h - ICON_CELL_H * S);
-    return cx, top;
+    lo_x, hi_x, lo_y, hi_y := icon_bounds();
+    return clamp(cx, lo_x, hi_x), clamp(top, lo_y, hi_y);
+}
+
+// How far an icon's center and top may go: its cell stays on the desktop.
+icon_bounds :: () -> lo_x: float, hi_x: float, lo_y: float, hi_y: float {
+    S := ui_scale();
+    a := desk_area();
+    return a.x + ICON_CELL_W * S / 2, a.x + a.w - ICON_CELL_W * S / 2, a.y + 4 * S, a.y + a.h - ICON_CELL_H * S;
 }
 
 // Keeps an icon's distance from the nearer edges, so it stays put when the
@@ -72,9 +83,8 @@ draw_desktop_icons :: () {
             } else {
                 desk.last_click_item = hover.uid;
                 desk.last_click_time = ui.time;
-                desk.pressed_item = hover.uid;
+                desk.pressed_item = ifx hover.selected then hover.uid else 0;   // (a Ctrl+click that unselected it drags nothing)
                 desk.press_at = .{m_x, m_y};
-                desk.drag_last = desk.press_at;
             }
         } else {
             if !input.ctrl  deselect_all();
@@ -93,26 +103,46 @@ draw_desktop_icons :: () {
         }
     }
 
-    // Dragging the selected icons.
+    // Dragging the selected icons: each is placed at where it started plus
+    // how far the mouse has gone, the whole group kept on the desktop, so
+    // the icons keep their places around each other. Esc puts them back.
+    cancelled := false;
     if desk.pressed_item {
-        if !input.mouse_down || !desk_interactive() {
-            if desk.dragging  drop_icons();
+        end_drag :: () {
             desk.pressed_item = 0;
             desk.dragging = false;
             desk.drop_trash = false;
             desk.drop_folder = 0;
+        }
+        escape := false;
+        for k: 0..input.key_count - 1  if input.keys[k] == .ESCAPE  escape = true;
+        if desk.dragging && escape {
+            for files.items  if it.selected && item_on_desk(it)  it.place = it.before_drag;
+            end_drag();
+            cancelled = true;
+        } else if !input.mouse_down || !desk_interactive() {
+            if desk.dragging  drop_icons();
+            end_drag();
         } else {
             if !desk.dragging && abs(m_x - desk.press_at.x) + abs(m_y - desk.press_at.y) > 5 * S {
                 desk.dragging = true;
-                for files.items  if it.selected  it.before_drag = it.place;
+                for files.items  if it.selected && item_on_desk(it)  it.before_drag = it.place;
             }
             if desk.dragging {
-                dx, dy := m_x - desk.drag_last.x, m_y - desk.drag_last.y;
+                dx, dy := m_x - desk.press_at.x, m_y - desk.press_at.y;
+                lo_x, hi_x, lo_y, hi_y := icon_bounds();
+                min_x, max_x, min_y, max_y := FLOAT32_MAX, -FLOAT32_MAX, FLOAT32_MAX, -FLOAT32_MAX;
                 for files.items  if it.selected && item_on_desk(it) {
-                    cx, top := icon_position(it);
+                    cx, top := place_position(it.before_drag);
+                    min_x = min(min_x, cx); max_x = max(max_x, cx);
+                    min_y = min(min_y, top); max_y = max(max_y, top);
+                }
+                dx = max(min(dx, hi_x - max_x), lo_x - min_x);
+                dy = max(min(dy, hi_y - max_y), lo_y - min_y);
+                for files.items  if it.selected && item_on_desk(it) {
+                    cx, top := place_position(it.before_drag);
                     set_icon_position(it, cx + dx, top + dy);
                 }
-                desk.drag_last = .{m_x, m_y};
                 desk.drop_trash = false;
                 desk.drop_folder = 0;
                 if !covered  for files.items  if (it.kind == .TRASH || it.kind == .FOLDER) && item_on_desk(it) && !it.selected {
@@ -149,7 +179,7 @@ draw_desktop_icons :: () {
         else drag_target(0, 0);
     }
 
-    if desk.focus == 0 && desk_interactive() && !menu_is_open() && !desk.modal  desktop_keys();
+    if desk.focus == 0 && desk_interactive() && !menu_is_open() && !desk.modal && !cancelled  desktop_keys();
 
     // Drawn: the icons (the dragged ones last), the band.
     for files.items  if item_on_desk(it) && !(desk.dragging && it.selected) {
@@ -182,7 +212,7 @@ drop_icons :: () {
     if desk.drop_folder  into = desk.drop_folder;
     else if desk.drag.last_valid && desk.drag.last_window && desk.drag.last_window == desk.owner && !desk.drag.last_trash  into = -1;
     if desk.drop_trash || (under && under.kind == .TRASH) || (desk.drag.last_valid && desk.drag.last_trash && desk.drag.last_window == desk.owner && desk.owner > 0) {
-        for files.items  if it.selected && item_deletable(it)  it.place = it.before_drag;   // Undo puts them back where they were
+        back_where_they_were();   // Undo puts them back there; what can't go in the Trash stays there
         n := trash_selected();
         if !n  nat_say("Those can't go in the Trash. They're part of the computer!", important = true);
     } else if into {
@@ -199,13 +229,50 @@ drop_icons :: () {
     } else if files.display.auto_arrange {
         arrange_icons(by_type = false, keep_order = true);
     } else {
-        for files.items  if it.selected && item_on_desk(it) {
-            cx, top := icon_position(it);
-            col, row := nearest_free_cell(cx, top + 30 * ui_scale(), except = it);
-            place_at_cell(it, col, row);
-        }
+        snap_dropped_icons();
     }
     files_changed();
+}
+
+// The dropped icons onto the grid, as a group: the one that was grabbed
+// goes to its nearest cell and the rest move by the same amount (they were
+// on the grid, so they land on it too). One that would land on another icon
+// takes the nearest free cell. The dropped icons not snapped yet aren't in
+// the way: earlier, each one avoided the others' unsnapped places, so a
+// column dragged by half a cell pushed itself sideways.
+snap_dropped_icons :: () {
+    S := ui_scale();
+    Pending :: struct { it: *Desk_Item; d: float; }
+    list: [..] Pending;
+    list.allocator = temp;
+    lead := find_item(desk.pressed_item);
+    for files.items  if it.selected && item_on_desk(it) {
+        array_add(*list, .{it, 0});
+        if !lead || !lead.selected || !item_on_desk(lead)  lead = it;
+    }
+    if !list.count  return;
+    lx, ltop := icon_position(lead);
+    lc, lr := cell_of(lx, ltop);
+    gx, gy := cell_position(lc, lr);
+    dx, dy := gx - lx, gy - ltop;
+    // Nearest the grabbed one first, so the group settles around it.
+    for *list { x, t := icon_position(it.it); it.d = (x - lx) * (x - lx) + (t - ltop) * (t - ltop); }
+    quick_sort(list, (a: Pending, b: Pending) -> s64 { return ifx a.d < b.d then -1 else ifx a.d > b.d then 1 else 0; });
+    pending: [..] *Desk_Item;
+    pending.allocator = temp;
+    for list  array_add(*pending, it.it);
+    // The targets first (where each would land), then the places: an icon
+    // placed moves, so its target must be taken before it does.
+    targets: [..] Vector2;
+    targets.allocator = temp;
+    for pending { cx, top := icon_position(it); array_add(*targets, .{cx + dx, top + dy}); }
+    for it, i: list {
+        array_ordered_remove_by_index(*pending, 0);
+        t := targets[i];
+        col, row := cell_of(t.x, t.y);
+        if !cell_free(col, row, it.it, pending)  col, row = nearest_free_cell(t.x, t.y + 30 * S, it.it, pending);
+        place_at_cell(it.it, col, row);
+    }
 }
 
 desktop_keys :: () {

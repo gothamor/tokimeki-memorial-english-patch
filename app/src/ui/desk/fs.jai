@@ -708,7 +708,7 @@ restore_item :: (it: *Desk_Item) {
     if parent == 0 {
         // Back where it was, unless something's there now.
         cx, top := icon_position(it);
-        col, row := nearest_free_cell(cx, top + 20 * ui_scale(), except = it);
+        col, row := nearest_free_cell(cx, top + 30 * ui_scale(), except = it);
         place_at_cell(it, col, row);
         if files.display.auto_arrange  arrange_icons(by_type = false, keep_order = true);
     }
@@ -825,22 +825,25 @@ cell_position :: (col: s64, row: s64) -> float, float {
     return a.x + (8 + GRID_X / 2 + col * GRID_X) * S, a.y + (8 + row * GRID_Y) * S;
 }
 
+// The cell nearest to an icon's position (the inverse of cell_position).
 cell_of :: (cx: float, top: float) -> s64, s64 {
     S := ui_scale();
     a := desk_area();
     cols, rows := grid_size();
-    col := clamp(cast(s64) floor((cx - a.x) / S / GRID_X), 0, cols - 1);
-    row := clamp(cast(s64) floor((top - a.y) / S / GRID_Y + 0.5), 0, rows - 1);
+    col := clamp(cast(s64) floor(((cx - a.x) / S - 8 - GRID_X / 2) / GRID_X + 0.5), 0, cols - 1);
+    row := clamp(cast(s64) floor(((top - a.y) / S - 8) / GRID_Y + 0.5), 0, rows - 1);
     return col, row;
 }
 
 // Free: no icon near it (icons kept at their distance from the right or
-// bottom edge can sit between the cells, so this goes by distance).
-cell_free :: (col: s64, row: s64, except: *Desk_Item = null) -> bool {
+// bottom edge can sit between the cells, so this goes by distance). Icons
+// in `ignore` (dropped ones not placed yet) don't count.
+cell_free :: (col: s64, row: s64, except: *Desk_Item = null, ignore: [] *Desk_Item = .[]) -> bool {
     S := ui_scale();
     x, y := cell_position(col, row);
     for files.items {
         if it == except || !item_on_desk(it) || !it.place.set  continue;
+        if array_find(ignore, it)  continue;
         cx, top := icon_position(it);
         if abs(cx - x) < GRID_X * S * 0.75 && abs(top - y) < GRID_Y * S * 0.75  return false;
     }
@@ -848,13 +851,13 @@ cell_free :: (col: s64, row: s64, except: *Desk_Item = null) -> bool {
 }
 
 // The free cell nearest to a point (or the first free one, column by column).
-nearest_free_cell :: (x: float, y: float, except: *Desk_Item = null) -> s64, s64 {
+nearest_free_cell :: (x: float, y: float, except: *Desk_Item = null, ignore: [] *Desk_Item = .[]) -> s64, s64 {
     S := ui_scale();
     cols, rows := grid_size();
     best_c, best_r := -1, -1;
     best_d := FLOAT32_MAX;
     for c: 0..cols - 1  for r: 0..rows - 1 {
-        if !cell_free(c, r, except)  continue;
+        if !cell_free(c, r, except, ignore)  continue;
         cx, top := cell_position(c, r);
         dx := cx - x;
         dy := top + 30 * S - y;

@@ -98,7 +98,6 @@ desk: struct {
     // The icons.
     pressed_item:  s64;
     dragging:      bool;
-    drag_last:     Desk_Offset;
     press_at:      Desk_Offset;
     drop_trash:    bool;           // dragging over the Trash
     last_click_item: s64;
