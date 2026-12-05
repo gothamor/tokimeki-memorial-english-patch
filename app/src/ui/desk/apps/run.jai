@@ -80,6 +80,8 @@ run_command :: (command: string, from: Rect) -> bool {
       case "play";     desk_do(.PLAY, from = from); return true;
       case "patcher";  desk_do(.PATCHER, from = from); return true;
       case "calc";     desk_do(.CALCULATOR, from = from); return true;
+      case "about"; #through;
+      case "winver";   desk_do(.ABOUT_APP, from = from); return true;
       case "saves"; #through;
       case "saveview"; desk_do(.CARD, from = from); return true;
       case "winmine"; #through;

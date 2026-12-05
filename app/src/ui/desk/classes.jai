@@ -4,7 +4,7 @@
 // file in apps/).
 
 Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; EXPLORER; FILE_DIALOG;
-                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; SHUTDOWN; SAVES_VIEWER; IMAGE_VIEWER; CRT_PREVIEW; }
+                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; SHUTDOWN; SAVES_VIEWER; IMAGE_VIEWER; CRT_PREVIEW; ABOUT; }
 
 Win_Class :: struct {
     kind:       Win_Kind;
@@ -43,6 +43,7 @@ WIN_CLASSES :: Win_Class.[
     .{kind = .IMAGE_VIEWER, key = "imageview", w = 760, h = 540, min_w = 480, min_h = 340},
     // A companion: its height 0 is its owner's (companion.jai).
     .{kind = .CRT_PREVIEW, key = "crtpreview", w = 400, h = 0, resizable = false, status = false},
+    .{kind = .ABOUT, key = "", w = 520, h = 530, resizable = false, status = false},
 ];
 #assert WIN_CLASSES.count == #run enum_highest_value(Win_Kind) + 1;
 
@@ -56,7 +57,7 @@ win_resizable :: (w: *Desk_Win) -> bool { return win_class(w.kind).resizable && 
 win_status    :: (w: *Desk_Win) -> bool { return win_class(w.kind).status && !win_is_mini(w); }
 
 // Message boxes and the file dialogs: no taskbar button, no minimizing, not cascaded.
-is_dialog :: (kind: Win_Kind) -> bool { return kind == .MESSAGE || kind == .FILE_DIALOG || kind == .FIND_TEXT || kind == .RUN || kind == .SHUTDOWN; }
+is_dialog :: (kind: Win_Kind) -> bool { return kind == .MESSAGE || kind == .FILE_DIALOG || kind == .FIND_TEXT || kind == .RUN || kind == .SHUTDOWN || kind == .ABOUT; }
 
 // A menu bar's menus: their labels (& before the mnemonic) and what's in them (menu.jai).
 Bar_Menu :: struct { label: string; id: Menu_Id; }
@@ -108,6 +109,7 @@ window_title :: (w: *Desk_Win) -> string {
       case .SHUTDOWN;   return "Shut Down ときめき OS";
       case .SAVES_VIEWER; return saves_window_title(w);
       case .IMAGE_VIEWER; return pictures_window_title(w);
+      case .ABOUT;      return "About Tokimeki Memorial English Patch";
     }
     return "";
 }
@@ -132,6 +134,7 @@ window_icon :: (w: *Desk_Win) -> Icon_Kind {
       case .MINES;      return .GAME;
       case .SAVES_VIEWER; return .CARD;
       case .IMAGE_VIEWER; return .IMAGE_VIEWER;
+      case .ABOUT;      return .HELP;
     }
     return .APP;
 }
@@ -182,6 +185,7 @@ draw_window_body :: (w: *Desk_Win, body: Rect, active: bool) {
       case .SHUTDOWN;   draw_shutdown(w, body);
       case .SAVES_VIEWER; draw_save_viewer(w, body, active);
       case .IMAGE_VIEWER; draw_image_viewer(w, body, active);
+      case .ABOUT;      draw_about(w, body, active);
     }
 }
 

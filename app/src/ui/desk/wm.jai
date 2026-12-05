@@ -127,8 +127,6 @@ desk: struct {
     zoom_win:      s64;
     zoom_in:       bool;
 
-    footer_left:   float;          // where the footer line may start (after the taskbar's buttons)
-
     // Resizing a window by an edge or a corner.
     resizing:      s64;            // the window
     resize_edges:  u8;             // RESIZE_LEFT | ...
@@ -165,10 +163,10 @@ desk_area :: () -> Rect {
     return .{STRIP_WIDTH * S, caption, window_w - STRIP_WIDTH * S, window_h - caption - TASKBAR_H * S};
 }
 
-// A narrow window: the footer leaves out the patch's id.
+// A narrow window: the taskbar's buttons are icons only.
 desk_compact :: () -> bool { return window_w / ui_scale() < 900; }
 
-// The footer line's right end on the PC side: before the clock.
+// Where the taskbar's buttons end: before the clock.
 desk_footer_right :: () -> float { return window_w - 84 * ui_scale(); }
 
 // --- Windows ---

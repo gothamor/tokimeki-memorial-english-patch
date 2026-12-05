@@ -52,6 +52,7 @@ Desk_Action :: enum u8 {
     CARD_IMPORT; SAVES_OPEN; SAVES_CARD1; SAVES_CARD2; SAVES_REFRESH;
     // Add/Remove Programs (apps/install.jai), Updates (apps/updates.jai)
     INSTALL_PANEL; UPDATE_PANEL; UPDATE_NOW; UPDATE_RESTART;
+    ABOUT_APP;   // Start ▸ About (apps/about.jai)
     // The Music Player's and Image Viewer's files (target: the window)
     MEDIA_OPEN; MEDIA_SHOW_FILE; MEDIA_OPEN_FOLDER;
     // The Image Viewer's
@@ -108,6 +109,7 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
         if w && w.kind == .SAVES_VIEWER && w.saves  saves_set_source(w.saves, copy_string(w.saves.path,, temp), w.saves.slot);
       case .PATCHER; set_mode(.PATCH);
       case .WEB;     open_url(PROJECT_URL);
+      case .ABOUT_APP; open_about(from);
       case .SHUT_DOWN;
         open_shutdown();
       case .CONFIRM_SHUT_DOWN;

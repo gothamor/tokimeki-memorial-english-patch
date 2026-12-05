@@ -626,10 +626,6 @@ app_frame :: (dt: float) {
     // The title bar's text sits over the left side, its buttons over the right.
     chrome_desk = 1 - open_l;
     draw_title_bar(dx);
-    footer := Rect.{0, 0, W, H};
-    if app.mode == .PATCH   footer = .{0, 0, W - STRIP_WIDTH * S, H};
-    if app.mode == .NATIVE  footer = .{STRIP_WIDTH * S, 0, W - STRIP_WIDTH * S, H};
-    draw_footer(footer, dx);
     draw_burst(dt);
     draw_hand();
     draw_desk_overlay();
@@ -1257,7 +1253,10 @@ draw_title_bar :: (divider_x: float) {
         x := left + 26 * S;
         y := h / 2 - text_line_height(title) / 2;
         x += draw_text("Tokimeki Memorial", x, y, title);
-        draw_text("  English Patch", x, y, sub);
+        x += draw_text("  English Patch", x, y, sub);
+        // The translation's patch ID (the About window has it too).
+        id := Text_Style.{font = .BOLD, size = 12 * S, color = ifx dark then Desk.ink_soft else rgb(0x7A3B12, 0.62)};
+        draw_text(tprint("   Patch %", about_patch_id()), x, h / 2 - text_line_height(id) / 2 + 1 * S, id);
     }
 
     bw := 40 * S;
@@ -1489,43 +1488,6 @@ count_codepoints :: (s: string) -> s64 {
     n := 0;
     for i: 0..s.count - 1  if (s[i] & 0xC0) != 0x80  n += 1;
     return n;
-}
-
-// Centered in `area`, in brown over the patcher's pink and navy over the PC
-// side's taskbar (the divider at `divider_x` cuts it in two on the split
-// screen). As the PC side opens it moves right, beside the taskbar's clock.
-draw_footer :: (area: Rect, divider_x: float) {
-    S := ui_scale();
-    id := ifx app.bundle_ok then translation_id_short(*app.bundle) else "none";
-    text := tprint("Patch %  ·  Unofficial fan translation, not affiliated with Konami  ·  ", id);
-    link := "Project page";
-    base := Text_Style.{font = .BOLD, size = 12 * S};
-    lw := text_width(link, base);
-    if desk.open > 0.5 {
-        // On the PC side's taskbar, between its buttons and the clock: shorter when it must be.
-        room := desk_footer_right() - 12 * S - desk.footer_left;
-        for string.["Unofficial fan translation, not affiliated with Konami  ·  ", "Fan translation, not affiliated with Konami  ·  "] {
-            if text_width(text, base) + lw <= room  break;
-            text = it;
-        }
-    }
-    w := text_width(text, base);
-    x := area.x + (area.w - w - lw) / 2;
-    x += (max(desk.footer_left, desk_footer_right() - 12 * S - w - lw) - x) * desk.open;
-    y := window_h - 24 * S;
-    lr := Rect.{x + w - 4 * S, y - 4 * S, lw + 8 * S, 22 * S};
-    clicked, a := interact(hash_id("footer-link"), lr, focusable = false);
-    for dark: 0..1 {
-        push_clip(ifx dark then Rect.{divider_x, 0, window_w - divider_x, xx window_h} else Rect.{0, 0, divider_x, xx window_h});
-        style := base;
-        style.color = ifx dark then Desk.ink_soft else rgb(0x7A3B12, 0.62);
-        link_style := base;
-        link_style.color = ifx dark then mix(Desk.pink, Desk.aqua_dark, a.hover.value) else mix(Theme.pink_text, Theme.heart_red, a.hover.value);
-        draw_text(text, x, y, style);
-        draw_text(link, x + w, y, link_style);
-        draw_rect(.{x + w, y + 17 * S, lw * a.hover.value, 1.2 * S}, link_style.color);
-    }
-    if clicked  open_url(PROJECT_URL);
 }
 
 draw_hand :: () {

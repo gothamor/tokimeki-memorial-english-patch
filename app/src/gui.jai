@@ -107,6 +107,7 @@
 #load "ui/desk/apps/pictures.jai";
 #load "ui/desk/apps/install.jai";
 #load "ui/desk/apps/updates.jai";
+#load "ui/desk/apps/about.jai";
 #load "saves/tokisave.jai";
 #load "ui/desk/sounds.jai";
 #load "ui/desk/system.jai";
@@ -542,6 +543,11 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         native_fake(.CURRENT);
         native_go(.PLAY);
         open_panel(.UPDATES);
+      case "native-about";
+        // Start > About.
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        open_about();
       case "native-sounds";
         // Control Panel > Sounds.
         native_fake(.CURRENT);
@@ -702,12 +708,13 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             settle += dt;
         }
     }
-    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds" {
+    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds" || screen_name == "native-about" {
         // In front of the launcher's window, which the desktop puts up first.
         kind := Win_Kind.DISPLAY;
         if screen_name == "native-music"  kind = .MUSIC;
         if screen_name == "native-saves"  kind = .SAVES_VIEWER;
         if screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds"  kind = .PANEL;
+        if screen_name == "native-about"  kind = .ABOUT;
         if screen_name == "native-pictures" {
             kind = .IMAGE_VIEWER;
             // The picture's load (a worker) finished before the shot.

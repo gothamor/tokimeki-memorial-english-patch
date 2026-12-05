@@ -343,6 +343,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             submenu("Settings", .SETTINGS, .CONTROL, true);
             submenu("Find", .FIND, .FIND, true);
             add("Help", .HELP_TOPICS, icon = .HELP, has_icon = true);
+            add("About", .ABOUT_APP, icon = .APP, has_icon = true);
             add("Run...", .RUN, icon = .RUN, has_icon = true);
             sep();
             add("Shut Down...", .SHUT_DOWN, icon = .POWER, has_icon = true);

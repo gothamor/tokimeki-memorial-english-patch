@@ -33,8 +33,7 @@ functional", 2026-12-01):
   slow bright band rolling down and dark corners, its line art (rings with
   "TOKIMEKI MEMORIAL" across them, a big heart, long curves); desktop icons
   down the left and a Trash at the bottom right; a taskbar with a start
-  button, a button for the launcher's window, the footer line and a tray
-  with the real clock. Windows (`draw_desk_window`) mix Windows 95 (a
+  button, a button for each window and a tray with the real clock. Windows (`draw_desk_window`) mix Windows 95 (a
   bevelled frame, square title buttons, a status bar with sunken panels,
   sunken list boxes and check boxes, the dotted focus rectangle, the
   minimize "zoom" outlines, a start menu with a side banner, yellow
@@ -45,8 +44,17 @@ functional", 2026-12-01):
   chat window ("Chat - Launcher") with a text cursor; the version is on a
   sticky note stuck to the desktop; the controls are beige keycaps; the
   heartbeat runs on a little dark monitor while the game plays.
-  The title bar and footer are drawn in two inks, cut at the divider:
-  brown over the pink, navy over the desktop. Its buttons are Minimize,
+  The title bar is drawn in two inks, cut at the divider: brown over the
+  pink, navy over the desktop. Since 2026-12-05 it carries the
+  translation's patch ID after the name ("Patch 8994acfc318e"); the footer
+  line (patch ID, disclaimer, "Project page") is gone, and its contents
+  are in the About window (Start ▸ About, or Run ▸ `about`/`winver`;
+  `apps/about.jai`): name, version and patch ID, what the app is, links
+  (the GitHub project, its releases and issues, the author's X account and
+  email, opened with a click), the not-affiliated-with-Konami disclaimer,
+  the no-game-data note, the system, and Copy Info (version, patch, system
+  and project URL to the clipboard, for a bug report). `--screen
+  native-about` draws it. Its buttons are Minimize,
   Maximize (two overlapping windows, Restore, while maximized) and Close;
   double-clicking the title bar maximizes too.
 
@@ -293,8 +301,7 @@ text), and `apps/` (one file per kind of window).
   cursor.
 - The tray's heart beats while the game runs; hovering the clock shows the
   date. In a short window the chat tucks under the launcher's bottom edge;
-  in a narrow one (under 900 px) the footer leaves out the patch id and the
-  taskbar's buttons shrink to icons.
+  in a narrow one (under 900 px) the taskbar's buttons shrink to icons.
 - Hit tests made before the windows are drawn (the icons) use last
   frame's window rects (`Desk_Win.last`).
 

@@ -4,9 +4,8 @@
 // --- The taskbar ---
 
 // Along the bottom: the start button, a button for each window (sharing the
-// room, as Windows' do: their titles when there's space, else their icons),
-// the footer's line (draw_footer) and the tray with the clock. Drawn over
-// the windows, as a taskbar is.
+// room, as Windows' do: their titles when there's space, else their icons)
+// and the tray with the clock. Drawn over the windows, as a taskbar is.
 draw_desk_taskbar :: (area: Rect) {
     S := ui_scale();
     W := cast(float) window_w;
@@ -37,10 +36,9 @@ draw_desk_taskbar :: (area: Rect) {
     start_style := Text_Style.{font = .HEAVY, size = 14 * S, color = Desk.ink};
     draw_text("start", start.x + 27 * S + push, start.y + (start.h - text_line_height(start_style)) / 2 + push, start_style);
 
-    // The windows' buttons share the room left of the shortest footer line.
-    shortest := text_width("Fan translation, not affiliated with Konami  ·  Project page", Text_Style.{font = .BOLD, size = 12 * S});
+    // The windows' buttons share the room up to the clock.
     x := start.x + start.w + 6 * S;
-    room := max(0.0, desk_footer_right() - 12 * S - shortest - 8 * S - x);
+    room := max(0.0, desk_footer_right() - 12 * S - x);
     tasks: [..] *Desk_Win;
     tasks.allocator = temp;
     for desk.wins  if !it.closed && !is_companion(it) && !is_dialog(it.kind)  array_add(*tasks, it);   // (a companion is under its owner's)
@@ -73,7 +71,6 @@ draw_desk_taskbar :: (area: Rect) {
         if ba.hover.value > 0.5 && bw < 80 * S { desk.tip = title; desk.tip_x = r.x; desk.tip_y = r.y - 30 * S; }
         x += bw + gap;
     }
-    desk.footer_left = x + 6 * S;
 
     // The clock (the real one), with the date when hovered.
     clock_style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
