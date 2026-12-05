@@ -1,6 +1,6 @@
-// About: what this app is, its version and the translation's patch ID, where
+// About: what this app is, its version and the translation's ID, where
 // the project lives and how to reach its author, and the disclaimer (Start ▸
-// About, or Run ▸ "about"/"winver"). Copy Info puts the version, patch and
+// About, or Run ▸ "about"/"winver"). Copy Info puts the version, translation and
 // system on the clipboard, for a bug report.
 
 ABOUT_X_HANDLE :: "@gothamor";
@@ -19,7 +19,7 @@ about_patch_id :: () -> string {
 }
 
 about_info_text :: () -> string {
-    return tprint("% %\nPatch %\nSystem: %\n%\n", INSTALL_NAME, APP_VERSION, about_patch_id(), UPDATE_PLATFORM, PROJECT_URL);
+    return tprint("% %\nTranslation %\nSystem: %\n%\n", INSTALL_NAME, APP_VERSION, about_patch_id(), UPDATE_PLATFORM, PROJECT_URL);
 }
 
 draw_about :: (w: *Desk_Win, body: Rect, active: bool) {
@@ -41,7 +41,7 @@ draw_about :: (w: *Desk_Win, body: Rect, active: bool) {
     tx := x + 54 * S;
     nx := tx + draw_text("Tokimeki Memorial", tx, y, Text_Style.{font = .HEAVY, size = 17 * S, color = Desk.ink});
     draw_text("  English Patch", nx, y, Text_Style.{font = .HEAVY, size = 17 * S, color = Desk.pink});
-    draw_text(tprint("Version %   ·   Patch %", APP_VERSION, about_patch_id()), tx, y + 26 * S, soft);
+    draw_text(tprint("Version %   ·   Translation %", APP_VERSION, about_patch_id()), tx, y + 26 * S, soft);
     y += 56 * S;
     para("An English translation of Tokimeki Memorial: Forever with You (PlayStation, SLPM-86053): a patcher for your disc image, and the game built to run natively on this computer from your own disc.", style);
     y += 14 * S;
@@ -82,7 +82,7 @@ draw_about :: (w: *Desk_Win, body: Rect, active: bool) {
     if button("OK", .{right - bw, by, bw, 28 * S}, .GEL_SMALL, salt)  w.closed = true;
     if button("Copy Info", .{right - 2 * bw - 10 * S, by, bw, 28 * S}, .GEL_SMALL, salt) {
         os_clipboard_set_text(about_info_text());
-        nat_say("The version, patch and system are on the clipboard, ready to paste into a bug report.");
+        nat_say("The version, translation and system are on the clipboard, ready to paste into a bug report.");
     }
     if active && ui.time > w.opened_at  for k: 0..input.key_count - 1 {
         if input.keys[k] == .ENTER || input.keys[k] == .ESCAPE  w.closed = true;
