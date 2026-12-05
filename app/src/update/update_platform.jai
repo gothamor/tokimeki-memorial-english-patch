@@ -155,7 +155,7 @@ update_target :: () -> target: string, problem: string {
     bundle := install_this_bundle();
     if !bundle.count  return "", "This copy isn't an app bundle (it's the bare program from a build), so it can't update itself.";
     if contains(bundle, "/AppTranslocation/")
-        return "", "macOS runs this copy from a protected, read-only place, so it can't update itself. Move it to Applications first (Start ▸ Move to Applications...), open it from there, and update again.";
+        return "", "macOS runs this copy from a protected, read-only place, so it can't update itself. Move it to Applications first (the Start menu's Move to Applications...), open it from there, and update again.";
     parent := path_parent(bundle);
     if access(temp_c_string(parent), W_OK) != 0
         return "", tprint("This copy can't update itself: % can't be written to. Download the new version from the releases page instead.", parent);

@@ -141,6 +141,7 @@ app_init :: (picked_on_start: string) {
                 if begins_with(l, "crt=")          saved_crt = copy_string(slice(l, 4, l.count - 4),, temp);
                 if begins_with(l, "crt.")          crt_apply_tweak(crt_looks, slice(l, 4, l.count - 4));   // a TV's adjustment
                 else if update_settings_parse_line(l) {}   // checking for updates (update/update.jai)
+                else if install_offer_settings_parse_line(l) {}   // "Not now" to updating the installed copy (apps/install.jai)
                 else if !begins_with(l, "crt=")    game_settings_parse_line(*game_settings, l);   // the game's window, controls, white and curve
             }
             game_settings_resolve(*game_settings);
@@ -211,7 +212,7 @@ mode_target :: (m: Mode) -> float {
 // settings.ini's text: the launcher's lines, the TV, its adjustments and
 // the game's settings (native/src/settings.jai).
 settings_text :: () -> string {
-    text := tprint("last_folder=%\nnative_disc=%\ncrt=%\n%", app.last_folder, nat.disc_path, CRT_PRESET_NAMES[nat.crt], update_settings_lines());
+    text := tprint("last_folder=%\nnative_disc=%\ncrt=%\n%", app.last_folder, nat.disc_path, CRT_PRESET_NAMES[nat.crt], tprint("%1%2", update_settings_lines(), install_offer_settings_lines()));
     // The rest of the game's (settings.jai): the TVs' adjustments, white, curve, game.*.
     for game_settings_lines(*game_settings)  if !begins_with(it, "crt=")  text = tprint("%1%2\n", text, it);
     return text;
@@ -483,6 +484,8 @@ app_frame :: (dt: float) {
     poll_patch();
     native_poll();
     install_poll();
+    install_offer_poll();
+    install_offer_take_keys();
     update_poll();
     music_poll();
     pictures_poll();
@@ -596,11 +599,13 @@ app_frame :: (dt: float) {
         draw_desk_backdrop(right);
     }
 
-    // While a menu is open, it alone takes the mouse.
-    ui.blocked = menu_is_open();
+    // While a menu is open, it alone takes the mouse (or the card offering
+    // to update the installed copy, over everything).
+    offer := install_offer_showing();
+    ui.blocked = menu_is_open() || offer;
     draw_side(.PATCH, left, open_l, open_r);
     draw_side(.NATIVE, right, open_r, open_l);
-    ui.blocked = false;
+    ui.blocked = offer;
     {
         push_clip(right);
         draw_desk_taskbar(right);
@@ -629,6 +634,8 @@ app_frame :: (dt: float) {
     draw_hand();
     draw_desk_overlay();
     draw_drag_overlay(dt);
+    ui.blocked = false;
+    draw_install_offer();
     ui_end_frame();
 }
 
@@ -697,9 +704,10 @@ draw_side :: (side: Mode, pane: Rect, open: float, closed: float) {
     teaser_fade := (1 - smoothstep(0.06, 0.45, max(open, closed))) * intro.card_a * app.split_fade;
     if teaser_fade > 0.01 && !morphing {
         a := fade_in(ui.time - app.open_time[Mode.SPLIT], ifx side == .PATCH then 0.0 else 0.07);
-        ui.blocked = teaser_fade * a < 0.9;
+        was_blocked := ui.blocked;   // (a menu or the install offer)
+        ui.blocked = was_blocked || teaser_fade * a < 0.9;
         draw_teaser(side, pane, teaser_fade * a);
-        ui.blocked = false;
+        ui.blocked = was_blocked;
     }
 
     // Laid out at its open size, so the divider uncovers it as it moves. It

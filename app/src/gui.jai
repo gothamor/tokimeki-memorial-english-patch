@@ -177,6 +177,7 @@ main :: () {
         else if a == "--cancel-at"  cancel_at = string_to_float(next());
         else if a == "--hover"      hover_side = next();
         else if a == "--update-state"  update_shot = next();
+        else if a == "--install-offer" offer_shot = next();
         else if a == "--test-device-lost"  test_device_lost_at = seconds_since_init() + 1.5;
         else if a == "--updated"    updated = true;
         else if !open_path.count    open_path = a;
@@ -200,6 +201,7 @@ main :: () {
         window_show();
         app_init(open_path);
         update_startup(updated);   // (not for --screenshot: no network, no files touched)
+        install_offer_start();     // a newer download than the installed copy: offer to update it
         phase_mark("app init (while the driver loads)");
         while true {
             done, ok := renderer_device_ready();
@@ -361,6 +363,7 @@ fatal :: (message: string) {
 
 #scope_file
 hover_side: string;   // --hover left|right: the mouse over a side of the split screen
+offer_shot: string;   // --install-offer ask|working|done|failed: the card offering to update the installed copy
 update_shot: string;  // --update-state available|problem|downloading|ready|failed|current: the updater as if so
 
 take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u32, time: float, disc_arg: string, output_arg: string) {
@@ -381,6 +384,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
     app_init(ifx begins_with(screen_name, "native") then "" else disc_arg);
     app.settings_path = "";   // pictures only: never touch the real settings
     if update_shot.count  update_fake_state(update_shot);
+    if offer_shot.count   install_offer_fake(offer_shot);
     // Let the scan finish so the found list is deterministic.
     while !scan_finished()  sleep_milliseconds(5);
     app_wait_for_tasks();

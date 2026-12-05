@@ -1415,6 +1415,31 @@ running copy isn't the installed one, the Start menu also offers
 different build is installed). `app/src/platform/install_windows.jai`
 does the work; `app/src/ui/desk/apps/install.jai` is the page.
 
+**A newer download with an older copy installed (2026-12-05).** Once the
+window is up, a card over whatever screen shows (the patcher's wood and
+green, the screen dimmed, nothing behind it clickable) asks "Update the
+installed copy?": version X is installed, this copy is version Y.
+**Update it** (Enter) does what the page's Update does, keeping the
+desktop shortcut if there was one, and the card then offers **Start it
+now** (this copy quits and the installed one starts) or **Later**; a
+failure says why. **Not now** (Esc) isn't asked again for this version
+(`install_offer_declined=` in `settings.ini`). It's asked only when the
+installed version is known and strictly older (`update_version_newer`);
+never over the same or a newer version. When the installed copy is
+*newer*, the page says so ("use that one"), its button reads **Newer
+Installed** (disabled), and the Start menu doesn't offer "Update the
+installed copy...". What's installed is read on a worker at startup.
+Screenshots: `--install-offer ask|working|done|failed` (any `--screen`).
+Checked on Windows (2026-12-05, debug builds of 1.0 and a test 1.0.1,
+`TOKI_INSTALL_TEST`, test registry key removed after), live with posted
+keys: 1.0 installed, the 1.0.1 download asked; **Update it** made the
+installed copy the 1.0.1 build with DisplayVersion 1.0.1; **Start it
+now** quit the download and started the installed copy; **Not now** left
+it unchanged and wasn't asked again on the next start. Screenshots of
+every card state, and the page and Start menu with a newer copy
+installed. Linux type-checked; **not checked:** macOS (moving the app to
+Applications) and Linux for real.
+
 Per user, with no administrator prompt:
 
 | What | Where |
