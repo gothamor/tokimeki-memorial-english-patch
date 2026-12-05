@@ -287,9 +287,8 @@ leaves 1.0 players updating by hand.
 
 Before tagging:
 
-- **Mac and Linux:** `build_posix.sh` with the disc again (both Mac
-  CPUs), so the updater builds and `update_test` runs there. The workflow
-  run of step 1 does the same, without the disc.
+- ~~**Mac and Linux:** build again with the updater.~~ **Done
+  2026-12-05** by the workflow on the runners (run 47521125990, below).
 - **Recommended:** one local update on the Mac and on Linux, as was done
   on Windows (docs/native-app.md "Updates", "Tests and tools"): a 1.0
   build, a 1.0.1 build in a folder with `make_update_ini.py DIR --version
@@ -299,12 +298,18 @@ Before tagging:
 
 **Steps, in order:**
 
-1. **Push** `main` (the newest commits are only local), then the
-   checks above.
-2. **Runners:** set up the three (above), start them, and run **Actions ▸
-   Release ▸ Run workflow** with no tag. All four packages should come out
-   as artifacts; download one and check it against `SHA256SUMS.txt`. This
-   is the first time the workflows run on GitHub.
+1. ~~**Push** `main`.~~ Done 2026-12-05 (3beacab).
+2. **Runners:** the Mac (`toki-mac`) and the Linux laptop (`toki-linux`)
+   are registered and ran the first workflow run on GitHub on 2026-12-05
+   (**Actions ▸ Release ▸ Run workflow**, no tag, Windows off; run
+   47521125990 at 3beacab, green in 8 minutes): both Mac CPUs and the
+   AppImage built, every Jai test with `update_test` and `recomp_test`,
+   313 stills, the bundle checks (one CPU, signature, version) and
+   Linux's libc/glibc check, and with the runners' `TOKI_CUE` the CLI
+   byte-identical to Python on all three. **Left: the Windows runner** on
+   this PC (labels `self-hosted, Windows, X64, jai`); without it a tag's
+   Windows job waits in the queue and nothing is drafted. Then one run
+   with every system.
 3. **Spot checks** (optional; they don't change what's released): on the
    Mac, download the arm64 artifact through the browser (so it's
    quarantined), open it as a player would and play to the album screen;
@@ -319,7 +324,8 @@ Before tagging:
 
 - Code signing and notarization (SmartScreen and Gatekeeper warn; the
   release notes say how to get past them).
-- The workflows haven't run on GitHub yet (step 2 of the plan). Checked locally:
+- The release job (drafting) and the Windows job haven't run on GitHub yet;
+  Mac and Linux have (step 2 of the plan). Checked locally:
   `build_windows.ps1` on a fresh clone with the disc; `build_posix.sh` and
   the AppImage on Linux with the disc; `build_posix.sh` for both Mac CPUs
   with the disc; the Python tests without the disc on 3.8 and 3.15;
