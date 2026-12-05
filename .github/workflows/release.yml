@@ -229,3 +229,6 @@ jobs:
               --notes-file notes.md --generate-notes
           fi
           echo "Draft ready: $(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
+          # The launcher's updater offers only a release with a signed update.ini,
+          # signed where the private key lives (never here): docs/releasing.md "Updates".
+          echo "Before Publish, sign it for the updater: \`python tools/release/sign_update.py ${TAG}\`" >> "$GITHUB_STEP_SUMMARY"

@@ -7,6 +7,9 @@
 //                       install this copy on the PC, or remove the installed
 //                       one (Control Panel ▸ Add/Remove Programs does the
 //                       same; platform/install_windows.jai)
+//   TokimekiPatcher.exe --update [--check-only]
+//                       check for a newer version and install it, without
+//                       the window (Control Panel ▸ Updates; update/update.jai)
 //   TokimekiPatcher.exe --play <game.cue> [--settings FILE] [--hidden] [--mute] [--screenshots DIR] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
@@ -60,6 +63,9 @@
 }
 
 #load "version.jai";
+#load "update/ed25519.jai";
+#load "update/update_key.jai";
+#load "update/update.jai";
 #load "patch/patch.jai";
 #load "render/draw.jai";
 #load "render/text.jai";
@@ -102,6 +108,7 @@
 #load "ui/desk/apps/saves.jai";
 #load "ui/desk/apps/pictures.jai";
 #load "ui/desk/apps/install.jai";
+#load "ui/desk/apps/updates.jai";
 #load "saves/tokisave.jai";
 #load "ui/desk/sounds.jai";
 #load "ui/desk/system.jai";
@@ -149,12 +156,14 @@ main :: () {
     if args.count >= 3 && args[1] == "--play"  exit(play_mode(args));
     if args.count >= 2 && args[1] == "--uninstall"  exit(uninstall_mode(args));   // Windows' list of apps
     if args.count >= 2 && args[1] == "--install"  exit(install_mode(args));
+    if args.count >= 2 && args[1] == "--update"   exit(update_mode(args));
     if args.count >= 2 && args[1] == "--music"  exit(music_dev_mode(args));
     if args.count >= 2 && args[1] == "--pictures"  exit(pictures_dev_mode(args));
     screenshot, screen_name, size_text, disc_arg, open_path, output_arg: string;
     dpi_override: u32;
     shot_time: float = 1.2;
     timing := false;
+    updated := false;   // started by the copy that updated it (update_exit)
     i := 1;
     while i < args.count {
         a := args[i];
@@ -169,7 +178,9 @@ main :: () {
         else if a == "--timing"     timing = true;
         else if a == "--cancel-at"  cancel_at = string_to_float(next());
         else if a == "--hover"      hover_side = next();
+        else if a == "--update-state"  update_shot = next();
         else if a == "--test-device-lost"  test_device_lost_at = seconds_since_init() + 1.5;
+        else if a == "--updated"    updated = true;
         else if !open_path.count    open_path = a;
         i += 1;
     }
@@ -190,6 +201,7 @@ main :: () {
         // loads on a worker thread meanwhile, and the content fades in.
         window_show();
         app_init(open_path);
+        update_startup(updated);   // (not for --screenshot: no network, no files touched)
         phase_mark("app init (while the driver loads)");
         while true {
             done, ok := renderer_device_ready();
@@ -268,6 +280,7 @@ main :: () {
     app_shutdown();
     window_destroy();
     if install_panel.start_installed_on_exit  install_open_installed();   // after settings and notes are written
+    update_exit();   // Restart Now: the new version
 }
 
 // `TokimekiPatcher.exe --install [--desktop-shortcut] [--quiet]`: installs
@@ -350,6 +363,7 @@ fatal :: (message: string) {
 
 #scope_file
 hover_side: string;   // --hover left|right: the mouse over a side of the split screen
+update_shot: string;  // --update-state available|problem|downloading|ready|failed|current: the updater as if so
 
 take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u32, time: float, disc_arg: string, output_arg: string) {
     w: s64 = 960;
@@ -368,6 +382,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
 
     app_init(ifx begins_with(screen_name, "native") then "" else disc_arg);
     app.settings_path = "";   // pictures only: never touch the real settings
+    if update_shot.count  update_fake_state(update_shot);
     // Let the scan finish so the found list is deterministic.
     while !scan_finished()  sleep_milliseconds(5);
     app_wait_for_tasks();
@@ -520,6 +535,11 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         }
         if music.current >= 0 && (music.visuals || music.mini)  music_prime_wave(music.current, music.position);
         desk_open_window(.MUSIC);
+      case "native-updates";
+        // Control Panel > Updates (with --update-state).
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        open_panel(.UPDATES);
       case "native-display";
         native_fake(.CURRENT);
         native_go(.PLAY);
@@ -675,12 +695,12 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             settle += dt;
         }
     }
-    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" {
+    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" {
         // In front of the launcher's window, which the desktop puts up first.
         kind := Win_Kind.DISPLAY;
         if screen_name == "native-music"  kind = .MUSIC;
         if screen_name == "native-saves"  kind = .SAVES_VIEWER;
-        if screen_name == "native-game"   kind = .PANEL;
+        if screen_name == "native-game" || screen_name == "native-updates"  kind = .PANEL;
         if screen_name == "native-pictures" {
             kind = .IMAGE_VIEWER;
             // The picture's load (a worker) finished before the shot.

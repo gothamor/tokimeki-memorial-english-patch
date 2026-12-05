@@ -92,7 +92,7 @@ jai app/build.jai - "out=$out"
 # --- 2. Tests
 if [ "${SKIP_TESTS:-0}" != 1 ]; then
     step "Tests"
-    for t in engine_test crt_test settings_test save_test pictures_test; do
+    for t in engine_test crt_test settings_test save_test pictures_test update_test; do
         jai "app/tests/$t.jai"
         # pictures_test decodes every BS still when it's given the disc.
         if [ "$t" = pictures_test ] && [ -n "${TOKI_CUE:-}" ]; then

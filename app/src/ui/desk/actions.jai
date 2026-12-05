@@ -50,8 +50,8 @@ Desk_Action :: enum u8 {
     MINES_NEW; MINES_BEGINNER; MINES_INTERMEDIATE; MINES_EXPERT; MINES_BEST; CALC_COPY; CALC_PASTE; TASKBAR_PROPERTIES;
     // The Save Viewer's (target: its window)
     CARD_IMPORT; SAVES_OPEN; SAVES_CARD1; SAVES_CARD2; SAVES_REFRESH;
-    // Add/Remove Programs (apps/install.jai)
-    INSTALL_PANEL;
+    // Add/Remove Programs (apps/install.jai), Updates (apps/updates.jai)
+    INSTALL_PANEL; UPDATE_PANEL; UPDATE_NOW; UPDATE_RESTART;
     // The Music Player's and Image Viewer's files (target: the window)
     MEDIA_OPEN; MEDIA_SHOW_FILE; MEDIA_OPEN_FOLDER;
     // The Image Viewer's
@@ -139,6 +139,13 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .CONTROL_PANEL; desk_open_window(.CONTROL, from = from);
       case .TASKBAR_PROPERTIES; open_panel(.TASKBAR, from);
       case .INSTALL_PANEL; open_panel(.PROGRAMS, from);
+      case .UPDATE_PANEL;  open_panel(.UPDATES, from);
+      case .UPDATE_NOW;
+        if updater.state == .AVAILABLE && !updater.problem.count  update_install();
+        open_panel(.UPDATES, from);
+      case .UPDATE_RESTART;
+        refused := update_restart();
+        if refused.count  desk_message(.INFO, "Updates", refused);
       case .MEDIA_OPEN;
         if w && w.kind == .MUSIC && music.selected >= 0  music_play(music.selected);
         if w && w.kind == .IMAGE_VIEWER && w.pics && !w.pics.viewing && w.pics.selected >= 0  pictures_show(w.pics, w.pics.selected);

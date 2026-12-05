@@ -1,12 +1,12 @@
 // The Control Panel: a folder of settings, each a property sheet with OK,
 // Cancel and Apply. Display is Display Properties; Game, Date/Time, Mouse,
-// Taskbar and Sounds are panels here; Add/Remove Programs is apps/install.jai. Settings live in desktop.ini (the
+// Taskbar and Sounds are panels here; Add/Remove Programs is apps/install.jai, Updates apps/updates.jai. Settings live in desktop.ini (the
 // game's default TV in settings.ini, as the launcher's own button).
 
-Panel :: enum u8 { DISPLAY; GAME; DATE_TIME; MOUSE; TASKBAR; SOUNDS; PROGRAMS; }
+Panel :: enum u8 { DISPLAY; GAME; DATE_TIME; MOUSE; TASKBAR; SOUNDS; PROGRAMS; UPDATES; }
 
-PANEL_NAMES :: string.["Display", "Game", "Date/Time", "Mouse", "Taskbar", "Sounds", "Add/Remove Programs"];
-PANEL_ICONS :: Icon_Kind.[.MONITOR, .GAMEPAD, .CLOCK, .MOUSE, .KEYS, .SOUND, .INSTALL];
+PANEL_NAMES :: string.["Display", "Game", "Date/Time", "Mouse", "Taskbar", "Sounds", "Add/Remove Programs", "Updates"];
+PANEL_ICONS :: Icon_Kind.[.MONITOR, .GAMEPAD, .CLOCK, .MOUSE, .KEYS, .SOUND, .INSTALL, .WEB];
 PANEL_TIPS  :: string.[
     "Changes the wallpaper and the effects of the screen.",
     "Chooses the game's disc, its TV and how each TV looks, and where its saves and build are.",
@@ -15,6 +15,7 @@ PANEL_TIPS  :: string.[
     "Changes what the taskbar shows.",
     "Turns the system's sounds on or off.",
     INSTALL_PANEL_TIP,
+    UPDATES_PANEL_TIP,
 ];
 
 open_panel :: (panel: Panel, from := Rect.{}) {
@@ -133,6 +134,7 @@ panel_size :: (item: s64) -> w: float, h: float {
     c := win_class(.PANEL);
     if item == cast(s64) Panel.GAME + 1  return 520, 580;
     if item == cast(s64) Panel.PROGRAMS + 1  return 460, 495;
+    if item == cast(s64) Panel.UPDATES + 1  return 470, 540;
     return c.w, c.h;
 }
 
@@ -143,6 +145,7 @@ panel_title :: (w: *Desk_Win) -> string {
     if p == .GAME  return "Game Properties";
     if p == .DATE_TIME  return "Date/Time Properties";
     if p == .PROGRAMS  return "Add/Remove Programs Properties";
+    if p == .UPDATES  return "Updates";
     return tprint("% Properties", PANEL_NAMES[p]);
 }
 
@@ -152,7 +155,7 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
     salt := hash_id(tprint("panel%", w.id));
     p := panel_of(w);
     tab_names: [5] string;
-    tab_names[0] = ifx p == .GAME then "Tokimeki Memorial" else ifx p == .DATE_TIME then "Date & Time" else ifx p == .TASKBAR then "Taskbar Options" else ifx p == .PROGRAMS then "Install/Uninstall" else PANEL_NAMES[p];
+    tab_names[0] = ifx p == .GAME then "Tokimeki Memorial" else ifx p == .DATE_TIME then "Date & Time" else ifx p == .TASKBAR then "Taskbar Options" else ifx p == .PROGRAMS then "Install/Uninstall" else ifx p == .UPDATES then "Version" else PANEL_NAMES[p];
     tab_names[1] = "CRT settings";
     tab_names[2] = "Display";
     tab_names[3] = "Controls";
@@ -286,6 +289,9 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
 
       case .PROGRAMS;
         draw_install_page(w, page, salt);
+
+      case .UPDATES;
+        draw_updates_page(w, page, salt);
 
       case .SOUNDS;
         draw_icon_glyph(.SOUND, x + 18 * S, y, 36 * S);

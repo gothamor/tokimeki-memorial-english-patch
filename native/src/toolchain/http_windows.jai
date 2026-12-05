@@ -1,6 +1,8 @@
-// HTTPS GET with an optional byte range, through the OS's WinHTTP. Used
-// only to fetch the build tools. Redirects (GitHub's release downloads go
-// to another host) are followed by WinHTTP.
+// HTTPS GET with an optional byte range, through the OS's WinHTTP: the
+// build tools, and the launcher's updates (app/src/update/update.jai).
+// Redirects (GitHub's release downloads go to another host) are followed by
+// WinHTTP. Plain http only to this computer itself (127.0.0.1 or
+// localhost, a port given): the updater's tests serve files that way.
 
 #scope_file
 winhttp :: #system_library "winhttp";
@@ -36,18 +38,41 @@ split_https_url :: (url: string) -> host: string, path: string, ok: bool {
 // GET `count` bytes starting at `offset` (count 0: the whole body) into
 // `out`, which must be large enough. `progress` is called with bytes read;
 // returning false stops the download.
+// "http://127.0.0.1:PORT/path" or "http://localhost:PORT/path" (tests).
+split_local_http_url :: (url: string) -> host: string, port: u16, path: string, ok: bool {
+    PREFIX :: "http://";
+    if !begins_with(url, PREFIX)  return "", 0, "", false;
+    rest := slice(url, PREFIX.count, url.count - PREFIX.count);
+    slash := find_index_from_left(rest, #char "/");
+    if slash <= 0  return "", 0, "", false;
+    authority := slice(rest, 0, slash);
+    colon := find_index_from_left(authority, #char ":");
+    if colon <= 0  return "", 0, "", false;
+    host := slice(authority, 0, colon);
+    if host != "127.0.0.1" && host != "localhost"  return "", 0, "", false;
+    port, port_ok := string_to_int(slice(authority, colon + 1, authority.count - colon - 1));
+    if !port_ok || port <= 0 || port > 65535  return "", 0, "", false;
+    return host, cast(u16) port, slice(rest, slash, rest.count - slash), true;
+}
+
 http_get :: (url: string, out: [] u8, offset: s64 = 0, count: s64 = 0, progress: (done: s64, data: *void) -> bool = null, progress_data: *void = null) -> got: s64, error: string {
+    port: u16 = 443;
+    secure := true;
     host, path, ok := split_https_url(url);
+    if !ok {
+        host, port, path, ok = split_local_http_url(url);
+        secure = false;
+    }
     if !ok  return 0, tprint("not an https URL: %", url);
 
     session := WinHttpOpen(utf8_to_wide("TokimekiNative/0.1",, temp), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null, null, 0);
     if !session  return 0, tprint("Couldn't start WinHTTP: %", os_error_string());
     defer WinHttpCloseHandle(session);
     WinHttpSetTimeouts(session, 30000, 30000, 30000, 60000);
-    connect := WinHttpConnect(session, utf8_to_wide(host,, temp), 443, 0);
+    connect := WinHttpConnect(session, utf8_to_wide(host,, temp), port, 0);
     if !connect  return 0, tprint("Couldn't connect to %: %", host, os_error_string());
     defer WinHttpCloseHandle(connect);
-    request := WinHttpOpenRequest(connect, utf8_to_wide("GET",, temp), utf8_to_wide(path,, temp), null, null, null, WINHTTP_FLAG_SECURE);
+    request := WinHttpOpenRequest(connect, utf8_to_wide("GET",, temp), utf8_to_wide(path,, temp), null, null, null, ifx secure then cast(u32) WINHTTP_FLAG_SECURE else 0);
     if !request  return 0, tprint("Couldn't open the request: %", os_error_string());
     defer WinHttpCloseHandle(request);
 

@@ -78,7 +78,7 @@ foreach ($f in 'TokimekiPatcher.exe', 'tokipatch-cli.exe') {
 
 # --- 2. Tests
 if (-not $SkipTests) {
-    foreach ($t in 'engine_test', 'crt_test', 'settings_test', 'save_test', 'pictures_test') {
+    foreach ($t in 'engine_test', 'crt_test', 'settings_test', 'save_test', 'pictures_test', 'update_test') {
         Invoke-Checked $Jai @("app/tests/$t.jai")
         # pictures_test decodes every BS still when it's given the disc.
         $testArgs = @()

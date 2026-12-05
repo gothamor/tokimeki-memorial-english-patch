@@ -97,12 +97,22 @@ install_check :: () -> Install_Info {
 }
 
 // At startup: the copy an update replaced while it ran (renamed to .old),
-// once that copy has quit.
+// once that copy has quit. And when the installed copy was updated in
+// place (update.jai), the version Windows' list of apps shows.
 install_cleanup :: () {
     folder := install_folder();
     if !folder.count  return;
     exe := path_combine(folder, INSTALL_EXE_NAME);
-    if same_path(this_executable(), exe) && os_path_kind(tprint("%.old", exe)) == .FILE  os_delete_file(tprint("%.old", exe));
+    if !same_path(this_executable(), exe)  return;
+    if os_path_kind(tprint("%.old", exe)) == .FILE  os_delete_file(tprint("%.old", exe));
+    version, registered := reg_read_string(install_key(), "DisplayVersion");
+    if registered && version != APP_VERSION {
+        key, ok := reg_create(install_key());
+        if ok {
+            reg_set_string(key, "DisplayVersion", APP_VERSION);
+            RegCloseKey_(key);
+        }
+    }
 }
 
 // Copies this exe into place and registers it. Safe on a worker thread

@@ -115,6 +115,9 @@ install_open_installed :: () -> bool {
     return !error.count;
 }
 
+// This copy's .app ("" outside a bundle): the updater replaces it.
+install_this_bundle :: () -> string { return this_bundle(); }
+
 #scope_file
 
 BUNDLE_EXE :: "Contents/MacOS/TokimekiPatcher";

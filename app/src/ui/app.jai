@@ -140,6 +140,7 @@ app_init :: (picked_on_start: string) {
                 if begins_with(l, "native_disc=")  saved_disc = copy_string(slice(l, 12, l.count - 12),, temp);
                 if begins_with(l, "crt=")          saved_crt = copy_string(slice(l, 4, l.count - 4),, temp);
                 if begins_with(l, "crt.")          crt_apply_tweak(crt_looks, slice(l, 4, l.count - 4));   // a TV's adjustment
+                else if update_settings_parse_line(l) {}   // checking for updates (update/update.jai)
                 else if !begins_with(l, "crt=")    game_settings_parse_line(*game_settings, l);   // the game's window, controls, white and curve
             }
             game_settings_resolve(*game_settings);
@@ -210,7 +211,7 @@ mode_target :: (m: Mode) -> float {
 // settings.ini's text: the launcher's lines, the TV, its adjustments and
 // the game's settings (native/src/settings.jai).
 settings_text :: () -> string {
-    text := tprint("last_folder=%\nnative_disc=%\ncrt=%\n", app.last_folder, nat.disc_path, CRT_PRESET_NAMES[nat.crt]);
+    text := tprint("last_folder=%\nnative_disc=%\ncrt=%\n%", app.last_folder, nat.disc_path, CRT_PRESET_NAMES[nat.crt], update_settings_lines());
     // The rest of the game's (settings.jai): the TVs' adjustments, white, curve, game.*.
     for game_settings_lines(*game_settings)  if !begins_with(it, "crt=")  text = tprint("%1%2\n", text, it);
     return text;
@@ -482,6 +483,7 @@ app_frame :: (dt: float) {
     poll_patch();
     native_poll();
     install_poll();
+    update_poll();
     music_poll();
     pictures_poll();
     poll_settings();
@@ -1259,6 +1261,7 @@ draw_title_bar :: (divider_x: float) {
     if button("close", close, .CHROME_CLOSE)  input.close_requested = true;
     if button(ifx window_maximized then "restore" else "maximize", maximize, .CHROME)  window_toggle_maximize();
     if button("minimize", minimize, .CHROME)  window_minimize();
+    draw_update_pill(minimize.x - 10 * S, h);
 }
 
 // --- The card: wooden frame around a green panel, like the game's menus ---
