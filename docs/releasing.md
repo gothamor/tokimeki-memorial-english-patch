@@ -311,8 +311,12 @@ Before tagging:
    checked, not a service; `.env` with `JAI` and `TOKI_CUE`) was added the
    same day and passed a Windows-only run (47522145266, 2.5 min): every
    Jai test, 313 stills, `recomp_test`, the CLI byte-identical to Python.
-   **Left:** one run with every system, or the tag itself; the drafting
-   job hasn't run yet.
+   **Tagged 2026-12-05:** `v1.0` on a3fa1dc, release run 47530958096
+   green on all three runners (both Mac CPUs, the AppImage, Windows) and
+   the drafting job: a draft "Tokimeki Memorial English Patch v1.0" with
+   the four packages, `SHA256SUMS.txt` and `update.ini`, the notes from
+   `.github/release-notes/v1.0.md`. **Left:** publishing the draft (the
+   user's step).
 3. **Spot checks** (optional; they don't change what's released): on the
    Mac, download the arm64 artifact through the browser (so it's
    quarantined), open it as a player would and play to the album screen;
