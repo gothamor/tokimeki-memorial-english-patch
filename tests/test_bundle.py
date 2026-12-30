@@ -143,6 +143,26 @@ class DiscTest(unittest.TestCase):
         # Delay slot of jal set_glyph_advance at 0x801321B4.
         self.assertEqual(patched[0x1B8:0x1BC], bytes.fromhex("10000424"))
 
+    def test_name_entry_abc_keeps_all_symbol_keys(self):
+        from tokipatch.__main__ import parse_cue
+        cue = find_cue()
+        _, data_name = parse_cue(cue)
+        b = bundle.decode(COMMITTED.read_bytes())
+        # NAME_KAN.NBN, game-internals §6d. Only the first 170 codes move.
+        lba = 40383
+        with Track(cue.parent / data_name) as track:
+            original = track.read_file(lba, 6 * DATA_SIZE)
+        patched = b"".join(b.apply_to_data(lba + i, original[i * DATA_SIZE:(i + 1) * DATA_SIZE])
+                           for i in range(6))
+        start = 0x2548
+        end = start + 170 * 2
+        keys = patched[start:end].decode("cp932")
+        self.assertEqual(keys[:64], "ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ０１２３４５"
+                                    "ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ６７８９！？")
+        self.assertCountEqual(keys, original[start:end].decode("cp932"))
+        self.assertEqual(patched[:start], original[:start])
+        self.assertEqual(patched[end:], original[end:])
+
     def test_bundle_matches_disc(self):
         """Every original CRC matches the disc and the runs give the patched CRC."""
         b = bundle.decode(COMMITTED.read_bytes())

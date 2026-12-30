@@ -379,16 +379,29 @@ Then **name entry**:
 - **Kana grid:** strings at 0x19150– (rows like あいうえお) plus conversion
   tables (0x192D8–). These are the characters the player can type on the
   かな/カナ pages.
-- **English names already work, no patch needed.** The **記号** page isn't a
-  table: it lists font characters in Shift-JIS order from 0x8140, with
-  scroll arrows. From the top, three clicks of ▼ show digits and **Ａ–Ｚ**,
-  four show **ａ–ｐ** too and five reach **ｚ**.
+- **ABC** reuses the original 記号 page. Tracing the draw and pick paths in
+  `NAME_ENT.EXN` and checking native RAM showed both use the same table.
+  The load at `0x80132300` reads `CDROM/FUKUTEST/NAME_KAN.NBN` (LBA 40383,
+  six sectors) at `0x801E0000`. The count at file `0x4C` is 453. The pointer
+  at `0x8014CE68` leads to the relocated pointer array at `0x801E2B2C`.
+  Entry 38 (+0x98) points to `0x801E2548`. Drawing at `0x80133684` skips
+  32 bytes per scrolled row and displays six rows of 16. Selection at
+  `0x801347B0` uses the same row offset plus the picked row and column.
+  `name_entry.json` permutes the first 170 two-byte codes at file `0x2548`,
+  moving the original digits (108–117), capitals (118–143), lowercase
+  (144–169) and !? into the first four rows. The other symbols retain
+  their relative order. The byte sum, pointers and trailer stay intact.
+  - Page `0x8014CCC8` indexes Hira, Kata, ABC, Kanji, Done (0–4).
+    ABC and Kanji share the scroll row at `0x8014CCAC`. Family name
+    (overlay offset `0x33A4`) sets page 2 and calls `0x80133510`.
+    Given name and nickname (`0x3AAC`, `0x3E6C`) branch to their existing
+    page 2 handlers at `0x80135B28` and `0x80135EE8`. All three clear
+    scroll, as do explicit ABC clicks (`0x39C8`, `0x3D88`, `0x414C`).
+
   Fields hold 3 (family) + 3 (given) + 5 (nickname) characters. A typed
   letter is a full-width character (2 bytes, drawn with the font's own wide
   Latin glyph). × moves the input cursor back a slot.
-  - Decision (with the user): short English names via 記号 are acceptable.
-    The kana pages stay as they are (they keep the hidden cheat names
-    reachable).
+  - The kana pages keep the hidden cheat names reachable.
   - Longer or narrower names would need the ASCII/narrow-letter renderer
     change (open question 2).
 - **Data, not UI:** the default names 藤崎/詩織 (0x1956C/0x19574) and the
@@ -401,7 +414,7 @@ Then **name entry**:
   At `0x80133DDC` and `0x80133DF0` it shifts (x + 120) and (y + 48)
   right by four. The column and row land at `0x8014CCC0` / `0x8014CCC4`.
   The grid thus starts at screen (40,72) with 16×16 cells. Kana restarts
-  every six columns (draw calls from `0x80133124`). Sym draws 16 glyphs
+  every six columns (draw calls from `0x80133124`). ABC draws 16 glyphs
   per row from x = −120 (`0x80133824` onwards). Column 15 starts at
   screen x = 280. With 14 px spacing it appeared at 250, in column 13.
   The side buttons use separate rectangles (`0x80133E54`, y table at

@@ -110,7 +110,7 @@ SHEETS = {
         "labels": [
             (35, 25, 61, 38, "Done", {"ink": 9, "erase": [10], "shadow": (10, 1, 1), "center": True, "top": 28}),
             (35, 41, 61, 54, "Hira", {"ink": 9, "erase": [10], "shadow": (10, 1, 1), "center": True, "top": 44}),
-            (67, 41, 95, 54, "Sym", {"ink": 9, "erase": [10], "shadow": (10, 1, 1), "center": True, "top": 43}),
+            (67, 41, 95, 54, "ABC", {"ink": 9, "erase": [10], "shadow": (10, 1, 1), "center": True, "top": 43}),
             (35, 57, 61, 70, "Kata", {"ink": 9, "erase": [10], "shadow": (10, 1, 1), "center": True, "top": 60}),
             (67, 57, 95, 70, "Kanji", {"ink": 9, "erase": [10], "shadow": (10, 1, 1), "center": True, "top": 59, "narrow": True}),
         ],
@@ -474,7 +474,7 @@ DESCRIPTIONS = {
                                "big and bold in each headline's own colours by tools/redraw_labels.py; the tails the "
                                "frames take from elsewhere are cleared."),
     "name_entry_buttons.json": ("Name entry side buttons in NAME_ENT/NAME_ENT.NBN (game-internals 6d): かな/カナ/記号/漢字/終了 "
-                                "-> Hira/Kata/Sym/Kanji/Done, redrawn in place by tools/redraw_labels.py. The 名前:/あだ名: "
+                                "-> Hira/Kata/ABC/Kanji/Done, redrawn in place by tools/redraw_labels.py. The 名前:/あだ名: "
                                 "captions are frame parts in the same file: name_entry_labels.json."),
     "exam_results.json": ("End-of-term exam results screen graphics in FUKUTEST/EXAMINE.NBN (loaded by ETC.EXN): "
                           "the stat labels and calendar characters are an exact copy of MAINROM.NBN chunks 9 and 4, "

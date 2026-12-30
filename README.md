@@ -172,9 +172,11 @@ including the pre-drawn menu graphics most players will see. What's left:
 - **The title logo, the copyright line and the staff roll.**
 - **Song lyrics:** the lyrics of the song at the end of the game are left
   as in the original.
-- **The kana grid on the name-entry screen.** It's the input method: you
-  still type your name in Japanese characters, as in the original, so
-  your name shows in Japanese inside the English text.
+- **Japanese name keyboards.** Hira, Kata and Kanji are still available.
+  Each name field opens on **ABC** with uppercase and lowercase English
+  letters and digits visible. Scroll down for more symbols. The original
+  limits are three characters each for family and given names and five
+  for the nickname.
 - **Voice acting.** The girls' confession lines at the ending are voice
   only in the original, with no text on screen, so there's nothing to
   translate there.

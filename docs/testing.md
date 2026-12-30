@@ -144,7 +144,46 @@ whose name was never finished goes straight back to name entry. From name
 entry: `Down:180,Left:130,C` opens the 記号 page. Then `Right:1450,Right:110`
 puts the hand on the ▼ scroll arrow; each `C` scrolls one row-block.
 
-### Name-entry selection regression (2026-12-30)
+### ABC name keyboard (Windows, built-in bundle `1c200899f05c`)
+
+Boot a fresh game using the album steps above. A state saved inside
+name entry can still contain the previous overlay and keyboard table.
+
+- In both the rebuilt Windows PC game and DuckStation, the family name,
+  given name and nickname opened on ABC, with A in the top left. The
+  unpatched disc opened on hiragana in a separate DuckStation instance.
+  With isolated cards and scripted pad inputs, checked ABC highlighted
+  and inactive, Hira, Kata, Kanji, scrolling, Done and the birthday form.
+  In DuckStation the letters A and a survived scrolling, and leaving the
+  given name on Kanji still opened the nickname on ABC. Entered z there
+  and verified all three fields on the confirmation screen. Accepted
+  both birthdays and saw the entered family name in the prologue.
+- In `tkn run`, start with the Windows album sequence below through
+  frame 3390. From (25,103), move to (46,79), then use 16 px steps.
+  Press circle on each key and cross to back up. The first two bytes
+  at `0x8014CC74` matched all 64 full-width codes in these four rows:
+
+  ```text
+  ABCDEFGHIJKLMNOP
+  QRSTUVWXYZ012345
+  abcdefghijklmnop
+  qrstuvwxyz6789!?
+  ```
+
+- Scrolled twice and selected ABC again in each field. The row at
+  `0x8014CCAC` went from 2 to 0 each time. Also advanced directly from
+  a scrolled family name to the given name and checked row 0. Filled
+  all slots (`AZz`, `Pa5`, `APZaz`) in the native runtime and the hidden
+  Windows launcher game. The native run showed AZz in the prologue.
+  A separate run entered へほろ, ア and 亜 via Hira, Kata and Kanji.
+  Physical controller and mouse input were not tested.
+- Relative to `3e7f899551ac`, the track changed only at LBAs 38384–38386
+  and 38473 (NAME_ENT.EXN and checksum), 40387 (NAME_KAN.NBN) and
+  43491–43492 (button art). Both original NBN files fail the standard
+  byte-sum test in `has_checksum`, so the patcher leaves their trailers
+  alone. The keyboard permutation preserves the original byte sum.
+
+### Name-entry selection regression (2026-12-30, before ABC)
 
 Booted the original disc, the previous English build and the normal patched
 copy in PCSX ReARMed (libretro, HLE BIOS, scripted pad input, no card).
@@ -182,8 +221,9 @@ fresh boot for each disc because a state includes the old renderer.
   changed.
 
 ### Reaching the prologue (dialogue)
-From name entry (hand on the かな page), type one kana in each name field and
-accept the default birthdays. This worked from boot, as one `drive.ps1` call:
+From name entry, type one character in each field and accept the default
+birthdays. The sequence below used the original かな page. With ABC the
+same positions enter Latin letters instead.
 
 ```
 $name = "Up:540,wait:200,Right:230,wait:300,C,wait:600,Down:540,wait:200,Left:230,wait:300,C,wait:1500"
