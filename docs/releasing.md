@@ -1,16 +1,26 @@
 # Releasing
 
-How a GitHub release is made (prepared 2026-12-04; nothing released yet).
+Open [Actions ▸ Release ▸ Run workflow](https://github.com/gothamor/tokimeki-memorial-english-patch/actions/workflows/release.yml) on `main`.
+
+- **Test** with the defaults. Clear platform checkboxes for a smaller build.
+- **Draft** after pushing a new `APP_VERSION` to `main`. Tick **Draft a release**,
+  leave **tag** blank and run. Review the draft before publishing by hand.
+- **Rebuild an existing tag** by entering it in **tag**. This enables drafting
+  even with the draft checkbox off. A pushed `v*` tag also requests a draft.
+
+Only drafts require every platform. A full test runs the same packaging checks.
+No workflow publishes a release.
 
 | File | What it does |
 |---|---|
-| `.github/workflows/ci.yml` | Every push and pull request, on GitHub's machines: `python -m unittest discover tests` on Python 3.8 (Ubuntu 22.04) and the latest 3.x on Ubuntu, Windows and macOS, then `python -m tokipatch --help`. There's no disc there: the 12 disc tests skip, and `test_bundle.py` still fails if `app/data/english.tkp` is stale. |
-| `.github/workflows/release.yml` | A pushed `v*` tag, or run by hand: checks the tag against `APP_VERSION`, runs the Python tests, builds and tests the app on the self-hosted runners (Windows x64; macOS arm64 and x86_64 on one Mac; Linux x86-64), then makes a **draft** release with the four packages and one `SHA256SUMS.txt`. |
+| `.github/workflows/ci.yml` | Every push and pull request, on GitHub's machines: `python -m unittest discover tests` on Python 3.8 (Ubuntu 22.04) and the latest 3.x on Ubuntu, Windows and macOS, then `python -m tokipatch --help`. There's no disc there: the disc tests skip, and `test_bundle.py` still fails if `app/data/english.tkp` is stale. |
+| `.github/workflows/release.yml` | A pushed `v*` tag, or run by hand: checks the tag against `APP_VERSION`, runs the Python tests, builds and tests the app on the self-hosted runners (Windows x64; macOS arm64 and x86_64 on one Mac; Linux x86-64), then optionally drafts a release. |
 | `.github/release-notes/vX.Y.md` | A version's release notes, when written (`v1.0.md`); otherwise `.github/release-notes.md`, the general ones. `{{VERSION}}` is filled in; the checksums and GitHub's list of changes are added after it. |
 | `tools/release/build_windows.ps1` | The Windows build the workflow runs, and the same by hand. |
 | `tools/release/build_posix.sh` | The macOS and Linux build the workflow runs, and the same by hand. |
 | `tools/release/make_appimage.sh` | The Linux AppImage, from a release build (`build_posix.sh` runs it). |
-| `tools/release/make_update_ini.py` | Writes `update.ini`, the launcher's updater's manifest, from the packages ("Updates" below). The release job runs it. |
+| `tools/release/assemble.py` | Checks all four packages against their individual checksums and prepares the combined checksums, updater manifest and notes. |
+| `tools/release/make_update_ini.py` | Writes `update.ini`, the launcher's updater's manifest, from the packages ("Updates" below). The assembly script imports it. |
 | `.github/actionlint.yaml` | Tells actionlint about the runners' `jai` label. |
 
 What a release holds:
@@ -41,7 +51,7 @@ permission.)
 What runs where:
 
 - **GitHub's machines:** the Python tests (CI and the release's first job)
-  and drafting the release (uploading the files the runners built).
+  and verifying the packages. Only the final draft job gets write access.
 - **Self-hosted runners** (the developer's own machines that have Jai,
   each labelled `jai`): the builds. A job waits in the queue until its
   runner is started; GitHub fails a job still queued after 24 hours.
@@ -137,7 +147,10 @@ notes say.
    ```
 
    (`.\config.cmd` on Windows; `--name` is anything: `toki-pc`, `toki-mac`,
-   `toki-linux`.) Don't install it as a service.
+   `toki-linux`.) For background operation on Windows run `.\config.cmd` in
+   an elevated PowerShell and accept the service option. On macOS and
+   Linux use `./svc.sh install` and `./svc.sh start` after configuration
+   (use `sudo` on Linux). Skip registration for an existing service.
 3. The compiler: the runner doesn't read shell aliases or your shell's
    startup files, so if Jai isn't where the table above says, add its path
    to the runner folder's `.env` file: `JAI=/path/to/jai-linux`.
@@ -148,27 +161,32 @@ notes say.
    TOKI_CUE=/path/to/Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue
    ```
 
-   The patched copies are written to the runner's temp folder and deleted;
-   only their names (and on Windows their hashes) are printed in the log.
-5. Once for the repository: **Settings ▸ Actions ▸ General ▸ Fork pull
-   request workflows**: choose **Require approval for all external
-   contributors**. The repository is public, and a pull request can change
-   a workflow to run on a self-hosted runner, which is a real computer.
-   Neither workflow here runs on one for pull requests (only tags and runs
-   started by hand), and the approval keeps it that way.
+   The patched copies stay on the runner. The scripts clean up after the
+   comparison. Without this variable, the disc checks skip.
+5. Keep **Settings ▸ Actions ▸ General ▸ Fork pull request workflows**
+   set to **Require approval for all external contributors**. Review changes
+   to workflows and scripts before approving them. Only run trusted refs on
+   these machines. Use isolated accounts or machines with limited access.
+   CI for pull requests uses GitHub-hosted runners.
 
-Start the runners only while releasing (`./run.sh` or `.\run.cmd` in the
-runner's folder, Ctrl+C to stop). Not leaving them on is the simplest way
-to keep other people's code off those machines.
+Check [runner status](https://github.com/gothamor/tokimeki-memorial-english-patch/settings/actions/runners)
+before a run. Services should show as idle when the machines are awake.
+Restart the service after editing its environment. Without a service, use
+`./run.sh` or `.\run.cmd` in the runner's folder.
+
+**Privacy** — This repository is public. Runner names can appear in job
+metadata. Setup and build logs can also show the computer name and local
+paths even with a generic runner name. Deleting a test run removes its
+artifacts and logs along with the run history. A draft keeps the release
+unpublished, but the workflow run is still visible.
 
 ## Testing the builds on GitHub without releasing
 
-Start the runners, then **Actions ▸ Release ▸ Run workflow**, leaving *tag*
-empty and ticking the systems to build (all three by default). It runs
-everything except the release: the version check, the Python tests, the
-builds and their tests. Each package is kept for 14 days as the run's
-artifact (`TokimekiPatcher-<version>-windows-x64`, `-macos-arm64`,
-`-macos-x86_64`, `-linux-x86_64`; Windows with its `.pdb`).
+Use the defaults above, or run `gh workflow run release.yml --ref main`.
+Each selected build keeps its package and checksum for 14 days (Windows
+also has its PDB). With all systems selected, download **release-bundle**
+for `notes.md` and the six files in `dist/`. Partial builds skip assembly.
+Test builds never create a tag or access the draft job.
 
 The same without GitHub:
 
@@ -183,12 +201,15 @@ What the scripts check:
 - the release build of the app and its package (and of the CLI, for the
   checks; on Linux the AppImage, whose program must be the one built), into `dist/` (not `app/build/`, so it works while the copy
   there is open);
-- `engine_test`, `crt_test`, `settings_test`, `save_test` and
-  `pictures_test`;
+- `engine_test`, `crt_test`, `settings_test`, `save_test`, `pictures_test`
+  and `update_test`;
 - `recomp_test`, when a compiler is found: on Windows clang on `PATH`, in
   `TKN_CLANG_DIR`, or the launcher's download in
   `%LOCALAPPDATA%\TokimekiNative\toolchain`; on Linux clang; on a Mac,
-  Xcode's;
+  Xcode's. Windows builds the test and passes `--skip-if-unavailable`
+  so the same code as the launcher checks for the compiler and linker.
+  An invalid explicit `TKN_CLANG_DIR` still fails the build. Running
+  `recomp_test.exe` directly without the flag requires the tools.
 - that `tokipatch-cli --version` prints `APP_VERSION`;
 - macOS: the bundle's executable has only the build's CPU (`lipo -archs`)
   and its signature verifies; Linux: the programs need only `libc.so.6`
@@ -204,17 +225,19 @@ What the scripts check:
    general notes, and commit.
    If `translation/` or `tokipatch/` changed, regenerate the bundle first
    (`python -m tokipatch.bundle <cue>`); CI fails while it's stale.
-2. Start the three runners.
-3. Tag and push: `git tag v1.1 && git push github v1.1`. A tag that
-   doesn't match `APP_VERSION` stops the run before the builds. A release
-   needs all four packages: if one build fails, nothing is drafted.
-4. When the run is green, open the draft (**Releases**, or the link in the
-   run's summary), read the notes, and press **Publish**. Until then
-   nothing is public. Copies of the launcher see the new version within a
-   day (or at once with Control Panel ▸ Updates ▸ Check Now).
-
-Running it again for the same tag replaces the files of a draft; it refuses
-to touch a release that's already published (make a new version instead).
+2. Push the intended source and version to `main`. Check CI and that all
+   three runners are online. An already published version such as `v1.0`
+   needs a version bump before another draft.
+3. Tick **Draft a release** on `main` and leave **tag** empty, or run
+   `gh workflow run release.yml --ref main -f draft=true`. The workflow
+   uses one commit for all builds and targets it for the new tag. There
+   is no separate tagging command. If you prefer to tag first,
+   `git tag v1.1 && git push github v1.1` triggers the same draft process.
+   Existing tags must match the version and commit.
+4. Open the draft from the job summary or **Releases**, check the notes
+   and all six files, and press **Publish release** when ready. A rerun
+   can refresh an unpublished draft. A failed build or checksum check
+   stops before writing to GitHub Releases.
 
 ## Updates (2026-12-05)
 
@@ -258,7 +281,7 @@ lines are ignored.
 The first real update will be 1.0 → 1.1: 1.0 is the first version with
 the updater, and nothing has been released yet.
 
-## Plan for 1.0 (updated 2026-12-05)
+## Historical checks for 1.0
 
 Where each package stands (details in the sections above, AGENTS.md's
 port rows and NEXT_STEPS.md):
@@ -274,68 +297,20 @@ Fixed while testing Linux (2026-12-04): "Open folder" never worked on
 Linux (`file_uri`'s `%%`, and `dbus-send` not waiting for its answer;
 docs/native-app.md "On Linux").
 
-Every package was built and checked by its release script with the disc
-on 2026-12-04. **Since then (2026-12-05) the launcher has an updater**
-("Updates" above), the ending was reflowed and the install offer and
-start chime were added. Windows was built and checked again with all of
-it (`build_windows.ps1` on a fresh clone at 46c79b1: every test with
-`update_test`, 313 stills, the CLI byte-identical to Python). The Mac and
-Linux packages weren't: **the macOS updater code has never been compiled**
-(`check_os.jai` skips the launcher off a Mac), and Linux's is only
-type-checked. The updater in 1.0 is what fetches 1.1, so a bug there
-leaves 1.0 players updating by hand.
+The first release workflow (47530958096) built all four packages on
+2026-12-05 at `a3fa1dc`, prepared the notes from `.github/release-notes/v1.0.md`
+and attached the checksums and updater manifest. [v1.0](https://github.com/gothamor/tokimeki-memorial-english-patch/releases/tag/v1.0)
+has been published.
 
-Before tagging:
-
-- ~~**Mac and Linux:** build again with the updater.~~ **Done
-  2026-12-05** by the workflow on the runners (run 47521125990, below).
-- **Recommended:** one local update on the Mac and on Linux, as was done
-  on Windows (docs/native-app.md "Updates", "Tests and tools"): a 1.0
-  build, a 1.0.1 build in a folder with `make_update_ini.py DIR --version
-  1.0.1`, served on `127.0.0.1`, then `TOKI_UPDATE_URL=... TokimekiPatcher
-  --update` (the Mac's from `/Applications` or another writable folder,
-  Linux's as the AppImage and as the installed copy).
-
-**Steps, in order:**
-
-1. ~~**Push** `main`.~~ Done 2026-12-05 (3beacab).
-2. **Runners:** the Mac (`toki-mac`) and the Linux laptop (`toki-linux`)
-   are registered and ran the first workflow run on GitHub on 2026-12-05
-   (**Actions ▸ Release ▸ Run workflow**, no tag, Windows off; run
-   47521125990 at 3beacab, green in 8 minutes): both Mac CPUs and the
-   AppImage built, every Jai test with `update_test` and `recomp_test`,
-   313 stills, the bundle checks (one CPU, signature, version) and
-   Linux's libc/glibc check, and with the runners' `TOKI_CUE` the CLI
-   byte-identical to Python on all three. The Windows runner (`toki-windows`, this PC,
-   `C:\actions-runner`, runner 2.338.2 with its published SHA-256
-   checked, not a service; `.env` with `JAI` and `TOKI_CUE`) was added the
-   same day and passed a Windows-only run (47522145266, 2.5 min): every
-   Jai test, 313 stills, `recomp_test`, the CLI byte-identical to Python.
-   **Tagged 2026-12-05:** `v1.0` on a3fa1dc, release run 47530958096
-   green on all three runners (both Mac CPUs, the AppImage, Windows) and
-   the drafting job: a draft "Tokimeki Memorial English Patch v1.0" with
-   the four packages, `SHA256SUMS.txt` and `update.ini`, the notes from
-   `.github/release-notes/v1.0.md`. **Left:** publishing the draft (the
-   user's step).
-3. **Spot checks** (optional; they don't change what's released): on the
-   Mac, download the arm64 artifact through the browser (so it's
-   quarantined), open it as a player would and play to the album screen;
-   on Linux, start the AppImage from the file manager on your real desktop
-   and play a minute with sound; on Windows, Play and the Esc window in the
-   launcher.
-4. **Release:** `git tag v1.0 && git push github v1.0`. Read the draft
-   (`.github/release-notes/v1.0.md` plus the checksums and GitHub's list),
-   then **Publish**.
+For a local update test, serve a newer package and its manifest
+(`make_update_ini.py DIR --version 1.0.1`, for example) on `127.0.0.1`.
+Run the previous version with `TOKI_UPDATE_URL` set to the local URL and
+`--update` (see docs/native-app.md, “Updates”). Check both the AppImage
+and installed copy on Linux and a writable app folder on macOS.
 
 ## Not done yet
 
-- Code signing and notarization (SmartScreen and Gatekeeper warn; the
-  release notes say how to get past them).
-- The release job (drafting) and the Windows job haven't run on GitHub yet;
-  Mac and Linux have (step 2 of the plan). Checked locally:
-  `build_windows.ps1` on a fresh clone with the disc; `build_posix.sh` and
-  the AppImage on Linux with the disc; `build_posix.sh` for both Mac CPUs
-  with the disc; the Python tests without the disc on 3.8 and 3.15;
-  actionlint on the workflows; `sh -n` and shellcheck on the scripts.
-- AppImage update information (zsync), so AppImageUpdate can update it.
-  (Less needed now: the launcher updates its AppImage itself, "Updates".)
+- Windows code signing and macOS notarization. See the release notes
+  for SmartScreen and Gatekeeper instructions.
+- AppImage update information (zsync) for AppImageUpdate. The launcher
+  already updates its own AppImage.

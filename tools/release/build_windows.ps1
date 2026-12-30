@@ -85,18 +85,9 @@ if (-not $SkipTests) {
         if ($t -eq 'pictures_test' -and $Cue) { $testArgs = @('--disc', $Cue) }
         Invoke-Checked (Join-Path $root "app/tests/$t.exe") $testArgs
     }
-    if (-not $env:TKN_CLANG_DIR) {
-        $dl = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'TokimekiNative\toolchain') -Directory -ErrorAction SilentlyContinue |
-              Where-Object { Test-Path (Join-Path $_.FullName 'bin\clang.exe') } | Select-Object -First 1
-        if ($dl) { $env:TKN_CLANG_DIR = Join-Path $dl.FullName 'bin' }
-    }
-    $haveClang = $env:TKN_CLANG_DIR -or (Get-Command clang -ErrorAction SilentlyContinue)
-    if ($haveClang) {
-        Invoke-Checked $Jai @('native/tests/recomp_test.jai')
-        Invoke-Checked (Join-Path $root 'native/tests/recomp_test.exe') @()
-    } else {
-        Write-Warning "recomp_test skipped: no clang (PATH, TKN_CLANG_DIR or the launcher's toolchain download)"
-    }
+    # Use the launcher's toolchain discovery, including its pinned LLVM layout.
+    Invoke-Checked $Jai @('native/tests/recomp_test.jai')
+    Invoke-Checked (Join-Path $root 'native/tests/recomp_test.exe') @('--skip-if-unavailable')
 }
 
 # --- 3. The version it reports

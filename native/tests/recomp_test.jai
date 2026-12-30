@@ -1,7 +1,8 @@
 // Tests for the recompiler: hand-assembled MIPS snippets, each covering one
 // tricky R3000 rule, recompiled to C, compiled with clang into a DLL (game.dylib, game.so), run,
 // and checked against the result the R3000 gives. Needs clang and lld-link
-// (PATH, or TKN_CLANG_DIR); without them the test says so and fails.
+// (the launcher's download, PATH, or TKN_CLANG_DIR). Only the release
+// script opts into skipping this test when no toolchain is installed.
 //
 //   jai native/tests/recomp_test.jai && native/tests/recomp_test.exe
 //
@@ -222,8 +223,17 @@ test_bios :: (t: *Tk, vector: u32, pc: u32) #c_call {
 }
 
 main :: () {
-    tc, found := find_toolchain(env("TKN_CLANG_DIR"));
-    if !found { print("FAIL: no build tools found (Windows: clang.exe and lld-link.exe on PATH or in TKN_CLANG_DIR; macOS: the Command Line Tools; Linux: clang on PATH, or TKN_CLANG_DIR)\n"); exit(1); }
+    explicit_dir := env("TKN_CLANG_DIR");
+    tc, found := find_toolchain(explicit_dir);
+    if !found {
+        args := os_command_line_arguments();
+        if !explicit_dir.count && args.count == 2 && args[1] == "--skip-if-unavailable" {
+            print("SKIP: recomp_test requires a compiler and linker.\n");
+            return;
+        }
+        print("FAIL: no build tools found (Windows: launcher download or clang.exe and lld-link.exe on PATH or in TKN_CLANG_DIR; macOS: the Command Line Tools; Linux: clang on PATH, or TKN_CLANG_DIR)\n");
+        exit(1);
+    }
 
     a := assemble();
     p := New(Program);

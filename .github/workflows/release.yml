@@ -1,47 +1,31 @@
-# Builds the app for Windows, macOS (Apple Silicon and Intel) and Linux, and
-# drafts a GitHub release (docs/releasing.md).
-#
-#   - Push a tag vX.Y (matching APP_VERSION in app/src/version.jai): build and
-#     test on every system, then a DRAFT release with
-#       TokimekiPatcher.exe                        Windows x64
-#       TokimekiPatcher-macos-arm64.zip            the .app, Apple Silicon
-#       TokimekiPatcher-macos-x86_64.zip           the .app, Intel
-#       TokimekiPatcher-linux-x86_64.AppImage      Linux x86-64
-#       SHA256SUMS.txt
-#     The CLI is built only for the builds' own checks, not released.
-#     Nothing is public until someone presses Publish on the draft.
-#   - Run it by hand (Actions > Release > Run workflow) with no tag: only
-#     build and test, on the systems ticked; the packages are kept as the
-#     run's artifacts. With an existing tag: the same as pushing it (every
-#     system).
-#
-# The Jai compiler is in a private beta and isn't redistributable, so the
-# builds run on self-hosted runners labelled "jai" (the developer's Windows
-# PC, Mac and Linux PC); everything else runs on GitHub's machines. A job
-# waits in the queue until its runner is started. Both macOS builds run on
-# the Mac (Intel under Rosetta).
-
+# Manual builds are read-only by default. Only the last, GitHub-hosted job
+# can write a draft. See docs/releasing.md for setup and publication.
 name: Release
+run-name: ${{ (github.event_name == 'push' || inputs.draft || inputs.tag != '') && 'Draft release' || 'Test build' }} · ${{ inputs.tag || github.ref_name }}
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
+      draft:
+        description: 'Draft a release from APP_VERSION on main (all platforms, manual publish)'
+        type: boolean
+        default: false
       tag:
-        description: 'Existing tag to draft a release for (e.g. v1.0; builds every system). Leave empty to only build and test.'
-        required: false
+        description: 'Optional existing tag to draft instead (also enables drafting)'
+        type: string
         default: ''
       windows:
-        description: 'Without a tag: build for Windows'
+        description: 'Test build for Windows'
         type: boolean
         default: true
       macos:
-        description: 'Without a tag: build for macOS (Apple Silicon and Intel)'
+        description: 'Test build for macOS (Apple Silicon and Intel)'
         type: boolean
         default: true
       linux:
-        description: 'Without a tag: build for Linux'
+        description: 'Test build for Linux'
         type: boolean
         default: true
 
@@ -58,40 +42,60 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
+      sha: ${{ steps.tag.outputs.sha }}
       tag: ${{ steps.tag.outputs.tag }}
       version: ${{ steps.tag.outputs.version }}
       windows: ${{ steps.tag.outputs.windows }}
       macos: ${{ steps.tag.outputs.macos }}
       linux: ${{ steps.tag.outputs.linux }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'push' && github.ref || inputs.tag || github.sha }}
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
       - id: tag
-        name: The tag matches APP_VERSION
+        name: Check version and select builds
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
-          WANT_WINDOWS: ${{ github.event_name == 'push' || inputs.windows }}
-          WANT_MACOS: ${{ github.event_name == 'push' || inputs.macos }}
-          WANT_LINUX: ${{ github.event_name == 'push' || inputs.linux }}
+          DRAFT: ${{ inputs.draft }}
+          WANT_WINDOWS: ${{ inputs.windows }}
+          WANT_MACOS: ${{ inputs.macos }}
+          WANT_LINUX: ${{ inputs.linux }}
         run: |
+          set -euo pipefail
           version=$(sed -n 's/^APP_VERSION :: "\(.*\)";.*/\1/p' app/src/version.jai)
-          [ -n "$version" ] || { echo "::error::APP_VERSION not found in app/src/version.jai"; exit 1; }
-          echo "APP_VERSION $version, tag '${TAG}'"
-          if [ -n "$TAG" ] && [ "$TAG" != "v$version" ]; then
-            echo "::error::Tag $TAG doesn't match APP_VERSION $version (expected v$version)"
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Expected a numeric APP_VERSION like 1.1"; exit 1; }
+          sha=$(git rev-parse HEAD)
+          mode="Test build"
+          if [[ "$DRAFT" == true && -z "$TAG" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::Draft from main or specify an existing tag."; exit 1; }
+            TAG="v$version"
+          fi
+          if [[ -n "$TAG" ]]; then
+            [[ "$TAG" == "v$version" ]] || { echo "::error::The tag must match APP_VERSION (v$version)."; exit 1; }
+            if [[ "$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || true)" == false ]]; then
+              echo "::error::$TAG is already published. Bump APP_VERSION in app/src/version.jai first."
+              exit 1
+            fi
+            mode="Draft $TAG"
+            WANT_WINDOWS=true
+            WANT_MACOS=true
+            WANT_LINUX=true
+          elif [[ "$WANT_WINDOWS" != true && "$WANT_MACOS" != true && "$WANT_LINUX" != true ]]; then
+            echo "::error::Select at least one platform."
             exit 1
           fi
-          # A release needs every system.
-          if [ -n "$TAG" ]; then WANT_WINDOWS=true; WANT_MACOS=true; WANT_LINUX=true; fi
+          echo "### $mode · $version · $sha" >> "$GITHUB_STEP_SUMMARY"
           {
+            echo "sha=$sha"
             echo "tag=$TAG"
             echo "version=$version"
             echo "windows=$WANT_WINDOWS"
             echo "macos=$WANT_MACOS"
             echo "linux=$WANT_LINUX"
           } >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.x'
       - name: Python unit tests
@@ -104,17 +108,17 @@ jobs:
     runs-on: [self-hosted, Windows, X64, jai]
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.tag || github.sha }}
-          clean: true
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
       - name: Build and test
         shell: cmd
         # TOKI_CUE, if the runner sets it (its .env file), adds the byte-for-
         # byte check against the Python patcher; the patched game stays in a
         # temp folder on the runner and is deleted.
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\release\build_windows.ps1 -Out dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-windows-x64
           path: |
@@ -136,15 +140,15 @@ jobs:
       matrix:
         arch: [arm64, x86_64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.tag || github.sha }}
-          clean: true
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
       - name: Build and test
         env:
           JAI_ARCH: ${{ matrix.arch }}
         run: sh tools/release/build_posix.sh dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-macos-${{ matrix.arch }}
           path: |
@@ -160,13 +164,13 @@ jobs:
     runs-on: [self-hosted, Linux, X64, jai]
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.tag || github.sha }}
-          clean: true
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
       - name: Build and test
         run: sh tools/release/build_posix.sh dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: TokimekiPatcher-${{ needs.prepare.outputs.version }}-linux-x86_64
           path: |
@@ -175,61 +179,75 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  package:
+    name: Verify packages and build update.ini
+    needs: [prepare, windows, macos, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: TokimekiPatcher-${{ needs.prepare.outputs.version }}-*
+          path: artifacts
+      - name: Verify and assemble the four packages
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: python3 tools/release/assemble.py "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: bundle
+        with:
+          name: release-bundle
+          path: stage/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link verified files
+        env:
+          URL: ${{ steps.bundle.outputs.artifact-url }}
+        run: echo "[Four verified builds, checksums, update.ini and release notes]($URL)" >> "$GITHUB_STEP_SUMMARY"
+
   release:
     name: Draft the GitHub release
-    needs: [prepare, windows, macos, linux]
+    needs: [prepare, package]
     if: needs.prepare.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: TokimekiPatcher-${{ needs.prepare.outputs.version }}-*
-          path: artifacts   # one folder per artifact
-      - name: Draft release
+          name: release-bundle
+          path: stage
+      - name: Create or refresh the draft
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
-          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          EXISTING: ${{ github.event_name == 'push' || inputs.tag != '' }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          files=(
-            "artifacts/TokimekiPatcher-${VERSION}-windows-x64/TokimekiPatcher.exe"
-            "artifacts/TokimekiPatcher-${VERSION}-macos-arm64/TokimekiPatcher-macos-arm64.zip"
-            "artifacts/TokimekiPatcher-${VERSION}-macos-x86_64/TokimekiPatcher-macos-x86_64.zip"
-            "artifacts/TokimekiPatcher-${VERSION}-linux-x86_64/TokimekiPatcher-linux-x86_64.AppImage"
-          )
-          for f in "${files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
-          # One SHA256SUMS.txt for every package, checked against the files.
-          cat artifacts/*/SHA256SUMS.txt | tr -d '\r' | sort -k2 > dist/SHA256SUMS.txt
-          (cd dist && for f in "${files[@]}"; do ln -s "../$f" "$(basename "$f")"; done && sha256sum -c SHA256SUMS.txt)
-          # The launcher's updater reads the newest published release's update.ini
-          # (docs/releasing.md "Updates"): every package's size and SHA-256.
-          python3 tools/release/make_update_ini.py dist --version "$VERSION" --tag "$TAG"
-          for f in "${files[@]}"; do grep -q " $(sha256sum "$f" | cut -d' ' -f1)$" dist/update.ini || { echo "::error::update.ini doesn't match $f"; exit 1; }; done
-          # This version's own notes if there are any, else the general ones.
-          src=.github/release-notes/v${VERSION}.md
-          [ -f "$src" ] || src=.github/release-notes.md
-          echo "Release notes from $src"
-          sed "s/{{VERSION}}/${VERSION}/g" "$src" > notes.md
-          { echo; echo '### SHA-256'; echo; echo '```'; cat dist/SHA256SUMS.txt; echo '```'; } >> notes.md
-          files+=(dist/SHA256SUMS.txt dist/update.ini)
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            if [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" != "true" ]; then
-              echo "::error::Release $TAG is already published; not changing it."
-              exit 1
-            fi
-            gh release upload "$TAG" "${files[@]}" --clobber
-            gh release edit "$TAG" --notes-file notes.md
+          # A new draft targets the tested commit, even if main has advanced.
+          # Never move a tag or attach different code to an existing one.
+          ref=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if [[ "$EXISTING" == true ]] || grep -Fxq "refs/tags/$TAG" <<< "$ref"; then
+            tagged=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
+            [[ "$tagged" == "$SHA" ]] || { echo "::error::$TAG points to a different commit."; exit 1; }
+            target=(--verify-tag)
           else
-            gh release create "$TAG" "${files[@]}" --draft --verify-tag \
-              --title "Tokimeki Memorial English Patch ${TAG}" \
-              --notes-file notes.md --generate-notes
+            target=(--target "$SHA")
           fi
-          echo "Draft ready: $(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
+          if draft=$(gh release view "$TAG" --json isDraft -q .isDraft); then
+            [[ "$draft" == true ]] || { echo "::error::$TAG is already published."; exit 1; }
+            gh release upload "$TAG" stage/dist/* --clobber
+            gh release edit "$TAG" --draft --target "$SHA" --notes-file stage/notes.md
+          else
+            gh release create "$TAG" stage/dist/* --draft "${target[@]}" \
+              --title "Tokimeki Memorial English Patch $TAG" \
+              --notes-file stage/notes.md --generate-notes
+          fi
+          echo "Review before publishing: $(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
