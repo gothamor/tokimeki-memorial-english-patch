@@ -702,7 +702,7 @@ dropped_file_path :: (data: *void) -> string {
 // --- File and folder pickers ---
 
 // Returns the chosen path, "" if cancelled.
-pick_file :: (title: string, start_folder: string, pick_folder := false, cards := false) -> string {
+pick_file :: (title: string, start_folder: string, pick_folder := false, cards := false, translations := false) -> string {
     CLSID_FileOpenDialog :: "dc1c5a9c-e88a-4dde-a5a1-60f82a20aef7";
     IID_IFileOpenDialog  :: "d57c7288-d4ad-4768-be02-9d969532d960";
     IID_IShellItem       :: "43826d1e-e718-42ee-bc55-a1e261c37bfe";
@@ -726,7 +726,12 @@ pick_file :: (title: string, start_folder: string, pick_folder := false, cards :
 
     Filter :: struct { name: *u16; spec: *u16; }
     SetFileTypes :: #type (this: *void, count: u32, specs: *Filter) -> HRESULT #c_call;
-    if cards {
+    if translations {
+        filters := Filter.[
+            .{utf8_to_wide("Translation (*.tkp)",, allocator = temp), utf8_to_wide("*.tkp",, allocator = temp)},
+        ];
+        (call(vt, 4, SetFileTypes))(dialog, filters.count, filters.data);
+    } else if cards {
         filters := Filter.[
             .{utf8_to_wide("Memory card (*.mcd, *.mcr, *.gme)",, allocator = temp), utf8_to_wide("*.mcd;*.mcr;*.gme",, allocator = temp)},
             .{utf8_to_wide("All files",, allocator = temp), utf8_to_wide("*.*",, allocator = temp)},

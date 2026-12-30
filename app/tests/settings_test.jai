@@ -105,7 +105,7 @@ main :: () {
     // The game writes its lines back and keeps the others, once each.
     {
         path := "settings_test.ini";
-        write_entire_file(path, "last_folder=D:\\games\nnative_disc=D:\\games\\toki.cue\ncrt=tv\ncrt.pvm.spot=0.5\ngame.window=2\ngame.key.circle=90,0\nsomething_else=1\n");
+        write_entire_file(path, "last_folder=D:\\games\nnative_disc=D:\\games\\toki.cue\ntranslation=My Edit.tkp\ntranslation_sha256=abcd\ntranslation_migrated=1\ncrt=tv\ncrt.pvm.spot=0.5\ngame.window=2\ngame.key.circle=90,0\nsomething_else=1\n");
         game_settings = .{};
         crt_looks = CRT_LOOKS;
         ok := game_settings_load(path, *game_settings);
@@ -116,7 +116,8 @@ main :: () {
         crt_preset = .PVM;
         game_settings_save();
         text := read_entire_file(path);
-        for string.["last_folder=D:\\games", "native_disc=D:\\games\\toki.cue", "crt.pvm.spot=0.5", "something_else=1",
+        for string.["last_folder=D:\\games", "native_disc=D:\\games\\toki.cue", "translation=My Edit.tkp", "translation_sha256=abcd", "translation_migrated=1",
+                    "crt.pvm.spot=0.5", "something_else=1",
                     "crt=pvm", "game.fullscreen=1", "game.window=2", "game.key.circle=90,0"]
             expect(count_lines(text, it) == 1, tprint("once: %", it));
         expect(count_lines(text, "crt=tv") == 0, "the old TV replaced");

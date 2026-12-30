@@ -289,14 +289,14 @@ os_message_box :: (title: string, text: string, kind: Message_Kind) -> yes: bool
 // (ui/tasks.jai): the dialog is another program's, so this just waits.
 // The desktop's own dialog through the portal (linux/portal.jai) first,
 // then zenity, then kdialog. TOKI_FILE_DIALOG=portal|zenity|kdialog: only that one.
-pick_file :: (title: string, start_folder: string, pick_folder := false, cards := false) -> string {
+pick_file :: (title: string, start_folder: string, pick_folder := false, cards := false, translations := false) -> string {
     start := start_folder;
     if !start.count || os_path_kind(start) != .DIRECTORY  start = known_folder(.DOWNLOADS);
     only := to_string(getenv("TOKI_FILE_DIALOG"));
     if !only.count || only == "portal" {
         parent := "";
         if linux_window.backend == .X11  parent = tprint("x11:%", formatInt(linux_window.x_window, base = 16));
-        result, path := portal_pick_file(title, start, pick_folder, cards, parent);
+        result, path := portal_pick_file(title, start, pick_folder, cards, translations, parent);
         if result == .CHOSEN     return path;
         if result == .CANCELLED  return "";
     }
@@ -305,6 +305,7 @@ pick_file :: (title: string, start_folder: string, pick_folder := false, cards :
         args.allocator = temp;
         array_add(*args, "zenity", "--file-selection", tprint("--title=%", title), tprint("--filename=%/", start));
         if pick_folder  array_add(*args, "--directory");
+        else if translations  array_add(*args, "--file-filter=Translation | *.tkp *.TKP");
         else if cards {
             array_add(*args, "--file-filter=Memory cards | *.mcd *.mcr *.gme *.MCD *.MCR *.GME");
             array_add(*args, "--file-filter=All files | *");
@@ -321,7 +322,7 @@ pick_file :: (title: string, start_folder: string, pick_folder := false, cards :
         args.allocator = temp;
         if pick_folder  array_add(*args, "kdialog", "--title", title, "--getexistingdirectory", start);
         else array_add(*args, "kdialog", "--title", title, "--getopenfilename", start,
-                       ifx cards then "*.mcd *.mcr *.gme|Memory cards" else "*.cue *.bin|Disc images");
+                       ifx translations then "*.tkp *.TKP|Translations" else ifx cards then "*.mcd *.mcr *.gme|Memory cards" else "*.cue *.bin|Disc images");
         ok, output := run_tool(args);
         if !ok  return "";
         return copy_string(trim_right(output, "\r\n"));

@@ -14,8 +14,8 @@ EMBEDDED_BUNDLE :: #run,host -> string {   // on the compiling machine, so a cro
     return data;
 };
 
-// A newer english.tkp next to the executable wins over the built-in one, so
-// a translation update doesn't need a new build.
+// Standalone developer tools retain the beside-the-executable override.
+// The launcher uses its explicit Control Panel selection in both modes.
 load_bundle :: (override_path := "") -> Bundle, ok: bool, error: string, source: string {
     path := override_path;
     if !path.count {

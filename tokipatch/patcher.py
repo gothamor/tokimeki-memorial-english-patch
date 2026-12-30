@@ -152,76 +152,89 @@ GrowPatch = relocate.GrowPatch
 
 def load_translations(paths: List[Path]):
     """Return (strings, images, byte_patches, dialogue, grows) from the given JSON files."""
-    strings, images, byte_patches, dialogue, grows = [], [], [], [], []
+    groups = ([], [], [], [], [])
     for path in paths:
-        path = Path(path)
-        doc = json.loads(path.read_text(encoding="utf-8"))
-        for item in doc.get("strings", []):
-            encoding = item.get("encoding", "pairs")
-            if encoding not in ENCODINGS:
-                raise ValueError(f"{path.name}: unknown encoding {encoding!r} (use {ENCODINGS})")
-            strings.append(StringPatch(
-                file=item["file"].upper().lstrip("/"),
-                offset=int(item["offset"], 0),
-                original=item["original"],
-                text=item["text"],
-                source=path.name,
-                encoding=encoding,
-                slot=item.get("slot"),
-                bank=item.get("bank"),
-                copy_limit=item.get("copy_limit"),
-            ))
-            slot = strings[-1].slot
-            if slot is not None and (not isinstance(slot, int) or slot < 2):
-                raise ValueError(f"{path.name}: {item['offset']}: slot must be an integer >= 2")
-        for item in doc.get("images", []):
-            images.append(ImagePatch(
-                file=item["file"].upper().lstrip("/"),
-                png=path.parent / item["png"],
-                pixels=int(item["pixels"], 0),
-                stride=item["stride"],
-                x=item["x"],
-                y=item["y"],
-                rects=item["rects"],
-                original_crc32=int(item["original_crc32"], 0),
-                source=path.name,
-                bpp=item.get("bpp", 8),
-            ))
-            if images[-1].bpp not in (4, 8):
-                raise ValueError(f"{path.name}: images support bpp 4 or 8, not {images[-1].bpp}")
-        for item in doc.get("bytes", []):
-            original = bytes.fromhex(item["original"])
-            replacement = bytes.fromhex(item["replacement"])
-            if len(original) != len(replacement):
-                raise ValueError(f"{path.name}: bytes patch at {item['offset']} changes length")
-            byte_patches.append(BytePatch(
-                file=item["file"].upper().lstrip("/"),
-                offset=int(item["offset"], 0),
-                original=original,
-                replacement=replacement,
-                comment=item.get("comment", ""),
-                source=path.name,
-            ))
-        for item in doc.get("dialogue", []):
-            dialogue.append(DialogueBlock(
-                file=item["file"].upper().lstrip("/"),
-                base=int(item["base"], 0),
-                lines=[DialogueLine(int(line["offset"], 0), line["original"], line["text"],
-                                    line.get("bank"), line.get("copy_limit"))
-                       for line in item["lines"]],
-                source=path.name,
-                max_cells=item.get("max_cells", script.MAX_CELLS),
-                share_identical=bool(item.get("share_identical", False)),
-            ))
-        for item in doc.get("grow", []):
-            grows.append(GrowPatch(
-                file=item["file"].upper().lstrip("/"),
-                sectors=int(item["sectors"]),
-                source=path.name,
-                refs=list(item.get("refs", [])),
-                room=item.get("room", ""),
-            ))
-    return strings, images, byte_patches, dialogue, grows
+        try:
+            _read_translation(Path(path), groups)
+        except (ValueError, KeyError, TypeError, AttributeError) as ex:
+            raise ValueError(f"{path}: {ex}") from None
+    return groups
+
+
+def _read_translation(path: Path, groups):
+    strings, images, byte_patches, dialogue, grows = groups
+    doc = json.loads(path.read_text(encoding="utf-8"))
+
+    def english(entry):
+        if not isinstance(entry.get("text"), str):
+            raise ValueError(f"{entry.get('offset', '?')}: expected a string in 'text'")
+        return entry["text"]
+
+    for item in doc.get("strings", []):
+        encoding = item.get("encoding", "pairs")
+        if encoding not in ENCODINGS:
+            raise ValueError(f"unknown encoding {encoding!r} (use {ENCODINGS})")
+        strings.append(StringPatch(
+            file=item["file"].upper().lstrip("/"),
+            offset=int(item["offset"], 0),
+            original=item["original"],
+            text=english(item),
+            source=path.name,
+            encoding=encoding,
+            slot=item.get("slot"),
+            bank=item.get("bank"),
+            copy_limit=item.get("copy_limit"),
+        ))
+        slot = strings[-1].slot
+        if slot is not None and (not isinstance(slot, int) or slot < 2):
+            raise ValueError(f"{item['offset']}: slot must be an integer >= 2")
+    for item in doc.get("images", []):
+        images.append(ImagePatch(
+            file=item["file"].upper().lstrip("/"),
+            png=path.parent / item["png"],
+            pixels=int(item["pixels"], 0),
+            stride=item["stride"],
+            x=item["x"],
+            y=item["y"],
+            rects=item["rects"],
+            original_crc32=int(item["original_crc32"], 0),
+            source=path.name,
+            bpp=item.get("bpp", 8),
+        ))
+        if images[-1].bpp not in (4, 8):
+            raise ValueError(f"images support bpp 4 or 8, not {images[-1].bpp}")
+    for item in doc.get("bytes", []):
+        original = bytes.fromhex(item["original"])
+        replacement = bytes.fromhex(item["replacement"])
+        if len(original) != len(replacement):
+            raise ValueError(f"bytes patch at {item['offset']} changes length")
+        byte_patches.append(BytePatch(
+            file=item["file"].upper().lstrip("/"),
+            offset=int(item["offset"], 0),
+            original=original,
+            replacement=replacement,
+            comment=item.get("comment", ""),
+            source=path.name,
+        ))
+    for item in doc.get("dialogue", []):
+        dialogue.append(DialogueBlock(
+            file=item["file"].upper().lstrip("/"),
+            base=int(item["base"], 0),
+            lines=[DialogueLine(int(line["offset"], 0), line["original"], english(line),
+                                line.get("bank"), line.get("copy_limit"))
+                   for line in item["lines"]],
+            source=path.name,
+            max_cells=item.get("max_cells", script.MAX_CELLS),
+            share_identical=bool(item.get("share_identical", False)),
+        ))
+    for item in doc.get("grow", []):
+        grows.append(GrowPatch(
+            file=item["file"].upper().lstrip("/"),
+            sectors=int(item["sectors"]),
+            source=path.name,
+            refs=list(item.get("refs", [])),
+            room=item.get("room", ""),
+        ))
 
 
 def check_disc(files: Dict[str, Entry], track: Track) -> None:
@@ -551,7 +564,7 @@ def apply_dialogue(block: DialogueBlock, edit: FileEdit, pairs: font.PairEncoder
             new, _, final = prepare_dialogue(block.file, line.offset, line.original,
                                              line.text, pairs, block.max_cells)
         except ValueError as ex:
-            raise ValueError(f"{where}: {ex}") from None
+            raise ValueError(f"{where}: {ex} (text: {line.text!r})") from None
         line = DialogueLine(line.offset, line.original, final)
         pointers = script.find_pointers(orig, block.base, line.offset)
         movable = bool(pointers) and not index.code_references(block.base, line.offset)
@@ -828,7 +841,12 @@ def plan(track: Track, strings: List[StringPatch], images: List[ImagePatch],
     if strings:
         log(f"  Checking {len(strings)} menu and screen string(s)")
     for s in strings:
-        apply_string(s, edit_for(s.file, s.source), pairs, code_bank)
+        try:
+            apply_string(s, edit_for(s.file, s.source), pairs, code_bank)
+        except ValueError as ex:
+            if str(ex).startswith(s.source):
+                raise
+            raise ValueError(f"{s.source}: {s.file} @ {s.offset:#x}: {ex} (text: {s.text!r})") from None
     if images:
         log(f"  Checking {len(images)} image(s)")
     for i in images:

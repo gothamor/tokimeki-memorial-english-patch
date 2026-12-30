@@ -52,9 +52,18 @@ game_build_state :: (vd: *Virtual_Disc, build_dir: string) -> Game_Build_State, 
 // The launcher's play mode: the disc's game.dll must be current (the
 // launcher builds it first). Messages go to stdout, which the launcher
 // points at default_play_log(); returns only on an error (the exit code).
-play_built_game :: (disc_path: string, build_dir: string, saves_dir: string) -> s32 {
-    bundle, bundle_ok, bundle_error := load_bundle();
+play_built_game :: (disc_path: string, build_dir: string, saves_dir: string, source := "", fingerprint := "") -> s32 {
+    bundle: Bundle;
+    bundle_ok: bool;
+    bundle_error: string;
+    if source == "built-in"  bundle, bundle_ok, bundle_error = parse_bundle(EMBEDDED_BUNDLE);
+    else                     bundle, bundle_ok, bundle_error = load_bundle(source);
     if !bundle_ok { print("The English patch data is unusable: %\n", bundle_error); return 1; }
+    if fingerprint.count && sha256_hex(bundle.raw.data, bundle.raw.count) != fingerprint {
+        print("The selected translation changed. Select it again in Control Panel.\n");
+        return 1;
+    }
+    print("Translation: % (%)\n", source, translation_id_short(*bundle));
     check := check_disc(disc_path, *bundle);
     vd, vd_ok, vd_error := vdisc_open(*check, *bundle);
     if !vd_ok { print("%\n", vd_error); return 1; }

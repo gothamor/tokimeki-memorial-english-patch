@@ -3,10 +3,10 @@
 // Taskbar and Sounds are panels here; Add/Remove Programs is apps/install.jai, Updates apps/updates.jai. Settings live in desktop.ini (the
 // game's default TV in settings.ini, as the launcher's own button).
 
-Panel :: enum u8 { DISPLAY; GAME; DATE_TIME; MOUSE; TASKBAR; SOUNDS; PROGRAMS; UPDATES; }
+Panel :: enum u8 { DISPLAY; GAME; DATE_TIME; MOUSE; TASKBAR; SOUNDS; PROGRAMS; UPDATES; TRANSLATIONS; }
 
-PANEL_NAMES :: string.["Display", "Game", "Date/Time", "Mouse", "Taskbar", "Sounds", "Add/Remove Programs", "Updates"];
-PANEL_ICONS :: Icon_Kind.[.MONITOR, .GAMEPAD, .CLOCK, .MOUSE, .KEYS, .SOUND, .INSTALL, .WEB];
+PANEL_NAMES :: string.["Display", "Game", "Date/Time", "Mouse", "Taskbar", "Sounds", "Add/Remove Programs", "Updates", "Translations"];
+PANEL_ICONS :: Icon_Kind.[.MONITOR, .GAMEPAD, .CLOCK, .MOUSE, .KEYS, .SOUND, .INSTALL, .WEB, .TEXT];
 PANEL_TIPS  :: string.[
     "Changes the wallpaper and the effects of the screen.",
     "Chooses the game's disc, its TV and how each TV looks, and where its saves and build are.",
@@ -16,6 +16,7 @@ PANEL_TIPS  :: string.[
     "Turns the system's sounds on or off.",
     INSTALL_PANEL_TIP,
     UPDATES_PANEL_TIP,
+    "Chooses the English translation used for Play on PC and Patch Game.",
 ];
 
 open_panel :: (panel: Panel, from := Rect.{}) {
@@ -23,6 +24,7 @@ open_panel :: (panel: Panel, from := Rect.{}) {
     // (item 0 would be "no item": the panels are 1 up)
     w := desk_open_window(.PANEL, cast(s64) panel + 1, from);
     if ui.time - w.opened_at < 0.01 {
+        if panel == .TRANSLATIONS { translation_start(.REFRESH); return; }
         w.display = files.display;
         w.crt = nat.crt;
         game_panel.looks = crt_looks;
@@ -132,6 +134,7 @@ draw_control_panel :: (w: *Desk_Win, body: Rect, active: bool) {
 // The Game panel is taller than the others: its CRT settings list.
 panel_size :: (item: s64) -> w: float, h: float {
     c := win_class(.PANEL);
+    if item == cast(s64) Panel.TRANSLATIONS + 1  return 470, 444;
     if item == cast(s64) Panel.GAME + 1  return 520, 580;
     if item == cast(s64) Panel.PROGRAMS + 1  return 460, 495;
     if item == cast(s64) Panel.UPDATES + 1  return 470, 540;
@@ -142,6 +145,7 @@ panel_of :: (w: *Desk_Win) -> Panel { return cast(Panel) clamp(w.item - 1, 0, PA
 
 panel_title :: (w: *Desk_Win) -> string {
     p := panel_of(w);
+    if p == .TRANSLATIONS  return "Translation Properties";
     if p == .GAME  return "Game Properties";
     if p == .DATE_TIME  return "Date/Time Properties";
     if p == .PROGRAMS  return "Add/Remove Programs Properties";
@@ -163,6 +167,7 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
     tabs: [] string = tab_names;
     if p != .GAME { tabs.count = 1; w.tab = 0; }
     page := desk_property_sheet(body, tabs, *w.tab, salt);
+    if p == .TRANSLATIONS { draw_translations(w, body, page, salt); return; }
     d := *w.display;
     style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
     soft := Text_Style.{font = .BOLD, size = 12 * S, color = Desk.ink_soft};

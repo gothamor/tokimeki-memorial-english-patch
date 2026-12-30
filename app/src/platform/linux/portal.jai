@@ -13,7 +13,7 @@
 Portal_Result :: enum u8 { UNAVAILABLE; CHOSEN; CANCELLED; }
 
 // `parent`: "x11:XID", or "" (Wayland needs xdg-foreign's handle).
-portal_pick_file :: (title: string, start_folder: string, pick_folder: bool, cards: bool, parent: string) -> Portal_Result, path: string {
+portal_pick_file :: (title: string, start_folder: string, pick_folder: bool, cards: bool, translations: bool, parent: string) -> Portal_Result, path: string {
     if !dbus_load()  return .UNAVAILABLE, "";
     err: DBusError;
     dbus.dbus_error_init(*err);
@@ -62,7 +62,8 @@ portal_pick_file :: (title: string, start_folder: string, pick_folder: bool, car
             open_entry("filters", "a(sa(us))");
             filters: Iter;
             dbus.dbus_message_iter_open_container(*value, #char "a", "(sa(us))", *filters);
-            if cards  add_filter(*filters, "Memory cards", .["*.mcd", "*.mcr", "*.gme", "*.MCD", "*.MCR", "*.GME"]);
+            if translations  add_filter(*filters, "Translation", .["*.tkp", "*.TKP"]);
+            else if cards  add_filter(*filters, "Memory cards", .["*.mcd", "*.mcr", "*.gme", "*.MCD", "*.MCR", "*.GME"]);
             else      add_filter(*filters, "Disc images (.cue, .bin)", .["*.cue", "*.bin", "*.CUE", "*.BIN"]);
             add_filter(*filters, "All files", .["*"]);
             dbus.dbus_message_iter_close_container(*value, *filters);

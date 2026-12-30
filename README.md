@@ -157,6 +157,7 @@ Options, if you need them:
 | `-o FOLDER` | Write the patched game to `FOLDER` instead of the default |
 | `-f` | Overwrite the output folder if it already exists (for re-patching after an update) |
 | `-v` | List every string written, not just a summary per file |
+| `--translation-dir FOLDER` | Use a complete translation folder, including graphics. Cannot be combined with `-t` |
 | `-t FILE.json` | Apply only the given translation file(s); repeatable. Mainly for development |
 
 **Controls are Japanese-style:** ○ (Circle) confirms and × (Cross) goes back.
@@ -217,6 +218,27 @@ these, please report it with a screenshot.
 Two oddities come from the original game, not the patch: Megumi's culture
 festival tour can return to the title screen after the club menu, and
 some birthday gift lists for Megumi and Yumi in 1995 show an empty box.
+
+## Making your own English translation
+
+Download this repository and edit the English `text` fields in
+[`translation/`](translation/). With Python 3.8+ and your original Japanese
+disc, run these commands from the project folder.
+
+```sh
+python -m tokipatch.bundle "path/to/game.cue" --check
+python -m tokipatch.bundle "path/to/game.cue" -o "My English.tkp"
+```
+
+Share the `.tkp` file. The [step-by-step guide](docs/custom-translations.md)
+shows how to make your first edit, keep it in a separate folder and test it
+in an emulator. The launcher is optional for authors.
+
+**To use a translation**, open **Play on PC → Start → Settings → Control
+Panel → Translations** or drop a trusted `.tkp` file onto the Play on PC
+desktop. Your choice applies to both Play on PC and Patch Game. Switch
+back to **Built-in English** there at any time. Create a new copy from the
+original disc to use a different translation in an emulator.
 
 ## Helping improve the translation
 

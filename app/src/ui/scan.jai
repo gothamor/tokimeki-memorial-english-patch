@@ -95,7 +95,7 @@ scan_folder :: (folder: string, depth: s64) {
         lower := to_lower_copy(it,, allocator = temp);
         if lower == "node_modules" || lower == "$recycle.bin" || lower == "appdata"  continue;
         sub := path_combine(folder, it);
-        if os_path_kind(sub) == .DIRECTORY  scan_folder(copy_string(sub), depth + 1);
+        if os_path_kind(sub) == .DIRECTORY  scan_folder(sub, depth + 1);
     }
 }
 
@@ -109,4 +109,19 @@ found_count :: () -> s64 {
 ends_with_nocase :: (s: string, suffix: string) -> bool {
     if s.count < suffix.count  return false;
     return equal_nocase(slice(s, s.count - suffix.count, suffix.count), suffix);
+}
+
+#scope_export
+// Called only after the worker has finished and before changing app.bundle.
+scan_reset :: () {
+    thread_deinit(*disc_scan.thread);
+    destroy(*disc_scan.mutex);
+    for *f: disc_scan.found { disc_check_free(*f.check); free(f.name); }
+    array_free(disc_scan.found);
+    for disc_scan.folders  free(it);
+    array_free(disc_scan.folders);
+    for value, key: disc_scan.seen  free(key);
+    table_reset(*disc_scan.seen);
+    free(disc_scan.last_folder);
+    disc_scan = .{};
 }

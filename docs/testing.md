@@ -2373,3 +2373,42 @@ screenshot after each worked where the fixed `fic*` sequences drifted:
 greeting, `Up` to "Ask girls' views", `C`, `C` ×2 (the ratings page),
 `C` (the thought), `C` on Shiori in the girl list, then `C` ×4 to the card.
 
+
+## Custom translation checks on Linux
+
+Use a private `XDG_DATA_HOME` and `XDG_STATE_HOME` for the launcher and a
+scratch directory under `.emu/` for all disc copies, builds, memory cards
+and screenshots. The [custom translation walkthrough](custom-translations.md)
+uses the same album edit checked here. None of the example changes belong
+in the default translation.
+
+- With the original SLPM-86053 disc, the Python default copy matched the
+  pre-change English copy byte for byte. Regenerating the committed bundle
+  changed its source revision and trailer. Its 1,398 sector entries and
+  patched Track 1 CRC32 (`a923010d`) stayed identical.
+- In a scratch translation folder, changed `album.json` at `0x199B4`
+  in `CDROM/EXEDIR/NAME_ENT.EXN` to “No saves here yet.” The two bundles
+  differed in sectors 38429 and 38473, the prompt and the file checksum.
+  The Python copy, CLI with `--bundle` and launcher's `--screen run`
+  with a saved selection matched (Track 1 CRC32 `3d23ed14`). Compared
+  each output with the original by LBA, regenerated EDC/ECC and checked
+  all 136 changed files that carried checksums.
+- Checked a private Xvfb desktop with llvmpipe. Opened the Control Panel
+  item, installed via the old adjacent-file offer, XDND and KDialog, tested
+  both install choices, duplicates, switching with Apply and OK, Cancel,
+  same-name replacement, truncated input and active removal. Restarted
+  with the saved selection. Separate runs with the active file missing,
+  corrupt or replaced produced the built-in game. Checked the manager
+  at 96 and 144 DPI, plus the About window and Patch Game summary.
+- The native build detected the changed NAME_ENT module and recompiled
+  one C file. With fresh test cards and `--press 1400:start,2000:circle`,
+  the edited prompt appeared at frame 2500. Continued to the next album
+  question. The launcher's muted `--play` process with an explicit bundle
+  and SHA-256 showed the same wording at frame 2540. An incorrect SHA-256
+  stopped it before loading the game. A separate wording change in
+  `DATE_FU.BIN` at `0x50` reused the previous compiled build and booted
+  to the album screen. The date itself was outside this test.
+
+DuckStation and a PlayStation BIOS were unavailable on this Linux host.
+The equivalent emulator boot, unpatched comparison, Windows and macOS
+runtime checks remain outstanding. Cross-target checks skip the macOS GUI.

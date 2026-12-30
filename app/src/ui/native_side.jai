@@ -150,6 +150,7 @@ Native_Check_Task :: struct {
     state:     Game_Build_State;
     problem:   string;     // heap
     download:  s64;
+    translation_recheck: bool;
 }
 
 start_native_check :: (path: string, bundle: *Bundle, build_dir: string) -> *Native_Check_Task {
@@ -193,7 +194,7 @@ native_check_finished :: (t: *Native_Check_Task) {
         nat_set_error("", "");
         free(nat.disc_path);
         nat.disc_path = copy_string(ifx nat.check.disc.cue_path.count then nat.check.disc.cue_path else nat.check.disc.track1_path);
-        if !quiet {
+        if !quiet && !t.translation_recheck {
             free(app.last_folder);
             app.last_folder = copy_string(nat.check.disc.folder);
             open_launcher();   // chosen with the launcher closed (the CD-ROM, a drop): it shows what's next
@@ -222,6 +223,10 @@ native_check_finished :: (t: *Native_Check_Task) {
     if !quiet {
         title, text := describe(*t.check);
         if usable { title = "Couldn't read the game's code"; text = t.problem; }
+        if t.translation_recheck && t.check.status == .DIFFERENT_DUMP {
+            title = "Choose the original Japanese disc";
+            text = "A copy made with another translation can't be patched again. Choose the original Japanese CUE.";
+        }
         nat_set_error(title, text);
         open_launcher();
         nat_say(tprint("Hmm... I can't use that one. %.", title));
@@ -404,6 +409,8 @@ start_play :: () {
     exe := own_exe_path();
     array_add(*t.args, copy_string(exe), copy_string("--play"), copy_string(nat.disc_path),
               copy_string("--out"), copy_string(nat.build_dir), copy_string("--saves"), copy_string(nat.saves_dir));
+    array_add(*t.args, copy_string("--bundle"), copy_string(app.bundle_source),
+              copy_string("--bundle-sha256"), copy_string(translations.active_hash));
     if app.settings_path.count {
         // The game reads every setting there (the TV and its adjustments,
         // the window, the controls) and writes back what changes in it.
@@ -531,6 +538,7 @@ native_poll :: () {
         if t.result.count {
             if t.purpose == .CARD  start_card_import(t.result);
             else if t.purpose == .CARD_VIEW  open_save_viewer(t.result);
+            else if t.purpose == .TRANSLATION  translation_offer(t.result);
             else nat_pick_path(t.result);
         }
         free_dialog_task(t);

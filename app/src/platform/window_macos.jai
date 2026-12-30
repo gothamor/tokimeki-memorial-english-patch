@@ -308,8 +308,8 @@ monitor_size :: () -> w: s64, h: s64, work_h: s64 {
 // Returns the chosen path, "" if cancelled. Called on a worker thread
 // (ui/tasks.jai): AppKit's panel runs on the main thread, which this waits
 // for (performSelectorOnMainThread wakes it from window_pump's wait).
-pick_file :: (title: string, start_folder: string, pick_folder := false, cards := false) -> string {
-    picker = .{title = title, start_folder = start_folder, pick_folder = pick_folder, cards = cards};
+pick_file :: (title: string, start_folder: string, pick_folder := false, cards := false, translations := false) -> string {
+    picker = .{title = title, start_folder = start_folder, pick_folder = pick_folder, cards = cards, translations = translations};
     if pthread_main_np() {
         run_picker();
     } else {
@@ -366,7 +366,7 @@ known_folder :: (which: Known_Folder) -> string {
 
 Picker :: struct {
     title, start_folder: string;
-    pick_folder, cards: bool;
+    pick_folder, cards, translations: bool;
     result: string;
 }
 picker: Picker;
@@ -386,7 +386,9 @@ run_picker :: () {
         CARD_TYPES :: string.["mcd", "mcr", "gme"];
         DISC_TYPES :: string.["cue", "bin"];
         names: [] string = DISC_TYPES;
+        TKP_TYPES :: string.["tkp"];
         if p.cards  names = CARD_TYPES;
+        if p.translations  names = TKP_TYPES;
         list := objc_msg(objc_class("NSMutableArray"), "array", *void);
         for names  objc_send(list, "addObject:", ns_string(it));
         objc_send(panel, "setAllowedFileTypes:", list);

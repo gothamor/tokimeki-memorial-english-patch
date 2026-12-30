@@ -29,6 +29,13 @@ def parse_cue(cue: Path) -> Tuple[List[str], Optional[str]]:
     return files, data_file
 
 
+def translation_files(folder: Path) -> List[Path]:
+    files = sorted(folder.glob("*.json"))
+    if not files:
+        raise ValueError(f"{folder}: no translation JSON files found")
+    return files
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="tokipatch",
@@ -36,7 +43,10 @@ def main(argv=None) -> int:
     ap.add_argument("input", type=Path, help="the game's .cue file (or its Track 1 .bin)")
     ap.add_argument("-o", "--output", type=Path,
                     help="folder for the patched game (default: '<input folder> [English]' next to it)")
-    ap.add_argument("-t", "--translation", type=Path, action="append",
+    source = ap.add_mutually_exclusive_group()
+    source.add_argument("--translation-dir", type=Path, default=TRANSLATION_DIR,
+                        help="complete translation folder, including graphics (default: translation/)")
+    source.add_argument("-t", "--translation", type=Path, action="append",
                     help="translation JSON file(s) to apply (default: everything in translation/)")
     ap.add_argument("-f", "--force", action="store_true", help="overwrite an existing output folder")
     ap.add_argument("-v", "--verbose", action="store_true",
@@ -65,13 +75,20 @@ def main(argv=None) -> int:
     out: Path = (args.output or src.parent.with_name(src.parent.name + " [English]")).resolve()
     if out == src.parent:
         ap.error("output folder must differ from the input folder")
+    if out.exists() and not out.is_dir():
+        ap.error(f"{out} is not a folder")
+    for f in to_copy:
+        target = out / f.name
+        if target.is_symlink() or (target.exists() and any(
+                original.exists() and original.samefile(target) for original in to_copy)):
+            ap.error(f"unsafe destination: {target} could overwrite an original file")
     if out.exists() and any(out.iterdir()) and not args.force:
         ap.error(f"{out} already exists and isn't empty (use --force to overwrite)")
 
     started = time.monotonic()
-    translations = args.translation or sorted(TRANSLATION_DIR.glob("*.json"))
     progress = Progress()
     try:
+        translations = args.translation or translation_files(args.translation_dir)
         strings, images, byte_patches, dialogue, grows = patcher.load_translations(translations)
         print(f"Loaded {len(strings)} string(s), "
               f"{sum(len(d.lines) for d in dialogue)} dialogue line(s), {len(images)} image(s) "

@@ -48,8 +48,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import struct
 import sys
+import tempfile
 import time
 import zlib
 from dataclasses import dataclass, field
@@ -117,12 +119,14 @@ def translation_id(translation_dir: Path = TRANSLATION_DIR, package_dir: Path = 
     core.autocrlf gives the same id on every OS.
     """
     h = hashlib.sha256()
-    files = [p for p in sorted(translation_dir.rglob("*"))
-             if p.is_file() and "extra" not in p.relative_to(translation_dir).parts[:1]]
+    inputs = [p for p in sorted(translation_dir.rglob("*"))
+             if p.is_file() and p.suffix.lower() != ".tkp" and p.relative_to(translation_dir).parts[0] != "extra"]
     # bundle.py and __main__.py only package or drive the patch; they
     # don't decide its bytes.
-    files += [p for p in sorted(package_dir.glob("*.py")) if p.name not in ("bundle.py", "__main__.py")]
-    for p in files:
+    files = [("translation/" + p.relative_to(translation_dir).as_posix(), p) for p in inputs]
+    files += [("tokipatch/" + p.name, p) for p in sorted(package_dir.glob("*.py"))
+              if p.name not in ("bundle.py", "__main__.py")]
+    for rel, p in files:
         data = p.read_bytes()
         if p.suffix.lower() in TEXT_SUFFIXES:
             data = data.replace(b"\r\n", b"\n")
@@ -268,12 +272,14 @@ def decode(raw: bytes) -> Bundle:
     body, (trailer,) = raw[:-4], struct.unpack("<I", raw[-4:])
     if zlib.crc32(body) != trailer:
         raise ValueError("bundle is corrupt (CRC mismatch)")
-    (magic, version, _flags, track_size, original_crc, patched_crc, tid,
+    (magic, version, header_flags, track_size, original_crc, patched_crc, tid,
      sector_count, run_count, data_size) = HEADER.unpack_from(body, 0)
     if magic != MAGIC:
         raise ValueError("not a .tkp bundle")
     if version != VERSION:
         raise ValueError(f"unsupported bundle version {version}")
+    if header_flags:
+        raise ValueError("unsupported bundle flags")
     at = HEADER.size
     runs_at = at + sector_count * SECTOR.size
     blob_at = runs_at + run_count * RUN.size
@@ -299,42 +305,81 @@ def decode(raw: bytes) -> Bundle:
     return Bundle(track_size, original_crc, patched_crc, tid, sectors)
 
 
-def build(cue_or_bin: Path, translations: List[Path], log=print) -> Bundle:
+def _plan(cue_or_bin: Path, translations: List[Path], log):
     from .__main__ import parse_cue
 
     src = cue_or_bin.resolve()
+    data_path = src
+    originals = [src]
     if src.suffix.lower() == ".cue":
-        _files, data_name = parse_cue(src)
+        names, data_name = parse_cue(src)
         if data_name is None:
             raise ValueError("no MODE2/2352 data track in the .cue")
+        originals.extend(src.parent / name for name in names)
         data_path = src.parent / data_name
-    else:
-        data_path = src
-    strings, images, byte_patches, dialogue, grows = patcher.load_translations(translations)
+    patches = patcher.load_translations(translations)
     with Track(data_path) as track:
-        edits = patcher.plan(track, strings, images, byte_patches, dialogue, grows, log=log)
+        edits = patcher.plan(track, *patches, log=log)
         sectors = sector_patches(track, edits)
+    if not sectors:
+        raise ValueError("the translation makes no changes")
+    return data_path, originals, sectors
+
+
+def build(cue_or_bin: Path, translations: List[Path], log=print) -> Bundle:
+    data_path, _, sectors = _plan(cue_or_bin, translations, log)
+    return _finish(data_path, sectors, translations[0].parent, log)
+
+
+def _finish(data_path, sectors, folder, log):
     log(f"  {len(sectors)} sector(s) change; computing whole-track CRCs")
     original_crc, patched_crc = track_crcs(data_path, sectors)
-    return Bundle(data_path.stat().st_size, original_crc, patched_crc, translation_id(), sectors)
+    return Bundle(data_path.stat().st_size, original_crc, patched_crc, translation_id(folder), sectors)
+
+
+def write_bundle(output: Path, raw: bytes, originals: List[Path]) -> None:
+    if output.is_symlink() or any(output.resolve() == src.resolve() or
+                                  (output.exists() and src.exists() and output.samefile(src))
+                                  for src in originals):
+        raise ValueError(f"unsafe destination: {output} could overwrite an original file")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    tmp = tempfile.NamedTemporaryFile(dir=output.parent, delete=False)
+    try:
+        with tmp:
+            tmp.write(raw)
+        os.replace(tmp.name, output)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tokipatch.bundle",
                                  description="Write the translation as a .tkp patch bundle for the native app.")
     ap.add_argument("input", type=Path, help="the original game's .cue (or its Track 1 .bin)")
-    ap.add_argument("-o", "--output", type=Path, default=DEFAULT_OUTPUT,
+    ap.add_argument("--translation-dir", type=Path, default=TRANSLATION_DIR,
+                    help="complete translation folder, including graphics (default: translation/)")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="validate against the disc without writing a bundle")
+    mode.add_argument("-o", "--output", type=Path, default=DEFAULT_OUTPUT,
                     help=f"bundle to write (default: {DEFAULT_OUTPUT.relative_to(ROOT).as_posix()})")
     args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     started = time.monotonic()
     try:
-        bundle = build(args.input, sorted(TRANSLATION_DIR.glob("*.json")))
+        from .__main__ import translation_files
+        files = translation_files(args.translation_dir)
+        data, originals, sectors = _plan(args.input, files, print)
+        if args.check:
+            print(f"Translation OK: {len(files)} files, {len(sectors)} changed sectors. Nothing written.")
+            return 0
+        bundle = _finish(data, sectors, args.translation_dir, print)
+        raw = encode(bundle)
+        write_bundle(args.output, raw, originals)
     except (ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    raw = encode(bundle)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_bytes(raw)
     runs = sum(len(s.runs) for s in bundle.sectors)
     new_bytes = sum(len(r.data) for s in bundle.sectors for r in s.runs)
     print(f"Wrote {args.output} ({len(raw):,} bytes): {len(bundle.sectors)} sectors, {runs} runs, "

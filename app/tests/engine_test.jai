@@ -80,6 +80,18 @@ END
     expect(ok, tprint("embedded bundle: %", error));
     if ok {
         expect(bundle.sectors.count > 0, "bundle has sectors");
+        expect(translation_problem(bundle, bundle) == "", "matching translation");
+        candidate := bundle;
+        header := bundle.header.*;
+        candidate.header = *header;
+        header.original_crc ^= 1;
+        expect(translation_problem(candidate, bundle) != "", "translation for a different pressing");
+        header.original_crc ^= 1;
+        header.track_size += 1;
+        expect(translation_problem(candidate, bundle) != "", "translation for a different track length");
+        header.track_size -= 1;
+        candidate.sectors.count = 0;
+        expect(translation_problem(candidate, bundle) != "", "empty translation");
         total: s64 = 0;
         for bundle.runs  total += it.length;
         expect(total == bundle.header.data_size, "runs cover the data blob exactly");

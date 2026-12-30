@@ -1023,12 +1023,32 @@ EDC/ECC isn't stored; the app regenerates it.
 **Regenerate and commit the bundle after any change to `translation/` or
 `tokipatch/`.** `tests/test_bundle.py` fails when the bundle's
 `translation_id` doesn't match the current files. The id is a SHA-256 over
-`translation/` (minus `extra/`) and `tokipatch/*.py` (minus `bundle.py` and
-`__main__.py`), with CRLF→LF, so it is the same on every OS. A newer
-`english.tkp` placed next to the exe overrides the built-in one.
+the selected translation folder (minus `extra/` and generated `.tkp` files)
+and `tokipatch/*.py` (minus `bundle.py` and `__main__.py`). Logical paths
+start with `translation/` and `tokipatch/`. Text uses LF for hashing so
+copies in different locations and CRLF checkouts have the same ID.
 
-Current bundle: 1,388 sectors, 80,263 runs, 1,355,448 new bytes, 2.0 MB
-(format v2, 2026-11-29).
+### Custom translations
+
+See [Making your own English translation](custom-translations.md) for the
+Python workflow. Control Panel → Translations manages the v2 files in
+`Translations/` alongside `settings.ini`. The launcher starts with the
+embedded bundle. The `translation` setting selects a managed filename
+(empty for built-in) and `translation_sha256` pins the installed bytes.
+The revision shown in About identifies the source inputs. Neither value
+authenticates an author. Import checks the format, CRC, nonempty tables
+and target track size and original CRC against the embedded bundle.
+Installation stages a copy and checks its SHA-256 again before renaming.
+
+The GUI offers a legacy adjacent `english.tkp` once on the PC desktop
+(`translation_migrated`). Standalone CLI tools retain the adjacent file
+override and tokipatch-cli still accepts `--bundle FILE`. Selection
+waits for users of the previous bundle to finish before replacing it,
+restarting discovery and checking both disc selections again.
+`--screenshot FILE --screen native-translations` shows the property sheet.
+Add `--output PATH.tkp` to preview an import without installing it.
+
+### Bundle contents
 
 The extension segment (game-internals §10) is just more sectors in the
 bundle: LBA 298350 onwards, unused Form 1 sectors at the end of track 1
@@ -1061,7 +1081,7 @@ bundle's to the normal build.
 CRC32 is zlib's. Both readers (`tokipatch/bundle.py` `decode`,
 `app/src/patch/bundle.jai` `parse_bundle`) validate every table before use:
 flags, a copy's source in range and not itself a patched sector. Version 1
-bundles (no copies) are no longer read; the app only ever carries its own.
+bundles (no copies) are no longer supported.
 
 ## Building
 

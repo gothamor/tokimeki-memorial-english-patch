@@ -968,6 +968,7 @@ drop_tasks: [..] *Drop_Task;
 desk_drop_file :: (path: string, x: float, y: float) -> bool {
     if !desk_interactive()  return false;
     is :: (ext: string) -> bool #expand { return ends_with_nocase(path, ext); }
+    if is(".tkp") { translation_offer(path); return true; }
     if is(".mcd") || is(".mcr") || is(".gme") {
         if nat.play { nat_say("The game is using the memory cards right now. Import one after you quit it.", important = true); return true; }
         start_card_import(path);

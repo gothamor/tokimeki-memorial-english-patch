@@ -31,7 +31,7 @@ WIN_CLASSES :: Win_Class.[
     .{kind = .EXPLORER, key = "explorer", w = 560, h = 400, min_w = 340, min_h = 240},
     .{kind = .FILE_DIALOG, key = "file_dialog", w = 470, h = 360, resizable = false, status = false},
     .{kind = .FIND_TEXT, key = "", w = 470, h = 178, resizable = false, status = false},
-    .{kind = .CONTROL, key = "control", w = 460, h = 330, min_w = 300, min_h = 220},
+    .{kind = .CONTROL, key = "control", w = 460, h = 346, min_w = 330, min_h = 346},
     .{kind = .PANEL, key = "panel", w = 440, h = 470, resizable = false, status = false, per_item = true},
     .{kind = .HELP, key = "help", w = 680, h = 470, min_w = 480, min_h = 300, status = false},
     .{kind = .RUN, key = "", w = 420, h = 190, resizable = false, status = false},

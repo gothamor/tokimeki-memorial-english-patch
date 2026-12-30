@@ -22,7 +22,7 @@ HELP_TOPICS :: Help_Topic.[
     .{"The Music Player", .MUSIC,
 "The Music Player plays the game's music, taken from your disc the first time it opens (after the PC version is built, or a patched disc is chosen). Double-click a piece to play it."},
     .{"Control Panel", .CONTROL,
-"Display: the wallpaper, the screen's effects and the screen saver. Game: the disc, its TV look, where saves and the build are. Date/Time: a calendar, and a 12- or 24-hour clock. Mouse: how fast a double click must be. Taskbar: whether the clock shows. Sounds: the system's little sounds."},
+"Display: the wallpaper, the screen's effects and the screen saver. Game: the disc, its TV look, where saves and the build are. Date/Time: a calendar, and a 12- or 24-hour clock. Mouse: how fast a double click must be. Taskbar: whether the clock shows. Sounds: the system's little sounds. Translations: import a trusted .tkp file or choose the translation for both Play on PC and Patch Game."},
     .{"Keyboard shortcuts", .KEYS,
 "Alt+F4  closes the active window (with none, Shut Down)\nAlt, F10  the menu bar; Alt+letter  a menu\nF1  Help\nF2  rename\nF3  find next (Notepad)\nF5  refresh (a folder); time and date (Notepad)\nCtrl+A  select all\nCtrl+C, Ctrl+X, Ctrl+V  copy, cut, paste\nCtrl+Z  undo\nDelete  delete\nBackspace  up one folder\nAlt+Left  back"},
     .{"The Image Viewer", .IMAGE_VIEWER,

@@ -38,7 +38,8 @@ draw_about :: (w: *Desk_Win, body: Rect, active: bool) {
     tx := x + 54 * S;
     nx := tx + draw_text("Tokimeki Memorial", tx, y, Text_Style.{font = .HEAVY, size = 17 * S, color = Desk.ink});
     draw_text("  English Patch", nx, y, Text_Style.{font = .HEAVY, size = 17 * S, color = Desk.pink});
-    draw_text(tprint("Version %   ·   Revision %", APP_VERSION, about_patch_id()), tx, y + 26 * S, soft);
+    revision := tprint("Version %   ·   %   ·   %", APP_VERSION, translation_title(translations.active), about_patch_id());
+    draw_text(ellipsize_middle(revision, right - tx, soft), tx, y + 26 * S, soft);
     y += 56 * S;
     desk_paragraph(x, *y, inner_w, style, "An English translation of Tokimeki Memorial: Forever with You (PlayStation, SLPM-86053): a patcher for your disc image, and the game built to run natively on this computer from your own disc.");
     y += 14 * S;

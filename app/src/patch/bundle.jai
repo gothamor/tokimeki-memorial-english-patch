@@ -64,6 +64,8 @@ parse_bundle :: (raw: string) -> Bundle, ok: bool, error: string {
     if memcmp(h.magic.data, BUNDLE_MAGIC.data, 4) != 0  return b, false, "not a .tkp patch file";
     if h.version != BUNDLE_VERSION  return b, false, tprint("unsupported patch file version %", h.version);
 
+    if h.flags != 0  return b, false, "unsupported patch file flags";
+
     sectors_at := BUNDLE_HEADER_SIZE;
     runs_at    := sectors_at + cast(s64) h.sector_count * size_of(Bundle_Sector);
     data_at    := runs_at    + cast(s64) h.run_count    * size_of(Bundle_Run);
@@ -153,4 +155,14 @@ translation_id_short :: (b: *Bundle) -> string {
         s[2 * i + 1] = hex[b.header.translation_id[i] & 0xF];
     }
     return s;
+}
+
+// Only accept custom translations targeting the same original as the built-in patch.
+// This identifies the disc and checks structure, not the author's trustworthiness.
+translation_problem :: (candidate: Bundle, builtin: Bundle) -> string {
+    h := candidate.header;
+    if !candidate.sectors.count || !candidate.runs.count || !h.data_size  return "Empty translation.";
+    if h.track_size != builtin.header.track_size || h.original_crc != builtin.header.original_crc
+        return "This translation is for a different disc.";
+    return "";
 }

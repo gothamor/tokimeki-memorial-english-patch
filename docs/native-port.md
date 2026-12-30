@@ -661,6 +661,14 @@ missing, from another runtime version, or stale (incremental: a few C
 files, seconds), so a regenerated `english.tkp` never runs against old
 code.
 
+**Launcher translation selection.** The launcher passes `--bundle built-in`
+or `--bundle PATH` and `--bundle-sha256 HASH` to its separate `--play`
+process. It checks the chosen bytes before opening the virtual disc, then
+checks the compiled code hash as above. A data-only translation can reuse
+the current build when all compiled modules still match. Control Panel
+changes leave memory cards and the existing save-state compatibility
+checks intact. See [custom translations](custom-translations.md).
+
 **Controllers** (input/input.jai), all mapped onto the first pad and by
 position (right face button = ○ confirm, bottom = × back, left = □, top
 = △; sticks also steer the D-pad):

@@ -122,7 +122,8 @@ random01 :: () -> float {
 }
 
 app_init :: (picked_on_start: string) {
-    app.bundle, app.bundle_ok, app.bundle_error, app.bundle_source = load_bundle();
+    app.bundle, app.bundle_ok, app.bundle_error = parse_bundle(EMBEDDED_BUNDLE);
+    app.bundle_source = "built-in";
     music_init();
     if !app.bundle_ok  app.bundle_error = copy_string(app.bundle_error);
 
@@ -131,11 +132,14 @@ app_init :: (picked_on_start: string) {
     if appdata.count {
         folder := path_combine(appdata, "TokimekiPatcher");
         os_make_directory(folder);
+        translations.folder = copy_string(path_combine(folder, "Translations"));
         app.settings_path = copy_string(path_combine(folder, "settings.ini"));
         text, ok := read_entire_file(app.settings_path, log_errors = false);
         if ok {
+            defer free(text);
             for line: split(text, "\n",, allocator = temp) {
                 l := trim(line);
+                if translation_setting(l)  continue;
                 if begins_with(l, "last_folder=")  app.last_folder = copy_string(slice(l, 12, l.count - 12));
                 if begins_with(l, "native_disc=")  saved_disc = copy_string(slice(l, 12, l.count - 12),, temp);
                 if begins_with(l, "crt=")          saved_crt = copy_string(slice(l, 4, l.count - 4),, temp);
@@ -153,6 +157,7 @@ app_init :: (picked_on_start: string) {
     spring_snap(*app.hand_alpha, 0);
     spring_snap(*app.divider, 0.5);
 
+    if app.bundle_ok  translation_restore();
     if app.bundle_ok  scan_start(*app.bundle, app.last_folder);
     say("Bring your own copy of Tokimeki Memorial: forever with you, and I'll make an English copy of it for your emulator. Your original stays untouched.");
     if !app.bundle_ok  say(tprint("The patch data inside this app is damaged (%). Please download the app again.", app.bundle_error));
@@ -213,6 +218,7 @@ mode_target :: (m: Mode) -> float {
 // the game's settings (native/src/settings.jai).
 settings_text :: () -> string {
     text := tprint("last_folder=%\nnative_disc=%\ncrt=%\n%", app.last_folder, nat.disc_path, CRT_PRESET_NAMES[nat.crt], tprint("%1%2", update_settings_lines(), install_offer_settings_lines()));
+    text = tprint("%1%2", text, translation_settings());
     // The rest of the game's (settings.jai): the TVs' adjustments, white, curve, game.*.
     for game_settings_lines(*game_settings)  if !begins_with(it, "crt=")  text = tprint("%1%2\n", text, it);
     return text;
@@ -428,7 +434,7 @@ app_wants_animation :: () -> bool {
 
 // Work that must be looked at even while the window is minimized.
 app_working_in_background :: () -> bool {
-    return nat.play != null || nat.build != null || app.job_running || music.extract != null || music_playing() || pictures.extract != null;
+    return translations.job != null || nat.play != null || nat.build != null || app.job_running || music.extract != null || music_playing() || pictures.extract != null;
 }
 
 // Only the slow ambient drift is moving: the loop can run at a lower rate
@@ -458,11 +464,23 @@ app_shutdown :: () {
         app.job.cancel = 1;
         while !patch_job_finished(*app.job)  sleep_milliseconds(5);
     }
+    // A confirmed install or removal must finish before exiting. Do not
+    // start another scan when all we need now is the persisted selection.
+    if translations.job {
+        j := translations.job;
+        if !j.done  while !task_finished(j)  sleep_milliseconds(2);
+        if j.activate {
+            translations.active = j.name;
+            translations.active_hash = copy_string(translation_digest(j.bundle));
+            save_settings();
+        }
+    }
     music_shutdown();
     pictures_shutdown();
     native_shutdown();
     desk_flush();
-    while app.settings_task && !task_finished(app.settings_task)  sleep_milliseconds(2);
+    // Flush the latest queued selection even when the previous write is still in flight.
+    while app.settings_task { poll_settings(); sleep_milliseconds(2); }
 }
 
 // --- Frame ---
@@ -491,6 +509,8 @@ app_frame :: (dt: float) {
     pictures_poll();
     poll_settings();
     desk_begin_frame();
+    translation_poll();
+    translation_migration_poll();
 
     // A dropped disc goes to the open side; on the split screen, to the
     // side it was dropped on.
@@ -1526,9 +1546,11 @@ draw_drag_overlay :: (dt: float) {
     draw_shape(.DASHED, r, .{fill = rgb(0xFFFFFF, 0.10 * g), border = 3 * S, border_color = rgb(0xE25A8A, 0.9 * g), radius = 18 * S, p1 = 14 * S, p2 = 2});
     showing_drop_zone := (side == .PATCH && app.mode == .PATCH && (app.screen == .SELECT || app.screen == .READY)) ||
                          (side == .NATIVE && app.mode == .NATIVE && nat.screen == .SELECT);
-    if !showing_drop_zone {
+    translation := app.mode == .NATIVE && ends_with_nocase(input.drag_name, ".tkp");
+    if translation || !showing_drop_zone {
         label := Text_Style.{font = .HEAVY, size = 22 * S, color = with_alpha(Theme.pink_text, g)};
         text := ifx side == .PATCH then "Drop to make an English copy" else tprint("Drop to play it on this %", HOST_MACHINE);
+        if translation  text = "Drop to import a translation";
         draw_text_centered(text, r.x + r.w / 2, r.y + r.h / 2, label);
     }
 }
@@ -1763,7 +1785,7 @@ screen_ready :: (c: Rect) -> float {
     y += 18 * S;
 
     label := Text_Style.{font = .BOLD, size = 13 * S, color = Theme.cream_soft};
-    draw_text("Your English copy will be saved in", c.x, y, label);
+    draw_text(ellipsize_middle(tprint("Save location   ·   Translation: %", translation_title(translations.active)), c.w, label), c.x, y, label);
     y += 24 * S;
     pill := Rect.{c.x, y, c.w - 112 * S, 40 * S};
     draw_rect(pill, Theme.green_deep, 10 * S, border = 1 * S, border_color = rgb(0xFFFFFF, 0.12));

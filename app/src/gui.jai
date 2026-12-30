@@ -10,11 +10,11 @@
 //   TokimekiPatcher.exe --update [--check-only]
 //                       check for a newer version and install it, without
 //                       the window (Control Panel ▸ Updates; update/update.jai)
-//   TokimekiPatcher.exe --play <game.cue> [--settings FILE] [--hidden] [--mute] [--screenshots DIR] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s|author] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
+//   TokimekiPatcher.exe --play <game.cue> [--bundle built-in|FILE] [--bundle-sha256 HASH] [--settings FILE] [--hidden] [--mute] [--screenshots DIR] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s|author] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
-//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game|native-closed|morph-open|morph-close|morph-patch|morph-patch-close|fade-ready|leave-desk]
+//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game|native-translations|native-closed|morph-open|morph-close|morph-patch|morph-patch-close|fade-ready|leave-desk]
 //                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue] [--hover left|right|crt[:NAME]|tv:NAME]
 //
 // The screenshot mode renders one frame offscreen and saves it, for checking
@@ -97,6 +97,7 @@
 #load "ui/desk/apps/file_dialog.jai";
 #load "ui/desk/apps/find_text.jai";
 #load "ui/desk/apps/control.jai";
+#load "ui/desk/apps/translations.jai";
 #load "ui/desk/game_menu.jai";   // the game's Esc window (play mode)
 #load "ui/desk/apps/crt_preview.jai";
 #load "ui/desk/apps/help.jai";
@@ -252,6 +253,7 @@ main :: () {
             // Not drawn, but finished work is still collected: the game
             // ending restores the window (poll_play).
             native_poll();
+            translation_poll();
             reset_temporary_storage();
             continue;
         }
@@ -322,6 +324,7 @@ uninstall_mode :: (args: [] string) -> s32 {
 // The game itself, started by the launcher (start_play): no launcher window.
 play_mode :: (args: [] string) -> s32 {
     disc := args[2];
+    source, fingerprint: string;
     out := default_build_dir();
     saves := default_saves_dir();
     i := 3;
@@ -343,6 +346,8 @@ play_mode :: (args: [] string) -> s32 {
             runtime.screenshot_dir = copy_string(args[i + 1]);
             make_directory_if_it_does_not_exist(runtime.screenshot_dir, recursive = true);
         }
+        else if a == "--bundle"  source = args[i + 1];
+        else if a == "--bundle-sha256"  fingerprint = args[i + 1];
         else if a == "--out"   out = copy_string(args[i + 1]);
         else if a == "--saves"   saves = copy_string(args[i + 1]);
         // Tests, as tkn play: scripted presses, no pacing before a frame.
@@ -355,7 +360,7 @@ play_mode :: (args: [] string) -> s32 {
         i += 2;
     }
     game_menu_install();   // Esc: Game Properties over the game, in the desk's look
-    return play_built_game(disc, out, saves);
+    return play_built_game(disc, out, saves, source, fingerprint);
 }
 
 fatal :: (message: string) {
@@ -538,6 +543,12 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         }
         if music.current >= 0 && (music.visuals || music.mini)  music_prime_wave(music.current, music.position);
         desk_open_window(.MUSIC);
+      case "native-translations";
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        if output_arg.count  translation_offer(output_arg);
+        else open_panel(.TRANSLATIONS);
+        while translations.job { translation_poll(); sleep_milliseconds(2); }
       case "native-updates";
         // Control Panel > Updates (with --update-state).
         native_fake(.CURRENT);
@@ -713,13 +724,13 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             settle += dt;
         }
     }
-    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-explorer" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds" || screen_name == "native-about" {
+    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-explorer" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-translations" || screen_name == "native-sounds" || screen_name == "native-about" {
         // In front of the launcher's window, which the desktop puts up first.
         kind := Win_Kind.DISPLAY;
         if screen_name == "native-music"  kind = .MUSIC;
         if screen_name == "native-explorer"  kind = .EXPLORER;
         if screen_name == "native-saves"  kind = .SAVES_VIEWER;
-        if screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds"  kind = .PANEL;
+        if screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-translations" || screen_name == "native-sounds"  kind = .PANEL;
         if screen_name == "native-about"  kind = .ABOUT;
         if screen_name == "native-pictures" {
             kind = .IMAGE_VIEWER;
@@ -735,6 +746,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         }
         w := desk_find_kind(kind);
         if w { desk_raise(w); desk.focus = w.id; }
+        if screen_name == "native-translations"  spring_snap(*app.hand_alpha, 0);
         // native-music/native-pictures --hover ...:menu (or menu): the right-click menu
         // of the selected track or picture (the fourth thumbnail).
         if w && (kind == .MUSIC || kind == .IMAGE_VIEWER) && (hover_side == "menu" || ends_with(hover_side, ":menu")) {
