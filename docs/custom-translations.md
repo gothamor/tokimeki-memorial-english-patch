@@ -91,9 +91,10 @@ memory cards and extracted game files private. Players need their own disc.
 
 ## Install or switch translations
 
-1. Open **Play on PC → Start → Settings → Control Panel → Translations**.
-   You can open this before building the native game, even if you only use
-   **Patch Game**.
+1. Click **Change English translation** on the English disc side or under
+   **Play** on the PC side. Both shortcuts open **Translation Properties**
+   in the PC desktop's Control Panel. You can also use **Start → Settings →
+   Control Panel → Translations**. No PC build is needed.
 2. Choose **Import…** or drop a `.tkp` onto the Play on PC desktop. Only
    install files from people you trust. A bundle can change game code.
 3. Choose **Install & Use** to activate it for both modes, or **Install Only**

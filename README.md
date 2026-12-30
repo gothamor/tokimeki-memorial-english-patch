@@ -234,11 +234,12 @@ Share the `.tkp` file. The [step-by-step guide](docs/custom-translations.md)
 shows how to make your first edit, keep it in a separate folder and test it
 in an emulator. The launcher is optional for authors.
 
-**To use a translation**, open **Play on PC → Start → Settings → Control
-Panel → Translations** or drop a trusted `.tkp` file onto the Play on PC
-desktop. Your choice applies to both Play on PC and Patch Game. Switch
-back to **Built-in English** there at any time. Create a new copy from the
-original disc to use a different translation in an emulator.
+**To use a translation**, click **Change English translation** on the
+English disc side or under **Play** on the PC side. You can also drop a
+trusted `.tkp` file onto the PC desktop. Your choice applies to both
+Play on PC and Patch Game. You can switch back to **Built-in English**
+at any time. Create a new copy from the original disc to use a different
+translation in an emulator.
 
 ## Helping improve the translation
 

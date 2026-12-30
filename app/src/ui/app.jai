@@ -838,16 +838,24 @@ draw_side_content :: (side: Mode, area: Rect, alpha: float, since: float) {
     global_alpha = 1;
 }
 
+CHANGE_TRANSLATION :: "Change English translation";
+
 // A patcher's screen in `content` (x, y, width). Returns the height used.
 patch_screen :: (content: Rect, screen: Screen) -> float {
+    used: float;
     if screen == {
-      case .SELECT;   return screen_select(content);
-      case .READY;    return screen_ready(content);
+      case .SELECT;   used = screen_select(content);
+      case .READY;    used = screen_ready(content);
       case .PATCHING; return screen_patching(content);
       case .DONE;     return screen_done(content);
       case .FAILED;   return screen_failed(content);
     }
-    return 0;
+    S := ui_scale();
+    w := text_width(CHANGE_TRANSLATION, .{font = .BOLD, size = 13 * S}) + 32 * S;
+    link := Rect.{content.x + (content.w - w) / 2, content.y + used + 12 * S, w, 30 * S};
+    if button(CHANGE_TRANSLATION, link, .SMALL, ifx screen == .SELECT then "select" else "ready")
+        desk_do(.TRANSLATION_PANEL);
+    return used + 42 * S;
 }
 
 // The patcher's card on the split screen and its open card are one card:
@@ -1625,8 +1633,12 @@ screen_select :: (c: Rect, native := false) -> float {
     max_rows := ifx error_title.count then 2 else 3;
     compact := found.count > 0 || error_title.count > 0;
 
-    // The drop zone.
+    // The stacked drop zone, translation shortcut and three-line dialogue
+    // need about 560 logical pixels before the found rows and error banner.
+    rows := min(found.count, max_rows);
+    inline_browse := !native && compact && window_h / S < (y - c.y) / S + 570 + rows * 56;
     zone := Rect.{c.x, y, c.w, (ifx compact then 176.0 else 196.0) * S};
+    if inline_browse  zone.h = 76 * S;
     clicked, a := interact(hash_id("dropzone", salt), zone, focusable = false);
     h := max(a.hover.value, app.drop_glow.value);
     draw_shape(.DASHED, zone, .{fill = ifx native then rgb(0x2C8FD6, 0.04 + 0.06 * h) else rgb(0xFFFFFF, 0.05 + 0.08 * h), border = 2 * S,
@@ -1640,22 +1652,30 @@ screen_select :: (c: Rect, native := false) -> float {
     title_y := ifx compact then 72.0 else 92.0;
     sub_y   := ifx compact then 99.0 else 122.0;
     button_h := ifx compact then 34.0 else 38.0;
-    zone.h = (ifx compact then 176.0 else 196.0) * S;
+    bw := (ifx inline_browse then 150.0 else 190.0) * S;
+    browse := Rect.{cx - bw / 2, zone.y + zone.h - (button_h + 14) * S, bw, button_h * S};
+    text_w := zone.w - 40 * S;
+    if inline_browse {
+        browse.x = zone.x + zone.w - bw - 16 * S;
+        browse.y = zone.y + (zone.h - browse.h) / 2;
+        cx = (zone.x + browse.x) / 2;
+        text_w -= bw;
+        title_y = 11;
+        sub_y = 40;
+    }
     checking := ifx native then nat_checking_slowly() else checking_disc_slowly();
     spin := ifx checking then ui.time * 9 else ui.time * (0.6 + 4 * h);
-    draw_disc(cx, zone.y + disc_y * S + lift, disc_r * S, spin = spin);
+    if !inline_browse  draw_disc(cx, zone.y + disc_y * S + lift, disc_r * S, spin = spin);
     title := Text_Style.{font = .HEAVY, size = 21 * S, color = ifx native then Desk.ink else Theme.cream};
     sub := Text_Style.{font = .BOLD, size = 13.5 * S, color = ifx native then Desk.ink_soft else Theme.cream_soft};
     if checking {
         draw_text_centered("Checking your disc...", cx, zone.y + title_y * S, title);
         checking_path := ifx native then nat.check_task.path else app.disc_task.path;
-        draw_text_centered(ellipsize_middle(path_name(checking_path), zone.w - 40 * S, sub), cx, zone.y + sub_y * S, sub);
+        draw_text_centered(ellipsize_middle(path_name(checking_path), text_w, sub), cx, zone.y + sub_y * S, sub);
     } else {
         draw_text_centered("Drop your game here", cx, zone.y + title_y * S, title);
         draw_text_centered("the .cue file, its .bin, or the folder they're in", cx, zone.y + sub_y * S, sub);
     }
-    bw := 190 * S;
-    browse := Rect.{cx - bw / 2, zone.y + zone.h - (button_h + 14) * S, bw, button_h * S};
     busy := app.dialog_task != null || nat.dialog_task != null || (ifx native then nat.check_task != null else app.disc_task != null);
     if (button("Choose file...", browse, ifx native then Button_Kind.GEL else .PRIMARY, ifx native then "native" else "", enabled = !checking) || clicked) && !busy {
         if native  nat_browse(); else browse_for_disc();

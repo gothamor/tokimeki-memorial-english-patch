@@ -52,6 +52,7 @@ Desk_Action :: enum u8 {
     CARD_IMPORT; SAVES_OPEN; SAVES_CARD1; SAVES_CARD2; SAVES_REFRESH;
     // Add/Remove Programs (apps/install.jai), Updates (apps/updates.jai)
     INSTALL_PANEL; UPDATE_PANEL; UPDATE_NOW; UPDATE_RESTART;
+    TRANSLATION_PANEL;
     ABOUT_APP;   // Start ▸ About (apps/about.jai)
     // The Music Player's and Image Viewer's files (target: the window)
     MEDIA_OPEN; MEDIA_SHOW_FILE; MEDIA_OPEN_FOLDER;
@@ -139,6 +140,9 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .EXPLORE; if item && item.kind == .FOLDER  open_explorer(.FOLDER, item.uid, from = from);
       case .MY_COMPUTER; open_explorer(.COMPUTER, from = from);
       case .CONTROL_PANEL; desk_open_window(.CONTROL, from = from);
+      case .TRANSLATION_PANEL;
+        set_mode(.NATIVE);
+        desk_system.open_translations = true;
       case .TASKBAR_PROPERTIES; open_panel(.TASKBAR, from);
       case .INSTALL_PANEL; open_panel(.PROGRAMS, from);
       case .UPDATE_PANEL;  open_panel(.UPDATES, from);

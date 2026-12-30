@@ -363,7 +363,7 @@ it's dropped on.
 | Choose your game | The patcher's drop zone and found list; an English copy is usable too (the port reads both) |
 | Build for your PC / Time for an update | The disc; a checklist with status marks, not check boxes (a box looked clickable; `draw_step_mark` in `look.jai`: gel beads: green with a white tick done, small grey to do, pearl with a blue spinner running, the same on the Building list): build tools (installed, or "52 MB, fetched once") and the game (not built, or out of date because the English patch changed); *Build the PC version* |
 | Building | Stage, percent and bar: downloading the tools (bytes), reading, finding functions, writing C, compiling *n of m pieces*, linking; cores and time; Cancel |
-| Ready to play | Display (a drop-down of every CRT preset of the PC version, `CRT_PRESET_TITLES` in `present_d3d11.jai`, with the chosen one's description under it; passed as `--crt`), the controls, *Play*, *Import memory card...* (a .mcd/.mcr/.gme into card 1, the old one kept as `.bak`), *Saves folder*, *Rebuild* (deletes the objects first) |
+| Ready to play | Display (a drop-down of every CRT preset of the PC version, `CRT_PRESET_TITLES` in `present_d3d11.jai`, with the chosen one's description under it; passed as `--crt`), the controls, *Play*, *Change English translation*, *Manage memory card*, *Saves folder*, *Rebuild* (deletes the objects first) |
 | Playing | While the game's process runs; the launcher minimizes itself and comes back when the game ends |
 | Something went wrong | The end of the compiler's or the game's output; the whole of it is in `%LOCALAPPDATA%\TokimekiNative\last_build.log` / `last_play.log` |
 
@@ -733,13 +733,13 @@ These run the same code as the player, without a window:
 
 ## Save Viewer (2026-12-02)
 
-The desktop's **Memory Card** icon opens the Save Viewer
-(`app/src/ui/desk/apps/saves.jai`), which shows what's on a memory card
-and what's in Tokimeki Memorial's saves. It **only reads**: nothing in it
-writes a card. Importing a card is still the old copy (`start_card_import`,
-card 1, the old one kept as `card1.mcd.bak`), now under the viewer's File
-menu, the start menu, save-data's right-click menu, the PC side's
-*Import memory card...* button, and dropping a card on the desktop.
+The desktop's **Memory Card** icon and **Manage memory card** under Play
+open the Save Viewer (`app/src/ui/desk/apps/saves.jai`) on card 1.
+Viewing a card and its Tokimeki Memorial saves is read-only. **Import**
+copies a card into slot 1 and keeps the old one as `card1.mcd.bak`
+(`start_card_import`). Import is available from the viewer's File menu
+and toolbar, the Start menu and save-data's right-click menu. You can
+also drop a card on the desktop to import it.
 
 **What it reads.** The parser is `app/src/saves/tokisave.jai`, a reading
 of game-internals §15:
@@ -1031,7 +1031,13 @@ copies in different locations and CRLF checkouts have the same ID.
 ### Custom translations
 
 See [Making your own English translation](custom-translations.md) for the
-Python workflow. Control Panel → Translations manages the v2 files in
+Python workflow. **Change English translation** appears on the English disc
+selection and ready screens and under Play on the PC side. Both shortcuts
+open Control Panel with Translations selected and Translation Properties
+in front. On first entry, `system_frame` waits until `reopen_windows`
+has restored the desktop so the launcher won't cover the settings.
+
+Control Panel → Translations manages the v2 files in
 `Translations/` alongside `settings.ini`. The launcher starts with the
 embedded bundle. The `translation` setting selects a managed filename
 (empty for built-in) and `translation_sha256` pins the installed bytes.

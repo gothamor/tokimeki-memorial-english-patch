@@ -17,6 +17,7 @@ desk_system: struct {
     down_at:      float = -100;   // the shutdown screen
     down_then:    Shutdown_Choice;
     reopen:       [..] string;    // heap: "open=" records from desktop.ini, until they're reopened
+    open_translations: bool;     // launcher shortcut, after startup restores the other windows
 }
 
 BOOT_SECONDS :: 2.4;
@@ -164,6 +165,14 @@ system_frame :: () {
         if desk_system.saver && active && ui.time - desk_system.saver_from > 0.5  desk_system.saver = false;
         swallow_input();
         return;
+    }
+    // On the first visit from English Disc, reopen_windows raises the launcher.
+    // Open the requested settings last so they keep the focus.
+    if desk_system.open_translations {
+        desk_system.open_translations = false;
+        control := desk_open_window(.CONTROL);
+        control.selected = cast(s64) Panel.TRANSLATIONS + 1;
+        open_panel(.TRANSLATIONS);
     }
     d := files.display;
     if d.saver > 0 && !nat.play && !window_minimized && ui.time - desk_system.last_input > d.saver_minutes * 60.0 {

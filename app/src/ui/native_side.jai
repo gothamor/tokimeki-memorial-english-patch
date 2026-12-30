@@ -799,18 +799,20 @@ native_screen_play :: (c: Rect) -> float {
 
     // Smaller actions.
     small := Text_Style.{font = .BOLD, size = 13 * S};
-    names :: string.["Import memory card...", "Saves folder", "Rebuild"];
-    total := -12 * S;
-    for names  total += text_width(it, small) + 28 * S + 12 * S;
+    actions :: struct { label: string; action: Desk_Action; }.[
+        .{CHANGE_TRANSLATION, .TRANSLATION_PANEL}, .{"Manage memory card", .CARD},
+        .{"Saves folder", .SAVES}, .{"Rebuild", .REBUILD},
+    ];
+    gap := 10 * S;
+    total := (actions.count - 1) * gap;
+    for actions  total += text_width(it.label, small);
+    padding := min(28 * S, (c.w - total) / actions.count);
+    total += padding * actions.count;
     x = c.x + (c.w - total) / 2;
-    for names {
-        w := text_width(it, small) + 28 * S;
-        if button(it, .{x, y, w, 30 * S}, .GEL_SMALL, "native-actions") {
-            if it_index == 0       desk_do(.CARD_IMPORT);
-            else if it_index == 1  desk_do(.SAVES);
-            else if it_index == 2  desk_do(.REBUILD);
-        }
-        x += w + 12 * S;
+    for actions {
+        w := text_width(it.label, small) + padding;
+        if button(it.label, .{x, y, w, 30 * S}, .GEL_SMALL, "native-actions")  desk_do(it.action);
+        x += w + gap;
     }
     y += 42 * S;
     if nat.note.count {
