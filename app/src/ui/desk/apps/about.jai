@@ -31,9 +31,6 @@ draw_about :: (w: *Desk_Win, body: Rect, active: bool) {
     y := body.y + 18 * S;
     inner_w := body.w - 40 * S;
     right := body.x + body.w - 18 * S;
-    para :: (text: string, s: Text_Style) #expand {
-        for wrap_text(text, `inner_w, s) { draw_text(it, `x, `y, s); `y += text_line_height(s); }
-    }
 
     // The heart, the name, the version and the patch.
     heart := Rect.{x, y + 4 * S, 40 * S, 36 * S};
@@ -43,23 +40,23 @@ draw_about :: (w: *Desk_Win, body: Rect, active: bool) {
     draw_text("  English Patch", nx, y, Text_Style.{font = .HEAVY, size = 17 * S, color = Desk.pink});
     draw_text(tprint("Version %   ·   Revision %", APP_VERSION, about_patch_id()), tx, y + 26 * S, soft);
     y += 56 * S;
-    para("An English translation of Tokimeki Memorial: Forever with You (PlayStation, SLPM-86053): a patcher for your disc image, and the game built to run natively on this computer from your own disc.", style);
+    desk_paragraph(x, *y, inner_w, style, "An English translation of Tokimeki Memorial: Forever with You (PlayStation, SLPM-86053): a patcher for your disc image, and the game built to run natively on this computer from your own disc.");
     y += 14 * S;
 
     // Links: a click opens them.
     desk_heading("LINKS", x, y, right);
     y += 26 * S;
     link :: (label: string, text: string, url: string) #expand {
-        draw_text(label, `x, `y, `soft);
-        lx := `x + 76 * `S;
-        base := `style;
+        draw_text(label, x, y, soft);
+        lx := x + 76 * S;
+        base := style;
         lw := text_width(text, base);
-        clicked, a := interact(hash_id(label, hash_id(tprint("about%", `w.id))), .{lx - 3 * `S, `y - 2 * `S, lw + 6 * `S, 20 * `S}, focusable = false);
+        clicked, a := interact(hash_id(label, hash_id(tprint("about%", w.id))), .{lx - 3 * S, y - 2 * S, lw + 6 * S, 20 * S}, focusable = false);
         base.color = mix(Desk.pink, Desk.aqua_dark, a.hover.value);
-        draw_text(text, lx, `y, base);
-        draw_rect(.{lx, `y + 17 * `S, lw * max(a.hover.value, 0.0), 1.2 * `S}, base.color);
+        draw_text(text, lx, y, base);
+        draw_rect(.{lx, y + 17 * S, lw * max(a.hover.value, 0.0), 1.2 * S}, base.color);
         if clicked  open_url(url);
-        `y += 24 * `S;
+        y += 24 * S;
     }
     link("Project", "github.com/gothamor/tokimeki-memorial-english-patch", PROJECT_URL);
     link("Releases", "Every version and what changed", tprint("%/releases", PROJECT_URL));
@@ -70,9 +67,9 @@ draw_about :: (w: *Desk_Win, body: Rect, active: bool) {
 
     desk_heading("DISCLAIMER", x, y, right);
     y += 26 * S;
-    para(ABOUT_DISCLAIMER, soft);
+    desk_paragraph(x, *y, inner_w, soft, ABOUT_DISCLAIMER);
     y += 6 * S;
-    para(ABOUT_NO_GAME, soft);
+    desk_paragraph(x, *y, inner_w, soft, ABOUT_NO_GAME);
 
     // Copy Info and OK; Enter and Esc close it.
     salt := tprint("about%", w.id);

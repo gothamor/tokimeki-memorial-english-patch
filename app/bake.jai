@@ -1,24 +1,15 @@
-// Build-time asset baking, run by build.jai (never part of the app):
+// Build-time asset baking, run by bake_assets.jai (never part of the app):
 //   - an SDF glyph atlas from the subset M PLUS Rounded 1c fonts (FreeType)
-//   - the HLSL shaders compiled to bytecode (d3dcompiler; SPIR-V with glslc
-//     on Linux, native/shaders.jai)
+//   - the icon in the host platform’s format
 // The app embeds the results, so it needs no font or shader compiler at run time.
 
 #import "freetype";
 #import "Math";
-#if OS == .WINDOWS {
-    #import "Windows";
-    #import "d3d_compiler";
-}
+#load "asset_list.jai";
 
 FONT_BASE_SIZE :: 40;   // pixels at which glyphs are rasterized
 FONT_SPREAD    :: 8;    // FreeType's default SDF spread, in pixels
 ATLAS_WIDTH    :: 1024;
-
-Font_Spec :: struct {
-    file: string;
-    sets: [] string;    // names of character sets to include
-}
 
 ASCII_PUNCT :: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
 EXTRA_PUNCT :: "–—‘’“”…•·←→↑↓○×♥♡♪★☆✓✕▼▶「」『』、。～〜ー・";
@@ -179,21 +170,6 @@ bake_font_atlas :: (fonts: [] Font_Spec, out_path: string) -> bool {
     return true;
 }
 
-#if OS == .WINDOWS {
-compile_shader :: (source_path: string, entry: string, target: string, out_path: string) -> bool {
-    source, ok := read_entire_file(source_path);
-    if !ok { log_error("Can't read %", source_path); return false; }
-    flags := D3DCOMPILE.ENABLE_STRICTNESS | .OPTIMIZATION_LEVEL3;
-    defines: [] string;
-    bytecode, errors, hr := D3DCompile(source, source_path, defines, null, entry, target, xx flags, 0);
-    if FAILED(hr) {
-        log_error("Shader % (%) failed:\n%", entry, target, errors);
-        return false;
-    }
-    return write_entire_file(out_path, bytecode);
-}
-}
-
 // --- The app icon: a pink rounded square with a cream heart, drawn here
 // from SDFs (supersampled) and written as a multi-size .ico (32-bit BMPs).
 
@@ -247,8 +223,6 @@ make_icon :: (out_path: string) -> bool {
 // The icon as PNGs for the freedesktop icon theme (hicolor/NxN/apps), the
 // same heart as Windows' .ico, full-bleed like Windows'. Written to
 // `out_dir`/icon-N.png; the release and "Install on this PC" copy them.
-LINUX_ICON_SIZES :: s32.[16, 24, 32, 48, 64, 128, 256, 512];
-
 make_png_icons :: (out_dir: string) -> bool {
     for size: LINUX_ICON_SIZES {
         png := png_encode_rgba(size, size, render_icon(size));

@@ -58,9 +58,6 @@ draw_updates_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     y := page.y + 16 * S;
     inner_w := page.w - 32 * S;
     right := page.x + page.w - 14 * S;
-    para :: (text: string, s: Text_Style) #expand {
-        for line: split(text, "\n",, temp)  for wrap_text(line, `inner_w, s) { draw_text(it, `x, `y, s); `y += text_line_height(s); }
-    }
 
     draw_icon_glyph(.WEB, x + 18 * S, y, 36 * S);
     draw_text(INSTALL_NAME, x + 48 * S, y + 2 * S, Text_Style.{font = .HEAVY, size = 13.5 * S, color = Desk.ink});
@@ -71,9 +68,9 @@ draw_updates_page :: (w: *Desk_Win, page: Rect, salt: u64) {
 
     desk_heading("UPDATES", x, y, right);
     y += 24 * S;
-    para(update_status_text(), style);
+    desk_paragraph(x, *y, inner_w, style, update_status_text());
     last := update_last_checked_text();
-    if last.count && u.state != .CHECKING && u.state != .DOWNLOADING { y += 4 * S; para(last, soft); }
+    if last.count && u.state != .CHECKING && u.state != .DOWNLOADING { y += 4 * S; desk_paragraph(x, *y, inner_w, soft, last); }
     y += 10 * S;
     if u.state == .DOWNLOADING {
         bar := Rect.{x, y, inner_w, 16 * S};
@@ -113,7 +110,7 @@ draw_updates_page :: (w: *Desk_Win, page: Rect, salt: u64) {
         save_settings();
     }
     y += 30 * S;
-    para(UPDATES_ABOUT, soft);
+    desk_paragraph(x, *y, inner_w, soft, UPDATES_ABOUT);
 }
 
 // --- The title bar's button ---

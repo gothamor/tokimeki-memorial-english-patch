@@ -317,7 +317,7 @@ SPORTS_CARDS :: Tile_Card.[
 
 tile_card_decode :: (file: [] u8, card: Tile_Card) -> Picture, error: string {
     BAD :: "The card's tile picture isn't where it should be.";
-    u32_at :: (o: s64) -> u32 #expand { if o < 0 || o + 4 > file.count  `return .{}, BAD; return (cast(*u32) (file.data + o)).*; }
+    u32_at :: (o: s64) -> u32 #expand { if o < 0 || o + 4 > file.count  return,invoker .{}, BAD; return (cast(*u32) (file.data + o)).*; }
     if card.screen + 0x14 > file.count || card.tiles + 16 > file.count || file.count < 512  return .{}, BAD;
     if memcmp(file.data + card.screen + 4, "\x20\x20\x04\x04".data, 4) != 0 || memcmp(file.data + card.tiles + 4, "\x08\x08\x04\x04".data, 4) != 0  return .{}, BAD;
     clut: [256] u32;
@@ -628,11 +628,11 @@ sd_parse :: (file: [] u8, group: s64, offsets: [3] s64) -> Sd_Anim, ok: bool {
     a: Sd_Anim;
     a.group = group;
     word :: (o: s64) -> s64 #expand {
-        if o < 0 || o + 4 > file.count  `return a, false;
+        if o < 0 || o + 4 > file.count  return,invoker a, false;
         return cast(s64) (cast(*u32) (file.data + o)).* - SD_BASE;
     }
     half :: (o: s64) -> s64 #expand {
-        if o < 0 || o + 2 > file.count  `return a, false;
+        if o < 0 || o + 2 > file.count  return,invoker a, false;
         return (cast(*s16) (file.data + o)).*;
     }
     sp, fp, cp := offsets[0], offsets[1], offsets[2];
@@ -689,11 +689,13 @@ sd_frame_pixels :: (file: [] u8, a: *Sd_Anim, frame: s64, $body: Code) #expand {
         px, py, cell := cast(s64) s[0], cast(s64) s[1], cast(s64) s[2];
         flags, w, h := s[4], cast(s64) s[5], cast(s64) s[6];
         for ty: 0..h - 1  for tx: 0..w - 1 {
-            `v := sd_texel(file, a, cell, tx, ty);
+            v := sd_texel(file, a, cell, tx, ty);
             if !v  continue;
-            `x := px + ifx flags & 2 then w - 1 - tx else tx;
-            `y := py + ifx flags & 1 then h - 1 - ty else ty;
-            #insert body;
+            x := px + ifx flags & 2 then w - 1 - tx else tx;
+            y := py + ifx flags & 1 then h - 1 - ty else ty;
+            pixels :: #scope_make(#scope_parent(body));
+            #scope_bind(pixels)(x, y, v);
+            #insert,scope(pixels) body;
         }
     }
 }
@@ -1103,7 +1105,7 @@ BATTLE_BACKGROUNDS :: Battle_Background.[
 
 battle_decode :: (file: [] u8, colors: [] u8, b: Battle_Background) -> Picture, error: string {
     pointer :: (at: s64) -> s64 #expand {
-        if at < 0 || at + 4 > file.count  `return .{}, "A pointer leaves the file.";
+        if at < 0 || at + 4 > file.count  return,invoker .{}, "A pointer leaves the file.";
         return cast(s64) (cast(*u32) (file.data + at)).* - cast(s64) b.base;
     }
     sheets: [5] s64;
@@ -1210,7 +1212,7 @@ BATTLE_SPRITE_COLUMNS :: 8;
 
 battle_sprites_decode :: (file: [] u8, colors: [] u8, s: Battle_Sprites) -> Picture, error: string {
     word :: (at: s64) -> s64 #expand {
-        if at < 0 || at + 4 > file.count  `return .{}, "A pointer leaves the file.";
+        if at < 0 || at + 4 > file.count  return,invoker .{}, "A pointer leaves the file.";
         return cast(s64) (cast(*u32) (file.data + at)).* - cast(s64) s.base;
     }
     Box :: struct { at: s64; parts: s64; x0, y0, w, h: s64; }

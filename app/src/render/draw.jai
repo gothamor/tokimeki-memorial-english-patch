@@ -68,14 +68,14 @@ clip_rect := NO_CLIP;
 clip_of :: (r: Rect) -> [4] float32 { return .[r.x, r.y, r.x + r.w, r.y + r.h]; }
 
 // Sets the clip for the rest of the scope (intersected with the current one).
-push_clip :: (r: Rect) #expand {
+push_clip :: (r: Rect, caller := #scope_caller) #expand {
     old := clip_rect;
     x0 := max(r.x, old.x);
     y0 := max(r.y, old.y);
     x1 := min(r.x + r.w, old.x + old.w);
     y1 := min(r.y + r.h, old.y + old.h);
     clip_rect = .{x0, y0, max(x1 - x0, 0), max(y1 - y0, 0)};
-    `defer clip_rect = old;
+    defer,scope(caller) clip_rect = old;
 }
 
 Shape_Style :: struct {

@@ -190,29 +190,19 @@ draw_save_viewer :: (w: *Desk_Win, body: Rect, active: bool) {
     saves_watch(st);
     draw_rect(body, Desk.face);
     salt := hash_id(tprint("saves%", w.id));
-    line := max(1.0, floor(S));
     focused := active && desk.focus == w.id && !desk.modal && !menu_is_open() && ui.time > w.opened_at;
     if focused  for k: 0..input.key_count - 1  if input.keys[k] == .F5  desk_do(.SAVES_REFRESH, w.id);
 
     // The toolbar: the game's two cards, Open, Import, Refresh.
     bar := Rect.{body.x, body.y, body.w, 32 * S};
-    draw_etched(bar.x, bar.x + bar.w, bar.y + bar.h - 2 * line);
-    bx := bar.x + 4 * S;
-    tool :: (label: string, icon: Icon_Kind, enabled: bool, on := false) -> bool #expand {
-        tw := toolbar_button_width(label);
-        r := Rect.{`bx, `bar.y + 3 * `S, tw, `bar.h - 8 * `S};
-        if on  draw_bevel(r, sunken = true, face = rgb(0xF4F7FA));
-        clicked := toolbar_button(r, label, icon, enabled, hash_id(label, `salt));
-        `bx += tw + 2 * `S;
-        return clicked;
-    }
-    if tool("Card 1", .CARD, true, st.slot == 1)  desk_do(.SAVES_CARD1, w.id);
-    if tool("Card 2", .CARD, true, st.slot == 2)  desk_do(.SAVES_CARD2, w.id);
-    bx += 6 * S;
-    if tool("Open...", .FOLDER, true)  desk_do(.SAVES_OPEN, w.id);
-    if bx < bar.x + bar.w - 260 * S {
-        if tool("Import...", .FLOPPY, !nat.play)  desk_do(.CARD_IMPORT, w.id);
-        if tool("Refresh", .RUN, true)  desk_do(.SAVES_REFRESH, w.id);
+    tools := begin_toolbar(bar, salt);
+    if toolbar_item(*tools, "Card 1", .CARD, true, st.slot == 1)  desk_do(.SAVES_CARD1, w.id);
+    if toolbar_item(*tools, "Card 2", .CARD, true, st.slot == 2)  desk_do(.SAVES_CARD2, w.id);
+    tools.x += 6 * S;
+    if toolbar_item(*tools, "Open...", .FOLDER, true)  desk_do(.SAVES_OPEN, w.id);
+    if tools.x < bar.x + bar.w - 260 * S {
+        if toolbar_item(*tools, "Import...", .FLOPPY, !nat.play)  desk_do(.CARD_IMPORT, w.id);
+        if toolbar_item(*tools, "Refresh", .RUN, true)  desk_do(.SAVES_REFRESH, w.id);
     }
 
     area := Rect.{body.x + 8 * S, bar.y + bar.h + 6 * S, body.w - 16 * S, body.h - bar.h - 14 * S};
@@ -488,7 +478,7 @@ draw_girls_page :: (st: *Saves_State, r: Rect, y0: float) -> float {
     cell := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
     dim := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink_dim};
     cols := float.[0, 0.37, 0.58, 0.78];   // name, affection, club, birthday
-    x :: (i: s64) -> float #expand { return `r.x + `r.w * cols[i]; }
+    x :: (i: s64) -> float #expand { return r.x + r.w * cols[i]; }
     draw_text("NAME", x(0), y, head);
     draw_text("AFFECTION", x(1), y, head);
     draw_text("CLUB", x(2), y, head);

@@ -202,12 +202,12 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
             desk_heading("FOLDERS", x, y, page.x + page.w - 14 * S);
             y += 24 * S;
             row :: (label: string, path: string, id: string) #expand {
-                draw_text(label, `x, `y + 5 * `S, `style);
-                box := Rect.{`x + 70 * `S, `y, `inner_w - 70 * `S - 84 * `S, 26 * `S};
+                draw_text(label, x, y + 5 * S, style);
+                box := Rect.{x + 70 * S, y, inner_w - 70 * S - 84 * S, 26 * S};
                 draw_bevel(box, sunken = true, face = rgb(0xF4F7FA));
-                draw_text(ellipsize_middle(path, box.w - 12 * `S, `soft), box.x + 6 * `S, box.y + (box.h - text_line_height(`soft)) / 2, `soft);
-                if button("Open", .{box.x + box.w + 8 * `S, `y - 1 * `S, 76 * `S, 28 * `S}, .GEL_SMALL, id, enabled = path.count > 0)  open_folder(path);
-                `y += 34 * `S;
+                draw_text(ellipsize_middle(path, box.w - 12 * S, soft), box.x + 6 * S, box.y + (box.h - text_line_height(soft)) / 2, soft);
+                if button("Open", .{box.x + box.w + 8 * S, y - 1 * S, 76 * S, 28 * S}, .GEL_SMALL, id, enabled = path.count > 0)  open_folder(path);
+                y += 34 * S;
             }
             row("Saves:", nat.saves_dir, tprint("saves%", w.id));
             row("Build:", nat.build_dir, tprint("build%", w.id));
@@ -309,9 +309,9 @@ draw_panel :: (w: *Desk_Win, body: Rect) {
     }
 
     apply :: () #expand {
-        if `p == .GAME { nat.crt = `w.crt; crt_looks = game_panel.looks; game_panel_apply(); save_settings(); }
+        if p == .GAME { nat.crt = w.crt; crt_looks = game_panel.looks; game_panel_apply(); save_settings(); }
         else {
-            files.display = `d.*;
+            files.display = d.*;
             files_changed();
         }
     }
@@ -370,7 +370,7 @@ draw_analog_clock :: (cx: float, cy: float, r: float, now: Calendar_Time) {
     }
     hand :: (angle: float, length: float, width: float, color: Color) #expand {
         // A thin rect from the middle, turned.
-        mx, my := `cx + sin(angle) * length / 2, `cy - cos(angle) * length / 2;
+        mx, my := cx + sin(angle) * length / 2, cy - cos(angle) * length / 2;
         draw_shape(.ROUND_RECT, .{mx - width / 2, my - length / 2, width, length}, .{fill = color, rotation = angle, radius = width / 2});
     }
     seconds := cast(float) now.second;
@@ -432,10 +432,7 @@ draw_crt_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     y += 34 * S;
     about := CRT_PRESET_ABOUT[w.crt];
     if adjusted  about = tprint("% Adjusted: the changes have a pink dot.", about);
-    for line: wrap_text(about, inner_w - 8 * S, soft) {
-        draw_text(line, x + 8 * S, y, soft);
-        y += text_line_height(soft);
-    }
+    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, about);
     // Every TV's: the colour temperature (F5 in the game) and the curve (Shift+F4).
     y += 4 * S;
     has_tv := w.crt != 0;
@@ -451,10 +448,7 @@ draw_crt_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     y += 8 * S;
     if w.crt == 0 {
         y += 6 * S;
-        for line: wrap_text("With no TV, the game's picture is shown as it is, pixel for pixel, so there's nothing to adjust. Choose a TV above to change its screen, signal, scanlines, mask, glow and colour.", inner_w - 8 * S, soft) {
-            draw_text(line, x + 8 * S, y, soft);
-            y += text_line_height(soft);
-        }
+        desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, "With no TV, the game's picture is shown as it is, pixel for pixel, so there's nothing to adjust. Choose a TV above to change its screen, signal, scanlines, mask, glow and colour.");
         return;
     }
 
@@ -548,18 +542,12 @@ draw_window_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     inner_w := page.w - 32 * S;
     right := page.x + page.w - 14 * S;
     gs := *game_panel.settings;
-    para :: (text: string) #expand {
-        for line: wrap_text(text, `inner_w - 8 * `S, `soft) {
-            draw_text(line, `x + 8 * `S, `y, `soft);
-            `y += text_line_height(`soft);
-        }
-    }
 
     desk_heading("SCREEN", x, y, right);
     y += 24 * S;
     desk_checkbox(x + 8 * S, y, inner_w - 8 * S, ifx desk_in_game then "Fullscreen" else "Start in fullscreen", *gs.fullscreen, hash_id("fullscreen", salt));
     y += 28 * S;
-    para("F11 or Alt+Enter switch while you play; the game starts the way you left it.");
+    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, "F11 or Alt+Enter switch while you play; the game starts the way you left it.");
     y += 14 * S;
 
     desk_heading("WINDOW", x, y, right);
@@ -572,9 +560,9 @@ draw_window_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     if gs.window_scale == 0 {
         last := ifx game_settings.window_w > 0 then tprint("Last time it was % x %.", game_settings.window_w, game_settings.window_h)
                 else "It hasn't been resized yet: three times the PlayStation's picture, as large as the screen allows.";
-        para(tprint("The size you last gave it by dragging its edge. %", last));
+        desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, tprint("The size you last gave it by dragging its edge. %", last));
     } else {
-        para(tprint("% times the PlayStation's 240 lines, so every line of the picture is the same height (smaller if the screen is).", gs.window_scale));
+        desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, tprint("% times the PlayStation's 240 lines, so every line of the picture is the same height (smaller if the screen is).", gs.window_scale));
     }
     y += 14 * S;
 
@@ -585,9 +573,9 @@ draw_window_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     pick = desk_dropdown(.{x + label_w, y, min(300 * S, inner_w - label_w), 28 * S}, PACING_TITLES, cast(s64) gs.pacing, hash_id("pacing", salt));
     if pick >= 0  gs.pacing = cast(Pacing) pick;
     y += 36 * S;
-    para(PACING_ABOUT[gs.pacing]);
+    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, PACING_ABOUT[gs.pacing]);
     status := ifx desk_in_game then pacing_status() else "";
-    if status.count { y += 2 * S; para(status); }
+    if status.count { y += 2 * S; desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, status); }
     y += 10 * S;
     desk_checkbox(x + 8 * S, y, inner_w - 8 * S, "CRT beam simulator (displays of 120 Hz and more)", *gs.beam, hash_id("beam", salt));
     y += 30 * S;
@@ -597,7 +585,7 @@ draw_window_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     pick = desk_dropdown(.{x + label_w, y, min(300 * S, inner_w - label_w), 28 * S}, BEAM_GAIN_TITLES, gain, hash_id("beamgain", salt), enabled = gs.beam);
     if pick >= 0  gs.beam_gain = BEAM_GAINS[pick];
     y += 36 * S;
-    para("Each refresh lights only the band a TV's beam would be drawing, fading like a phosphor: motion as clear as on a tube, which it flickers like.");
+    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, "Each refresh lights only the band a TV's beam would be drawing, fading like a phosphor: motion as clear as on a tube, which it flickers like.");
 }
 
 PACING_TITLES :: string.["Automatic", "Variable refresh (G-SYNC, FreeSync)", "The console's own clock"];
@@ -830,12 +818,6 @@ draw_play_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     gs := *game_panel.settings;
     label_w := 96 * S;
     field_w := min(240 * S, inner_w - label_w - 8 * S);
-    para :: (text: string) #expand {
-        for line: wrap_text(text, `inner_w - 8 * `S, `soft) {
-            draw_text(line, `x + 8 * `S, `y, `soft);
-            `y += text_line_height(`soft);
-        }
-    }
 
     desk_heading("FAST-FORWARD", x, y, right);
     y += 24 * S;
@@ -852,7 +834,7 @@ draw_play_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     desk_checkbox(x + 8 * S, y, inner_w - 8 * S, "Play the sound sped up (off: silent)", *gs.ff_sound, hash_id("ffsound", salt));
     y += 30 * S;
     pad := ifx gs.pad_ff then tprint(", and so does a gamepad's %", ifx gs.pad_ff == 1 then "left stick click" else "right stick click") else "";
-    para(tprint("% fast-forwards%. ▶▶ shows at the top right while it runs; as fast as it goes, there's no sound.", hotkey_words(gs, .FAST_FORWARD), pad));
+    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, tprint("% fast-forwards%. ▶▶ shows at the top right while it runs; as fast as it goes, there's no sound.", hotkey_words(gs, .FAST_FORWARD), pad));
     y += 14 * S;
 
     desk_heading("SAVE STATES", x, y, right);
@@ -886,7 +868,7 @@ draw_play_page :: (w: *Desk_Win, page: Rect, salt: u64) {
             }
         }
         y += 5 * rh + 8 * S;
-        para(tprint("% saves, % loads, % and % change the slot while you play.",
+        desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, tprint("% saves, % loads, % and % change the slot while you play.",
                     hotkey_words(gs, .SAVE_STATE), hotkey_words(gs, .LOAD_STATE), hotkey_words(gs, .PREV_SLOT), hotkey_words(gs, .NEXT_SLOT)));
         return;
     }
@@ -894,10 +876,10 @@ draw_play_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     pick = desk_dropdown(.{x + label_w, y, min(140 * S, field_w), 28 * S}, STATE_SLOT_TITLES, clamp(gs.state_slot - 1, 0, STATE_SLOTS - 1), hash_id("slot", salt));
     if pick >= 0  gs.state_slot = cast(s32) pick + 1;
     y += 38 * S;
-    para(tprint("% keeps the game exactly as it is in the slot, % brings it back, % and % change the slot.",
+    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, tprint("% keeps the game exactly as it is in the slot, % brings it back, % and % change the slot.",
                 hotkey_words(gs, .SAVE_STATE), hotkey_words(gs, .LOAD_STATE), hotkey_words(gs, .PREV_SLOT), hotkey_words(gs, .NEXT_SLOT)));
     y += 6 * S;
-    para("States are apart from the memory card: loading one never changes your saves. They're kept beside the card, and only fit the build of the game they were made with: after the game is built again, older states may not load.");
+    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, "States are apart from the memory card: loading one never changes your saves. They're kept beside the card, and only fit the build of the game they were made with: after the game is built again, older states may not load.");
     y += 14 * S;
-    para("The keys can be changed on the Controls tab, under Hotkeys.");
+    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, "The keys can be changed on the Controls tab, under Hotkeys.");
 }

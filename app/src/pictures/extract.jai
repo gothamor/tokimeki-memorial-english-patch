@@ -65,7 +65,7 @@ bs_category :: (path: string) -> string {
 pictures_extract_work :: (task: *Task) {
     t := cast(*Pictures_Task) task;
     defer reset_temporary_storage();
-    fail :: (message: string) #expand { t.error = copy_string(message); `return; }
+    fail :: (message: string) #expand { t.error = copy_string(message); return,invoker; }
 
     if !t.folder.count  fail("There's no folder to keep the pictures in.");
     check := check_disc(t.disc_path, t.bundle);   // in temporary storage: nothing to free

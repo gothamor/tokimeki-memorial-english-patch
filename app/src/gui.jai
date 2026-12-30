@@ -166,7 +166,7 @@ main :: () {
     i := 1;
     while i < args.count {
         a := args[i];
-        next :: () -> string #expand { `i += 1; return ifx `i < `args.count then `args[`i] else ""; }
+        next :: () -> string #expand { i += 1; return ifx i < args.count then args[i] else ""; }
         if      a == "--screenshot" screenshot = next();
         else if a == "--screen"     screen_name = next();
         else if a == "--size"       size_text = next();
@@ -186,7 +186,7 @@ main :: () {
     }
 
     phase_mark :: (name: string) #expand {
-        if `timing  print("  % at % ms\n", name,formatFloat((seconds_since_init() - startup_time) * 1000, trailing_width = 1));
+        if timing  print("  % at % ms\n", name,formatFloat((seconds_since_init() - startup_time) * 1000, trailing_width = 1));
     }
     phase_mark("start");
     #if OS == .LINUX  window_headless = screenshot.count > 0;   // no display server needed
@@ -396,7 +396,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
 
     native_fake :: (state: Game_Build_State) #expand {
         if !nat.has_check {
-            if `disc_arg.count { nat_pick_path(`disc_arg); native_wait_for_tasks(); }
+            if disc_arg.count { nat_pick_path(disc_arg); native_wait_for_tasks(); }
             if !nat.has_check {
                 nat.check.disc.cue_path = "D:\\Games\\Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)\\Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best).cue";
                 nat.disc_path = nat.check.disc.cue_path;
@@ -556,7 +556,12 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
       case "native-display";
         native_fake(.CURRENT);
         native_go(.PLAY);
-        desk_open_window(.DISPLAY);
+        display := desk_open_window(.DISPLAY);
+        if display && hover_side == "saver"  display.tab = 1;
+      case "native-explorer";
+        native_fake(.CURRENT);
+        native_go(.PLAY);
+        open_explorer(.COMPUTER);
       case "native-saves";
         // The Save Viewer on a card file (--output; else the user's card 1,
         // only read). --hover picks the page: profile, stats, girls, raw,
@@ -708,10 +713,11 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             settle += dt;
         }
     }
-    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds" || screen_name == "native-about" {
+    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-explorer" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds" || screen_name == "native-about" {
         // In front of the launcher's window, which the desktop puts up first.
         kind := Win_Kind.DISPLAY;
         if screen_name == "native-music"  kind = .MUSIC;
+        if screen_name == "native-explorer"  kind = .EXPLORER;
         if screen_name == "native-saves"  kind = .SAVES_VIEWER;
         if screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-sounds"  kind = .PANEL;
         if screen_name == "native-about"  kind = .ABOUT;

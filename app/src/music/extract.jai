@@ -51,7 +51,7 @@ music_extract_fraction :: (t: *Music_Task) -> float {
 music_extract_work :: (task: *Task) {
     t := cast(*Music_Task) task;
     defer reset_temporary_storage();
-    fail :: (message: string) #expand { t.error = copy_string(message); `return; }
+    fail :: (message: string) #expand { t.error = copy_string(message); return,invoker; }
 
     if !t.folder.count  fail("There's no folder to keep the music in.");
     check := check_disc(t.disc_path, t.bundle);   // in temporary storage: nothing to free

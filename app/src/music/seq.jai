@@ -96,7 +96,7 @@ seq_open :: (lib: *Music_Library, t: *Music_Track) -> *Seq_Player, string {
     p := New(Seq_Player);
     p.data.data = data.data;
     p.data.count = data.count;
-    fail :: (message: string) #expand { seq_close(p); `return null, message; }
+    fail :: (message: string) #expand { seq_close(p); return,invoker null, message; }
 
     // The sequence (f_80091250, SsSeqOpen).
     if t.seq_index < 0 || t.seq_index > 15  fail("There's no such sequence.");

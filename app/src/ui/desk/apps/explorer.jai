@@ -414,25 +414,18 @@ draw_explorer :: (w: *Desk_Win, window_body: Rect, active: bool) {
     // The toolbar: Back, Up, Cut, Copy, Paste, Undo, Delete, Properties, the views.
     bar := Rect.{body.x, body.y, body.w, 32 * S};
     draw_rect(bar, Desk.face);
-    draw_etched(bar.x, bar.x + bar.w, bar.y + bar.h - 2 * line);
-    bx := bar.x + 4 * S;
-    tool :: (label: string, icon: Icon_Kind, enabled: bool) -> bool #expand {
-        tw := toolbar_button_width(label);
-        clicked := toolbar_button(.{`bx, `bar.y + 3 * `S, tw, `bar.h - 8 * `S}, label, icon, enabled, hash_id(label, `salt));
-        `bx += tw + 2 * `S;
-        return clicked;
-    }
+    tools := begin_toolbar(bar, salt);
     sel := explore_selection(w);
     any_file, any_deletable := false, false;
     for sel { item := find_item(it); if item && item_is_file(item)  any_file = true; if item && item_deletable(item)  any_deletable = true; }
-    if tool("Back", .BACK, w.history.count > 0)  explore_back(w);
-    if tool("Up", .UP, explore_can_up(w))  explore_up(w);
-    bx += 6 * S;
-    if bx < bar.x + bar.w - 200 * S {
-        if tool("Cut", .CUT, is_folder && any_file)   desk_do(.EX_CUT, w.id);
-        if tool("Copy", .COPY, is_folder && any_file)  desk_do(.EX_COPY, w.id);
-        if tool("Paste", .PASTE, is_folder && can_paste())  desk_do(.EX_PASTE, w.id);
-        if tool("Delete", .DELETE, is_folder && any_deletable)  desk_do(.EX_DELETE, w.id);
+    if toolbar_item(*tools, "Back", .BACK, w.history.count > 0)  explore_back(w);
+    if toolbar_item(*tools, "Up", .UP, explore_can_up(w))  explore_up(w);
+    tools.x += 6 * S;
+    if tools.x < bar.x + bar.w - 200 * S {
+        if toolbar_item(*tools, "Cut", .CUT, is_folder && any_file)   desk_do(.EX_CUT, w.id);
+        if toolbar_item(*tools, "Copy", .COPY, is_folder && any_file)  desk_do(.EX_COPY, w.id);
+        if toolbar_item(*tools, "Paste", .PASTE, is_folder && can_paste())  desk_do(.EX_PASTE, w.id);
+        if toolbar_item(*tools, "Delete", .DELETE, is_folder && any_deletable)  desk_do(.EX_DELETE, w.id);
     }
     // The views, at the right.
     vx := bar.x + bar.w - 3 * 30 * S - 4 * S;
@@ -681,9 +674,9 @@ explore_keys :: (w: *Desk_Win, entries: [] Explore_Entry, rects: [] Rect) {
     current := -1;
     for entries  if explore_selected(w, entry_key(it))  current = it_index;
     select :: (i: s64) #expand {
-        if i < 0 || i >= `entries.count  return;
-        explore_clear(`w);
-        explore_toggle(`w, entry_key(`entries[i]));
+        if i < 0 || i >= entries.count  return;
+        explore_clear(w);
+        explore_toggle(w, entry_key(entries[i]));
     }
     for k: 0..input.key_count - 1 {
         key := input.keys[k];
@@ -863,7 +856,7 @@ explore_action :: (action: Desk_Action, w: *Desk_Win, from: Rect) {
         if sel.count { desk_open_window(.PROPERTIES, sel[0], from); return; }
         entries := explore_entries(w);
         for e: entries  if explore_selected(w, entry_key(e)) {
-            builtin :: (kind: Item_Kind) #expand { for files.items  if it.kind == kind { desk_open_window(.PROPERTIES, it.uid, `from); break; } }
+            builtin :: (kind: Item_Kind) #expand { for files.items  if it.kind == kind { desk_open_window(.PROPERTIES, it.uid, from); break; } }
             if e.open == {
               case .SAVE_FILE; open_card_properties(e.path, from);
               case .DISC_FILE; explore_open(w, e, from);

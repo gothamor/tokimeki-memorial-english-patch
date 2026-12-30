@@ -39,11 +39,7 @@ check_systems :: (systems: [] string) -> bool {
 
     atlas := tprint("%/fonts.tkfa", app_gen);
     if !file_exists(atlas) {
-        fonts := Font_Spec.[
-            .{tprint("%/app/assets/fonts/MPLUSRounded1c-Regular.subset.ttf", root),   .["ascii", "latin1", "punct"]},
-            .{tprint("%/app/assets/fonts/MPLUSRounded1c-Bold.subset.ttf", root),      .["ascii", "latin1", "punct", "kana", "kanji"]},
-            .{tprint("%/app/assets/fonts/MPLUSRounded1c-ExtraBold.subset.ttf", root), .["ascii", "punct", "kana", "kanji"]},
-        ];
+        fonts := app_fonts(tprint("%/app/", root));
         if !bake_font_atlas(fonts, atlas) { compiler_report("Baking the font atlas failed."); return false; }
     }
 
@@ -58,7 +54,7 @@ check_systems :: (systems: [] string) -> bool {
             os = .LINUX;
             for string.["ui_vs", "ui_ps"]  placeholder(tprint("%/%.spv", app_gen, it));
             for NATIVE_SHADERS  placeholder(tprint("%/%.spv", native_gen, it));
-            for size: s32.[16, 24, 32, 48, 64, 128, 256, 512]  placeholder(tprint("%/icon-%.png", app_gen, size));
+            for size: LINUX_ICON_SIZES  placeholder(tprint("%/icon-%.png", app_gen, size));
           case "macos";
             os = .MACOS;   // (Metal shaders are embedded as source)
           case;
@@ -71,6 +67,7 @@ check_systems :: (systems: [] string) -> bool {
         if os == .MACOS && OS != .MACOS  print("(macOS: the launcher is skipped: it can only be checked on a Mac)\n");
         else  target(os, system, "TokimekiPatcher", tprint("%/app/src/gui.jai", root), "LAUNCHER_DEBUG_BUILD :: false;");
         target(os, system, "tokipatch-cli", tprint("%/app/src/cli.jai", root));
+        target(os, system, "bake-assets", tprint("%/app/bake_assets.jai", root));
         target(os, system, "tkn", tprint("%/native/src/tkn.jai", root));
         for string.["engine_test", "save_test", "pictures_test", "settings_test", "crt_test"]
             target(os, system, it, tprint("%/app/tests/%.jai", root, it));

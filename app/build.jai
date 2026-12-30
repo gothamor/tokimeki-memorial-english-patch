@@ -7,6 +7,7 @@
 //                                  unoptimized; measured 2026-11-30: frames
 //                                  of 9-23 ms against 1.4-3.8 ms, most late)
 //   jai app/build.jai - cli        only the command-line tool
+//   jai app/build.jai - assets     bake assets only (also checks the cache)
 //   jai app/build.jai - out=DIR    write the executables to DIR instead (e.g.
 //                                  while the app in app/build is running)
 // On macOS the CPU built for is the compiler's own: Apple Silicon by default,
@@ -29,23 +30,18 @@
 // needs glslc (shaderc) for the shaders.
 // The patch bundle app/data/english.tkp is embedded in both; make it with:
 //   python -m tokipatch.bundle <original game.cue>
-// Fonts and shaders are baked into app/.build/gen first (bake.jai).
+// Cached assets go in app/.build/gen and native/.build/gen.
 
 #import "Basic";
 #import "Compiler";
 #import "String";
 #import "File";
-#import "Sort";
-#if OS == .WINDOWS {
-    WR :: #import "Windows_Resources";
-}
-
-// Baking (FreeType, shader compilers) is only needed for the launcher, so a
-// command-line-only build doesn't depend on those libraries.
-#if OS == .WINDOWS {
-    #load "bake.jai";
-    #load "../native/shaders.jai";
-}   // (macOS and Linux: bake.jai below)
+#import "Process";
+#import "File_Utilities";
+#load "asset_list.jai";
+#load "../native/build_cache.jai";
+#if OS == .WINDOWS  WR :: #import "Windows_Resources";
+#if OS == .WINDOWS || OS == .LINUX  #load "../native/shaders.jai";
 
 build :: () {
     set_build_options_dc(.{do_output = false});
@@ -63,25 +59,64 @@ build :: () {
     make_directory_if_it_does_not_exist(output_dir, recursive = true);
     make_directory_if_it_does_not_exist(gen_dir, recursive = true);
 
-    build_target("tokipatch-cli", tprint("%src/cli.jai", root), output_dir, release, gui = false, cpu);
+    assets_only := array_find(args, "assets");
+    if !assets_only  build_target("tokipatch-cli", tprint("%src/cli.jai", root), output_dir, release, gui = false, cpu);
     if cli_only  return;
-    build_launcher(root, output_dir, gen_dir, release, cpu);
+    if !bake_assets(root, gen_dir) { compiler_report("Baking the app's assets failed."); return; }
+    if !assets_only  build_launcher(root, output_dir, gen_dir, release, cpu);
+}
+
+// The baker runs on the host, even in debug builds. Compile it only if
+// some work is needed, and never run an old binary after a failed build.
+bake_assets :: (root: string, gen: string) -> bool {
+    recipe := tprint("% % %", compiler_get_version_info(null), OS, CPU);
+    common := asset_fingerprint(.[tprint("%bake.jai", root), tprint("%bake_assets.jai", root),
+                                  tprint("%asset_list.jai", root), tprint("%build.jai", root)], recipe);
+    if !common.count  return false;
+
+    font_files: [..] string;
+    for app_fonts(root)  array_add(*font_files, it.file);
+    font_key := asset_fingerprint(font_files, common);
+    font_stamp := tprint("%/fonts.stamp", gen);
+    atlas := tprint("%/fonts.tkfa", gen);
+    bake_fonts := !assets_current(font_stamp, font_key, .[atlas]);
+
+    icon_key := common;
+    icon_stamp := tprint("%/icons.stamp", gen);
+    icons: [..] string;
+    #if OS == .WINDOWS {
+        array_add(*icons, tprint("%/app.ico", gen));
+    } else {
+        icon_key = asset_fingerprint(.[tprint("%src/render/png.jai", root), tprint("%src/patch/crc32.jai", root),
+                                        tprint("%../native/src/toolchain/inflate.jai", root)], common);
+        #if OS == .MACOS  array_add(*icons, tprint("%/app.icns", gen));
+        else  for size: LINUX_ICON_SIZES  array_add(*icons, tprint("%/icon-%.png", gen, size));
+    }
+    bake_icons := !assets_current(icon_stamp, icon_key, icons);
+    if bake_fonts || bake_icons {
+        dir := tprint("%.build", root);
+        w := build_target("bake-assets", tprint("%bake_assets.jai", root), dir, true, false, CPU, wait = true);
+        if !w || !wait_for_executable(w)  return false;
+        #if OS == .WINDOWS  exe := tprint("%/bake-assets.exe", dir);
+        else  exe := tprint("%/bake-assets", dir);
+        result := run_command(exe, ifx bake_fonts then "fonts" else "-", ifx bake_icons then "icons" else "-");
+        if result.type != .EXITED || result.exit_code != 0  return false;
+        if bake_fonts && !record_assets(font_stamp, font_key, .[atlas])  return false;
+        if bake_icons && !record_assets(icon_stamp, icon_key, icons)  return false;
+    }
+
+    #if OS == .WINDOWS || OS == .LINUX {
+        #if OS == .WINDOWS  ext :: "cso"; else ext :: "spv";
+        hlsl := tprint("%src/render/shaders.hlsl", root);
+        if !compile_shader_cached(hlsl, "vs_main", "vs_4_0", tprint("%/ui_vs.%", gen, ext))  return false;
+        if !compile_shader_cached(hlsl, "ps_main", "ps_4_0", tprint("%/ui_ps.%", gen, ext))  return false;
+        if !compile_native_shaders()  return false;
+    }
+    return true;
 }
 
 #if OS == .WINDOWS {
 build_launcher :: (root: string, output_dir: string, gen_dir: string, release: bool, cpu: type_of(CPU)) {
-    fonts := Font_Spec.[
-        .{tprint("%assets/fonts/MPLUSRounded1c-Regular.subset.ttf", root),   .["ascii", "latin1", "punct"]},
-        .{tprint("%assets/fonts/MPLUSRounded1c-Bold.subset.ttf", root),      .["ascii", "latin1", "punct", "kana", "kanji"]},
-        .{tprint("%assets/fonts/MPLUSRounded1c-ExtraBold.subset.ttf", root), .["ascii", "punct", "kana", "kanji"]},
-    ];
-    ok := bake_font_atlas(fonts, tprint("%/fonts.tkfa", gen_dir));
-    ok &&= compile_shader(tprint("%src/render/shaders.hlsl", root), "vs_main", "vs_4_0", tprint("%/ui_vs.cso", gen_dir));
-    ok &&= compile_shader(tprint("%src/render/shaders.hlsl", root), "ps_main", "ps_4_0", tprint("%/ui_ps.cso", gen_dir));
-    ok &&= make_icon(tprint("%/app.ico", gen_dir));
-    ok &&= compile_native_shaders(compile_shader);   // the launcher also runs the game (native/)
-    if !ok { compiler_report("Baking the app's assets failed."); return; }
-
     w := build_target("TokimekiPatcher", tprint("%src/gui.jai", root), output_dir, release, gui = true, cpu);
     if w {
         // Add the DPI manifest and the icon once the executable exists.
@@ -101,36 +136,15 @@ build_launcher :: (root: string, output_dir: string, gen_dir: string, release: b
     }
 }
 } else #if OS == .MACOS {
-#load "bake.jai";
 #load "src/version.jai";
-#import "Process";
-#import "File_Utilities";
 
 BUNDLE_NAME :: "Tokimeki Memorial English Patch";
 BUNDLE_ID   :: "io.github.gothamor.tokimeki-memorial-english-patch";   // the project's page (app.jai, PROJECT_URL)
 
 build_launcher :: (root: string, output_dir: string, gen_dir: string, release: bool, cpu: type_of(CPU)) {
-    // The Metal shaders (.metal) are embedded as source and compiled by the
-    // system when the app starts, so nothing but the font atlas is baked.
-    fonts := Font_Spec.[
-        .{tprint("%assets/fonts/MPLUSRounded1c-Regular.subset.ttf", root),   .["ascii", "latin1", "punct"]},
-        .{tprint("%assets/fonts/MPLUSRounded1c-Bold.subset.ttf", root),      .["ascii", "latin1", "punct", "kana", "kanji"]},
-        .{tprint("%assets/fonts/MPLUSRounded1c-ExtraBold.subset.ttf", root), .["ascii", "punct", "kana", "kanji"]},
-    ];
-    if !bake_font_atlas(fonts, tprint("%/fonts.tkfa", gen_dir)) { compiler_report("Baking the app's assets failed."); return; }
-    if !make_icns(tprint("%/app.icns", gen_dir)) { compiler_report("Making the app's icon failed."); return; }
     w := build_target("TokimekiPatcher", tprint("%src/gui.jai", root), output_dir, release, gui = true, cpu);
     if !w  return;
-    written := false;
-    while true {
-        message := compiler_wait_for_message();
-        if message.kind == .PHASE {
-            phase := cast(*Message_Phase) message;
-            if phase.phase == .POST_WRITE_EXECUTABLE && !phase.executable_write_failed  written = true;
-        }
-        if message.kind == .COMPLETE  break;
-    }
-    compiler_end_intercept(w);
+    written := wait_for_executable(w);
     if written && !make_bundle(output_dir, gen_dir, release, cpu)  compiler_report("Making the app bundle failed.");
 }
 
@@ -185,26 +199,20 @@ INFO_PLIST :: #string PLIST
 PLIST
 
 } else #if OS == .LINUX {
-#load "bake.jai";
-#load "../native/shaders.jai";
-#load "src/version.jai";
-#import "Process";
-#import "File_Utilities";
 
 build_launcher :: (root: string, output_dir: string, gen_dir: string, release: bool, cpu: type_of(CPU)) {
-    fonts := Font_Spec.[
-        .{tprint("%assets/fonts/MPLUSRounded1c-Regular.subset.ttf", root),   .["ascii", "latin1", "punct"]},
-        .{tprint("%assets/fonts/MPLUSRounded1c-Bold.subset.ttf", root),      .["ascii", "latin1", "punct", "kana", "kanji"]},
-        .{tprint("%assets/fonts/MPLUSRounded1c-ExtraBold.subset.ttf", root), .["ascii", "punct", "kana", "kanji"]},
-    ];
-    ok := bake_font_atlas(fonts, tprint("%/fonts.tkfa", gen_dir));
-    ok &&= compile_shader_spirv(tprint("%src/render/shaders.hlsl", root), "vs_main", "vs_4_0", tprint("%/ui_vs.spv", gen_dir));
-    ok &&= compile_shader_spirv(tprint("%src/render/shaders.hlsl", root), "ps_main", "ps_4_0", tprint("%/ui_ps.spv", gen_dir));
-    ok &&= make_png_icons(gen_dir);
-    ok &&= compile_native_shaders(compile_shader_spirv);   // the launcher also runs the game (native/)
-    if !ok { compiler_report("Baking the app's assets failed."); return; }
     w := build_target("TokimekiPatcher", tprint("%src/gui.jai", root), output_dir, release, gui = true, cpu);
     if !w  return;
+    written := wait_for_executable(w);
+    // The release package, TokimekiPatcher-linux-x86_64.AppImage, is made by
+    // tools/release/make_appimage.sh from this program and gen_dir's icons
+    // (tools/release/build_posix.sh runs both; docs/releasing.md).
+    if written && release  print("For the AppImage: tools/release/make_appimage.sh %\n", output_dir);
+}
+
+}
+
+wait_for_executable :: (w: Workspace) -> bool {
     written := false;
     while true {
         message := compiler_wait_for_message();
@@ -215,15 +223,10 @@ build_launcher :: (root: string, output_dir: string, gen_dir: string, release: b
         if message.kind == .COMPLETE  break;
     }
     compiler_end_intercept(w);
-    // The release package, TokimekiPatcher-linux-x86_64.AppImage, is made by
-    // tools/release/make_appimage.sh from this program and gen_dir's icons
-    // (tools/release/build_posix.sh runs both; docs/releasing.md).
-    if written && release  print("For the AppImage: tools/release/make_appimage.sh %\n", output_dir);
+    return written;
 }
 
-}
-
-build_target :: (name: string, main_file: string, output_dir: string, release: bool, gui: bool, cpu: type_of(CPU)) -> Workspace {
+build_target :: (name: string, main_file: string, output_dir: string, release: bool, gui: bool, cpu: type_of(CPU), wait := false) -> Workspace {
     w := compiler_create_workspace(name);
     if !w { compiler_report("Couldn't create a workspace"); return 0; }
     options := get_build_options(w);
@@ -248,11 +251,11 @@ build_target :: (name: string, main_file: string, output_dir: string, release: b
     // the sound are loaded with dlopen when needed (docs/native-app.md
     // "On Linux"), so one binary starts on any distro.
     set_build_options(options, w);
-    if gui  compiler_begin_intercept(w);
+    if gui || wait  compiler_begin_intercept(w);
     // The launcher tells a debug build's player that the game will be slow.
-    add_build_string(tprint("LAUNCHER_DEBUG_BUILD :: %;", !release), w);
+    if gui  add_build_string(tprint("LAUNCHER_DEBUG_BUILD :: %;", !release), w);
     add_build_file(main_file, w);
-    return ifx gui then w else 0;
+    return w;
 }
 
 #run build();

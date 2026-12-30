@@ -563,8 +563,8 @@ app_frame :: (dt: float) {
     right := Rect.{dx, 0, W - dx, H};
     hover_area :: (r: Rect) -> Rect #expand {
         // Not the title bar, and on the split screen not the dialogue box.
-        bottom := ifx app.mode == .SPLIT then `H - split_dialogue_height() - 60 * `S else `H;
-        return .{r.x, `caption, r.w, max(bottom - `caption, 0)};
+        bottom := ifx app.mode == .SPLIT then H - split_dialogue_height() - 60 * S else H;
+        return .{r.x, caption, r.w, max(bottom - caption, 0)};
     }
     // (The open side takes no clicks: its own things do.)
     clicked_l, hover_l := interact(hash_id("side-patch"), ifx app.mode == .PATCH then Rect.{} else hover_area(left), focusable = false);
@@ -1658,7 +1658,7 @@ screen_select :: (c: Rect, native := false) -> float {
     }
     // The usable copies first (the PC side can use an English copy too).
     usable :: (f: Found_Disc) -> bool #expand {
-        return f.check.status == .OK || (`native && f.check.status == .ALREADY_ENGLISH);
+        return f.check.status == .OK || (native && f.check.status == .ALREADY_ENGLISH);
     }
     sorted: [..] Found_Disc;
     sorted.allocator = temp;

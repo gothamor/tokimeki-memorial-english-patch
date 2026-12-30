@@ -90,10 +90,10 @@ run_patch :: (job: *Patch_Job) {
     defer job.seconds = seconds_since_init() - started;
 
     fail :: (message: string) #expand {
-        `job.error = copy_string(message);
-        `job.stage = ifx `job.cancel then .CANCELLED else .FAILED;
-        cleanup_parts(`job);
-        `return;
+        job.error = copy_string(message);
+        job.stage = ifx job.cancel then .CANCELLED else .FAILED;
+        cleanup_parts(job);
+        return,invoker;
     }
 
     if !os_make_directory(job.output)  fail(tprint("Couldn't create the folder %: %", job.output, os_error_string()));

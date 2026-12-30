@@ -242,7 +242,7 @@ free_picture_load :: (t: *Picture_Load_Task) {
 picture_load_work :: (task: *Task) {
     t := cast(*Picture_Load_Task) task;
     defer reset_temporary_storage();
-    fail :: (message: string) #expand { t.error = copy_string(message); `return; }
+    fail :: (message: string) #expand { t.error = copy_string(message); return,invoker; }
     if !t.disc_path.count {
         data, ok := read_entire_file(t.path, log_errors = false);
         if !ok  fail("The picture's file couldn't be read.");

@@ -264,12 +264,12 @@ recompile :: (vd: *Virtual_Disc, opts: Recompile_Options) -> Recompile_Result {
 recompile_program :: (p: *Program, opts: Recompile_Options) -> Recompile_Result {
     p.debug = opts.debug;
     r: Recompile_Result;
-    fail :: (message: string) #expand { r.error = message; `return r; }
+    fail :: (message: string) #expand { r.error = message; return,invoker r; }
     progress := opts.progress;
     cancel: *s32 = ifx progress then *progress.cancel else null;
     stage :: (s: Build_Stage) #expand {
-        if `progress  `progress.stage = s;
-        if `cancel && `cancel.* { `r.cancelled = true; `r.error = "Cancelled"; `return `r; }
+        if progress  progress.stage = s;
+        if cancel && cancel.* { r.cancelled = true; r.error = "Cancelled"; return,invoker r; }
     }
     stage(.ANALYSING);
 

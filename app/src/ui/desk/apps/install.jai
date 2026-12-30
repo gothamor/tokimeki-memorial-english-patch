@@ -128,9 +128,6 @@ draw_install_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     y := page.y + 16 * S;
     inner_w := page.w - 32 * S;
     right := page.x + page.w - 14 * S;
-    para :: (text: string, s: Text_Style) #expand {
-        for wrap_text(text, `inner_w, s) { draw_text(it, `x, `y, s); `y += text_line_height(s); }
-    }
 
     draw_icon_glyph(.INSTALL, x + 18 * S, y, 36 * S);
     draw_text(INSTALL_NAME, x + 48 * S, y + 2 * S, Text_Style.{font = .HEAVY, size = 13.5 * S, color = Desk.ink});
@@ -147,7 +144,7 @@ draw_install_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     else if info.same_build        status = INSTALL_SAME;
     else if install_is_newer(info) status = tprint(INSTALL_NEWER, info.version);
     else                           status = tprint(INSTALL_OLDER, ifx info.version.count then info.version else "(unknown)");
-    para(status, style);
+    desk_paragraph(x, *y, inner_w, style, status);
     y += 14 * S;
 
     desk_heading("INSTALLED IN", x, y, right);
@@ -179,7 +176,7 @@ draw_install_page :: (w: *Desk_Win, page: Rect, salt: u64) {
         desk_message(.UNINSTALL, "Confirm Uninstall", text);
     }
     y += 44 * S;
-    para(INSTALL_KEPT, soft);
+    desk_paragraph(x, *y, inner_w, soft, INSTALL_KEPT);
 }
 
 // The message boxes' answers (message.jai).

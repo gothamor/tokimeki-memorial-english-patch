@@ -12,8 +12,8 @@ draw_trash :: (w: *Desk_Win, body: Rect, active: bool) {
     by := body.y + 7 * S;
     tool :: (label: string, enabled: bool) -> bool #expand {
         bw := text_width(label, Text_Style.{font = .BOLD, size = 13 * S}) + 26 * S;
-        clicked := button(label, .{`bx, `by, bw, 28 * `S}, .GEL_SMALL, `salt, enabled = enabled);
-        `bx += bw + 8 * `S;
+        clicked := button(label, .{bx, by, bw, 28 * S}, .GEL_SMALL, salt, enabled = enabled);
+        bx += bw + 8 * S;
         return clicked;
     }
     if tool("Restore", selected != null)  restore_item(selected);

@@ -60,8 +60,8 @@ draw_photo :: (w: *Desk_Win, body: Rect) {
 draw_legendary_tree :: (r: Rect) {
     push_clip(r);
     u := r.w / 640;
-    X :: (f: float) -> float #expand { return `r.x + f * `r.w; }
-    Y :: (f: float) -> float #expand { return `r.y + f * `r.h; }
+    X :: (f: float) -> float #expand { return r.x + f * r.w; }
+    Y :: (f: float) -> float #expand { return r.y + f * r.h; }
     t := ifx reduced_motion then 0.0 else ui.time;
 
     // Sky and sun.

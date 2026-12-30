@@ -1062,24 +1062,62 @@ desk_text_field :: (e: *Text_Edit, r: Rect, focused: bool) -> Te_Keys_Result {
     return result;
 }
 
+// Draw a paragraph and advance the next row past its last line.
+desk_paragraph :: (x: float, y: *float, width: float, style: Text_Style, text: string) {
+    height := text_line_height(style);
+    for line: wrap_text(text, width, style) {
+        draw_text(line, x, y.*, style);
+        y.* += height;
+    }
+}
+
 // --- Toolbars ---
+
+Toolbar :: struct {
+    bar: Rect;
+    x: float;
+    salt: u64;
+}
+
+begin_toolbar :: (bar: Rect, salt: u64) -> Toolbar {
+    S := ui_scale();
+    draw_etched(bar.x, bar.x + bar.w, bar.y + bar.h - 2 * max(1.0, floor(S)));
+    return .{bar, bar.x + 4 * S, salt};
+}
+
+toolbar_slot :: (tools: *Toolbar, width: float) -> Rect {
+    S := ui_scale();
+    r := Rect.{tools.x, tools.bar.y + 3 * S, width, tools.bar.h - 8 * S};
+    tools.x += width + 2 * S;
+    return r;
+}
+
+toolbar_item :: (tools: *Toolbar, label: string, icon: Icon_Kind, enabled: bool, selected := false) -> bool {
+    r := toolbar_slot(tools, toolbar_button_width(label));
+    if selected  draw_bevel(r, sunken = true, face = rgb(0xF4F7FA));
+    return toolbar_button(r, label, icon, enabled, hash_id(label, tools.salt));
+}
 
 // A toolbar button, flat as Windows 95's: raised when the mouse is over
 // it, pressed in when clicked, grey when it can't be used.
-toolbar_button :: (r: Rect, label: string, icon: Icon_Kind, enabled: bool, id: u64) -> bool {
-    S := ui_scale();
+toolbar_press :: (r: Rect, id: u64, enabled: bool) -> bool, float {
     clicked, a := interact(id, ifx enabled then r else Rect.{}, focusable = false);
     down := enabled && a.press.value > 0.5;
     if down  draw_bevel(r, sunken = true);
     else if enabled && a.hover.value > 0.3  draw_bevel(r);
-    push := ifx down then 1 * S else 0.0;
+    return enabled && clicked, ifx down then ui_scale() else 0.0;
+}
+
+toolbar_button :: (r: Rect, label: string, icon: Icon_Kind, enabled: bool, id: u64) -> bool {
+    S := ui_scale();
+    clicked, push := toolbar_press(r, id, enabled);
     old := global_alpha;
     if !enabled  global_alpha *= 0.4;
     draw_icon_glyph(icon, r.x + 15 * S + push, r.y + (r.h - 18 * S) / 2 + push, 18 * S);
     global_alpha = old;
     style := Text_Style.{font = .BOLD, size = 12.5 * S, color = ifx enabled then Desk.ink else Desk.ink_dim};
     draw_text(label, r.x + 29 * S + push, r.y + (r.h - text_line_height(style)) / 2 + push, style);
-    return enabled && clicked;
+    return clicked;
 }
 
 toolbar_button_width :: (label: string) -> float {

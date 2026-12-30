@@ -687,7 +687,7 @@ small. The full window's place and size are what `window=music` keeps.
 library from `--output`, or the user's, only read; `--hover` takes
 `:`-separated words: `paused`, `visuals`, `mini`, `name` (the style's label)
 and a style number, e.g. `mini:visuals:1`; the visualizations are fed from
-the piece's own sound, rendered by `music_prime_wave`, not heard); `--screen native-display` draws Display Properties.
+the piece's own sound, rendered by `music_prime_wave`, not heard).
 
 The disc has no song titles, so the names come from the file names
 (`app/src/music/titles.jai`). NARR_VOL is the title theme.
@@ -1066,15 +1066,23 @@ bundles (no copies) are no longer read; the app only ever carries its own.
 ## Building
 
 Requirements:
-- Jai beta 0.2.032 or later (`jai` on PATH; tested with `C:\bin\jai`);
+- Jai beta 0.3.003 (`jai` on PATH, or `~/jai/bin/jai-linux` on Linux)
 - the MSVC linker (Visual Studio Build Tools), which Jai uses on Windows.
 
 ```
 jai app/build.jai               # optimized (LLVM): the default
 jai app/build.jai - debug       # unoptimized, quick to compile: UI work only
 jai app/build.jai - cli         # only the command-line tool
+jai app/build.jai - assets      # check or regenerate just the launcher's assets
 jai app/build.jai - out=DIR     # executables to DIR (app/build's copy can't be replaced while it runs)
 ```
+
+**Jai 0.3 macros.** Local macros can refer directly to the surrounding
+procedure's locals. Use `return,invoker` for exits from the procedure
+(for example, a failed read in `pictures/decode.jai`). An ordinary
+`return` exits only the macro. In `render/draw.jai`, `push_clip` uses
+`defer,scope(caller)` to restore the clip when the caller's block ends.
+`sd_frame_pixels` binds only `x`, `y` and `v` for the inserted pixel code.
 
 **The default build is optimized** (since 2026-11-30; `- release` is
 still accepted). The game the launcher starts runs this exe's own native
@@ -1095,8 +1103,11 @@ Since the launcher contains the native port, `app/build.jai` also compiles
 the presenter's shaders into `native/.build/gen` (`native/shaders.jai`).
 The exe is about 6.3 MB (11.6 MB unoptimized).
 
-`app/build.jai` first runs `app/bake.jai` (metaprogram only, never in the
-app), which writes to `app/.build/gen/`:
+For fonts and icons, `app/build.jai` compiles and runs the optimized host
+program `app/bake_assets.jai` on demand, even in a debug build. It runs
+`app/bake.jai`'s rasterization and supersampling loops as native code.
+The helper stays in `app/.build/` and never ships. On Windows the generated
+files in `app/.build/gen/` include
 - `fonts.tkfa`: an SDF glyph atlas, rasterized with FreeType's SDF renderer
   (40 px base size, 8 px spread) from the subset fonts in `app/assets/fonts/`;
 - `ui_vs.cso` and `ui_ps.cso`: `app/src/render/shaders.hlsl` compiled with
@@ -1106,6 +1117,19 @@ app), which writes to `app/.build/gen/`:
 
 After linking it adds a per-monitor DPI manifest and the icon to the exe
 (`Windows_Resources`).
+
+**Asset cache.** The launcher and `tkn` use the same shader compiler
+and cache in `native/shaders.jai`. Each self-contained HLSL entry point
+has its own stamp. Fonts and icons have one stamp per group.
+`native/build_cache.jai` fingerprints the recipes, source files and generated
+contents. A missing, empty or modified output triggers a rebuild, including
+empty placeholders from `check_os.jai`. Changing a font leaves the icons
+alone. Shader keys include the profile, entry point and, on Linux,
+`glslc --version`. Metal shaders remain embedded as source. To force
+regeneration after replacing a system library, remove the relevant
+`.stamp` files in `app/.build/gen` or `native/.build/gen`.
+Run `python3 tools/check_bake.py ~/jai/bin/jai-linux` to test the cache
+in a temporary tree without a disc.
 
 **Fonts.** *M PLUS Rounded 1c* (SIL OFL 1.1, no reserved font name),
 subset with fonttools to Latin, Latin-1, kana and the punctuation the UI
@@ -1313,7 +1337,7 @@ start.
   `objdump -T`. x86-64 only for now.
 
 Requirements to build:
-- Jai for Linux, 0.2.032 or later;
+- Jai for Linux, beta 0.3.003
 - `glslc` (shaderc: `sudo apt install glslc`), which compiles the same HLSL
   as Direct3D to SPIR-V.
 
@@ -1628,8 +1652,10 @@ dropped on the exe), `--install [--desktop-shortcut] [--quiet]` and
 ("Updates"), plus developer flags:
 - `--timing`: startup phases and frame times;
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
-- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
-  (`native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
+- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-explorer|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
+  (`native-explorer` opens My Computer. `native-display` opens Display Properties
+  on Background, or on Screen Saver with `--hover saver`.
+  `native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
   `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
   `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:signal` with the Connection drop-down open, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card, `tab:NAME:apart` with the preview pulled away (the link stretched), `tab:NAME:part` pulled past its reach 1.5 s in (`--time 1.6`: the link parting), `tab:NAME:far` far away (no link) and Game Properties moved 1.5 s in (the preview stays), `tab:NAME:move` docked and Game Properties moved 1.5 s in (the preview follows); `page:window`, `page:play`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:hotkeys`, `page:controls:pads` and `page:controls:mouse` for the Window, Play and Controls tabs; `programs` for Add/Remove Programs instead, `programs:start` with the Start menu open; `native-music` and `native-pictures` take `menu` (or `view:menu`) for the right-click menu of the selected track or picture):
   renders one frame offscreen with simulated time and saves it (the

@@ -257,27 +257,19 @@ draw_image_viewer :: (w: *Desk_Win, body: Rect, active: bool) {
     // --- The toolbar.
     bar := Rect.{body.x, body.y, body.w, TOOLBAR_H * S};
     draw_rect(bar, Desk.face);
-    line := max(1.0, floor(S));
-    draw_etched(bar.x, bar.x + bar.w, bar.y + bar.h - 2 * line);
-    bx := bar.x + 4 * S;
-    tool :: (label: string, icon: Icon_Kind, enabled: bool) -> bool #expand {
-        tw := toolbar_button_width(label);
-        clicked := toolbar_button(.{`bx, `bar.y + 3 * `S, tw, `bar.h - 8 * `S}, label, icon, enabled, hash_id(label, `salt));
-        `bx += tw + 2 * `S;
-        return clicked;
-    }
+    tools := begin_toolbar(bar, salt);
     can_step := st.viewing && st.shown >= 0;
-    if tool("Thumbnails", .FOLDER, st.viewing && lib.ok)  pictures_to_list(w);
-    bx += 6 * S;
-    if arrow_tool(*bx, bar, "Previous", false, can_step, salt)  pictures_step(w, -1);
-    if arrow_tool(*bx, bar, "Next", true, can_step, salt)  pictures_step(w, 1);
+    if toolbar_item(*tools, "Thumbnails", .FOLDER, st.viewing && lib.ok)  pictures_to_list(w);
+    tools.x += 6 * S;
+    if arrow_tool(*tools, "Previous", false, can_step)  pictures_step(w, -1);
+    if arrow_tool(*tools, "Next", true, can_step)  pictures_step(w, 1);
     // (Copy to Desktop is in the File menu only.)
     // At the right: the pictures' folder in Windows (the Finder on a Mac).
     {
         label := HOST_SHOW;
         tw := toolbar_button_width(label);
         r := Rect.{bar.x + bar.w - tw - 4 * S, bar.y + 3 * S, tw, bar.h - 8 * S};
-        if r.x > bx + 8 * S {
+        if r.x > tools.x + 8 * S {
             folder := media_folder(w);
             if toolbar_button(r, label, .FOLDER_TEAL, folder.count > 0, hash_id(label, salt))  open_folder(folder);
             if !ui.blocked && input.mouse_inside && contains(r, input.mouse_x, input.mouse_y) {
@@ -294,17 +286,12 @@ draw_image_viewer :: (w: *Desk_Win, body: Rect, active: bool) {
 
 #scope_file
 
-arrow_tool :: (bx: *float, bar: Rect, label: string, right: bool, enabled: bool, salt: u64) -> bool {
+arrow_tool :: (tools: *Toolbar, label: string, right: bool, enabled: bool) -> bool {
     S := ui_scale();
     style := Text_Style.{font = .BOLD, size = 12.5 * S, color = ifx enabled then Desk.ink else Desk.ink_dim};
     tw := text_width(label, style) + 34 * S;
-    r := Rect.{bx.*, bar.y + 3 * S, tw, bar.h - 8 * S};
-    bx.* += tw + 2 * S;
-    clicked, a := interact(hash_id(label, salt), ifx enabled then r else Rect.{}, focusable = false);
-    down := enabled && a.press.value > 0.5;
-    if down  draw_bevel(r, sunken = true);
-    else if enabled && a.hover.value > 0.3  draw_bevel(r);
-    push := ifx down then 1 * S else 0.0;
+    r := toolbar_slot(tools, tw);
+    clicked, push := toolbar_press(r, hash_id(label, tools.salt), enabled);
     g := 6 * S;
     cx := r.x + 15 * S + push;
     cy := r.y + r.h / 2 + push;
@@ -312,7 +299,7 @@ arrow_tool :: (bx: *float, bar: Rect, label: string, right: bool, enabled: bool,
     // TRIANGLE points down: turned a quarter to point left or right.
     draw_shape(.TRIANGLE, .{cx - g, cy - g, 2 * g, 2 * g}, .{fill = color, rotation = ifx right then -PI / 2 else PI / 2});
     draw_text(label, r.x + 27 * S + push, r.y + (r.h - text_line_height(style)) / 2 + push, style);
-    return enabled && clicked;
+    return clicked;
 }
 
 draw_pictures_empty :: (body: Rect, salt: u64) {
@@ -402,7 +389,7 @@ draw_thumbnails :: (w: *Desk_Win, st: *Pictures_View, area: Rect, salt: u64, foc
     rows := (list.count + cols - 1) / cols;
     total := rows * ch + 12 * S;
     cell_rect :: (k: s64) -> Rect #expand {
-        return .{view.x + gap + (k % cols) * (cw + gap), view.y + 6 * `S + (k / cols) * ch - st.grid_scroll, cw, ch};
+        return .{view.x + gap + (k % cols) * (cw + gap), view.y + 6 * S + (k / cols) * ch - st.grid_scroll, cw, ch};
     }
 
     // Keys: the arrows move, Enter opens, Home/End.

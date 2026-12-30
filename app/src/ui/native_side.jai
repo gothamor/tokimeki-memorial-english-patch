@@ -262,7 +262,7 @@ start_build :: (fresh := false) {
         j := cast(*Build_Job) task;
         started := seconds_since_init();
         defer j.seconds = seconds_since_init() - started;
-        fail :: (message: string) #expand { j.error = copy_string(message); `return; }
+        fail :: (message: string) #expand { j.error = copy_string(message); return,invoker; }
 
         check := check_disc(j.disc_path, j.bundle);
         vd, ok, error := vdisc_open(*check, j.bundle);

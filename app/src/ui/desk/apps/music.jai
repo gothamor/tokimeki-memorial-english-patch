@@ -332,9 +332,9 @@ draw_music_deck :: (deck: Rect, salt: u64, current: *Music_Track, can_seek: bool
 
     // Visualizations, at the left, lit while shown; then the music's folder in Windows.
     orb_tip :: (x: float, text: string) #expand {
-        if !ui.blocked && input.mouse_inside && abs(input.mouse_x - x) < `small && abs(input.mouse_y - `cy) < `small {
+        if !ui.blocked && input.mouse_inside && abs(input.mouse_x - x) < small && abs(input.mouse_y - cy) < small {
             desk.tip = text;
-            desk.tip_x = input.mouse_x; desk.tip_y = input.mouse_y + 22 * `S;
+            desk.tip_x = input.mouse_x; desk.tip_y = input.mouse_y + 22 * S;
         }
     }
     x_vis := deck.x + pad + small + 2 * S;
@@ -415,7 +415,7 @@ draw_music_glyph :: (glyph: Music_Glyph, cx: float, cy: float, g: float, ink: Co
     RIGHT :: -PI / 2;
     LEFT  ::  PI / 2;
     tri :: (x: float, y: float, s: float, rotation: float) #expand {
-        draw_shape(.TRIANGLE, .{x - s / 2, y - s / 2, s, s}, .{fill = `ink, rotation = rotation});
+        draw_shape(.TRIANGLE, .{x - s / 2, y - s / 2, s, s}, .{fill = ink, rotation = rotation});
     }
     if glyph == {
       case .PLAY;
@@ -507,15 +507,15 @@ draw_music_speaker :: (x: float, cy: float, h: float, level: float) {
     c := right - h * 0.04;
     wave :: (r: float) #expand {
         ANGLE :: 0.9;
-        mid := r - `t / 2;
+        mid := r - t / 2;
         ey := mid * sin(ANGLE);
         {
-            push_clip(.{`c, `cy - ey, r + 2 * `S, 2 * ey});
-            draw_circle(`c, `cy, r, TRANSPARENT, border = `t, border_color = `ink);
+            push_clip(.{c, cy - ey, r + 2 * S, 2 * ey});
+            draw_circle(c, cy, r, TRANSPARENT, border = t, border_color = ink);
         }
-        ex := `c + mid * cos(ANGLE);
-        draw_circle(ex, `cy - ey, `t / 2, `ink);
-        draw_circle(ex, `cy + ey, `t / 2, `ink);
+        ex := c + mid * cos(ANGLE);
+        draw_circle(ex, cy - ey, t / 2, ink);
+        draw_circle(ex, cy + ey, t / 2, ink);
     }
     if level > 0.02  wave(h * 0.42);
     if level > 0.5   wave(h * 0.74);

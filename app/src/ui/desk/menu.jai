@@ -127,11 +127,11 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
     items.allocator = temp;
     add :: (label: string, action: Desk_Action, enabled := true, bold := false, shortcut := "", check: u8 = 0,
             icon := Icon_Kind.TEXT, has_icon := false, sub := Menu_Id.MAIN, payload := 0) #expand {
-        array_add(*`items, .{label, action, enabled, check, bold, shortcut, icon, has_icon, sub, payload});
+        array_add(*items, .{label, action, enabled, check, bold, shortcut, icon, has_icon, sub, payload});
     }
-    sep :: () #expand { array_add(*`items, .{action = .NONE}); }
+    sep :: () #expand { array_add(*items, .{action = .NONE}); }
     submenu :: (label: string, sub: Menu_Id, icon := Icon_Kind.TEXT, has_icon := false) #expand {
-        array_add(*`items, .{label = label, action = .SUBMENU, sub = sub, icon = icon, has_icon = has_icon});
+        array_add(*items, .{label = label, action = .SUBMENU, sub = sub, icon = icon, has_icon = has_icon});
     }
     busy := native_busy();
     built := nat.has_check && nat.state == .CURRENT;
@@ -564,16 +564,16 @@ draw_menus :: () {
         L := *menu.levels[k];
         items := level_items[k];
         step :: (dir: s64) #expand {
-            n := `items.count;
+            n := items.count;
             if !n  return;
-            h := `L.hot;
+            h := L.hot;
             if h < 0 && dir < 0  h = n;   // Up from nothing: the last item
             for 1..n {
                 h = (h + dir + n) % n;
-                if !is_separator(`items[h])  break;
+                if !is_separator(items[h])  break;
             }
-            `L.hot = h;
-            `L.hot_since = ui.time + 100;   // the keyboard doesn't open submenus by resting
+            L.hot = h;
+            L.hot_since = ui.time + 100;   // the keyboard doesn't open submenus by resting
         }
         if key == {
           case .DOWN; step(1);
@@ -640,13 +640,13 @@ draw_menus :: () {
             if it.check == 1  draw_shape(.CHECK, .{ir.x + 7 * S, ir.y + ir.h / 2 - 6 * S, 12 * S, 12 * S}, .{fill = style.color, p1 = 1.2 * S});
             if it.check == 2  draw_circle(ir.x + 13 * S, ir.y + ir.h / 2, 3 * S, style.color);
             draw_label :: (text: string, x: float) #expand {
-                if `it.enabled { draw_mnemonic(text, x, `ty, `style); return; }
+                if it.enabled { draw_mnemonic(text, x, ty, style); return; }
                 // Disabled: Windows 95's embossed grey.
-                s := `style;
+                s := style;
                 s.color = rgb(0xFFFFFF);
-                draw_mnemonic(text, x + 1 * `S, `ty + 1 * `S, s);
+                draw_mnemonic(text, x + 1 * S, ty + 1 * S, s);
                 s.color = rgb(0x8E9DAC);
-                draw_mnemonic(text, x, `ty, s);
+                draw_mnemonic(text, x, ty, s);
             }
             draw_label(it.label, tx);
             if it.shortcut.count {
@@ -688,14 +688,14 @@ bar_menu_items :: (w: *Desk_Win, id: Menu_Id) -> [..] Menu_Item {
     items: [..] Menu_Item;
     items.allocator = temp;
     add :: (label: string, action: Desk_Action, enabled := true, shortcut := "", check: u8 = 0, bold := false) #expand {
-        array_add(*`items, .{label = label, action = action, enabled = enabled, shortcut = shortcut, check = check, bold = bold});
+        array_add(*items, .{label = label, action = action, enabled = enabled, shortcut = shortcut, check = check, bold = bold});
     }
-    sep :: () #expand { array_add(*`items, .{action = .NONE}); }
+    sep :: () #expand { array_add(*items, .{action = .NONE}); }
     close :: () #expand { add("&Close", .WIN_CLOSE); }
     about :: () #expand {
         add("&Help Topics", .HELP_TOPICS, shortcut = "F1");
         sep();
-        title, _ := window_about(`w);
+        title, _ := window_about(w);
         add(tprint("&%", title), .ABOUT);
     }
     if w.kind == {

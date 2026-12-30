@@ -325,10 +325,10 @@ te_keys :: (e: *Text_Edit, width: float, style: Text_Style) -> Te_Keys_Result {
         ctrl := input.ctrl;
         if key != .UP && key != .DOWN  e.goal_x = -1;
         move :: (to: s64) #expand {
-            `e.caret = clamp(to, 0, `e.text.count);
-            if !`shift  `e.anchor = `e.caret;
-            `e.moved = true;
-            `e.typing = false;
+            e.caret = clamp(to, 0, e.text.count);
+            if !shift  e.anchor = e.caret;
+            e.moved = true;
+            e.typing = false;
         }
         if key == {
           case .ENTER;

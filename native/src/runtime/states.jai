@@ -332,7 +332,7 @@ state_load :: (t: *Tk, slot: s32) -> bool, string {
         if !there || s.count != it.size  return false, "Made by another version";
     }
     for name: string.["mdec_out", "cd_fifo", "frame"]  if !table_contains(*found, name)  return false, "Made by another version";
-    get :: (name: string) -> [] u8 #expand { return section(*`found, name); }
+    get :: (name: string) -> [] u8 #expand { return section(*found, name); }
     size := cast(*Frame_Size) get("frame_size").data;
     if size.w < 0 || size.h < 0 || size.w > FRAME_MAX_W || size.h > FRAME_MAX_H || get("frame").count != size.w * size.h * 4  return false, "Damaged";
 

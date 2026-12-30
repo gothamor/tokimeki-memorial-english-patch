@@ -30,11 +30,11 @@ draw_properties :: (w: *Desk_Win, body: Rect) {
     value_x := x + 96 * S;
     value_w := page.x + page.w - 14 * S - value_x;
     row :: (label: string, value: string) #expand {
-        draw_text(label, `x, `y, `label_style);
-        lines := wrap_text(value, `value_w, `value_style);
+        draw_text(label, x, y, label_style);
+        lines := wrap_text(value, value_w, value_style);
         if lines.count > 3  lines.count = 3;
-        for lines  draw_text(ellipsize_middle(it, `value_w, `value_style), `value_x, `y + it_index * 18 * `S, `value_style);
-        `y += max(1, lines.count) * 18 * `S + 8 * `S;
+        for lines  draw_text(ellipsize_middle(it, value_w, value_style), value_x, y + it_index * 18 * S, value_style);
+        y += max(1, lines.count) * 18 * S + 8 * S;
     }
     row("Type:", item_type_name(it));
     if item_is_file(it) {

@@ -12,11 +12,8 @@
 #import "Compiler";
 #import "String";
 #import "File";
-#if OS == .WINDOWS {
-    #import "Windows";
-    #import "d3d_compiler";
-    #load "shaders.jai";
-} else #if OS == .LINUX {
+#if OS == .WINDOWS || OS == .LINUX {
+    #load "build_cache.jai";
     #load "shaders.jai";
 }
 
@@ -30,12 +27,8 @@ build :: () {
     make_directory_if_it_does_not_exist(output_dir, recursive = true);
     make_directory_if_it_does_not_exist(gen_dir, recursive = true);
 
-    #if OS == .WINDOWS {
-        ok := compile_native_shaders(compile_shader);
-        if !ok { compiler_report("Compiling the presenter's shaders failed."); return; }
-    } else #if OS == .LINUX {
-        ok := compile_native_shaders(compile_shader_spirv);
-        if !ok { compiler_report("Compiling the presenter's shaders failed."); return; }
+    #if OS == .WINDOWS || OS == .LINUX {
+        if !compile_native_shaders() { compiler_report("Compiling the presenter's shaders failed."); return; }
     }
     // (macOS: the Metal shaders are embedded as source and compiled when
     // the game starts.)
@@ -53,18 +46,6 @@ build :: () {
     #if CPU == .ARM64  options.backend = .LLVM;   // Jai's own backend makes only x86-64 code
     set_build_options(options, w);
     add_build_file(tprint("%src/tkn.jai", root), w);
-}
-
-#if OS == .WINDOWS {
-compile_shader :: (source_path: string, entry: string, target: string, out_path: string) -> bool {
-    source, ok := read_entire_file(source_path);
-    if !ok { log_error("Can't read %", source_path); return false; }
-    flags := D3DCOMPILE.ENABLE_STRICTNESS | .OPTIMIZATION_LEVEL3;
-    defines: [] string;
-    bytecode, errors, hr := D3DCompile(source, source_path, defines, null, entry, target, xx flags, 0);
-    if FAILED(hr) { log_error("Shader % (%) failed:\n%", entry, target, errors); return false; }
-    return write_entire_file(out_path, bytecode);
-}
 }
 
 #run build();
