@@ -10,7 +10,7 @@ upload (0x8004435C) and DrawSync (0x8009C674) are stubbed: each upload's 16x12
 4bpp sprite is recorded. Every sprite must equal what tokipatch/vwf.py says
 the hook draws:
   - outside dialogue (add_text called from anywhere else): Japanese exactly
-    as the game draws it, each letter pair as the monospaced pair;
+    as the game draws it, monospaced pairs at both 14 and 16 px advances;
   - in dialogue (add_text called from the dialogue code): runs of English,
     with Japanese inside them, laid out proportionally, one 14 px slice per
     code; 0x8140 and Japanese outside a run as the game draws them.
@@ -184,12 +184,13 @@ class Machine:
 
         self.stubs = {LOAD_IMAGE: load_image, DRAW_SYNC: lambda cpu: None, ERROR_ROUTINE: error}
 
-    def layout(self, data: bytes, caller: int):
+    def layout(self, data: bytes, caller: int, advance: int = 14):
         """Run layout_string(data) as if add_text was called from `caller`."""
         self.uploads = []
         o = self.mem._o(STRING_AT)
         self.mem.ram[o:o + len(data) + 2] = data + b"\0\0"
         self.mem.write(SLOT_COUNTER, 2, 0)
+        self.mem.write(renderer.GLYPH_ADVANCE, 1, advance)
         cpu = Cpu(self.mem)
         sp = STACK_TOP
         self.mem.write(sp + 0x14, 4, caller)     # add_text's saved ra (frame 0x28)
@@ -209,7 +210,7 @@ class Machine:
         return bytes(out)
 
 
-def expected(machine: Machine, data: bytes, dialogue: bool):
+def expected(machine: Machine, data: bytes, dialogue: bool, advance: int = 14):
     """The sprites layout_string should upload for `data` (the spec)."""
     codes = [(data[i], data[i + 1]) for i in range(0, len(data) - 1, 2)]
     out, i = [], 0
@@ -227,7 +228,7 @@ def expected(machine: Machine, data: bytes, dialogue: bool):
             out += vwf.render_run(data, 2 * i, j - i, machine.kanji_rows)
             i = j
         elif hi >= 0xA0:
-            out.append(vwf.render_pair(hi, lo))
+            out.append(vwf.render_pair(hi, lo, advance))
             i += 1
         elif vwf.BLANK_CODE <= code < vwf.KANJI_END:
             out.append(machine.game_sprite(code))
@@ -413,19 +414,19 @@ def main() -> int:
     steps = 0
     for text in samples:
         data = encode(text)
-        for dialogue, caller in ((True, DIALOGUE_CALLER), (False, MENU_CALLER)):
-            count, uploads, n = m.layout(data, caller)
+        for caller, advance in ((DIALOGUE_CALLER, 14), (MENU_CALLER, 14), (MENU_CALLER, 16)):
+            dialogue = caller == DIALOGUE_CALLER
+            count, uploads, n = m.layout(data, caller, advance)
             steps += n
-            want = expected(m, data, dialogue)
-            where = f"{'dialogue' if dialogue else 'menu'} {text!r}"
+            want = expected(m, data, dialogue, advance)
+            where = f"{'dialogue' if dialogue else 'menu'} {advance}px {text!r}"
             assert count == len(uploads), f"{where}: returned {count}, uploaded {len(uploads)}"
             assert len(uploads) == len(want), f"{where}: {len(uploads)} sprites, expected {len(want)}"
             for k, (got, exp) in enumerate(zip(uploads, want)):
                 assert got == exp, f"{where}: sprite {k} differs\n{show(got)}\nexpected\n{show(exp)}"
     print("ok: segment loader (good, damaged, empty)")
     print(m.install_log[-1])
-    print(f"ok: {len(samples)} strings x 2 contexts, {steps} instructions run; "
-          "")
+    print(f"ok: {len(samples)} strings x 3 contexts, {steps} instructions run")
     return 0
 
 

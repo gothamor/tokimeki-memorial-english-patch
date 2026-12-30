@@ -131,6 +131,18 @@ class CommittedBundleTest(unittest.TestCase):
 
 @unittest.skipUnless(COMMITTED.is_file() and find_cue(), "original disc or bundle not available")
 class DiscTest(unittest.TestCase):
+    def test_name_entry_keeps_sixteen_pixel_cells(self):
+        """The picker at 0x80133DDC divides the hand's x offset by 16."""
+        from tokipatch.__main__ import parse_cue
+        cue = find_cue()
+        _, data_name = parse_cue(cue)
+        b = bundle.decode(COMMITTED.read_bytes())
+        lba = 38378  # NAME_ENT.EXN, game-internals §6d
+        with Track(cue.parent / data_name) as track:
+            patched = b.apply_to_data(lba, track.read_data(lba))
+        # Delay slot of jal set_glyph_advance at 0x801321B4.
+        self.assertEqual(patched[0x1B8:0x1BC], bytes.fromhex("10000424"))
+
     def test_bundle_matches_disc(self):
         """Every original CRC matches the disc and the runs give the patched CRC."""
         b = bundle.decode(COMMITTED.read_bytes())

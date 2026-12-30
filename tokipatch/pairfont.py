@@ -3,13 +3,10 @@
 The game's font is 12x12, 1 bit per pixel, and the renderer can only draw
 2-byte Shift-JIS codes, one glyph per code, placed every N px where N is the
 global glyph advance at 0x800B3F6A (14 by default, 16 on some screens; see
-docs/game-internals.md, "Font"). To fit English, each glyph holds TWO
-narrow letters: letter 1 in columns 0-4, letter 2 in columns 7-11. The
-renderer hook (renderer.py) composes these glyphs on the fly from the
-letters below; render_pair() gives the same glyph in Python, for checks.
-With the default 14 px advance the gap inside a glyph (cols 5-6) equals the
-gap between glyphs (14 - 12 = 2 px), so letters are evenly 7 px apart. Screens
-that use a 16 px advance get patched to 14 (translation/code.json).
+docs/game-internals.md, "Font"). The renderer hook (renderer.py) composes
+two narrow letters per glyph from the letters below. In menus each letter
+gets half the advance. This module's 12x12 render_pair() models the default
+14 px advance only. vwf.render_pair() models both sprite layouts.
 
 Metrics match the game's own Latin glyphs: capitals on rows 1-9 (baseline
 row 9), lowercase x-height rows 4-9, descenders rows 10-11.

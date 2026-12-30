@@ -4,7 +4,7 @@ The game's text path (docs/game-internals.md §6a) is add_text (0x8004E788)
 -> layout_string (0x8004F268) -> render_glyph(index) (0x8004F364), which has
 the glyph expander (0x8004F4F0) turn the 18-byte 12x12 1bpp glyph at
 FONT + index*18 into a 16x12 4bpp sprite in the upload buffer, then copies
-it to a VRAM glyph slot. One sprite per 2-byte code, drawn `advance` (14) px
+it to a VRAM glyph slot. One sprite per 2-byte code, drawn 14 or 16 px
 apart. layout_string reads 2 bytes per character and is the only code that
 reads the font, so hooks there cover every screen.
 
@@ -24,10 +24,9 @@ Three patch sites (game-internals §6f):
     game's lookup; other codes take exactly the original path.
   - render_glyph's call to the expander (0x8004F390): index -1 writes the
     sprite itself, any other index goes to the game's expander unchanged.
-The sprite writer draws, outside dialogue, the code's two letters in
-columns 0-4 and 7-11 (the monospaced pairs of earlier builds, pixel for
-pixel); in dialogue, the k-th 14 px slice of the run laid out
-proportionally (tokipatch/vwf.py is the reference for the layout).
+Outside dialogue the sprite writer places the second letter halfway
+through the game's current advance. In dialogue it draws the k-th 14 px
+slice of the proportionally spaced run (tokipatch/vwf.py is the reference).
 
 Code and data go into three functions of the EXE that nothing calls (no
 jal, j, pointer or lui/addiu pair for them in the EXE, any overlay, or any
@@ -52,6 +51,7 @@ from typing import List
 from . import grammar, labels, mips, pairfont, segment, vwf
 
 EXE_RAM_BASE = 0x80040800
+GLYPH_ADVANCE = 0x800B3F6A         # byte set by 0x8004E750, also used by the sprite drawer
 FONT_ADDR = 0x800B6D50              # the game font (font.FONT_ADDR)
 GLYPH_BYTES = 18
 RANGE_TABLE_SECOND = 0x800B4030     # font range table, second entry (font.py)
@@ -344,21 +344,21 @@ letter_row:
     bnez  t5, letter_row
     addiu t4, t4, 2
     jr    ra
-    nop
+    move  t1, zero              ; no trim for mono, bbox sets it for dialogue
 
-mono:                           ; outside dialogue: letters at columns 0 and 7, untrimmed
+mono:                           ; outside dialogue: two equal cells, untrimmed
     lbu   v0, 0(a3)
     jal   letter
     addiu v0, v0, -0xA0
-    move  t1, zero
     jal   plot
     move  t9, zero
     lbu   v0, 1(a3)
     jal   letter
     addiu v0, v0, -0xA0
-    move  t1, zero
+    lui   t9, %hi(GLYPH_ADVANCE)
+    lbu   t9, %lo(GLYPH_ADVANCE)(t9)
     jal   plot
-    addiu t9, zero, 7
+    srl   t9, t9, 1             ; 8 px on the name grid, 7 elsewhere
     jr    a0
     nop
 
@@ -534,6 +534,7 @@ def _symbols(vars_addr: int, rows_addr: int) -> dict:
         "EXPANDER": EXPANDER, "FONT": FONT_ADDR,
         "RANGE_TABLE_SECOND": RANGE_TABLE_SECOND, "VARS": vars_addr, "ROWS": rows_addr,
         "ADD_TEXT_RA": ADD_TEXT_RA,
+        "GLYPH_ADVANCE": GLYPH_ADVANCE,
         "DIALOGUE1": DIALOGUE[0][0], "DIALOGUE1_SIZE": DIALOGUE[0][1] - DIALOGUE[0][0],
         "DIALOGUE2": DIALOGUE[1][0], "DIALOGUE2_SIZE": DIALOGUE[1][1] - DIALOGUE[1][0],
         "KANJI_SPAN": vwf.KANJI_END - (vwf.BLANK_CODE + 1), "CHAR_COUNT": CHAR_COUNT,

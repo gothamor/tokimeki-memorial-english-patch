@@ -1,6 +1,6 @@
 """Proportional English text: the layout the renderer hook draws, in Python.
 
-The game draws one 16x16 sprite per 2-byte code, `advance` (14) px apart
+The game draws one 16x16 sprite per 2-byte code, 14 px apart in dialogue
 (game-internals §6a). English is letter-pair encoded (font.PairEncoder,
 2 letters per code). In dialogue the hook (renderer.py) doesn't draw each
 code's two letters in its own 14 px slot; it lays out the whole run of
@@ -26,8 +26,8 @@ Rules (this module is the reference; the MIPS in renderer.py must match it):
   internals §6f). For the diagonal strokes of K N R X k x & no column
   works; they take a column where one pixel gets shaded, which shows far
   less than moving the glyph 1-2 px (a gap that reads like a space).
-- Outside dialogue (menus, labels, the whole UI) the hook draws the same
-  monospaced pairs as before: letter 1 at columns 0-4, letter 2 at 7-11.
+- Outside dialogue each letter gets half the current advance, 7 px
+  normally or 8 px on the name-entry screen.
 
 Proportional text is never wider than pair text, so every existing layout
 stays inside its box: a letter is at most 5 + 1 px, so a code's two letters
@@ -185,11 +185,11 @@ def render_run(data: bytes, start: int, slices: int,
     return [bytes(b) for b in out]
 
 
-def render_pair(hi: int, lo: int) -> bytes:
+def render_pair(hi: int, lo: int, advance: int = 14) -> bytes:
     """The monospaced sprite of one letter-pair code (outside dialogue)."""
     out = bytearray(SLICE_BYTES)
     _plot(out, 0, 0, letter_rows(hi - 0xA0))
-    _plot(out, 7, 0, letter_rows(lo - 0xA0))
+    _plot(out, advance // 2, 0, letter_rows(lo - 0xA0))
     return bytes(out)
 
 

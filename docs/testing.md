@@ -144,6 +144,43 @@ whose name was never finished goes straight back to name entry. From name
 entry: `Down:180,Left:130,C` opens the 記号 page. Then `Right:1450,Right:110`
 puts the hand on the ▼ scroll arrow; each `C` scrolls one row-block.
 
+### Name-entry selection regression (2026-12-30)
+
+Booted the original disc, the previous English build and the normal patched
+copy in PCSX ReARMed (libretro, HLE BIOS, scripted pad input, no card).
+From GAME START, accept the no-card prompt and start a new game. Use a
+fresh boot for each disc because a state includes the old renderer.
+
+- Pick Sym and press the lower scroll arrow four times. Look at the
+  rightmost letter on the K–Z row. In the old English build the fingertip
+  at (255,139) covered Z but entered X (`0x8277` at `0x8014CC74`).
+  In the original and fixed builds Z is at column 15 and (284,142)
+  enters Z (`0x8279`). Coordinates are in the 320×240 image.
+- Starting at (46,78) and stepping by 16 px per cell, confirm each digit
+  and letter and back up with ×. At scroll offset 4 the digits start at
+  row 2 column 12, capitals at row 3 column 6, lowercase at row 5 column
+  0 (zero-based). Scroll once more for q–z. All 62 selections matched the
+  expected full-width Shift-JIS value in the family-name buffer. The up
+  arrow returned to offset 4.
+- Checked Hira, Kata, Sym, Kanji and Done. The same inputs on the original
+  and fixed discs gave family Z, given そあこ, nickname ソ, player 12/31 O
+  and Shiori 1/1 AB. Both summaries and the prologue matched the selections.
+  Compared the form buffers (`0x8014CC74–0x8014CCA7`) and the saved player
+  fields in RAM (`0x800E6354–0x800E637B`). Also checked No returning to
+  family name, the rightmost kanji in a row, and all five nickname slots
+  in the fixed build. Other kanji pages and physical mouse input untested.
+- Restored a same-build state before each player birthday selection.
+  Confirming the centre of each of the 12 months, 31 days (in December)
+  and four blood types wrote the expected index at `0x8014CC90`,
+  `0x8014CC94` and `0x8014CC98`, respectively.
+- Linux x86-64 `tkn run` with the regenerated bundle and a blank test card
+  reached name entry via album 1. Sym, four down-arrow clicks and the
+  rightmost Z gave Z in the family field (frames 4145 and 4200).
+- `tools/check_renderer.py` checks sprites for 14 px dialogue and both
+  monospaced advances. Relative to the previous English bundle only LBAs
+  45–46 (renderer), 38378 (original init) and 38473 (NAME_ENT checksum)
+  changed.
+
 ### Reaching the prologue (dialogue)
 From name entry (hand on the かな page), type one kana in each name field and
 accept the default birthdays. This worked from boot, as one `drive.ps1` call:

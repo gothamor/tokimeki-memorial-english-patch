@@ -381,8 +381,9 @@ Then **name entry**:
   かな/カナ pages.
 - **English names already work, no patch needed.** The **記号** page isn't a
   table: it lists font characters in Shift-JIS order from 0x8140, with
-  scroll arrows. Three clicks of the ▼ arrow reach ０–９, **Ａ–Ｚ and ａ–ｚ**.
-  Fields hold 3 (family) + 3 (given) + ~6 (nickname) characters. A typed
+  scroll arrows. From the top, three clicks of ▼ show digits and **Ａ–Ｚ**,
+  four show **ａ–ｐ** too and five reach **ｚ**.
+  Fields hold 3 (family) + 3 (given) + 5 (nickname) characters. A typed
   letter is a full-width character (2 bytes, drawn with the font's own wide
   Latin glyph). × moves the input cursor back a slot.
   - Decision (with the user): short English names via 記号 are acceptable.
@@ -392,8 +393,23 @@ Then **name entry**:
     change (open question 2).
 - **Data, not UI:** the default names 藤崎/詩織 (0x1956C/0x19574) and the
   cheat-name list (0x19590–).
-- This screen sets glyph advance 16 at init; it's patched to 14. The typed
-  name characters still line up with their underscores (checked).
+- **Keep the 16 px advance** set at `0x801321B4` (delay slot at file
+  `0x1B8`, LBA 38378). Disassembling NAME_ENT and checking cursor positions
+  in PCSX ReARMed RAM (2026-12-30) showed why the old 14 px override made
+  the rightmost letters select the wrong character. The picker reads the
+  hand's signed x/y at `0x8011ECF6` / `0x8011ECFA` relative to (160,120).
+  At `0x80133DDC` and `0x80133DF0` it shifts (x + 120) and (y + 48)
+  right by four. The column and row land at `0x8014CCC0` / `0x8014CCC4`.
+  The grid thus starts at screen (40,72) with 16×16 cells. Kana restarts
+  every six columns (draw calls from `0x80133124`). Sym draws 16 glyphs
+  per row from x = −120 (`0x80133824` onwards). Column 15 starts at
+  screen x = 280. With 14 px spacing it appeared at 250, in column 13.
+  The side buttons use separate rectangles (`0x80133E54`, y table at
+  `0x8014CCD0`). Their hovered index is at `0x8014CCCC`.
+- The creation form holds the family, given and nickname strings at
+  `0x8014CC74`, `0x8014CC7C` and `0x8014CC84`. RAM comparisons after
+  each confirmation showed zero-based month, day and blood type as three
+  words at `0x8014CC90` for the player and `0x8014CC9C` for Shiori.
 
 ### 6e. Dialogue
 
@@ -825,11 +841,10 @@ this for proportional dialogue (§6f): no change to the drawer or the advance.
 `multu` at `0x8004EF30` / `0x8004F030`). The advance is a global byte at
 **`0x800B3F6A`**, set by `0x8004E750(a0)` to 16 if a0 == 16, else 14. The
 text-system reset at `0x8004E708` forces anything other than 14/16 back to 14.
-Calls seen: `OPTION.EXN` 0x80132CA0 (14), `NAME_ENT.EXN` 0x801321B4 (**16**,
-patched to 14 by `translation/code.json`), 0x80139724 (14), 0x8013BCFC (14).
-Pair glyphs are laid out for a 14 px advance (letters at columns 0–4 and
-7–11 → an even 7 px per letter). At 16 px they show a gap after every second
-letter, so screens that use 16 get patched to 14.
+Calls seen: `OPTION.EXN` 0x80132CA0 (14), `NAME_ENT.EXN` 0x801321B4 (16),
+0x80139724 (14), 0x8013BCFC (14). The monospaced path in the renderer
+hook reads the same byte and starts the second letter at half the advance.
+This keeps English spacing even while preserving the 16 px picker in §6d.
 
 `add_text`'s fifth argument (entry byte 6) is 0 at every call site seen; its
 purpose is unknown.
@@ -901,7 +916,7 @@ codes are free:
   icon cells on Yes/No lines are unchanged (translation-guide, patterns).
 
 **What the hook draws (2026-11-28).** Every code still takes exactly one
-glyph slot and one 16×16 sprite, `advance` (14) px after the previous one,
+glyph slot and one 16×16 sprite, `advance` (14 or 16) px after the previous one,
 so glyph counts, the typewriter, scrolling and the page icon are unchanged.
 What goes into each sprite depends on who called `add_text`:
 - **Dialogue** (the caller's return address is in speak/the dialogue
@@ -917,9 +932,8 @@ What goes into each sprite depends on who called `add_text`:
   the first letter of a string, and strings with no English, take the
   game's own path untouched.
 - **Everything else** (menus, labels, panels, the message helper
-  0x80050D78 that centres text by byte count): the monospaced
-  pairs of earlier builds, letter 1 in columns 0–4 and letter 2 in 7–11,
-  pixel for pixel.
+  0x80050D78 that centres text by byte count): monospaced pairs, letter 1
+  in columns 0–4 and letter 2 in 7–11 (8–12 during character creation).
 
 `tokipatch/vwf.py` is the reference layout; `tools/check_renderer.py` runs
 the patched EXE's real `layout_string`, `render_glyph` and expander in a MIPS

@@ -252,13 +252,12 @@ line end 7.5%, missing honorifics 0.6%.
 ### Code and data patches (`bytes`)
 
 ```json
-{"file": "CDROM/EXEDIR/NAME_ENT.EXN", "offset": "0x1B8",
- "original": "10000424", "replacement": "0e000424",
- "comment": "set_glyph_advance(16) -> 14"}
+{"file": "CDROM/EXEDIR/SHOUGATU.EXN", "offset": "0x11680",
+ "original": "257382be8145814581450000", "replacement": "d5e8aca02573aeaeaea00000",
+ "comment": "sprintf format: 'Uh, ' %s '...' (pair-encoded around a raw %s)"}
 ```
-These are raw bytes, verified against `original` before patching. Keep
-general code changes in `translation/code.json`; patches that only serve
-one translation file live in that file (`new_year.json`'s `%s` formats,
+These are raw bytes, verified against `original` before patching. Patches
+that only serve one translation file live in that file (`new_year.json`'s `%s` formats,
 `school_trip.json`'s place names). Give each one a comment saying what the
 instruction is, and document the reasoning in game-internals.
 
