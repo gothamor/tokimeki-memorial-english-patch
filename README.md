@@ -6,7 +6,14 @@ Patches the Japanese PS1 disc image (*PlayStation the Best*, SLPM-86053) with an
 English translation. Pure Python 3.8+ standard library, so it runs as-is on
 Windows, Linux and macOS.
 
-The patcher and translation was done entirely with Opus 5.5.
+- **Just want to play?** [Download the app](https://github.com/gothamor/tokimeki-memorial-english-patch/releases/latest)
+  and [patch your disc](#how-to-patch-the-game). English is built in.
+- **Need the English patch file?** [Download `english.tkp`](https://raw.githubusercontent.com/gothamor/tokimeki-memorial-english-patch/main/app/data/english.tkp)
+  from the latest source on `main` and [load it in the app](#using-a-tkp-file).
+- **Want to change the wording?** [Get the editable files, check your changes
+  and build your own `.tkp`](#making-your-own-english-translation).
+
+The patcher and translation were made entirely with Opus 5.5.
 
 ## Disclaimer
 
@@ -109,24 +116,6 @@ Saves, settings and the build are kept in `~/.local/share/`
 app/build.jai` (needs `glslc`); see [docs/native-app.md](docs/native-app.md)
 "On Linux".
 
-### Memory Album
-
-On the launcher's desktop, double-click the pink **Memory Album** or open
-**Start → Programs → Memory Album**. Choose a picture and click **Load**
-to start the PC game right where you saved. You'll need a compatible
-PC game build for that save.
-
-While playing from the app, press **Esc → Memory Album**. Pick one of
-ten slots to see a larger picture and the time you saved. **Save** keeps
-your current moment there and asks before replacing a state. **Load**
-resumes from the picture you picked.
-
-The album shows your current in-game shortcuts. The defaults are
-**F2** (save), **F3** (load) and **F6/F7** (previous/next slot). Change
-them under **Controls → Hotkeys**. Browsing leaves the active slot
-unchanged. Keep using the game's memory card saves too. They're separate,
-and a new build of the game may be unable to load older states.
-
 ### With Python
 
 You only need Python and this project. Nothing else gets installed.
@@ -180,6 +169,103 @@ Options, if you need them:
 
 **Controls are Japanese-style:** ○ (Circle) confirms and × (Cross) goes back.
 
+## Making your own English translation
+
+The editable English lives in [`translation/`](translation/). A `.tkp` is
+the finished patch you can share. You can build one with Python alone.
+
+### Get the files
+
+1. [Download the project ZIP](https://github.com/gothamor/tokimeki-memorial-english-patch/archive/refs/heads/main.zip)
+   (**Code → Download ZIP**) and unzip it. Keep the whole project together.
+2. Install [Python 3.8 or newer](https://www.python.org/downloads/) and
+   [open a terminal in the project folder](#with-python), where you see
+   `README.md` and `tokipatch/`. Use `py` on Windows or `python3` on macOS
+   and Linux if that's how you run Python.
+3. Have your [original Japanese disc image](#which-disc-image-you-need)
+   ready. In each command, replace `path/to/game.cue` with the path to
+   your original `.cue`. Keep the quotes around it.
+
+### Try one edit
+
+Duplicate the entire `translation` folder, including `graphics`. Name the
+copy `my-english` and keep it beside `translation`. The patcher reads
+everything from the folder you choose.
+
+Open `my-english/album.json` in a text editor. Search for `No save data for this game.`
+and change only the English wording. The edited line should look like this.
+
+```json
+"text": "No saves here yet."
+```
+
+Save as UTF-8. Leave `original`, `file` and `offset` alone. For other lines,
+keep codes like `{P}`, `{q}` and `%s` and preserve the `\n` line breaks
+while you're getting started.
+
+### Check your changes
+
+```sh
+python -m tokipatch.bundle "path/to/game.cue" --translation-dir my-english --check
+```
+
+Look for **Translation OK** and **Nothing written**. This checks the
+translation folder against the disc without creating a patch or copying
+the game.
+
+If a line is too wide or uses too many bytes, shorten it and run the
+check again. See the [troubleshooting table](docs/custom-translations.md#check-and-build)
+for other errors.
+
+### Build the patch
+
+```sh
+python -m tokipatch.bundle "path/to/game.cue" --translation-dir my-english -o "My English.tkp"
+```
+
+When you see **Wrote My English.tkp**, look in the project folder.
+**Share only `My English.tkp`**. Each player supplies their own disc.
+Keep `-o` in the command so you don't overwrite `app/data/english.tkp`.
+
+To use `translation/` directly, omit `--translation-dir my-english` from
+each command.
+
+### Test in an emulator
+
+To see your edit in DuckStation, build a playable copy from the same
+translation folder. This command reads the JSON files directly. If you
+already have a `.tkp`, you can [use the app](#using-a-tkp-file) instead.
+
+```sh
+python -m tokipatch "path/to/game.cue" --translation-dir my-english -o "Test Game"
+```
+
+Open the `.cue` inside `Test Game` in DuckStation. With an empty test memory
+card, choose **GAME START**. Look for “No saves here yet.” above the Yes/No
+line and continue to the album selection. Use a fresh output folder for
+your next test.
+
+## Using a .tkp file
+
+Only load patches from people you trust. They can change game code.
+Close the game before switching translations.
+
+- **If the app has a Change English translation button**, click it on the
+  disc screen or under **Play**. Choose **Import…**, select the `.tkp`,
+  then click **Install & Use**. To switch back, select **Built-in English**
+  and click **Apply**.
+- **With the v1.0 release on Windows or Linux**, close the app. Name a copy
+  of the patch `english.tkp` and put it beside `TokimekiPatcher.exe` or
+  the `.AppImage`. Reopen the app. Move that file out of the folder and
+  restart to switch back.
+- **With v1.0 on macOS**, the app has no import button. If you have the
+  editable translation folder, [build an emulator copy with Python](#test-in-an-emulator).
+
+The selection applies to both **Play on PC** and **Patch Game**. For an
+emulator, make a fresh copy from the original Japanese disc. Existing
+patched copies stay unchanged. See the [full guide](docs/custom-translations.md)
+for more on installing, switching and testing translations.
+
 ## What's still in Japanese
 
 All of the game's dialogue, menus and on-screen text are translated,
@@ -232,34 +318,11 @@ these, please report it with a screenshot.
   soccer captain's Club Day notice has a wide gap before "miss it."
 - A name with an odd number of letters right before 』 in a menu option is
   followed by an extra space.
-- English is drawn at a fixed width (two letters per Japanese character
-  cell), so spacing is even rather than proportional.
+- Menus use fixed-width letter pairs. Dialogue uses proportional spacing.
 
 Two oddities come from the original game, not the patch: Megumi's culture
 festival tour can return to the title screen after the club menu, and
 some birthday gift lists for Megumi and Yumi in 1995 show an empty box.
-
-## Making your own English translation
-
-Download this repository and edit the English `text` fields in
-[`translation/`](translation/). With Python 3.8+ and your original Japanese
-disc, run these commands from the project folder.
-
-```sh
-python -m tokipatch.bundle "path/to/game.cue" --check
-python -m tokipatch.bundle "path/to/game.cue" -o "My English.tkp"
-```
-
-Share the `.tkp` file. The [step-by-step guide](docs/custom-translations.md)
-shows how to make your first edit, keep it in a separate folder and test it
-in an emulator. The launcher is optional for authors.
-
-**To use a translation**, click **Change English translation** on the
-English disc side or under **Play** on the PC side. You can also drop a
-trusted `.tkp` file onto the PC desktop. Your choice applies to both
-Play on PC and Patch Game. You can switch back to **Built-in English**
-at any time. Create a new copy from the original disc to use a different
-translation in an emulator.
 
 ## Helping improve the translation
 
@@ -295,8 +358,12 @@ search the `translation/` folder for the English you saw on screen.
 
 ### Steps for a change
 
-1. **Extract the disc once** (the checks need the original files; the
-   output is game data, so it stays out of the repo):
+For a pull request, edit `translation/` directly and use the extra checks
+below. For a personal patch, [the bundle check](#check-your-changes) works
+without extracting the disc.
+
+1. **Extract the disc once** for `tools/draft.py`. Keep the extracted game
+   data out of the repository.
 
    ```bash
    python tools/extract.py "path/to/game.cue" extracted
@@ -325,7 +392,14 @@ search the `translation/` folder for the English you saw on screen.
    [docs/testing.md](docs/testing.md) describes the scripted test setup
    used here, including tools that jump straight to a date, an event or
    a holiday instead of playing up to it.
-6. **Send a pull request** saying what you changed and what you checked on
+6. **Regenerate the project's bundle** after editing `translation/`. This
+   updates `app/data/english.tkp` for the app. Include it with your edits.
+
+   ```sh
+   python -m tokipatch.bundle "path/to/game.cue"
+   ```
+
+7. **Send a pull request** saying what you changed and what you checked on
    screen. Screenshots go in the pull request, not in the repo.
 
 If you change a line that appears in more than one place (common lines are
@@ -338,28 +412,16 @@ drafting tool reuses an English line only when every copy of it agrees.
 The game was never built for English, and the text has to fit around
 that. The patcher and `draft.py --check` enforce most of these.
 
-- **Keep the line structure.** Every `\n` is a line break on screen. Keep
-  the same number of lines, the same choices and the same name codes on
-  each line as the Japanese. Some scenes wait for a specific line before
-  they continue; with fewer lines the game hangs.
-- **28 letters per line at most,** and 26 on the second and third lines
-  where the "next page" hand sits. The box shows three lines; longer
-  strings scroll.
-- **Space is tight.** English has to fit in the bytes the Japanese used,
-  about one letter per byte, so it can't be much longer than a literal
-  translation. Dialogue in a file shares one pool of space; menu labels
-  each get only their own slot. When something doesn't fit, shorten it.
-- **Allowed characters:** `A–Z a–z 0–9`, space and
-  `. , ! ? ' " - : ; ( ) / & + %`. No accents, curly quotes, `…` (use
-  `...`), `~` or dashes other than `-`. A new character has to be drawn
-  in [`tokipatch/pairfont.py`](tokipatch/pairfont.py) first.
-- **Count letters in pairs.** The game draws English two letters per
-  Japanese character cell, so an odd number of letters gets padded with a
-  space. That shows up in three places:
-  - before a name code: `"My name is {P}"` shows "is  Name"; prefer
-    `"My name's {P}"`;
-  - at the end of a choice option, as a space before the game's `』`;
-  - at the end of a thought, as a space before the game's `)`.
+- **Keep name codes and choices.** Most dialogue wraps at spaces. A `\n`
+  forces a line break. Choices, their replies, the prologue, phone calls
+  and dialogue in the main executable need the original line count and
+  the same codes on each line. Some scenes wait for a specific line.
+- **Check the fit.** Width limits vary by screen. Shorten any lines the
+  checker flags for width or storage space. In fixed-width menus, an odd
+  number of letters can leave an extra space before a name or symbol.
+- **Use supported characters.** For normal English text, use `A–Z a–z 0–9`,
+  spaces and `. , ! ? ' " - : ; ( ) / & + % —`. Use straight quotes and
+  type `...` for an ellipsis.
 - **Don't type the opening bracket or the speaker name.** The game draws
   the speaker label and the 「, 『 or ( itself. End a line with `)` only
   if the Japanese ends with `）`.
@@ -369,18 +431,17 @@ that. The patcher and `draft.py --check` enforce most of these.
   | Code | What it inserts |
   |---|---|
   | `{F}` | the player's full name |
-  | `{P}` | the player's name, in most scenes with the game's 君 (or さん) after it |
+  | `{P}` | the player's name, usually with “-kun” or “-san” |
   | `{p}` | the player's short name |
   | `{m}` | what Yoshio calls the player |
-  | `{G}` | the girl's name (up to 10 letters, e.g. "Shiori") |
+  | `{G}` | the girl's name, including the honorific where applicable (e.g. “Tatebayashi-san”) |
   | `{Y}` | Yoshio |
   | `{S}` `{O}` `{W}` `{A}` `{M}` | a word chosen by the game: a place, a present, a club, a destination |
   | `{q}` | separates the options of a choice; keep the count and order |
   | `{n}` | an empty option the game skips; leave it exactly where it is |
   | `{>Capt}`, `{-???}` | a speaker label inside the line; at most 4 (`>`, `<`), 6 (`-`) or 2 (`+`) letters |
 
-  The player's name is typed with the Japanese kana grid, so `{F}`, `{P}`,
-  `{p}` and `{m}` always show in Japanese.
+  The player's name appears in the characters they entered.
 - **Some menu lines leave blank cells for icons** (the ○/× buttons, a slot
   number). Keep those spaces where they are; moving them puts the icon on
   top of a word.
@@ -413,6 +474,7 @@ keep the patched game bootable are in [AGENTS.md](AGENTS.md).
 | | |
 |---|---|
 | [AGENTS.md](AGENTS.md) | **Start here when changing anything.** Rules that keep the output bootable, the checklist, and verification status |
+| [docs/custom-translations.md](docs/custom-translations.md) | Editing, checking, building and installing a custom English patch |
 | [docs/game-internals.md](docs/game-internals.md) | Disc, executable, overlays, loader, checksums, text, font and graphics formats, with addresses |
 | [docs/translation-guide.md](docs/translation-guide.md) | Adding text and graphics patches |
 | [docs/testing.md](docs/testing.md) | Verifying in an isolated, scriptable DuckStation, with GDB tracing and VRAM dumps |

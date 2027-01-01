@@ -340,6 +340,7 @@ translation_install :: (j: *Translation_Task) -> bool {
 }
 
 draw_translations :: (w: *Desk_Win, body: Rect, page: Rect, salt: u64) {
+    TRUST_WARNING :: "Only load patches from people you trust.\nThey can change game code.";
     t := *translations;
     S := ui_scale();
     x := page.x + 14 * S;
@@ -371,7 +372,7 @@ draw_translations :: (w: *Desk_Win, body: Rect, page: Rect, salt: u64) {
             desk_paragraph(x, *y, width, style, "This deletes the installed copy. Your original download and previously patched games stay where they are.");
             if active  desk_paragraph(x, *y, width, style, "Both modes will return to built-in English.");
         } else {
-            desk_paragraph(x, *y, width, style, "Translation files can modify game code. Only install files from sources you trust.");
+            desk_paragraph(x, *y, width, style, TRUST_WARNING);
             y += 12 * S;
             desk_paragraph(x, *y, width, soft, ifx active then "Replacing the current translation updates both modes." else "Install & Use selects this translation for Play on PC and Patch Game. Install Only keeps your current selection.");
         }
@@ -385,9 +386,12 @@ draw_translations :: (w: *Desk_Win, body: Rect, page: Rect, salt: u64) {
         }
     } else {
         desk_paragraph(x, *y, width, style, "Choose the English translation for Play on PC and Patch Game.");
+        y += 6 * S;
+        desk_paragraph(x, *y, width, style, TRUST_WARNING);
         y += 10 * S;
         rh := 26 * S;
-        visible := clamp(cast(s64) ((page.h / S - 170) / 26), 2, 6);
+        // Leave room below the list for the revision, buttons and status message.
+        visible := clamp(cast(s64) ((page.y + page.h - y - 117 * S) / rh), 2, 6);
         box := Rect.{x, y, width, visible * rh + 6 * S};
         draw_field(box, rgb(0xFFFFFF));
         if !ui.blocked && desk.owner == w.id && contains(box, input.mouse_x, input.mouse_y)  w.scroll -= input.wheel * rh;
