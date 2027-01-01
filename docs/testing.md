@@ -925,6 +925,21 @@ taken: click, then F10. The posting script must be DPI-aware. With
 scripted presses, a state saved before a press and loaded later replays
 the press by itself (the frame count is part of the state).
 
+**Memory Album.** Run `jai native/tests/state_preview_test.jai` and the
+resulting `native/tests/state_preview_test` executable. It writes a synthetic
+state under `native/.build/test/preview`, checks its pixel order and stride,
+and exercises missing, truncated, oversized-section and wrong-build cases.
+
+For a live check use the launcher's `--play` with scratch `--saves` and
+`--settings` paths. On Linux use the private session below. Save with F2,
+change slots with F7 and save a different scene. In Esc → Memory Album,
+check the pictures, local timestamps and the enlarged selection. Browse
+another slot, leave with Esc and verify F3 still loads the active slot.
+Save to an empty slot, reopen, cancel an overwrite and check the file
+is unchanged. Confirm a replacement and load it from Play. Check the
+reverse direction too. Switch tabs and close directly from the album
+while it has photos to exercise texture cleanup.
+
 ### First meetings (G_APPEAR.BIN, 2026-10-08)
 
 `tools/emu/meet_run.ps1 -Girl G [-Scene V] [-Presses K] [-Hidden]`

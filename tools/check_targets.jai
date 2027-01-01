@@ -72,6 +72,7 @@ check_systems :: (systems: [] string) -> bool {
         for string.["engine_test", "save_test", "pictures_test", "settings_test", "crt_test"]
             target(os, system, it, tprint("%/app/tests/%.jai", root, it));
         target(os, system, "recomp_test", tprint("%/native/tests/recomp_test.jai", root));
+        target(os, system, "state_preview_test", tprint("%/native/tests/state_preview_test.jai", root));
         if os == .LINUX  target(os, system, "alsa_test", tprint("%/native/tests/alsa_test.jai", root));
     }
     return true;

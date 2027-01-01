@@ -109,6 +109,18 @@ Saves, settings and the build are kept in `~/.local/share/`
 app/build.jai` (needs `glslc`); see [docs/native-app.md](docs/native-app.md)
 "On Linux".
 
+### Memory Album in the PC game
+
+While playing from the app, press **Esc → Memory Album**. Pick one of
+ten slots to see a larger picture and the time you saved. **Save** keeps
+your current moment there and asks before replacing a state. **Load**
+resumes from the picture you picked.
+
+The album shares its slots with **F2** (save), **F3** (load) and
+**F6/F7** (previous/next slot). Browsing alone leaves the active slot
+unchanged. Keep using the game's memory card saves too. They're separate,
+and a new build of the game may be unable to load older states.
+
 ### With Python
 
 You only need Python and this project. Nothing else gets installed.

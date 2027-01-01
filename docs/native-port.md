@@ -489,9 +489,9 @@ never see it.
   sheet, gel buttons) over the game dimmed under a teal veil with the
   desk's scanlines (the TV tab's "Dim the game", in the place of the
   launcher's "Live preview" box, turns the veil off for the session, so
-  the CRT can be judged as it is: `game_menu_dim`), with four tabs: *TV*, *Window* and *Controls* are the
-  launcher's Control Panel ▸ Game pages (`draw_crt_page`,
-  `draw_window_page`, `draw_controls_page`; native-app.md), and *Notes*
+  the CRT can be judged as it is: `game_menu_dim`). *TV*, *Display*,
+  *Controls* and *Play* share the launcher's Control Panel ▸ Game pages
+  (native-app.md). *Memory Album* shows the save states below, and *Notes*
   lists the .txt files of the desktop's folder (`Desktop` beside the
   `--settings` file, all the way down) with Notepad's editor
   (`draw_note_text`), a name box that renames the file, New Note and
@@ -877,6 +877,20 @@ next VSync; what happened comes back as a notification (`state_poll`).
 In the Esc window the Play tab lists the ten slots with their times,
 each with Save and Load (done as the window closes, at the paused frame).
 Refused while a debugger is attached.
+
+**Memory Album** in the launcher's Esc window uses the same ten files.
+`state_preview` and `state_load` share `state_check`, which checks the
+build, section lengths, resume address and packed frame before either
+uses the data. The album reads each file once on entering the tab.
+It converts the saved BGRA pixels to opaque RGBA (a blank display can
+have zero alpha) and shows them at the TV's 4:3 aspect ratio. Each print
+and its enlargement share one texture. No extra files or format change.
+An unreadable, damaged or incompatible state has Load disabled.
+
+Leaving the tab or closing the menu releases the textures. On a closing
+frame `gm_draw` must return before `renderer_draw_over`. On Vulkan the
+presenter submits its command buffer after the menu returns, so recording
+a draw and freeing the images on that same frame crashed llvmpipe.
 
 Tested (hidden, muted, the 95/4/23 card; testing.md "Fast-forward and
 save states"):

@@ -51,7 +51,7 @@ game_panel: struct {
     capture: s32 = -1;         // the key box waiting for a key: button * 2 + slot
     controls_scroll, controls_grab: float;
     note:   string;            // a constant or temporary line under the Controls' intro
-    close_menu: bool;          // the game's Esc window: go back to the game (a slot's Save or Load)
+    state_action: State_Request;   // the Esc window, after applying the selected slot
 }
 
 // What the Window and Controls tabs change (the window's last size is the
@@ -862,14 +862,12 @@ draw_play_page :: (w: *Desk_Win, page: Rect, salt: u64) {
             draw_text(when_text, cx + 32 * S, ry + (rh - 2 * S - text_line_height(soft)) / 2, soft);
             salt_n := tprint("slot%", n);
             if button("Save", .{cx + col_w - 2 * bw - 6 * S, ry + 1 * S, bw, rh - 4 * S}, .GEL_SMALL, salt_n) {
-                gs.state_slot = n; game_settings.state_slot = n;
-                state_request(.SAVE);
-                game_panel.close_menu = true;
+                gs.state_slot = n;
+                game_panel.state_action = .SAVE;
             }
             if button("Load", .{cx + col_w - bw - 2 * S, ry + 1 * S, bw, rh - 4 * S}, .GEL_SMALL, salt_n, enabled = info.exists) {
-                gs.state_slot = n; game_settings.state_slot = n;
-                state_request(.LOAD);
-                game_panel.close_menu = true;
+                gs.state_slot = n;
+                game_panel.state_action = .LOAD;
             }
         }
         y += 5 * rh + 8 * S;

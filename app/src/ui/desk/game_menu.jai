@@ -41,10 +41,13 @@ game_menu_install :: () {
     h.pad     = gm_pad;
 }
 
+#load "memory_album.jai";
+
 #scope_file
 
-GM_TABS :: string.["TV", "Display", "Controls", "Play", "Notes"];
-GM_NOTES_TAB :: 4;
+GM_TABS :: string.["TV", "Display", "Controls", "Play", "Memory Album", "Notes"];
+GM_ALBUM_TAB :: 4;
+GM_NOTES_TAB :: 5;
 GM_W :: 640.0;   // the window, logical pixels
 GM_H :: 600.0;
 
@@ -153,6 +156,7 @@ gm_opened :: () {
 }
 
 gm_closing :: () {
+    album_close();
     if gm.naming { gm_rename_note(); gm.naming = false; }
     gm_save_note();
     if gm.dirty { game_settings_save(); gm.dirty = false; }
@@ -172,6 +176,7 @@ gm_pad :: (buttons: u16, pressed: u16) {
 gm_set_tab :: (tab: s32) {
     if tab == gm.win.tab  return;
     if gm.win.tab == GM_NOTES_TAB  gm_save_note();
+    if gm.win.tab == GM_ALBUM_TAB  album_close();
     gm.win.tab = tab;
     game_panel.capture = -1;
 }
@@ -245,6 +250,7 @@ gm_draw :: (target: *Overlay_Target, width: s32, height: s32) {
       case 1; draw_window_page(*gm.win, page, salt);
       case 2; draw_controls_page(*gm.win, page, salt);
       case 3; draw_play_page(*gm.win, page, salt);
+      case GM_ALBUM_TAB; draw_memory_album(page, salt);
       case;   gm_draw_notes(page, salt);
     }
 
@@ -269,14 +275,21 @@ gm_draw :: (target: *Overlay_Target, width: s32, height: s32) {
     }
     if esc && !menu_was_open && !menu_is_open() && game_panel.capture < 0  back = true;
     if pressed == .CLOSE  back = true;
-    if game_panel.close_menu { game_panel.close_menu = false; back = true; }   // a save state's Save or Load
+    // Play and Memory Album both select the slot through gm_apply_to_game.
+    if game_panel.state_action != .NONE {
+        state_request(game_panel.state_action);
+        game_panel.state_action = .NONE;
+        back = true;
+    }
 
+    // Closing frees the album's images. Don't record a draw using them
+    // in the presenter's command buffer, which hasn't been submitted yet.
+    if quit { overlay_quit_game(); return; }
+    if back { overlay_close_menu(); return; }
     #if OS == .WINDOWS     renderer_draw_over(target.rtv, width, height, draw_list, ui.time);
     else #if OS == .LINUX  renderer_draw_over(cast(VkImageView) target.view, cast(VkFormat) target.format, cast(VkCommandBuffer) target.command_buffer, width, height, draw_list, ui.time);
     else                   renderer_draw_over(target.texture, target.command_buffer, width, height, draw_list, ui.time);
     input_end_frame();
-    if quit       overlay_quit_game();
-    else if back  overlay_close_menu();
 }
 
 gm_status :: () -> string, string {

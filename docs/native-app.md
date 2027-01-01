@@ -402,7 +402,12 @@ the display does), the CRT beam simulator and its brightness
 goes), how its key works (held, or press to start and stop), the sound
 sped up or silent; the save state slot, with what the keys do. In the
 game's Esc window the same tab lists the ten slots with their times and
-Save and Load buttons (native-port.md "Fast-forward and save states").
+Save and Load buttons. The adjacent *Memory Album* tab in the game
+(`ui/desk/memory_album.jai`) shows those same slots as photos. Select one
+to enlarge it and see its local timestamp down to the second. The album
+asks before overwriting an occupied slot. Both tabs apply the chosen
+slot before queuing Save or Load, so the hotkeys follow that choice
+(native-port.md "Fast-forward and save states").
 *Controls* has a Hotkeys section (fast-forward, save and load state, the
 previous and next slot: one key box each, the same rules as the buttons'
 boxes) and a gamepad row for the stick click that fast-forwards. *Tokimeki Memorial*: the disc and

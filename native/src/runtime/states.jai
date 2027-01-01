@@ -117,25 +117,70 @@ state_slot_info :: (slot: s32) -> State_Slot_Info {
     if !ok  return info;
     defer file_close(*f);
     h: State_Header;
-    if !file_read(f, *h, size_of(State_Header))  return info;
+    read_ok, bytes := file_read(f, *h, size_of(State_Header));
+    if !read_ok || bytes != size_of(State_Header)  return info;
     if memcmp(h.magic.data, STATE_MAGIC.data, 8) != 0  return info;
     info.exists = true;
     info.saved_at = h.saved_at;
     return info;
 }
 
-// "12/3 21:40" in local time.
-state_time_text :: (filetime: u64) -> string {
+// For the Esc window's Memory Album. Like a load, check the actual
+// frame section before using it. A valid state can have no picture yet.
+State_Preview :: struct {
+    exists:   bool;
+    problem:  string;
+    saved_at: u64;
+    w, h:     s32;
+    rgba:     [] u8;   // temporary, copied by renderer_create_image
+}
+
+state_preview :: (slot: s32) -> State_Preview {
+    if !runtime.memcards.saves_dir.count  return .{problem = "No saves folder"};
+    path := state_path(slot);
+    data, ok := read_entire_file(path, log_errors = false);
+    if !ok {
+        if file_exists(path)  return .{exists = true, problem = "Can't read this state"};
+        return .{};
+    }
+    defer free(data);
+    found: Table(string, [] u8);
+    valid, problem := state_check(data, *found);
+    if !valid  return .{exists = true, problem = problem};
+    h := cast(*State_Header) data.data;
+    size := cast(*Frame_Size) section(*found, "frame_size").data;
+    frame := section(*found, "frame");
+    rgba := NewArray(frame.count, u8,, temp);
+    // capture_display stores BGRA. The blank display uses zero for black.
+    for i: 0..frame.count / 4 - 1 {
+        p := i * 4;
+        rgba[p] = frame[p + 2];
+        rgba[p + 1] = frame[p + 1];
+        rgba[p + 2] = frame[p];
+        rgba[p + 3] = 255;
+    }
+    return .{exists = true, saved_at = h.saved_at, w = size.w, h = size.h, rgba = rgba};
+}
+
+// "12/3 21:40" in local time, with the year and seconds on the enlargement.
+state_time_text :: (filetime: u64, full := false) -> string {
+    year, month, day, hour, minute: s64;
     #if OS == .WINDOWS {
         utc, local: SYSTEMTIME_;
         ft := filetime;
         if !FileTimeToSystemTime_(*ft, *utc) || !SystemTimeToTzSpecificLocalTime_(null, *utc, *local)  return "";
-        return tprint("%/% %:%", local.month, local.day, local.hour, formatInt(local.minute, minimum_digits = 2));
+        year, month, day, hour, minute = local.year, local.month, local.day, local.hour, local.minute;
     } else {
-        ok, year, month, day, hour, minute := filetime_to_local(filetime);   // platform/win32_posix.jai
+        ok: bool;
+        ok, year, month, day, hour, minute = filetime_to_local(filetime);   // platform/win32_posix.jai
         if !ok  return "";
-        return tprint("%/% %:%", month, day, hour, formatInt(minute, minimum_digits = 2));
     }
+    mm := formatInt(minute, minimum_digits = 2);
+    if full {
+        ss := formatInt((filetime / 10_000_000) % 60, minimum_digits = 2);
+        return tprint("%/%/%  %:%:%", month, day, year, hour, mm, ss);
+    }
+    return tprint("%/% %:%", month, day, hour, mm);
 }
 
 // The game thread, at the end of every VSync (hle_vsync): do what was asked.
@@ -288,19 +333,16 @@ state_save :: (t: *Tk, slot: s32) -> bool, string {
     return true, "";
 }
 
-state_load :: (t: *Tk, slot: s32) -> bool, string {
-    r := *runtime;
-    data, ok := read_entire_file(state_path(slot), log_errors = false);
-    if !ok  return false, "Empty";
-    defer free(data);
+// Check the file once before either displaying its frame or restoring it.
+// Section views borrow the caller's file buffer. No runtime state is changed.
+state_check :: (data: string, found: *Table(string, [] u8)) -> bool, string {
     if data.count < size_of(State_Header)  return false, "Damaged";
     h := cast(*State_Header) data.data;
     if memcmp(h.magic.data, STATE_MAGIC.data, 8) != 0 || h.version != STATE_VERSION  return false, "Made by another version";
-    hash := r.game.code_hash;
+    hash := runtime.game.code_hash;
     if hash.count > h.code_hash.count || memcmp(h.code_hash.data, hash.data, hash.count) != 0  return false, "Made with another build of the game";
 
     // The sections, by name.
-    found: Table(string, [] u8);
     found.allocator = temp;
     pos := size_of(State_Header);
     for 1..h.sections {
@@ -311,11 +353,11 @@ state_load :: (t: *Tk, slot: s32) -> bool, string {
         while name.count < SECTION_NAME && name.data[name.count]  name.count += 1;
         count := (cast(*u64) (data.data + pos + SECTION_NAME)).*;
         pos += SECTION_NAME + 8;
-        if cast(s64) count > data.count - pos  return false, "Damaged";
+        if count > cast(u64) (data.count - pos)  return false, "Damaged";
         bytes: [] u8;
         bytes.data = data.data + pos;
         bytes.count = cast(s64) count;
-        table_set(*found, copy_string(name,, temp), bytes);
+        table_set(found, copy_string(name,, temp), bytes);
         pos += cast(s64) count;
     }
     // Every fixed-size section at its size (else the runtime's layouts changed).
@@ -328,16 +370,32 @@ state_load :: (t: *Tk, slot: s32) -> bool, string {
         .{"frame_size", size_of(Frame_Size)},
     ];
     for fixed {
-        there, s := table_find(*found, it.name);
+        there, s := table_find(found, it.name);
         if !there || s.count != it.size  return false, "Made by another version";
     }
-    for name: string.["mdec_out", "cd_fifo", "frame"]  if !table_contains(*found, name)  return false, "Made by another version";
-    get :: (name: string) -> [] u8 #expand { return section(*found, name); }
+    for name: string.["mdec_out", "cd_fifo", "frame"]  if !table_contains(found, name)  return false, "Made by another version";
+    get :: (name: string) -> [] u8 #expand { return section(found, name); }
     size := cast(*Frame_Size) get("frame_size").data;
     if size.w < 0 || size.h < 0 || size.w > FRAME_MAX_W || size.h > FRAME_MAX_H || get("frame").count != size.w * size.h * 4  return false, "Damaged";
 
     tk := cast(*Tk_State) get("tk").data;
     if h.resume_pc != tk.r[31]  return false, "Damaged";
+
+    return true, "";
+}
+
+state_load :: (t: *Tk, slot: s32) -> bool, string {
+    r := *runtime;
+    data, ok := read_entire_file(state_path(slot), log_errors = false);
+    if !ok  return false, "Empty";
+    defer free(data);
+    found: Table(string, [] u8);
+    valid, problem := state_check(data, *found);
+    if !valid  return false, problem;
+    h := cast(*State_Header) data.data;
+    get :: (name: string) -> [] u8 #expand { return section(*found, name); }
+    size := cast(*Frame_Size) get("frame_size").data;
+    tk := cast(*Tk_State) get("tk").data;
 
     // Everything checked: the game becomes the state.
     t.r = tk.r; t.hi = tk.hi; t.lo = tk.lo; t.overlay = tk.overlay;
