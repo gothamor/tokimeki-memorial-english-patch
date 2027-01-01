@@ -1,5 +1,5 @@
-# The Python patcher's tests on GitHub's own machines, on every push and pull
-# request. No disc there: the tests that need it skip themselves, and
+# The Python patcher's tests on GitHub's own machines for the owner's pushes
+# and pull requests. No disc there: the tests that need it skip themselves, and
 # test_bundle.py still fails if app/data/english.tkp is stale.
 #
 # The Windows app needs the Jai compiler, which GitHub's machines don't have:
@@ -16,12 +16,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.actor_id }}-${{ github.triggering_actor }}
   cancel-in-progress: true
 
 jobs:
   python:
     name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    if: github.actor == 'gothamor' && github.triggering_actor == 'gothamor' && github.actor_id == '339028930'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:

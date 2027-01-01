@@ -33,12 +33,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: release-${{ github.actor_id }}-${{ github.triggering_actor }}
   cancel-in-progress: false
 
+# Check both the original account and the person requesting a rerun on
+# every job. A single job can be retried without running prepare again.
 jobs:
   prepare:
     name: Version and Python tests
+    if: github.actor == 'gothamor' && github.triggering_actor == 'gothamor' && github.actor_id == '339028930'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -104,7 +107,9 @@ jobs:
   windows:
     name: Windows x64 (self-hosted, Jai)
     needs: prepare
-    if: needs.prepare.outputs.windows == 'true'
+    if: >-
+      github.actor == 'gothamor' && github.triggering_actor == 'gothamor' && github.actor_id == '339028930' &&
+      needs.prepare.outputs.windows == 'true'
     runs-on: [self-hosted, Windows, X64, jai]
     timeout-minutes: 45
     steps:
@@ -131,7 +136,9 @@ jobs:
   macos:
     name: macOS ${{ matrix.arch }} (self-hosted, Jai)
     needs: prepare
-    if: needs.prepare.outputs.macos == 'true'
+    if: >-
+      github.actor == 'gothamor' && github.triggering_actor == 'gothamor' && github.actor_id == '339028930' &&
+      needs.prepare.outputs.macos == 'true'
     runs-on: [self-hosted, macOS, ARM64, jai]
     timeout-minutes: 60
     strategy:
@@ -160,7 +167,9 @@ jobs:
   linux:
     name: Linux x86-64 (self-hosted, Jai)
     needs: prepare
-    if: needs.prepare.outputs.linux == 'true'
+    if: >-
+      github.actor == 'gothamor' && github.triggering_actor == 'gothamor' && github.actor_id == '339028930' &&
+      needs.prepare.outputs.linux == 'true'
     runs-on: [self-hosted, Linux, X64, jai]
     timeout-minutes: 45
     steps:
@@ -182,6 +191,7 @@ jobs:
   package:
     name: Verify packages and build update.ini
     needs: [prepare, windows, macos, linux]
+    if: github.actor == 'gothamor' && github.triggering_actor == 'gothamor' && github.actor_id == '339028930'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -212,7 +222,9 @@ jobs:
   release:
     name: Draft the GitHub release
     needs: [prepare, package]
-    if: needs.prepare.outputs.tag != ''
+    if: >-
+      github.actor == 'gothamor' && github.triggering_actor == 'gothamor' && github.actor_id == '339028930' &&
+      needs.prepare.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

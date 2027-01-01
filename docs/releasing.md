@@ -11,9 +11,15 @@ Open [Actions ▸ Release ▸ Run workflow](https://github.com/gothamor/tokimeki
 Only drafts require every platform. A full test runs the same packaging checks.
 No workflow publishes a release.
 
+Only `gothamor` (GitHub account ID `339028930`) can start jobs in these
+versions of CI and Release. Each job checks the original actor and the
+person requesting a rerun, including retries of individual jobs. A run
+from another account may appear in Actions with its jobs skipped.
+After a login rename, update both workflows before the next build.
+
 | File | What it does |
 |---|---|
-| `.github/workflows/ci.yml` | Every push and pull request, on GitHub's machines: `python -m unittest discover tests` on Python 3.8 (Ubuntu 22.04) and the latest 3.x on Ubuntu, Windows and macOS, then `python -m tokipatch --help`. There's no disc there: the disc tests skip, and `test_bundle.py` still fails if `app/data/english.tkp` is stale. |
+| `.github/workflows/ci.yml` | Owner pushes and pull requests run `python -m unittest discover tests` on GitHub-hosted Python 3.8 (Ubuntu 22.04) and the latest 3.x on Ubuntu, Windows and macOS, then `python -m tokipatch --help`. Disc tests skip. `test_bundle.py` still fails if `app/data/english.tkp` is stale. |
 | `.github/workflows/release.yml` | A pushed `v*` tag, or run by hand: checks the tag against `APP_VERSION`, runs the Python tests, builds and tests the app on the self-hosted runners (Windows x64; macOS arm64 and x86_64 on one Mac; Linux x86-64), then optionally drafts a release. |
 | `.github/release-notes/vX.Y.md` | A version's release notes, when written (`v1.0.md`); otherwise `.github/release-notes.md`, the general ones. `{{VERSION}}` is filled in; the checksums and GitHub's list of changes are added after it. |
 | `tools/release/build_windows.ps1` | The Windows build the workflow runs, and the same by hand. |
@@ -167,7 +173,9 @@ notes say.
    set to **Require approval for all external contributors**. Review changes
    to workflows and scripts before approving them. Only run trusted refs on
    these machines. Use isolated accounts or machines with limited access.
-   CI for pull requests uses GitHub-hosted runners.
+   The owner checks live in the workflow files. A pull request can change
+   them or add another workflow, and older refs can lack the checks.
+   Review the code before approving a run, merging or tagging it.
 
 Check [runner status](https://github.com/gothamor/tokimeki-memorial-english-patch/settings/actions/runners)
 before a run. Services should show as idle when the machines are awake.
