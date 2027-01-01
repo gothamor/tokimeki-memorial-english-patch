@@ -10,11 +10,11 @@
 //   TokimekiPatcher.exe --update [--check-only]
 //                       check for a newer version and install it, without
 //                       the window (Control Panel ▸ Updates; update/update.jai)
-//   TokimekiPatcher.exe --play <game.cue> [--bundle built-in|FILE] [--bundle-sha256 HASH] [--settings FILE] [--hidden] [--mute] [--screenshots DIR] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s|author] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR]
+//   TokimekiPatcher.exe --play <game.cue> [--bundle built-in|FILE] [--bundle-sha256 HASH] [--settings FILE] [--hidden] [--mute] [--screenshots DIR] [--crt off|trinitron|tv|pvm|pal|portable|rf|aged|1084s|author] [--crt-tweaks TV.KEY=VALUE,...] [--out DIR] [--saves DIR] [--load-slot N]
 //                       the native game in its own window (the launcher
 //                       starts this once game.dll is built; native/)
 //   TokimekiPatcher.exe --screenshot out.png [--screen split|select|ready|patching|done|failed|
-//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game|native-translations|native-closed|morph-open|morph-close|morph-patch|morph-patch-close|fade-ready|leave-desk]
+//                       native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-game|native-album|native-translations|native-closed|morph-open|morph-close|morph-patch|morph-patch-close|fade-ready|leave-desk]
 //                       [--size 900x680] [--dpi 144] [--time 1.5] [--disc game.cue] [--hover left|right|crt[:NAME]|tv:NAME]
 //
 // The screenshot mode renders one frame offscreen and saves it, for checking
@@ -327,12 +327,21 @@ play_mode :: (args: [] string) -> s32 {
     source, fingerprint: string;
     out := default_build_dir();
     saves := default_saves_dir();
+    load_slot: s32;
     i := 3;
     while i < args.count {
         a := args[i];
         // Tests: never shown, silent (tools/emu's harness; tkn play's flags).
         if a == "--hidden" { runtime.screen.hidden = true; i += 1; continue; }
         if a == "--mute"   { audio_out.muted = true; i += 1; continue; }
+        if a == "--load-slot" {
+            if i + 1 >= args.count  return 2;
+            slot, ok, rest := string_to_int(args[i + 1]);
+            if !ok || rest.count || slot < 1 || slot > STATE_SLOTS  return 2;
+            load_slot = cast(s32) slot;
+            i += 2;
+            continue;
+        }
         if i + 1 >= args.count  break;
         if a == "--crt" {
             preset, found := crt_preset_from_name(args[i + 1]);
@@ -360,7 +369,7 @@ play_mode :: (args: [] string) -> s32 {
         i += 2;
     }
     game_menu_install();   // Esc: Game Properties over the game, in the desk's look
-    return play_built_game(disc, out, saves, source, fingerprint);
+    return play_built_game(disc, out, saves, source, fingerprint, load_slot);
 }
 
 fatal :: (message: string) {
@@ -573,6 +582,11 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         native_fake(.CURRENT);
         native_go(.PLAY);
         open_explorer(.COMPUTER);
+      case "native-album";
+        if disc_arg.count { nat_pick_path(disc_arg); native_wait_for_tasks(); }
+        if output_arg.count  nat.saves_dir = output_arg;
+        if nat.has_check  native_go(ifx nat.state == .CURRENT then Native_Screen.PLAY else .BUILD);
+        desk_do(.ALBUM);
       case "native-saves";
         // The Save Viewer on a card file (--output; else the user's card 1,
         // only read). --hover picks the page: profile, stats, girls, raw,
@@ -724,12 +738,16 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
             settle += dt;
         }
     }
-    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-explorer" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-translations" || screen_name == "native-sounds" || screen_name == "native-about" {
+    if screen_name == "native-music" || screen_name == "native-display" || screen_name == "native-explorer" || screen_name == "native-album" || screen_name == "native-saves" || screen_name == "native-pictures" || screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-translations" || screen_name == "native-sounds" || screen_name == "native-about" {
         // In front of the launcher's window, which the desktop puts up first.
         kind := Win_Kind.DISPLAY;
         if screen_name == "native-music"  kind = .MUSIC;
         if screen_name == "native-explorer"  kind = .EXPLORER;
         if screen_name == "native-saves"  kind = .SAVES_VIEWER;
+        if screen_name == "native-album" {
+            kind = .ALBUM;
+            while album_task { album_poll(); sleep_milliseconds(2); }
+        }
         if screen_name == "native-game" || screen_name == "native-updates" || screen_name == "native-translations" || screen_name == "native-sounds"  kind = .PANEL;
         if screen_name == "native-about"  kind = .ABOUT;
         if screen_name == "native-pictures" {
@@ -746,7 +764,7 @@ take_screenshot :: (path: string, screen_name: string, size_text: string, dpi: u
         }
         w := desk_find_kind(kind);
         if w { desk_raise(w); desk.focus = w.id; }
-        if screen_name == "native-translations"  spring_snap(*app.hand_alpha, 0);
+        if screen_name == "native-album" || screen_name == "native-translations"  spring_snap(*app.hand_alpha, 0);
         // native-music/native-pictures --hover ...:menu (or menu): the right-click menu
         // of the selected track or picture (the fourth thumbnail).
         if w && (kind == .MUSIC || kind == .IMAGE_VIEWER) && (hover_side == "menu" || ends_with(hover_side, ":menu")) {

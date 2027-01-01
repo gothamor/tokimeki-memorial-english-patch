@@ -803,7 +803,6 @@ draw_controls_page :: (w: *Desk_Win, page: Rect, salt: u64) {
 
 FF_SPEED_TITLES :: string.["2 times as fast", "3 times as fast", "4 times as fast", "6 times as fast", "8 times as fast", "As fast as it goes"];
 FF_MODE_TITLES  :: string.["While the key is held", "Press to start, press to stop"];
-STATE_SLOT_TITLES :: string.["Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5", "Slot 6", "Slot 7", "Slot 8", "Slot 9", "Slot 10"];
 
 // A hotkey's key for a sentence ("Tab", or "no key").
 hotkey_words :: (gs: *Game_Settings, h: Hotkey) -> string {
@@ -811,7 +810,7 @@ hotkey_words :: (gs: *Game_Settings, h: Hotkey) -> string {
     return ifx vk then key_name(vk) else "(no key)";
 }
 
-// Fast-forward and save states: what the PC adds to the game.
+// The Play page controls fast-forward. Memory Album owns save states.
 draw_play_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     S := ui_scale();
     style := Text_Style.{font = .BOLD, size = 12.5 * S, color = Desk.ink};
@@ -840,49 +839,4 @@ draw_play_page :: (w: *Desk_Win, page: Rect, salt: u64) {
     y += 30 * S;
     pad := ifx gs.pad_ff then tprint(", and so does a gamepad's %", ifx gs.pad_ff == 1 then "left stick click" else "right stick click") else "";
     desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, tprint("% fast-forwards%. ▶▶ shows at the top right while it runs; as fast as it goes, there's no sound.", hotkey_words(gs, .FAST_FORWARD), pad));
-    y += 14 * S;
-
-    desk_heading("SAVE STATES", x, y, right);
-    y += 24 * S;
-    if desk_in_game {
-        // In the game: every slot, and Save or Load there (done as the
-        // window closes, at the paused frame).
-        // Two columns of five.
-        rh := 27 * S;
-        bw := 50 * S;
-        col_w := (inner_w - 12 * S) / 2;
-        for info, i: state_slots() {
-            n := cast(s32) i + 1;
-            cx := x + (i / 5) * (col_w + 12 * S);
-            ry := y + (i % 5) * rh;
-            current := n == gs.state_slot;
-            if current  draw_rect(.{cx, ry, col_w, rh - 2 * S}, rgb(0xFFF0F6), 4 * S);
-            draw_text(tprint("%", n), cx + 8 * S, ry + (rh - 2 * S - text_line_height(style)) / 2, style);
-            when_text := ifx info.exists then state_time_text(info.saved_at) else "Empty";
-            draw_text(when_text, cx + 32 * S, ry + (rh - 2 * S - text_line_height(soft)) / 2, soft);
-            salt_n := tprint("slot%", n);
-            if button("Save", .{cx + col_w - 2 * bw - 6 * S, ry + 1 * S, bw, rh - 4 * S}, .GEL_SMALL, salt_n) {
-                gs.state_slot = n;
-                game_panel.state_action = .SAVE;
-            }
-            if button("Load", .{cx + col_w - bw - 2 * S, ry + 1 * S, bw, rh - 4 * S}, .GEL_SMALL, salt_n, enabled = info.exists) {
-                gs.state_slot = n;
-                game_panel.state_action = .LOAD;
-            }
-        }
-        y += 5 * rh + 8 * S;
-        desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, tprint("% saves, % loads, % and % change the slot while you play.",
-                    hotkey_words(gs, .SAVE_STATE), hotkey_words(gs, .LOAD_STATE), hotkey_words(gs, .PREV_SLOT), hotkey_words(gs, .NEXT_SLOT)));
-        return;
-    }
-    draw_text("Slot:", x + 8 * S, y + 6 * S, style);
-    pick = desk_dropdown(.{x + label_w, y, min(140 * S, field_w), 28 * S}, STATE_SLOT_TITLES, clamp(gs.state_slot - 1, 0, STATE_SLOTS - 1), hash_id("slot", salt));
-    if pick >= 0  gs.state_slot = cast(s32) pick + 1;
-    y += 38 * S;
-    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, tprint("% keeps the game exactly as it is in the slot, % brings it back, % and % change the slot.",
-                hotkey_words(gs, .SAVE_STATE), hotkey_words(gs, .LOAD_STATE), hotkey_words(gs, .PREV_SLOT), hotkey_words(gs, .NEXT_SLOT)));
-    y += 6 * S;
-    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, "States are apart from the memory card: loading one never changes your saves. They're kept beside the card, and only fit the build of the game they were made with: after the game is built again, older states may not load.");
-    y += 14 * S;
-    desk_paragraph(x + 8 * S, *y, inner_w - 8 * S, soft, "The keys can be changed on the Controls tab, under Hotkeys.");
 }

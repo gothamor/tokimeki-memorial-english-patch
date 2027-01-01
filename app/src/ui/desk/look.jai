@@ -58,7 +58,7 @@ lerp_rect :: (a: Rect, b: Rect, t: float) -> Rect {
 }
 
 Icon_Kind :: enum u8 { CDROM; APP; FOLDER; FOLDER_TEAL; IMAGE; TEXT; MUSIC; MAIL; TRASH; TRASH_FULL; CARD; DISC; WEB; POWER; MONITOR; FLOPPY; COMPUTER; FILE; CONTROL; HELP; RUN; FIND; CALC; GAME; CLOCK; SOUND; MOUSE; KEYS; GAMEPAD;
-                       BACK; UP; CUT; COPY; PASTE; DELETE; IMAGE_VIEWER; INSTALL; }
+                       BACK; UP; CUT; COPY; PASTE; DELETE; IMAGE_VIEWER; INSTALL; ALBUM; }
 
 // --- The desktop ---
 
@@ -170,6 +170,20 @@ draw_icon_glyph :: (kind: Icon_Kind, cx: float, gy: float, size: float) {
             draw_circle(lx, ly, r, rgb(0xDDF2FF, 0.55), border = 2.5 * u, border_color = rgb(0x34495C));
             draw_shape(.ELLIPSE, .{lx - r * 0.55, ly - r * 0.65, r * 0.7, r * 0.45}, .{fill = rgb(0xFFFFFF, 0.8), rotation = -0.6});
         }
+      case .ALBUM;
+        // Pink ring binder with a heart on the cover.
+        cover := Rect.{gx + 4 * u, gy + 1 * u, 25 * u, 29 * u};
+        draw_shadow(cover, 3 * u, 3 * u, rgb(0x622544, 0.35), u);
+        draw_rect(cover, rgb(0xA53665), 3 * u);
+        draw_rect(inset(cover, u), rgb(0xFFF8E8), 2 * u);
+        cover.h -= 3 * u;
+        draw_rect(cover, rgb(0xFFA7C5), 2 * u, fill_bottom = rgb(0xE6558E), border = u, border_color = rgb(0xA53665));
+        draw_rect(.{gx + 10 * u, gy + 2 * u, u, 24 * u}, rgb(0xB94474));
+        for i: 0..2 {
+            ring := Rect.{gx + u, gy + (5 + 8 * i) * u, 7 * u, 3 * u};
+            draw_rect(ring, rgb(0xE5FBFF), 1.5 * u, border = 0.7 * u, border_color = rgb(0x52617D));
+        }
+        draw_heart_small(gx + 19.5 * u, gy + 14 * u, 6 * u, rgb(0xFFF7FB));
       case .MUSIC;
         // The Music Player: a CD behind a blue glass ball like its Play
         // button, with a white pair of beamed notes on the ball.

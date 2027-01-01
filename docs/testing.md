@@ -929,6 +929,8 @@ the press by itself (the frame count is part of the state).
 resulting `native/tests/state_preview_test` executable. It writes a synthetic
 state under `native/.build/test/preview`, checks its pixel order and stride,
 and exercises missing, truncated, oversized-section and wrong-build cases.
+It also checks desktop preview without a running game and startup restore
+of the return address, pixels, RAM and active slot.
 
 For a live check use the launcher's `--play` with scratch `--saves` and
 `--settings` paths. On Linux use the private session below. Save with F2,
@@ -936,9 +938,34 @@ change slots with F7 and save a different scene. In Esc → Memory Album,
 check the pictures, local timestamps and the enlarged selection. Browse
 another slot, leave with Esc and verify F3 still loads the active slot.
 Save to an empty slot, reopen, cancel an overwrite and check the file
-is unchanged. Confirm a replacement and load it from Play. Check the
-reverse direction too. Switch tabs and close directly from the album
-while it has photos to exercise texture cleanup.
+is unchanged. Confirm a replacement and load it from Memory Album.
+Check Play only contains fast-forward settings. Switch tabs and close
+directly from the album while it has photos to exercise texture cleanup.
+
+On the desktop, open Memory Album and check that empty and damaged slots
+have Load disabled. Load a compatible photo, advance, save to a different
+slot, quit and check the open album refreshes. For layout checks, use
+`--screenshot album.png --screen native-album --disc game.cue --output SAVES`
+with the same scratch folder as `--saves`. Try long bindings in Controls
+and check the shortcuts stay above the photos.
+
+Windows x64 (2027-01-01), release launcher built with `jai app/build.jai`.
+Ran `app/build/TokimekiPatcher.exe --play` hidden and muted with scratch
+settings and saves. F2 created slot 01. Esc, a click on Memory Album and
+F10 showed its thumbnail, enlarged picture, local time and nine empty
+slots at 1340×1005. Load and overwrite were outside this check. Rebuild
+the launcher after menu changes. Rebuilding `tkn` or `game.dll` alone
+leaves the launcher's Esc menu unchanged.
+
+Windows x64 follow-up with the desktop album. An offscreen test driver
+double-clicked the desktop icon, tried empty slot 02 and damaged slot 06,
+then used Load on 08. The hidden, muted release game resumed at frame
+1369. F7 and F2 saved slot 09 at frame 1505. Checked the Esc album at
+1340×1005 and the refreshed desktop album after quit. The release launcher
+also rendered the desktop album at 96 and 144 DPI with Backspace, Page Down,
+Page Up and an unbound key. Checked the minimum 720×640 layout at 96 DPI.
+Used isolated saves and synthetic input. Physical clicks, overwriting
+a state and the new desktop path on macOS and Linux remain untested.
 
 ### First meetings (G_APPEAR.BIN, 2026-10-08)
 

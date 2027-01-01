@@ -424,6 +424,7 @@ open_window_lines :: (b: *String_Builder) {
           case .PHOTO; #through;
           case .TRASH; #through;
           case .DISPLAY; #through;
+          case .ALBUM; #through;
           case .MUSIC; #through;
           case .IMAGE_VIEWER; #through;
           case .CONTROL; #through;

@@ -31,28 +31,26 @@ Game_Build_State :: enum u8 {
 // rebuilt); macOS and Linux read the hash file the build writes beside
 // game.dylib/game.so
 // (dlclose may leave a library loaded).
-game_build_state :: (vd: *Virtual_Disc, build_dir: string) -> Game_Build_State, problem: string {
-    expected, problem := expected_code_hash(vd, HOOKS_TXT);
-    if problem  return .MISSING, problem;
+game_build_state :: (expected: string, build_dir: string) -> Game_Build_State {
     dll := tprint("%/%", build_dir, GAME_LIBRARY);
-    if os_path_kind(dll) != .FILE  return .MISSING, "";
+    if os_path_kind(dll) != .FILE  return .MISSING;
     #if OS == .WINDOWS {
         game, ok := load_game_dll(dll);
-        if !ok  return .OUT_OF_DATE, "";
-        library_close(game.handle);
+        if !ok  return .OUT_OF_DATE;
+        defer library_close(game.handle);
         hash := game.code_hash;
     } else {
         hash, ok := read_entire_file(tprint("%/%", build_dir, GAME_HASH_FILE),, temp);
-        if !ok  return .OUT_OF_DATE, "";
+        if !ok  return .OUT_OF_DATE;
         hash = trim(hash);
     }
-    return ifx hash == expected then Game_Build_State.CURRENT else .OUT_OF_DATE, "";
+    return ifx hash == expected then Game_Build_State.CURRENT else .OUT_OF_DATE;
 }
 
 // The launcher's play mode: the disc's game.dll must be current (the
 // launcher builds it first). Messages go to stdout, which the launcher
 // points at default_play_log(); returns only on an error (the exit code).
-play_built_game :: (disc_path: string, build_dir: string, saves_dir: string, source := "", fingerprint := "") -> s32 {
+play_built_game :: (disc_path: string, build_dir: string, saves_dir: string, source := "", fingerprint := "", load_slot: s32 = 0) -> s32 {
     bundle: Bundle;
     bundle_ok: bool;
     bundle_error: string;
@@ -78,6 +76,10 @@ play_built_game :: (disc_path: string, build_dir: string, saves_dir: string, sou
     print("%: % modules, % hooks\nMemory cards: %\n", GAME_LIBRARY, game.module_count, game.hook_names.count, saves_dir);
     init_ok, init_error := runtime_init(*vd, *game);
     if !init_ok { print("%\n", init_error); return 1; }
-    runtime_play();   // ends the process
+    if load_slot {
+        loaded, problem := state_resume(load_slot);
+        if !loaded { print("Couldn't load slot %: %\n", load_slot, problem); return 1; }
+    }
+    runtime_play(ifx load_slot then runtime.tk.r[31] else 0);   // ends the process
     return 0;
 }

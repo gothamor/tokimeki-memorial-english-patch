@@ -92,23 +92,13 @@ state_poll :: () {
     unlock(*states.lock);
 }
 
-state_path :: (slot: s32) -> string {
-    return tprint("%/states/slot_%.tks", runtime.memcards.saves_dir, slot);
+state_path :: (slot: s32) -> string { return state_path(slot, runtime.memcards.saves_dir); }
+
+state_path :: (slot: s32, saves_dir: string) -> string {
+    return tprint("%/states/slot_%.tks", saves_dir, slot);
 }
 
 State_Slot_Info :: struct { exists: bool; saved_at: u64; }
-
-// Every slot, read again at most twice a second (the Esc window's list).
-state_slots :: () -> [] State_Slot_Info {
-    now := seconds_since_init();
-    if now - slots_read_at > 0.5 || slots_read_at == 0 {
-        for 1..STATE_SLOTS  slots_cache[it - 1] = state_slot_info(cast(s32) it);
-        slots_read_at = now;
-    }
-    return slots_cache;
-}
-slots_cache: [STATE_SLOTS] State_Slot_Info;
-slots_read_at: float64;
 
 state_slot_info :: (slot: s32) -> State_Slot_Info {
     info: State_Slot_Info;
@@ -125,7 +115,7 @@ state_slot_info :: (slot: s32) -> State_Slot_Info {
     return info;
 }
 
-// For the Esc window's Memory Album. Like a load, check the actual
+// For both Memory Albums. Like a load, check the actual
 // frame section before using it. A valid state can have no picture yet.
 State_Preview :: struct {
     exists:   bool;
@@ -136,8 +126,13 @@ State_Preview :: struct {
 }
 
 state_preview :: (slot: s32) -> State_Preview {
-    if !runtime.memcards.saves_dir.count  return .{problem = "No saves folder"};
-    path := state_path(slot);
+    return state_preview_at(slot, runtime.memcards.saves_dir, runtime.game.code_hash);
+}
+
+// Desktop previews use the checked disc's expected build, without a running game.
+state_preview_at :: (slot: s32, saves_dir: string, code_hash: string) -> State_Preview {
+    if !saves_dir.count  return .{problem = "No saves folder"};
+    path := state_path(slot, saves_dir);
     data, ok := read_entire_file(path, log_errors = false);
     if !ok {
         if file_exists(path)  return .{exists = true, problem = "Can't read this state"};
@@ -145,7 +140,7 @@ state_preview :: (slot: s32) -> State_Preview {
     }
     defer free(data);
     found: Table(string, [] u8);
-    valid, problem := state_check(data, *found);
+    valid, problem := state_check(data, *found, code_hash);
     if !valid  return .{exists = true, problem = problem};
     h := cast(*State_Header) data.data;
     size := cast(*Frame_Size) section(*found, "frame_size").data;
@@ -209,6 +204,17 @@ state_point :: (t: *Tk) {
     runtime.ctx.stack_trace = *state_root_trace;
     runtime_start(t.r[31]);
     ExitThread_(0);
+}
+
+// Restore before the first game thread starts. A failed resume must never
+// silently boot a new game or change the player's active slot.
+state_resume :: (slot: s32) -> bool, string {
+    if slot < 1 || slot > STATE_SLOTS  return false, "Invalid save slot";
+    ok, problem := state_load(*runtime.tk, slot);
+    if !ok  return false, problem;
+    game_settings.state_slot = slot;
+    game_settings_save();
+    return true, "";
 }
 
 #scope_file
@@ -335,11 +341,11 @@ state_save :: (t: *Tk, slot: s32) -> bool, string {
 
 // Check the file once before either displaying its frame or restoring it.
 // Section views borrow the caller's file buffer. No runtime state is changed.
-state_check :: (data: string, found: *Table(string, [] u8)) -> bool, string {
+state_check :: (data: string, found: *Table(string, [] u8), hash: string) -> bool, string {
     if data.count < size_of(State_Header)  return false, "Damaged";
     h := cast(*State_Header) data.data;
     if memcmp(h.magic.data, STATE_MAGIC.data, 8) != 0 || h.version != STATE_VERSION  return false, "Made by another version";
-    hash := runtime.game.code_hash;
+    if !hash.count  return false, "Choose the game disc first";
     if hash.count > h.code_hash.count || memcmp(h.code_hash.data, hash.data, hash.count) != 0  return false, "Made with another build of the game";
 
     // The sections, by name.
@@ -379,7 +385,7 @@ state_check :: (data: string, found: *Table(string, [] u8)) -> bool, string {
     if size.w < 0 || size.h < 0 || size.w > FRAME_MAX_W || size.h > FRAME_MAX_H || get("frame").count != size.w * size.h * 4  return false, "Damaged";
 
     tk := cast(*Tk_State) get("tk").data;
-    if h.resume_pc != tk.r[31]  return false, "Damaged";
+    if !h.resume_pc || h.resume_pc != tk.r[31]  return false, "Damaged";
 
     return true, "";
 }
@@ -390,7 +396,7 @@ state_load :: (t: *Tk, slot: s32) -> bool, string {
     if !ok  return false, "Empty";
     defer free(data);
     found: Table(string, [] u8);
-    valid, problem := state_check(data, *found);
+    valid, problem := state_check(data, *found, r.game.code_hash);
     if !valid  return false, problem;
     h := cast(*State_Header) data.data;
     get :: (name: string) -> [] u8 #expand { return section(*found, name); }

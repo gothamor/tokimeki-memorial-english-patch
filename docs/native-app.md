@@ -400,14 +400,17 @@ the display does), the CRT beam simulator and its brightness
 (native-port.md "Frame pacing", "CRT beam simulator"). *Play* (2026-12-03,
 `draw_play_page`): fast-forward's speed (2 to 8 times, or as fast as it
 goes), how its key works (held, or press to start and stop), the sound
-sped up or silent; the save state slot, with what the keys do. In the
-game's Esc window the same tab lists the ten slots with their times and
-Save and Load buttons. The adjacent *Memory Album* tab in the game
-(`ui/desk/memory_album.jai`) shows those same slots as photos. Select one
-to enlarge it and see its local timestamp down to the second. The album
-asks before overwriting an occupied slot. Both tabs apply the chosen
-slot before queuing Save or Load, so the hotkeys follow that choice
+sped up or silent.
+
+*Memory Album* (`ui/desk/memory_album.jai`) is available on the desktop,
+in Start → Programs and in the game's Esc window. Select one of ten photos
+to enlarge it and see its local timestamp down to the second. The active
+slot and four shortcuts reflect the current settings. Browsing leaves the
+hotkey slot alone. In the game, Save asks before overwriting an occupied
+slot. Save and Load apply the chosen slot before queuing the action.
+Desktop Load starts the native game directly from the selected state
 (native-port.md "Fast-forward and save states").
+
 *Controls* has a Hotkeys section (fast-forward, save and load state, the
 previous and next slot: one key box each, the same rules as the buttons'
 boxes) and a gamepad row for the stick click that fast-forwards. *Tokimeki Memorial*: the disc and
@@ -1683,9 +1686,11 @@ dropped on the exe), `--install [--desktop-shortcut] [--quiet]` and
 ("Updates"), plus developer flags:
 - `--timing`: startup phases and frame times;
 - `--test-device-lost`: simulates a lost graphics device after 1.5 s, to test the recovery;
-- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-explorer|native-saves|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
+- `--screenshot out.png --screen split|select|ready|patching|done|failed|error|run|petals|native-select|native-build|native-update|native-building|native-play|native-playing|native-failed|native-music|native-display|native-explorer|native-saves|native-album|native-pictures|native-game|native-closed [--disc cue] [--output dir] [--dpi 144] [--size 960x720] [--time 2] [--hover left|right]`
   (`native-explorer` opens My Computer. `native-display` opens Display Properties
   on Background, or on Screen Saver with `--hover saver`.
+  `native-album` opens Memory Album and waits for previews. Use
+  `--disc game.cue --output SAVES` with the folder containing `states/`.
   `native-closed` is the desktop after the launcher is closed, `--hover reopen` with it opened again from ときめき.exe;
   `morph-open`, `morph-close`, `morph-patch` and `morph-patch-close` show the PC side or the patcher's side opening from the split screen (their morphs) and going back, `fade-ready` the patcher's crossfade from Choose to Ready, and `leave-desk` the desktop with windows open fading as the patcher's side opens, `--hover SECONDS` after the switch;
   `native-play` and `native-game`, Control Panel ▸ Game, take `--hover crt[:NAME]` to open the TV drop-down, on that TV, or `tv:NAME` to show it closed; `native-game` takes `tab:NAME` for the CRT settings tab on that TV, with its Live Preview, `tab:NAME:adjust` with three settings changed and the list scrolled to the mask, `tab:NAME:signal` with the Connection drop-down open, `tab:NAME:window`, `tab:NAME:full` or `tab:NAME:test` for the preview's size or test card, `tab:NAME:apart` with the preview pulled away (the link stretched), `tab:NAME:part` pulled past its reach 1.5 s in (`--time 1.6`: the link parting), `tab:NAME:far` far away (no link) and Game Properties moved 1.5 s in (the preview stays), `tab:NAME:move` docked and Game Properties moved 1.5 s in (the preview follows); `page:window`, `page:play`, `page:controls`, `page:controls:capture` (○'s first box waiting for a key, a few keys and buttons changed), `page:controls:hotkeys`, `page:controls:pads` and `page:controls:mouse` for the Window, Play and Controls tabs; `programs` for Add/Remove Programs instead, `programs:start` with the Start menu open; `native-music` and `native-pictures` take `menu` (or `view:menu`) for the right-click menu of the selected track or picture):

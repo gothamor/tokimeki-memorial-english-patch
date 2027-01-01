@@ -4,7 +4,7 @@
 // file in apps/).
 
 Win_Kind :: enum u8 { LAUNCHER; CHAT; LETTER; PHOTO; NOTEPAD; PROPERTIES; TRASH; DISPLAY; MESSAGE; MUSIC; EXPLORER; FILE_DIALOG;
-                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; SHUTDOWN; SAVES_VIEWER; IMAGE_VIEWER; CRT_PREVIEW; ABOUT; }
+                    FIND_TEXT; CONTROL; PANEL; HELP; RUN; FIND_FILES; CALC; MINES; SHUTDOWN; SAVES_VIEWER; IMAGE_VIEWER; CRT_PREVIEW; ABOUT; ALBUM; }
 
 Win_Class :: struct {
     kind:       Win_Kind;
@@ -44,6 +44,7 @@ WIN_CLASSES :: Win_Class.[
     // A companion: its height 0 is its owner's (companion.jai).
     .{kind = .CRT_PREVIEW, key = "crtpreview", w = 400, h = 0, resizable = false, status = false},
     .{kind = .ABOUT, key = "", w = 520, h = 530, resizable = false, status = false},
+    .{kind = .ALBUM, key = "album", w = 640, h = 534, resizable = false},
 ];
 #assert WIN_CLASSES.count == #run enum_highest_value(Win_Kind) + 1;
 
@@ -107,6 +108,7 @@ window_title :: (w: *Desk_Win) -> string {
       case .CALC;       return "Calculator";
       case .MINES;      return "Heart Sweeper";
       case .SHUTDOWN;   return "Shut Down ときめき OS";
+      case .ALBUM;    return "Memory Album";
       case .SAVES_VIEWER; return saves_window_title(w);
       case .IMAGE_VIEWER; return pictures_window_title(w);
       case .ABOUT;      return "About Tokimeki Memorial English Patch";
@@ -132,6 +134,7 @@ window_icon :: (w: *Desk_Win) -> Icon_Kind {
       case .FIND_TEXT;  return .FIND;
       case .CALC;       return .CALC;
       case .MINES;      return .GAME;
+      case .ALBUM;    return .ALBUM;
       case .SAVES_VIEWER; return .CARD;
       case .IMAGE_VIEWER; return .IMAGE_VIEWER;
       case .ABOUT;      return .HELP;
@@ -155,6 +158,7 @@ window_status :: (w: *Desk_Win, r: Rect) -> string, string {
       case .EXPLORER; a, b := explore_status(w); return a, b;
       case .CONTROL;  return tprint("% objects", PANEL_NAMES.count), "";
       case .FIND_FILES; return find_files_status(w), "";
+      case .ALBUM;    return album_status(), "";
       case .SAVES_VIEWER; a, b := saves_window_status(w); return a, b;
       case .IMAGE_VIEWER; a, b := pictures_window_status(w); return a, b;
     }
@@ -183,6 +187,7 @@ draw_window_body :: (w: *Desk_Win, body: Rect, active: bool) {
       case .CALC;       draw_calculator(w, body, active);
       case .MINES;      draw_mines(w, body, active);
       case .SHUTDOWN;   draw_shutdown(w, body);
+      case .ALBUM;    draw_memory_album(inset(body, 8 * ui_scale()), hash_id("desktop-album"));
       case .SAVES_VIEWER; draw_save_viewer(w, body, active);
       case .IMAGE_VIEWER; draw_image_viewer(w, body, active);
       case .ABOUT;      draw_about(w, body, active);

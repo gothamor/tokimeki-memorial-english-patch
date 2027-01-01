@@ -109,15 +109,21 @@ Saves, settings and the build are kept in `~/.local/share/`
 app/build.jai` (needs `glslc`); see [docs/native-app.md](docs/native-app.md)
 "On Linux".
 
-### Memory Album in the PC game
+### Memory Album
+
+On the launcher's desktop, double-click the pink **Memory Album** or open
+**Start → Programs → Memory Album**. Choose a picture and click **Load**
+to start the PC game right where you saved. You'll need a compatible
+PC game build for that save.
 
 While playing from the app, press **Esc → Memory Album**. Pick one of
 ten slots to see a larger picture and the time you saved. **Save** keeps
 your current moment there and asks before replacing a state. **Load**
 resumes from the picture you picked.
 
-The album shares its slots with **F2** (save), **F3** (load) and
-**F6/F7** (previous/next slot). Browsing alone leaves the active slot
+The album shows your current in-game shortcuts. The defaults are
+**F2** (save), **F3** (load) and **F6/F7** (previous/next slot). Change
+them under **Controls → Hotkeys**. Browsing leaves the active slot
 unchanged. Keep using the game's memory card saves too. They're separate,
 and a new build of the game may be unable to load older states.
 

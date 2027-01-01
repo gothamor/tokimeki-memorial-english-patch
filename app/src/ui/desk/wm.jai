@@ -228,6 +228,7 @@ desk_free_window :: (w: *Desk_Win) {
     array_free(w.sel);
     free(w.msg_title);
     free(w.msg_text);
+    if w.kind == .ALBUM  album_close();
     saves_free(w.saves);
     pictures_view_free(w.pics);
     crt_preview_free(w);

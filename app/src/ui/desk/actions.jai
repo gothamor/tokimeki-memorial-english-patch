@@ -28,7 +28,7 @@ Desk_Action :: enum u8 {
     DISC; EJECT; PLAY; BUILD; REBUILD; SAVES; CARD; PATCHER; WEB; SHUT_DOWN; CONFIRM_SHUT_DOWN; LAUNCHER;
     // Desktop items
     OPEN_ITEM; RENAME; DELETE; PROPERTIES; EMPTY_TRASH; RESTORE; DELETE_FOR_GOOD;
-    NEW_NOTE; NOTEPAD; PICTURES; MUSIC; MUSIC_EXTRACT; MUSIC_MINI; MUSIC_VISUALS;
+    NEW_NOTE; NOTEPAD; PICTURES; ALBUM; MUSIC; MUSIC_EXTRACT; MUSIC_MINI; MUSIC_VISUALS;
     ARRANGE_NAME; ARRANGE_TYPE; AUTO_ARRANGE; LINE_UP; REFRESH; UNDO_DELETE; DISPLAY_PROPERTIES; SELECT_ALL;
     // Windows
     WIN_RESTORE; WIN_MINIMIZE; WIN_MAXIMIZE; WIN_CLOSE;
@@ -97,6 +97,7 @@ desk_do :: (action: Desk_Action, target := 0, from := Rect.{}, at_x := -1.0, at_
       case .SAVES;   open_explorer(.SAVES, from = from);
       case .SAVES_IN_WINDOWS; open_folder(nat.saves_dir);
       case .CARD;   open_save_viewer(from = from);
+      case .ALBUM;  desk_open_window(.ALBUM, from = from);
       case .CARD_IMPORT;
         if nat.play  nat_say("The game is using the memory cards right now. Import one after you quit it.", important = true);
         else if nat.dialog_task || app.dialog_task  window_focus_popup();
@@ -342,6 +343,7 @@ open_item :: (it: *Desk_Item, from: Rect) {
         else                             desk_do(.PLAY);
       case .SAVES;  desk_do(.SAVES, from = from);
       case .CARD;   desk_do(.CARD, from = from);
+      case .ALBUM;  desk_do(.ALBUM, from = from);
       case .PATCH;  desk_do(.PATCHER);
       case .WEB;    desk_do(.WEB);
       case .LETTER;
@@ -375,6 +377,7 @@ item_tooltip :: (it: *Desk_Item) -> string {
         if nat.has_check && nat.state == .CURRENT  return "Open to play Tokimeki Memorial.";
         return "Open to build the PC version from your disc.";
       case .SAVES;  return "Your memory cards. Open to see what's on them.";
+      case .ALBUM;  return "Browse save states and resume the PC game from a picture.";
       case .CARD;   return "Save Viewer: what's in your saves (the date, your stats, the girls you've met).";
       case .PATCH;  return "Shortcut to the English disc patcher.";
       case .WEB;    return "Shortcut to the project page.";

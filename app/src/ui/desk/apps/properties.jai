@@ -73,6 +73,8 @@ draw_properties :: (w: *Desk_Win, body: Rect) {
         row("Built in:", nat.build_dir);
       case .SAVES;
         row("Folder:", nat.saves_dir);
+      case .ALBUM;
+        row("Opens:", "Save states for the native PC game");
       case .CARD;
         row("Opens:", "The Save Viewer: what's on your memory cards and in your saves");
       case .PATCH;

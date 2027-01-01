@@ -295,7 +295,7 @@ runtime_start :: (resume_pc: u32 = 0) -> HANDLE {
         push_context runtime.ctx { report_and_stop("The game's entry function returned", 0); }
         return 0;
     }
-    if !resume_pc  install_crash_report();
+    if !runtime.game_thread  install_crash_report();
     thread := CreateThread(null, GAME_STACK, cast(*void) proc, cast(*void) cast(u64) resume_pc, STACK_SIZE_PARAM_IS_A_RESERVATION, null);
     if !thread { print("Couldn't start the game thread: %\n", os_error_string()); exit(1); }
     runtime.game_thread = thread;
@@ -303,13 +303,13 @@ runtime_start :: (resume_pc: u32 = 0) -> HANDLE {
 }
 
 // With a window: the main thread draws while the game runs.
-runtime_play :: () {
+runtime_play :: (resume_pc: u32 = 0) {
     runtime.screen.realtime = true;
     if !game_window_create("Tokimeki Memorial (English, native)") { print("Couldn't create the window\n"); exit(1); }
     if !present_init(game_window.hwnd) { print("Couldn't start the presenter\n"); exit(1); }
     input_init(game_window.hwnd);
     audio_out_start();
-    runtime_start();
+    runtime_start(resume_pc);
     last := runtime.libetc.vblanks;
     last_change := current_time_monotonic();
     reported := false;

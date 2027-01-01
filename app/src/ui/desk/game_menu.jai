@@ -275,7 +275,7 @@ gm_draw :: (target: *Overlay_Target, width: s32, height: s32) {
     }
     if esc && !menu_was_open && !menu_is_open() && game_panel.capture < 0  back = true;
     if pressed == .CLOSE  back = true;
-    // Play and Memory Album both select the slot through gm_apply_to_game.
+    // Apply the album's selected slot before requesting Save or Load.
     if game_panel.state_action != .NONE {
         state_request(game_panel.state_action);
         game_panel.state_action = .NONE;

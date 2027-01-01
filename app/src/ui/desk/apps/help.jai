@@ -12,7 +12,7 @@ HELP_TOPICS :: Help_Topic.[
     .{"The disc and the build", .CDROM,
 "The CD-ROM (D:) holds your copy of the game: a .cue file and its .bin. To choose one, right-click the CD-ROM and choose Choose Another Disc, or drop the .cue on the window.\n\nWith a disc in, double-clicking the CD-ROM shows the files really on it, read-only, as on a PlayStation disc.\n\nThe PC version is built from the disc by this app, on your computer. If the English patch is updated, ときめき.exe offers to rebuild."},
     .{"Memory cards and saves", .CARD,
-"Your saves are on memory cards kept in the save-data folder (open it from My Computer).\n\nThe Memory Card icon opens the Save Viewer: the saves on card 1 (Card 2 in the toolbar), each with its icon. Choose an album to see its date, your name, club and stats, and the girls you've met; Raw shows the save's bytes. It only reads the card, so it can't harm a save. File > Open Card looks at any card file (.mcd, .mcr or .gme) without importing it.\n\nTo bring saves from an emulator, drop a DuckStation memory card on the desktop, or choose File > Import into Card 1 in the Save Viewer. It becomes card 1; the card that was there is kept as card1.mcd.bak."},
+"Open Memory Album on the desktop to resume a save state. In the game, press Esc and choose Memory Album to save, load or see your hotkeys.\n\nMemory card saves are separate. Find them in the save-data folder under My Computer.\n\nThe Memory Card icon opens the Save Viewer: the saves on card 1 (Card 2 in the toolbar), each with its icon. Choose an album to see its date, your name, club and stats, and the girls you've met; Raw shows the save's bytes. It only reads the card, so it can't harm a save. File > Open Card looks at any card file (.mcd, .mcr or .gme) without importing it.\n\nTo bring saves from an emulator, drop a DuckStation memory card on the desktop, or choose File > Import into Card 1 in the Save Viewer. It becomes card 1; the card that was there is kept as card1.mcd.bak."},
     .{"The desktop", .MONITOR,
 "Click an icon to select it, Ctrl+click to add more, or draw a band around several. Double-click to open. Drag icons to move them; drop them on the Trash to delete them, or on a folder to move them in.\n\nRight-click the desktop for its menu: Arrange Icons, Paste, Undo, New (Folder, Text Document) and Properties (the wallpaper).\n\nWith the desktop selected: the arrows move between icons, typing a name selects it, Enter opens, Delete deletes, F2 renames, Ctrl+Z undoes."},
     .{"Files and folders", .FOLDER,
@@ -43,6 +43,7 @@ help_topic_for :: (w: *Desk_Win) -> s64 {
       case .FIND_TEXT; return 6;
       case .MUSIC;    return 7;
       case .IMAGE_VIEWER; return 10;
+      case .ALBUM; #through;
       case .SAVES_VIEWER; return 3;
       case .EXPLORER; #through;
       case .TRASH;    #through;

@@ -24,6 +24,7 @@ main :: () {
     f.pixels[FRAME_MAX_W] = 0xFFAA_BBCC;
     f.pixels[FRAME_MAX_W + 1] = 0xFF00_FF00;
 
+    runtime.tk.r[31] = 0x8004382c;
     game_settings.state_slot = STATE_SLOTS;
     path := state_path(STATE_SLOTS);
     state_request(.SAVE);
@@ -40,10 +41,26 @@ main :: () {
            memcmp(preview.rgba.data, expected.data, expected.count) == 0, "packed rows, RGBA colours and opaque black");
     expect(!f.pixels[0] && runtime.ram[0] == 123, "preview didn't restore the state");
 
+    // The launcher has no loaded game, only the disc check's expected hash.
+    runtime.game = null;
+    preview = state_preview_at(STATE_SLOTS, runtime.memcards.saves_dir, "preview-test");
+    expect(preview.exists && preview.rgba.count == expected.count, "desktop preview without runtime");
+    runtime.game = *game;
+    game_settings.state_slot = 2;
+    ok, _ = state_resume(0);
+    expect(!ok, "refused slot zero");
+    ok, _ = state_resume(STATE_SLOTS + 1);
+    expect(!ok, "refused slot past the last");
     game.code_hash = "other";
+    loaded, problem := state_resume(STATE_SLOTS);
+    expect(!loaded && game_settings.state_slot == 2 && runtime.ram[0] == 123, "failed resume leaves state alone");
     preview = state_preview(STATE_SLOTS);
     expect(preview.exists && preview.problem.count && !preview.rgba.count, "refused a different build");
     game.code_hash = "preview-test";
+    runtime.tk.r[31] = 0;
+    loaded, problem = state_resume(STATE_SLOTS);
+    expect(loaded && game_settings.state_slot == STATE_SLOTS && runtime.tk.r[31] == 0x8004382c &&
+           runtime.ram[0] == 0 && f.pixels[0] == 0xFF12_3456, "resume at saved frame and return address");
     expect(write_entire_file(path, slice(data, 0, data.count - 1)), "wrote a truncated frame");
     preview = state_preview(STATE_SLOTS);
     expect(preview.exists && preview.problem == "Damaged" && !preview.rgba.count, "refused a truncated picture");

@@ -29,6 +29,7 @@ nat: struct {
     error_title:   string;      // heap
     error_text:    string;      // heap
     state:         Game_Build_State;
+    code_hash:     string;      // heap: expected by the checked disc and translation
     tools_download: s64;        // bytes still to download, 0 = the tools are there
     build_dir:     string;      // heap
     saves_dir:     string;      // heap
@@ -148,6 +149,7 @@ Native_Check_Task :: struct {
     build_dir: string;
     check:     Disc_Check; // heap
     state:     Game_Build_State;
+    code_hash: string;         // heap
     problem:   string;     // heap
     download:  s64;
     translation_recheck: bool;
@@ -166,8 +168,11 @@ start_native_check :: (path: string, bundle: *Bundle, build_dir: string) -> *Nat
             vd, ok, error := vdisc_open(*check, t.bundle);
             if !ok  t.problem = copy_string(error);
             else {
-                state, problem := game_build_state(*vd, t.build_dir);
-                t.state = state;
+                expected, problem := expected_code_hash(*vd, HOOKS_TXT);
+                if !problem {
+                    t.code_hash = expected;
+                    t.state = game_build_state(expected, t.build_dir);
+                }
                 t.problem = copy_string(problem);
                 vdisc_close(*vd);
             }
@@ -190,6 +195,9 @@ native_check_finished :: (t: *Native_Check_Task) {
         nat.check = t.check;
         nat.has_check = true;
         nat.state = t.state;
+        free(nat.code_hash);
+        nat.code_hash = t.code_hash;
+        album_close();
         nat.tools_download = t.download;
         nat_set_error("", "");
         free(nat.disc_path);
@@ -403,7 +411,7 @@ Play_Task :: struct {
     log_tail:  string;        // heap: the end of the game's output, when it failed
 }
 
-start_play :: () {
+start_play :: (load_slot: s32 = 0) {
     if nat.play || !nat.has_check  return;
     t := New(Play_Task);
     exe := own_exe_path();
@@ -411,6 +419,7 @@ start_play :: () {
               copy_string("--out"), copy_string(nat.build_dir), copy_string("--saves"), copy_string(nat.saves_dir));
     array_add(*t.args, copy_string("--bundle"), copy_string(app.bundle_source),
               copy_string("--bundle-sha256"), copy_string(translations.active_hash));
+    if load_slot  array_add(*t.args, copy_string("--load-slot"), copy_string(tprint("%", load_slot)));
     if app.settings_path.count {
         // The game reads every setting there (the TV and its adjustments,
         // the window, the controls) and writes back what changes in it.
@@ -455,6 +464,9 @@ poll_play :: () {
     #if OS == .LINUX { unsetenv("XDG_ACTIVATION_TOKEN"); unsetenv("DESKTOP_STARTUP_ID"); }   // used
     window_restore();
     reload_game_settings();
+    // An open Control Panel must not reapply the old slot on Apply.
+    game_panel.settings.state_slot = game_settings.state_slot;
+    album_close();   // reread any states changed while playing
     desk_reload_notes();   // notes written or renamed in the game's Esc window
     if t.error.count {
         native_failed("The game didn't start", t.error);
@@ -546,6 +558,7 @@ native_poll :: () {
     poll_build();
     poll_play();
     poll_card();
+    album_poll();
 }
 
 native_wait_for_tasks :: () {
@@ -553,6 +566,8 @@ native_wait_for_tasks :: () {
 }
 
 native_shutdown :: () {
+    album_close();
+    while album_task { album_poll(); sleep_milliseconds(2); }
     if nat.build {
         window_hide();
         nat.build.progress.cancel = 1;

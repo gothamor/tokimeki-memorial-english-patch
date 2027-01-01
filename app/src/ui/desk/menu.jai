@@ -353,6 +353,7 @@ menu_items :: (id: Menu_Id) -> [..] Menu_Item {
             add("ときめき.exe", .LAUNCHER, icon = .APP, has_icon = true);
             add("Music Player", .MUSIC, icon = .MUSIC, has_icon = true);
             add("Image Viewer", .IMAGE_VIEWER, icon = .IMAGE_VIEWER, has_icon = true);
+            add("Memory Album", .ALBUM, icon = .ALBUM, has_icon = true);
             add("Save Viewer", .CARD, icon = .CARD, has_icon = true);
             add("Exploring", .MY_COMPUTER, icon = .COMPUTER, has_icon = true);
             add("English Disc Patcher", .PATCHER, icon = .DISC, has_icon = true);

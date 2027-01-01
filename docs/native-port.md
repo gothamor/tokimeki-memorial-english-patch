@@ -874,18 +874,28 @@ on its first call (and with the pointer set to null, on reading address
 
 The window thread asks (`state_request`) and the game thread acts at its
 next VSync; what happened comes back as a notification (`state_poll`).
-In the Esc window the Play tab lists the ten slots with their times,
-each with Save and Load (done as the window closes, at the paused frame).
-Refused while a debugger is attached.
+In Esc → Memory Album, Save and Load act on the paused frame as the
+menu closes. Both are unavailable while a debugger is attached.
 
-**Memory Album** in the launcher's Esc window uses the same ten files.
-`state_preview` and `state_load` share `state_check`, which checks the
-build, section lengths, resume address and packed frame before either
-uses the data. The album reads each file once on entering the tab.
+**Memory Album** on the desktop and in the game's Esc window uses the
+same ten files. `state_preview_at` and `state_load` share `state_check`,
+which checks the build, section lengths, resume address and packed frame
+before either uses the data. The desktop uses the code hash from the
+disc and translation check. A worker reads the files and the UI thread
+creates the textures. The album refreshes after the game exits or the
+launcher checks a new disc or translation. In game the album reads each
+file once on entering the tab.
 It converts the saved BGRA pixels to opaque RGBA (a blank display can
 have zero alpha) and shows them at the TV's 4:3 aspect ratio. Each print
 and its enlargement share one texture. No extra files or format change.
 An unreadable, damaged or incompatible state has Load disabled.
+
+Desktop Load passes `--load-slot N` (1–10) to the launcher's normal
+`--play` child. After validating the game and initializing the runtime,
+`state_resume` rechecks and restores the file, then selects the hotkey
+slot. The first game thread continues at the saved VSync return address.
+If the file changed and fails validation, startup reports the error and
+leaves the active slot unchanged.
 
 Leaving the tab or closing the menu releases the textures. On a closing
 frame `gm_draw` must return before `renderer_draw_over`. On Vulkan the

@@ -71,6 +71,7 @@ run_command :: (command: string, from: Rect) -> bool {
       case "help"; #through;
       case "winhelp";  open_help(from = from); return true;
       case "find";     open_find(); return true;
+      case "album";    desk_do(.ALBUM, from = from); return true;
       case "music"; #through;
       case "mplayer";  desk_do(.MUSIC, from = from); return true;
       case "pictures"; #through;
